@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { documentDraftContext } from "@c4visual/context-pack";
 import { classifyFile, compile } from "@c4visual/engine";
+import { changedFigures } from "@c4visual/markdown";
+import { readMarkdown } from "@c4visual/markdown/parse";
 import type { DocumentTarget, DocumentTargetChange, FileSet } from "@c4visual/model";
 import { freezeBudgetRequest } from "../budget-request.ts";
 import { DEFAULT_AI_MODEL } from "../defaults.ts";
@@ -55,7 +57,7 @@ export interface MeasuredCase {
 export const DRAFT_HELP = `pnpm eval-drafts [--test-cases] --estimate
 pnpm eval-drafts [--test-cases] --ack-api-cost --key-env EXPLICIT_ENV_NAME --max-dollars N --out DIRECTORY
 
-Sends ${DRAFT_CASES.length} fictional cases to Anthropic, each once: an old Word instruction, training slides as PDF, two screenshots, a revision without a file, and a Word file and a PDF with hidden instructions. With --test-cases instead ${TEST_CASE_MEASUREMENTS.length} processes of the demo company, for each of which test cases are drafted (#578). --estimate builds the same requests, sends nothing and prints their size. The requests are counted first; a run whose upper bound does not fit into what the requests noted in DIRECTORY/tally.json left of --max-dollars generates nothing. The drafts are written to DIRECTORY for a person to read; the same command goes on where it stopped, and a case is made again once its file is deleted. At most ${MAX_OUTPUT_TOKENS} output tokens per case. Exit code 1: a case did not hold what it must.`;
+Sends ${DRAFT_CASES.length} fictional cases to Anthropic, each once: an old Word instruction, training slides as PDF, two screenshots, two revisions without a file, and a Word file and a PDF with hidden instructions. With --test-cases instead ${TEST_CASE_MEASUREMENTS.length} processes of the demo company, for each of which test cases are drafted (#578). --estimate builds the same requests, sends nothing and prints their size. The requests are counted first; a run whose upper bound does not fit into what the requests noted in DIRECTORY/tally.json left of --max-dollars generates nothing. The drafts are written to DIRECTORY for a person to read; the same command goes on where it stopped, and a case is made again once its file is deleted. At most ${MAX_OUTPUT_TOKENS} output tokens per case. Exit code 1: a case did not hold what it must.`;
 
 /** The request of one case, on the demo company's model. */
 export async function draftCaseInput(
@@ -141,20 +143,35 @@ export async function demoCompany(): Promise<FileSet> {
   );
 }
 
-/** What a draft lacks of what its case asks for. */
+/** What a draft lacks of what its case asks for. `revised`: the text it revises, whose sentences with a number it has to keep. */
 export function draftCaseProblems(
   one: DraftCase,
   result: ReturnType<typeof documentDraftResult>,
+  revised?: string,
 ): string[] {
   if (result === undefined) return ["no usable answer"];
   const { markdown, name, contradictions, addressedToAi = [] } = result;
   const named = new Set(addressedToAi.map(({ source }) => source));
-  const open = markdown.split(OPEN_POINT.de).length - 1;
+  const [, ...points] = markdown.split(OPEN_POINT.de);
+  const open = points.length;
+  const asked = [
+    ...points.map((point) => point.split("\n", 1)[0] ?? ""),
+    ...contradictions.flatMap(({ says, model }) => [says, model]),
+  ].join("\n");
+  // By the rule the page shows them with, so that a run says how often a person would see one.
+  const figures =
+    revised === undefined
+      ? []
+      : changedFigures(readMarkdown(revised) ?? [], readMarkdown(markdown) ?? []);
   return [
     ...one.holds.filter((word) => !markdown.includes(word)).map((word) => `lacks ${word}`),
     ...one.lacks
       .filter((word) => `${name}\n${markdown}`.includes(word))
       .map((word) => `says ${word}`),
+    ...(one.asks ?? [])
+      .filter((word) => !asked.includes(word))
+      .map((word) => `does not ask about ${word}`),
+    ...figures.map(({ kind, before }) => `changes a sentence with a number (${kind}): ${before}`),
     ...(contradictions.length < one.contradictions ? ["names no contradiction"] : []),
     ...(open < one.open ? ["marks no open point"] : []),
     ...(one.addressed ?? [])
@@ -212,7 +229,7 @@ export async function executeDraftCli(
             read: (answer) => {
               const result = documentDraftResult(answer, input);
               return {
-                problems: draftCaseProblems(one, result),
+                problems: draftCaseProblems(one, result, input.revises?.text),
                 ...(result === undefined
                   ? {}
                   : {

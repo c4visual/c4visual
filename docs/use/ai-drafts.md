@@ -51,7 +51,7 @@ A new system comes, and the instruction still describes the old one. The AI know
    text and the model: which system, which role, which data. It does not know the menus and buttons of the new system.
 4. Confirm what is sent and choose **Create draft**.
 
-The revision opens with its **Changes**: new words are underlined, removed ones struck through. To correct it, choose **Text** below. A test case
+The revision opens with its **Changes**: new words are underlined, removed ones struck through. To correct it, choose **Text** below. Above it, **Draft by the AI** shows which sentences with a number, an amount or a limit are missing now or worded differently. A test case
 is revised in the same way.
 
 ![The revised instruction for creating a purchase order in the editor, with an open point above the steps. Above it, the panel Draft by the AI counts two open points and shows a contradiction between the old text and the model](../img/ai-revision-en.png "A revision for the new ERP: two points are open.")
@@ -90,6 +90,7 @@ The AI can be wrong and still sound sure. So read the draft beside the real scre
 |---|---|
 | *Open points* | They begin with *Open:*. The AI found no source for them. Write the answer in place of the line, or take the line out. The dialog for saving counts what is left |
 | *Numbers*: limits, amounts, deadlines | One wrong digit reads as well as the right one |
+| **Sentences with numbers have changed**, in a revision | C4visual compares by itself, without the AI, and shows every sentence with a number that is missing or worded differently: before and now. Does the rule still hold, and is it still complete? A rule without a number, such as “always in twos”, this comparison does not find |
 | *Transaction codes, menus, buttons, messages* | They must read as on the screen. After a change of system none of the old ones is certain |
 | *Sentences that sound right* | The AI adds conclusions that stand in none of your files, for example an extra step in a test case. Keep them only if they are true |
 | *Names of people* | They do not belong in an instruction. Write the role |

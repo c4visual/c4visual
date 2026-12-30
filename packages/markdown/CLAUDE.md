@@ -12,6 +12,7 @@ Two entries, so that a page that only draws a tree does not load the parser (38 
 | `Block`, `Inline`, `ListItem`, `Align`, `CodeInfo` | The tree: everything a page may show of a text |
 | `safeHref(address)` | The address of a link that may be opened (`http`, `https`, `mailto`), else `undefined` |
 | `picturesIn(tree)`, `hasContent(line)` | The pictures a tree shows; whether something of a line is to be seen |
+| `changedFigures(before, after)` | The sentences of a text with a number, an amount or a limit that are gone or read differently in another one ([below](#sentences-with-numbers)) |
 | `cleanForeignText(text)` | A text from outside without what no reader sees |
 | `picturesOf(text)`, `renamePictures(text, named)`, `withoutPictures(text)` | The pictures in a text a reader of files has written, without a parser |
 | `numberedHeadings(text)` | The headings of a text in the order the search numbers them (`passagesOf` of the server) |
@@ -38,7 +39,17 @@ Two entries, so that a page that only draws a tree does not load the parser (38 
 - `picturesIn` must find what `picturesOf` (`@c4visual/model`) finds (`test/parse.test.ts`).
 - The parser's character names use the DOM in browsers; the web app replaces them
   (`apps/web/src/lib/character-references.ts`).
-- The writer (`write-markdown.ts`), the comparison and the workers stay in `apps/web`: nobody else needs them.
+- The writer (`write-markdown.ts`), the comparison of two texts and the workers stay in `apps/web`: nobody else needs them.
+
+## Sentences with numbers
+
+`changedFigures` (`figures.ts`, #837) is for whoever revises a text or has it revised by the AI, in the web app and in the measurement of the drafts. Fixed rules for German and English, no AI, no parser.
+
+- **A sentence that stands there word for word is no change**, wherever it stands; nor one that differs only in marks, signs, an article, an ending, the order of its words or the way its number is written. With two numbers the order counts, since it says which belongs to what.
+- **Its kind:** `missing`, `number` (a number, its unit or its limit is another one: „ab“ and „über“ are two limits) or `wording`. The last one is what the AI did in the measured case: the number was still there.
+- **No number:** codes, numbers of orders, places in the text („Schritt 3“), numbers in words without a unit or a limit. What a text leaves open („Offen:“) says no rule, on either side.
+- **What it cannot find:** a rule without a number, and a new sentence that is wrong. No page may say that nothing was lost.
+- `test/revisions.ts` holds the measured revisions with what a person wants to see, written before the rule ran. A change of the rule is measured there: entries nobody wants stay below one in three.
 
 ## Cleaning foreign text
 

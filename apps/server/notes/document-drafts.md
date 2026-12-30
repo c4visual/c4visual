@@ -41,7 +41,8 @@ Read before changing `ai/document-draft*.ts`, `ai/draft-runs.ts`, `ai/draft-file
   `documentVersions`; a mark under a key that the version no longer has belongs to a renamed document of the same department. #578 uses the same route.
 - **Gone after 24 hours at the latest:** a draft lives 23 hours, the prune runs every half hour and at startup.
 - **Measurement:** `pnpm eval-drafts` (`ai/eval/draft-*.ts`) runs fictional cases once each. It costs money and needs the maintainer's approval; `--estimate`
-  sends nothing. A changed instruction, schema or context is measured again.
+  sends nothing. A changed instruction, schema or context is measured again. A revision fails for each sentence with a number it changes (`changedFigures`, as the page shows them) and for what it does not ask about (`asks`): both cases of #837 are kept so, with
+  the two answers of the AI in `packages/markdown/test/revisions.ts`.
 
 ## Test cases (#578)
 
