@@ -57,7 +57,6 @@ import { type ProcessDocuments, processDocuments } from "../documents/process-do
 import {
   type InstructionStep,
   PresentationInstruction,
-  ProcessInstructions,
   StepDocumentsMark,
 } from "../documents/process-instructions";
 import { WriteDocumentButton } from "../documents/write-document-button";
@@ -65,7 +64,7 @@ import { OneFormProvider, useOneFormHost } from "../edit/one-form";
 import { SectionSentLine } from "../edit/section-edit";
 import type { EditSubmitted } from "../edit/submit";
 import { type JourneyDrawing, JourneyExportMenu } from "../export/journey-export-menu";
-import { StepKnowledge } from "../knowledge/step-knowledge";
+import { InstructionsWithKnowledge } from "../knowledge/step-knowledge";
 import { isGhost } from "../landscape/drill-down";
 import { openCommentsOn } from "../process-comments/comments-data";
 import { ProcessCommentsPanel } from "../process-comments/comments-panel";
@@ -756,6 +755,9 @@ function Journey(props: {
     (chosenStep === undefined || step === undefined
       ? undefined
       : { id: step.id, name: step.name ?? step.id });
+  // The step the page marks, also before anybody has chosen one (#806).
+  const marked =
+    drawnTask ?? (step === undefined ? undefined : { id: step.id, name: step.name ?? step.id });
   const instructionStep: InstructionStep = { chosen, choice, choose: selectTask };
   const reporting = useMayReport(currentRef);
   // The rail opened or collapsed changes the Flow panel's width: the diagram is fitted to it, as
@@ -928,23 +930,17 @@ function Journey(props: {
               instructions={{
                 count: documents.count,
                 panel: (visible) => (
-                  <ProcessInstructions
+                  <InstructionsWithKnowledge
                     currentRef={currentRef}
+                    compiled={props.compiled}
+                    marked={marked}
+                    system={props.process.steps.find(({ id }) => id === marked?.id)?.system}
                     documents={documents}
                     step={instructionStep}
                     visible={visible}
                     className="min-h-0 flex-1"
                     action={
                       <>
-                        <StepKnowledge
-                          currentRef={currentRef}
-                          compiled={props.compiled}
-                          system={
-                            props.process.steps.find(({ id }) => id === instructionStep.chosen?.id)
-                              ?.system
-                          }
-                          visible={visible}
-                        />
                         <div className="flex flex-wrap gap-x-4 gap-y-1.5 px-[18px] py-3 empty:hidden">
                           <WriteDocumentButton
                             currentRef={currentRef}

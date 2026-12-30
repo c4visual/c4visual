@@ -181,7 +181,7 @@ Korrigieren Sie nie eine Seite von außen: C4visual lässt es nicht zu, denn die
 Auf der Seite eines Systems oder Moduls steht alles, was es dazu gibt, unter **Wissen**. Die Reihenfolge ist die, in der Sie sich darauf verlassen können: zuerst die Dokumente Ihres Unternehmens über das System, dann die Anleitungen und Testfälle der Schritte, die darin laufen,
 zuletzt die Wissensquellen, die andere geschrieben haben. Ein System zeigt auch die Quellen seiner Module, ein Modul die seines Systems.
 
-Aus der Arbeit heraus kommen Sie von einem Prozess dorthin: Wählen Sie einen Schritt und öffnen Sie **Anleitungen**. Darunter führt **Wissen zu …** zum System des Schritts und sagt, wie viele Dokumente und Quellen es gibt.
+Aus der Arbeit heraus kommen Sie von einem Prozess dorthin: Wählen Sie einen Schritt und öffnen Sie **Anleitungen**. Darunter führt **Wissen zu …** zum System des Schritts und sagt, wie viele Dokumente und Quellen es gibt. Solange Sie keinen Schritt wählen, ist es der, den die Seite von selbst markiert.
 
 Die Tabellen und Spalten eines Datenlexikons sind im Modus **Expert** zu sehen. Suchen Sie nach einem Namen, ab drei Zeichen auch nach einem Teil davon oder nach einem Wort aus einer Beschreibung. Neben jeder Spalte steht das Feld, das Ihr Modell ihr zuordnet. Steht ein Name nicht in der Liste,
 heißt das nicht, dass er in der Datenbank fehlt: Die Liste muss nicht vollständig sein. Experten und Admins öffnen dort auch **Abweichungen zum Modell**.
