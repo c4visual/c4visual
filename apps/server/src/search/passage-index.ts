@@ -52,6 +52,14 @@ interface Owner {
   readonly text: string;
 }
 
+/** A page without passages, and the length of its text. */
+interface Missing {
+  readonly id: number;
+  readonly length: number;
+}
+
+const NONE = { states: "", page: -1 };
+
 export interface PassageIndexDeps {
   readonly db: Database;
   readonly models: () => ModelService;
@@ -70,8 +78,12 @@ export class PassageIndex {
   private isWanted = false;
   /** Runs {@link sweep} at once, when a timer has it. */
   private again: () => void = () => {};
-  /** Up to here everything has its passages: a commit of `main`, and the highest number of a page. */
-  private done: { commit: string | null; page: number } = { commit: null, page: -1 };
+  /** The commit whose documents all have their passages. */
+  private commit: string | null = null;
+  /** Of the pages in use these have theirs: those of these states, up to this number of a page. */
+  private inUse = NONE;
+  /** Counts how often the index was thrown away: what was looked up before says nothing afterwards. */
+  private made = 0;
 
   constructor(deps: PassageIndexDeps) {
     this.deps = deps;
@@ -79,22 +91,30 @@ export class PassageIndex {
   }
 
   /**
-   * Makes what is missing, for `budgetMs` at most, and says whether nothing is missing now. One at a time: whoever comes while another one is
-   * at work gets `false` at once and searches in what is there, and so does one for whom it fails.
+   * Makes what a search could find and does not yet, for `budgetMs` at most, and says whether none of it is missing now. Pages that are only prepared are left to
+   * {@link sweep}. One at a time: whoever comes while another one is at work makes nothing, searches in what is there and is told whether that is all. `false` when it fails.
    */
   async fill(main: CompiledRef | null, budgetMs = Number.POSITIVE_INFINITY): Promise<boolean> {
-    if (this.working !== undefined) return false;
+    if (this.working !== undefined) {
+      const isThere = async () =>
+        (main?.commit ?? null) === this.commit && (await this.missingInUse()).length === 0;
+      return this.logged(isThere);
+    }
     const until = performance.now() + budgetMs;
     const isOver = () => this.isClosing || this.isWanted || performance.now() > until;
-    return this.alone(() => this.make(main, isOver));
+    return this.alone(() => this.make(main, isOver, false));
   }
 
-  /** Everything that is missing, also what a search would not notice; what no text on `main` needs goes, and with it the words nobody has any more. */
+  /**
+   * Everything that is missing, what can be found first, then the prepared pages, and also what a search would not notice; what no text on `main` needs goes, and
+   * with it the words nobody has any more.
+   */
   async sweep(): Promise<void> {
     const main = await this.deps.models().getCompiled("main");
     if (this.working !== undefined) return;
-    this.done = { commit: null, page: -1 };
-    if (!(await this.fill(main))) return;
+    this.inUse = NONE;
+    if (!(await this.alone(() => this.make(main, () => this.isClosing || this.isWanted, true))))
+      return;
     if (this.working !== undefined) return;
     await this.alone(async () => {
       if (main !== null)
@@ -114,7 +134,9 @@ export class PassageIndex {
         // Deleted and not truncated: that would wait for a backup, and every search behind it.
         await this.db.execute(sql`delete from ${searchPassages}`);
         await this.recount();
-        this.done = { commit: null, page: -1 };
+        this.made += 1;
+        this.commit = null;
+        this.inUse = NONE;
         return false;
       });
     } finally {
@@ -126,13 +148,20 @@ export class PassageIndex {
   /** Runs `work` as the only one; its answer says whether nothing is missing. An error is logged and means that something is. */
   private async alone(work: () => Promise<boolean>): Promise<boolean> {
     this.working = work();
+    const { working } = this;
     try {
-      return await this.working;
+      return await this.logged(() => working);
+    } finally {
+      this.working = undefined;
+    }
+  }
+
+  private async logged(work: () => Promise<boolean>): Promise<boolean> {
+    try {
+      return await work();
     } catch (error) {
       this.deps.log.error({ err: error }, "knowledge search: index not brought up to date");
       return false;
-    } finally {
-      this.working = undefined;
     }
   }
 
@@ -236,20 +265,25 @@ export class PassageIndex {
     return found;
   }
 
-  private async make(main: CompiledRef | null, isOver: () => boolean): Promise<boolean> {
+  /** `everything`: the prepared pages as well, and the documents looked through again. */
+  private async make(
+    main: CompiledRef | null,
+    isOver: () => boolean,
+    everything: boolean,
+  ): Promise<boolean> {
     const commit = main?.commit ?? null;
-    if (main !== null && commit !== this.done.commit) {
+    if (main !== null && (everything || commit !== this.commit)) {
       if (!(await this.fillDocuments(main, isOver))) return false;
     }
-    this.done.commit = commit;
-    const last = await this.lastPage();
-    while (last > this.done.page) {
-      const missing = await this.missingPages();
-      if (missing.length === 0) this.done.page = last;
-      else if (isOver()) return false;
-      else await this.fillPages(missing);
+    this.commit = commit;
+    while (true) {
+      // Looked up before each batch: a state may be used while the pages of another one are made.
+      const inUse = await this.missingInUse();
+      const missing = inUse.length > 0 || !everything ? inUse : await this.missingPages();
+      if (missing.length === 0) return true;
+      if (isOver()) return false;
+      await this.fillPages(missing);
     }
-    return true;
   }
 
   private async fillDocuments(main: CompiledRef, isOver: () => boolean): Promise<boolean> {
@@ -258,6 +292,8 @@ export class PassageIndex {
       select owner from unnest(${sql.param([...documents.keys()])}::text[]) as owner
       where not exists (select 1 from ${searchPassages} p where p.document = owner and p.format = ${PASSAGE_FORMAT})
       order by owner`)) as unknown as { rows: { owner: string }[] };
+    // Until they are there, also for a search that comes meanwhile.
+    if (rows.length > 0) this.commit = null;
     const models = this.deps.models();
     for (let at = 0; at < rows.length; at += BATCH_TEXTS) {
       if (isOver()) return false;
@@ -277,23 +313,39 @@ export class PassageIndex {
     return true;
   }
 
-  private async lastPage(): Promise<number> {
-    const { rows } = (await this.db.execute(
-      sql`select max(id) as last from knowledge_pages`,
-    )) as unknown as { rows: { last: string | null }[] };
-    return Number(rows[0]?.last ?? -1);
-  }
-
-  private async missingPages(): Promise<{ id: number; length: number }[]> {
+  /**
+   * The first pages in use without passages. Every search asks, so what was looked through is remembered: a state in use gets no other pages, but for new ones, which
+   * have higher numbers.
+   */
+  private async missingInUse(): Promise<Missing[]> {
+    const { made } = this;
+    const { rows: now } = (await this.db.execute(sql`
+      select coalesce((select string_agg(live_state::text, ',' order by live_state) from ${knowledgeSources} where deleted_at is null), '') as states,
+        coalesce((select max(id) from knowledge_pages), -1) as last`)) as unknown as {
+      rows: { states: string; last: string | number }[];
+    };
+    const { states = "", last = -1 } = now[0] ?? {};
+    const seen = states === this.inUse.states ? this.inUse.page : -1;
+    if (states === "" || Number(last) <= seen) return [];
     const { rows } = (await this.db.execute(sql`
       select id, length(text) as length from knowledge_pages k
-      where id > ${this.done.page}
+      where id > ${seen}
+        and id in (select sp.page from ${knowledgeStatePages} sp join ${knowledgeSources} s on s.live_state = sp.state where s.deleted_at is null)
         and not exists (select 1 from ${searchPassages} p where p.page = k.id and p.format = ${PASSAGE_FORMAT})
+      order by id limit ${BATCH_TEXTS}`)) as unknown as { rows: { id: string; length: number }[] };
+    if (rows.length === 0 && made === this.made) this.inUse = { states, page: Number(last) };
+    return rows.map(({ id, length }) => ({ id: Number(id), length }));
+  }
+
+  private async missingPages(): Promise<Missing[]> {
+    const { rows } = (await this.db.execute(sql`
+      select id, length(text) as length from knowledge_pages k
+      where not exists (select 1 from ${searchPassages} p where p.page = k.id and p.format = ${PASSAGE_FORMAT})
       order by id limit ${BATCH_TEXTS}`)) as unknown as { rows: { id: string; length: number }[] };
     return rows.map(({ id, length }) => ({ id: Number(id), length }));
   }
 
-  private async fillPages(missing: readonly { id: number; length: number }[]): Promise<void> {
+  private async fillPages(missing: readonly Missing[]): Promise<void> {
     let ids: number[] = [];
     let length = 0;
     const write = async () => {

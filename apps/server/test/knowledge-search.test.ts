@@ -535,6 +535,85 @@ describe("what an admin reads of the index", () => {
   });
 });
 
+describe("while a state is only prepared", () => {
+  /** A source in use, and the next state of it, of which nobody has made a passage yet. */
+  const preparing = async () => {
+    const w = await world();
+    const id = await w.inUse("Handbuch", { A: "Lager" });
+    const { passageIndex } = w.server.app;
+    await passageIndex.sweep();
+    const texts = Object.entries({ A: "Lager", B: "Halle", C: "Rampe" });
+    await w.prepare(id, [batch(texts.map(([title, text]) => page(title, { title, text })))]);
+    const passages = () => w.server.db.$count(searchPassages);
+    return { ...w, id, passageIndex, passages };
+  };
+
+  test("a search is complete and makes nothing of it; the sweep does, so it is found once it is used", async () => {
+    const w = await preparing();
+    expect(await w.search("Lager")).toMatchObject({ complete: true, pages: { hits: [{}] } });
+    expect(await w.search("Halle")).toMatchObject({ complete: true, pages: { hits: [] } });
+    expect(await w.passages()).toBe(1);
+    await w.passageIndex.sweep();
+    expect(await w.passages()).toBe(3);
+    const filling = vi.spyOn(w.passageIndex as unknown as { fillPages: () => void }, "fillPages");
+    await w.use(w.id);
+    expect(await w.search("Halle")).toMatchObject({ complete: true, pages: { hits: [{}] } });
+    expect(filling).not.toHaveBeenCalled();
+  });
+
+  test("a search while its pages are being made is complete, and not once it is used before they are all there", async () => {
+    const w = await preparing();
+    const index = w.passageIndex as unknown as {
+      fillPages: (pages: readonly unknown[]) => Promise<void>;
+    };
+    const fillPages = index.fillPages.bind(index);
+    let begun = () => {};
+    let go = () => {};
+    const isBegun = new Promise<void>((resolve) => {
+      begun = resolve;
+    });
+    const isFree = new Promise<void>((resolve) => {
+      go = resolve;
+    });
+    vi.spyOn(index, "fillPages").mockImplementationOnce(async (pages) => {
+      begun();
+      await isFree;
+      await fillPages(pages);
+    });
+    const sweep = w.passageIndex.sweep();
+    await isBegun;
+    expect(await w.search("Lager")).toMatchObject({ complete: true, pages: { hits: [{}] } });
+    await w.use(w.id);
+    expect(await w.search("Halle")).toMatchObject({ complete: false, pages: { hits: [] } });
+    go();
+    await sweep;
+    expect(await w.search("Halle")).toMatchObject({ complete: true, pages: { hits: [{}] } });
+  });
+
+  test("used before anything was made of it, the next search makes it itself", async () => {
+    const w = await preparing();
+    await w.use(w.id);
+    expect(await w.search("Halle")).toMatchObject({ complete: true, pages: { hits: [{}] } });
+  });
+
+  test("the pages in use come before the prepared ones", async () => {
+    const w = await preparing();
+    const other = await w.source("Zweites", "element:erp.pps");
+    await w.bring(other.id, { D: "Tor" });
+    const made: string[] = [];
+    const index = w.passageIndex as unknown as {
+      store: (owners: readonly { readonly title: string }[]) => Promise<void>;
+    };
+    const store = index.store.bind(index);
+    vi.spyOn(index, "store").mockImplementation(async (owners) => {
+      made.push(...owners.map(({ title }) => title));
+      await store(owners);
+    });
+    await w.passageIndex.sweep();
+    expect(made).toEqual(["D", "B", "C"]);
+  });
+});
+
 test("while the index is made, others search in what is there and are told so", async () => {
   const w = await world();
   await w.inUse("Handbuch", { A: "Lager" });
