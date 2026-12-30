@@ -92,6 +92,18 @@ describe("the same request again creates nothing twice", () => {
     expect(saved.commit).toBe(await head("main"));
   });
 
+  test("an upload, taken over and as a proposal: it is not gone for the second request", async () => {
+    const { thrice, send, get, head } = await world();
+    const stage = async (name: string) => {
+      const files = [{ path: SYSTEMS, content: system(name) }];
+      return (await send("/refs/main/uploads", { kind: "files", files })).body.id as string;
+    };
+    await thrice(`/refs/main/uploads/${await stage("A")}/propose`, { title: "A" });
+    expect((await get("/proposals")).proposals).toHaveLength(1);
+    const { commit } = await thrice(`/refs/main/uploads/${await stage("B")}/commit`, {});
+    expect(commit).toBe(await head("main"));
+  });
+
   test("a comment on a process and its reply", async () => {
     const { thrice, get } = await world();
     const comment = { process: "process:bestellen", body: "Frage" };

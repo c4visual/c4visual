@@ -94,6 +94,8 @@ function forbiddenProblem(details: unknown, ref: string, target: UploadTarget): 
 export interface UploadTarget {
   /** The ref is an open interview proposal (origin `interview`, `useProposalAuthor`). */
   readonly interviewProposal?: boolean;
+  /** What the button makes of the files: a commit of the ref (default), or a new proposal. */
+  readonly save?: "commit" | "propose";
 }
 
 /**
@@ -112,6 +114,10 @@ export function uploadProblem(
   }
   if (!(error instanceof ApiRequestError)) return problem("review.upload.errors.readFailed");
   switch (error.code) {
+    case "outcome_unknown":
+      return target.save === "propose"
+        ? problem("shell.unknown.proposal")
+        : problem("review.upload.errors.unknown", { ref });
     case "forbidden":
       return forbiddenProblem(error.details, ref, target);
     case "ref_not_found":

@@ -244,7 +244,8 @@ function UploadFlow({
       void queryClient.invalidateQueries({ queryKey: PROPOSALS_QUERY_KEY });
       setStep({ kind: "proposed", proposal, appended: mode.kind === "proposal" });
     } catch (error) {
-      setProblem(uploadProblem(error, currentRef, { interviewProposal }));
+      const save = mode.kind === "proposal" ? "commit" : "propose";
+      setProblem(uploadProblem(error, currentRef, { interviewProposal, save }));
     }
   };
 

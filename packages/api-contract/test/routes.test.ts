@@ -96,6 +96,7 @@ describe("route table", () => {
       "commitEdits",
       "commitImport",
       "commitToProposal",
+      "commitUpload",
       "createAndMergeProposal",
       "createColourProfile",
       "createComment",
@@ -112,6 +113,7 @@ describe("route table", () => {
       "proposeImport",
       "proposeLocalImport",
       "proposeScenario",
+      "proposeUpload",
       "replyToProcessComment",
     ]);
     // Never these (#961): a report of a reader names no person (ADR-0052), and the answers of the others are secrets.

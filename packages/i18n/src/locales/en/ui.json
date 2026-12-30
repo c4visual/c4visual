@@ -9446,6 +9446,7 @@
         "tooLarge": "The upload is too large.",
         "tooLargeBytes": "The upload is too large (at most {{max}} MB).",
         "tooManyFiles": "The upload has too many files (at most {{max}}).",
+        "unknown": "It is not known whether the files arrived in {{ref}}: the connection to the server broke off. Look in {{ref}} before you upload them again.",
         "unsafePath": "The path {{path}} is not allowed: no leading /, no \\, no :, no empty, . or .. parts and no .git. Windows must also be able to check out every name: no device name (con, prn, aux, nul, com1–9, lpt1–9), none of < > \" | ? *, no dot or space at the end, and no name that differs from another only in upper and lower case.",
         "uploadExpired": "The check has expired. Check the files again."
       },

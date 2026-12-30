@@ -10,6 +10,7 @@ import { commentErrorKey } from "../src/features/proposals/proposal-conversation
 import { proposeProblem } from "../src/features/scenarios/propose-scenario";
 import { writeProblem } from "../src/features/scenarios/scenarios";
 import { startProblem } from "../src/features/start/start-workspace";
+import { uploadProblem } from "../src/features/upload/errors";
 import { ApiRequestError } from "../src/lib/api";
 
 // Nobody could say whether a save came in (#961): every place that saves says that, and none that it failed.
@@ -29,6 +30,8 @@ describe("a save of which nobody knows whether it came in", () => {
       "a spreadsheet",
       (error) => (unknownOutcome(error, "main", "commit") ?? importProblem(error, "main")).key,
     ],
+    ["an upload", (error) => uploadProblem(error, "main").key],
+    ["an upload as a proposal", (error) => uploadProblem(error, "main", { save: "propose" }).key],
     ["a comment on a proposal", commentErrorKey],
     ["a comment on a process", commentProblem],
     ["a scenario or a snapshot", (error) => writeProblem(error, "create")],
