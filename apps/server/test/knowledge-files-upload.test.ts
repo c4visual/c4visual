@@ -32,8 +32,8 @@ const page = (number: number, more: object = {}) => ({
   ...more,
 });
 
-async function world(limits: object = {}) {
-  const w = await knowledgeWorld(startServer, { container: TOKEN, limits });
+async function world(limits: object = {}, now: () => Date = () => new Date()) {
+  const w = await knowledgeWorld(startServer, { container: TOKEN, limits, now });
   const { id } = await w.source("Handbuch", "element:erp", "files");
   const address = await w.server.app.listen({ host: "127.0.0.1", port: 0 });
   const headers = {
@@ -840,4 +840,39 @@ test("while a new edition with the same text is prepared, a correction leaves th
   expect(rows[0]?.counted).toBe(rows[0]?.there);
   // The answer was lost and the person tries again with what they saw before: that is no change of somebody else.
   expect((await correct("a.pdf", { version: "7.2", was: words })).status).toBe(200);
+});
+
+test("what a prepared state changes is right again after a correction, and nothing is called changed because of it", async () => {
+  // A comparison of the two states is kept for a minute (#805).
+  let ahead = 0;
+  const w = await world({}, () => new Date(Date.now() + ahead));
+  const { correct } = corrector(w);
+  await w.open([w.file("a.pdf"), w.file("b.pdf")]);
+  for (const name of ["a.pdf", "b.pdf"]) await w.read(name, [page(1), page(2)]);
+  await w.use(w.id);
+  await w.open([w.file("b.pdf")], w.expert, { stay: ["a.pdf"] });
+  await w.read("b.pdf", [page(1), page(2, { text: "Neu" })]);
+  const changed = async () =>
+    (await w.call(w.expert, "GET", `${w.id}/state/changes?what=changed`)).json.pages.map(
+      ({ title }: { title: string }) => title,
+    );
+  const counts = async () => (await w.list()).open?.counts;
+  expect(await changed()).toEqual(["Abschnitt 2"]);
+
+  // The file that stays takes the words along: at once, since its state has changed.
+  await correct("a.pdf", { title: "Handbuch", version: "7.2", edition: "2026-03-01" });
+  expect(await changed()).toEqual(["Abschnitt 2"]);
+  // Of the one that is new only the title counts, and no page below it is another one because of the version.
+  await correct("b.pdf", { version: "7.2" });
+  ahead += 61_000;
+  expect(await changed()).toEqual(["Abschnitt 2"]);
+  expect(await counts()).toMatchObject({ added: 0, changed: 1, gone: 0 });
+
+  // With another title the new edition would bring the old one back: said a minute later at the latest, until the person has corrected it there, too.
+  await correct("b.pdf", { title: "Einkauf" });
+  ahead += 61_000;
+  expect(await changed()).toEqual(["b", "Abschnitt 2"]);
+  await w.change("b.pdf", { title: "Einkauf" });
+  expect(await changed()).toEqual(["Abschnitt 2"]);
+  expect(await counts()).toMatchObject({ added: 0, changed: 1, gone: 0 });
 });
