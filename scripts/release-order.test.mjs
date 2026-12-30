@@ -1,53 +1,77 @@
 // The order of a release (#818): published first, its pull request merged afterwards, with the files of the
-// tag. The check itself, on real repositories; its step in ci.yml; that no job of the publisher needs `main`;
+// tag. The check itself, on a real repository; its step in ci.yml; that no job of the publisher needs `main`;
 // and the order in docs/process/release.md.
 
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { expect, onTestFinished, test } from "vitest";
+import { dirname, join } from "node:path";
+import { afterAll, beforeAll, expect, test } from "vitest";
 import { acceptedRun } from "./release.mjs";
 import { releaseChange, releaseProblem } from "./release-order.mjs";
 
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
 const workflow = read(".github/workflows/release.yml");
 
+const RELEASED = { "package.json": '{ "version": "1.1.0" }', "a.txt": "b" };
 /**
- * A repository as after a squash merge: `main` at 1.0.0, the tag v1.1.0 on a commit beside it, and as HEAD the
- * merged commit with `merged` as its files. `tagged: false` leaves the tag out. With `today` HEAD is GitHub's merge
- * of the pull request instead, on the `main` before it, and `today` is the branch that `main` is at by now.
+ * What HEAD can be, each a commit on `before`, the `main` at 1.0.0: `release` has the tag v1.1.0, and what comes after a squash
+ * merge stands beside it. `pull` is GitHub's merge of the release's pull request instead, on the `main` before it.
  */
-function mergedRelease(merged, { tagged = true, today } = {}) {
-  const dir = mkdtempSync(join(tmpdir(), "c4visual-release-order-"));
-  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+const COMMITS = {
+  before: { "package.json": '{ "version": "1.0.0" }', "a.txt": "a" },
+  release: RELEASED,
+  merged: RELEASED,
+  pull: RELEASED,
+  kept: { "a.txt": "other" },
+  untagged: { ...RELEASED, "package.json": '{ "version": "1.2.0" }' },
+  others: { ...RELEASED, "a.txt": "c", "new.txt": "n" },
+};
+
+/** One repository for all cases: making one is slow on Windows, where a test once ran out of its time (#984). */
+let dir;
+/** The id of each commit. */
+let ids;
+beforeAll(() => {
+  dir = mkdtempSync(join(tmpdir(), "c4visual-release-order-"));
+  const names = Object.keys(COMMITS);
+  const mark = (name) => `:${names.indexOf(name) + 1}`;
+  const stream = [
+    ...names.flatMap((name) => [
+      ...[`commit refs/heads/${name}`, `mark ${mark(name)}`],
+      ...["committer t <t@example.invalid> 1700000000 +0000", "data 0", ""],
+      ...(name === "before" ? [] : [`from ${mark("before")}`]),
+      ...(name === "pull" ? [`merge ${mark("release")}`] : []),
+      ...Object.entries(COMMITS[name]).flatMap(([file, text]) => [
+        ...[`M 100644 inline ${file}`, `data ${text.length}`, text],
+      ]),
+      "",
+    ]),
+    ...["reset refs/tags/v1.1.0", `from ${mark("release")}`, ""],
+  ];
   const git = (args, input) => {
     const { status, stderr } = spawnSync("git", args, { cwd: dir, encoding: "utf8", input });
     expect(status, `git ${args[0]}: ${stderr}`).toBe(0);
   };
-  const commit = (ref, mark, parent, files) => [
-    ...[`commit refs/heads/${ref}`, `mark :${mark}`],
-    ...["committer t <t@example.invalid> 1700000000 +0000", "data 0", ""],
-    ...(parent ? [`from :${parent}`] : []),
-    ...(ref === "main" && today ? ["merge :2"] : []),
-    ...Object.entries(files).flatMap(([file, text]) => [
-      ...[`M 100644 inline ${file}`, `data ${text.length}`, text],
-    ]),
-    "",
-  ];
-  const stream = [
-    ...commit("before", 1, null, { "package.json": '{ "version": "1.0.0" }', "a.txt": "a" }),
-    ...commit("release", 2, 1, { "package.json": '{ "version": "1.1.0" }', "a.txt": "b" }),
-    ...commit("main", 3, 1, merged),
-    ...(tagged ? ["reset refs/tags/v1.1.0", "from :2", ""] : []),
-    ...(today ? ["reset refs/remotes/origin/main", `from refs/heads/${today}`, ""] : []),
-  ];
-  git(["init", "--quiet"]);
-  git(["fast-import", "--quiet"], stream.join("\n"));
-  writeFileSync(join(dir, ".git/HEAD"), "ref: refs/heads/main\n");
-  return dir;
+  git(["init", "--quiet", "--template="]);
+  git(["fast-import", "--quiet", "--export-marks=marks"], stream.join("\n"));
+  const lines = readFileSync(join(dir, "marks"), "utf8").trim().split("\n");
+  const byMark = new Map(lines.map((line) => line.split(" ")));
+  ids = Object.fromEntries(names.map((name) => [name, byMark.get(mark(name))]));
+});
+afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+/** What the check finds with this commit as HEAD, and `today` as the commit that `main` is at by now. Moves both without git. */
+function changeOf(head, today) {
+  writeFileSync(join(dir, ".git/HEAD"), `${ids[head]}\n`);
+  const main = join(dir, ".git/refs/remotes/origin/main");
+  rmSync(main, { force: true });
+  if (today !== undefined) {
+    mkdirSync(dirname(main), { recursive: true });
+    writeFileSync(main, `${ids[today]}\n`);
+  }
+  return releaseChange(dir);
 }
-const RELEASED = { "package.json": '{ "version": "1.1.0" }', "a.txt": "b" };
 const NEW = {
   before: "1.0.0",
   version: "1.1.0",
@@ -58,8 +82,7 @@ const NEW = {
 const everything = async () => true;
 
 test("a change that keeps the version passes, and nobody is asked", async () => {
-  const dir = mergedRelease({ "a.txt": "other" });
-  const change = releaseChange(dir);
+  const change = changeOf("kept");
   expect(change).toEqual({ before: "1.0.0", version: "1.0.0" });
   const asked = async () => {
     throw new Error("the registry was asked");
@@ -68,18 +91,18 @@ test("a change that keeps the version passes, and nobody is asked", async () => 
 });
 
 test("a published version with the files of its tag passes, although the tag is not in the history", async () => {
-  const change = releaseChange(mergedRelease(RELEASED));
+  const change = changeOf("merged");
   expect(change).toEqual(NEW);
   expect(await releaseProblem(change, everything)).toBeNull();
 });
 
 test("a version stays red until both images are there, and the sentence names the missing one", async () => {
   // Before the tag: neither the tag nor an image.
-  const change = releaseChange(mergedRelease(RELEASED, { tagged: false }));
-  expect(change).toEqual({ before: "1.0.0", version: "1.1.0", outdated: false, tagged: false });
+  const change = changeOf("untagged");
+  expect(change).toEqual({ before: "1.0.0", version: "1.2.0", outdated: false, tagged: false });
   const none = await releaseProblem(change, async () => false);
   expect(none).toMatch(
-    /^Version 1\.1\.0 is not published yet: .*knowledge.* and the server's image/,
+    /^Version 1\.2\.0 is not published yet: .*knowledge.* and the server's image/,
   );
   expect(none).toContain("back to draft");
   // Between the two version tags of the publisher.
@@ -100,11 +123,15 @@ test("a registry that does not answer is not a missing image", async () => {
 });
 
 test("GitHub's merge of the pull request on today's main counts", () => {
-  expect(releaseChange(mergedRelease(RELEASED, { today: "before" }))).toEqual(NEW);
+  expect(changeOf("pull", "before")).toEqual(NEW);
+});
+
+test("the run on main after the merge is not about an older main", () => {
+  expect(changeOf("merged", "merged")).toEqual(NEW);
 });
 
 test("a result about an older main does not count", async () => {
-  const change = releaseChange(mergedRelease(RELEASED, { today: "release" }));
+  const change = changeOf("pull", "kept");
   expect(change).toEqual({ ...NEW, outdated: true });
   expect(await releaseProblem(change, everything)).toMatch(
     /^main has changed .*gh pr update-branch/,
@@ -119,7 +146,7 @@ test("a version with build metadata is looked up by its image tag", async () => 
 });
 
 test("files other than those of the tag are named, and so is a tag that is not there", async () => {
-  const change = releaseChange(mergedRelease({ ...RELEASED, "a.txt": "c", "new.txt": "n" }));
+  const change = changeOf("others");
   expect(change.differing).toEqual(["a.txt", "new.txt"]);
   expect(await releaseProblem(change, everything)).toMatch(/tag v1\.1\.0: a\.txt, new\.txt\. /);
   const many = Array.from({ length: 12 }, (_, index) => `f${index}`);
