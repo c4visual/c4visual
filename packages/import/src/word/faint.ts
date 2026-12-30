@@ -1,10 +1,10 @@
 import { hexColour, isSameColour } from "../document/colour";
-import { Effects, laidOver, NOTHING_SAID, type Said } from "./effects";
+import { Effects, eitherOf, laidOver, NOTHING_SAID, type Said, sharedSaid } from "./effects";
 import { parseWordXml, type WordPackage, wordAttribute } from "./package";
 import { onOff } from "./styles";
 
 // Text of a Word file in the colour of what it stands on, white on white above all (#821). Only what the file says itself counts: a colour set at the text, and a
-// ground set at the text, its paragraph or its cell, or white paper. Where a style shades anything or has an effect, or a drawing may lie behind the text, nobody can say it.
+// ground set at the text, its paragraph or its cell, or white paper. Where a style shades anything, a drawing may lie behind the text, or an effect shows the letters that the text does not switch off itself, nobody can say it.
 
 /** `undefined`: nobody can say it. */
 type Ground = number | undefined;
@@ -36,25 +36,29 @@ function shaded(attrs: Attributes, before: Ground): Ground {
   return kind === "nil" || fill === "auto" ? before : hexColour(fill);
 }
 
+const onlyOn = (said: Said): Said => new Map([...said].filter(([, isOn]) => isOn));
+
 /** What a style, with those it is based on, does to the text: whether it shades it, and the effects it switches on and off. */
 interface Look {
   readonly isShading: boolean;
   readonly effects: Said;
 }
 
-type Kind = "paragraph" | "character" | "table";
+const KINDS = ["paragraph", "character", "table"] as const;
+type Kind = (typeof KINDS)[number];
 
 /** The looks of the styles, the style a paragraph has when it names none, and the effects of the whole file. */
 function looksOf(xml: string | undefined, part: string) {
   interface Style {
-    readonly kind: string;
+    readonly kind: Kind | undefined;
     basedOn?: string;
     isShading: boolean;
     effects: Said;
     /** What one of the parts of a table style switches on. */
-    readonly parts: Set<string>;
+    parts?: Said;
   }
   const styles = new Map<string, Style>();
+  const shared = sharedSaid();
   let own: Style | undefined;
   let effects = new Effects();
   let defaults = NOTHING_SAID;
@@ -71,8 +75,9 @@ function looksOf(xml: string | undefined, part: string) {
         path.push(name);
         if (name === "w:style") {
           const id = wordAttribute(attrs(), "styleId") ?? "";
-          const kind = wordAttribute(attrs(), "type") ?? "paragraph";
-          own = { kind, isShading: false, effects: NOTHING_SAID, parts: new Set() };
+          const type = wordAttribute(attrs(), "type") ?? "paragraph";
+          const kind = KINDS.find((one) => one === type);
+          own = { kind, isShading: false, effects: NOTHING_SAID };
           styles.set(id, own);
           const isStandard = /^(?:1|true|on)$/.test(wordAttribute(attrs(), "default") ?? "");
           if (isStandard && kind === "paragraph") standard = id;
@@ -90,23 +95,25 @@ function looksOf(xml: string | undefined, part: string) {
         path.pop();
         if (name === "w:rPr" && path.at(-1) === "w:rPrDefault") defaults = effects.said;
         else if (name === "w:rPr" && path.at(-1) === "w:style" && own !== undefined)
-          own.effects = effects.said;
-        // The parts of a table style have a look each, and nobody says here which one a text has: only what is on counts, and it stays on.
-        else if (name === "w:rPr")
-          for (const [effect, isOn] of effects.said) if (isOn) own?.parts.add(effect);
+          own.effects = shared(eitherOf(own.effects, effects.said));
+        // The parts of a table style have a look each, and nobody says here which one a text has: only what is on counts, and it stays on. The same for the mark at the
+        // end of a paragraph.
+        else if (name === "w:rPr" && own !== undefined && effects.said.size > 0)
+          own.parts = shared(eitherOf(own.parts ?? NOTHING_SAID, onlyOn(effects.said)));
         if (name === "w:style") own = undefined;
       },
     });
-  const known = new Map<string, Look>();
+  const known: Readonly<Record<Kind, Map<string | undefined, Look>>> = {
+    ...{ paragraph: new Map(), character: new Map(), table: new Map() },
+  };
   /** The look of the style with this name, if any, where one of this kind is meant. */
   const lookOf = (id: string | undefined, kind: Kind): Look => {
-    const key = `${kind} ${id}`;
-    const found = known.get(key);
+    const found = known[kind].get(id);
     if (found !== undefined) return found;
     const seen = new Set<string>();
     let isShading = false;
-    const effects = new Map<string, boolean>();
-    const parts = new Set<string>();
+    const own = new Map<string, boolean>();
+    let parts = NOTHING_SAID;
     for (let at = id; at !== undefined && !seen.has(at); at = styles.get(at)?.basedOn) {
       seen.add(at);
       const style = styles.get(at);
@@ -115,21 +122,20 @@ function looksOf(xml: string | undefined, part: string) {
       if (style === undefined) break;
       // The style itself comes before the one it is based on. One of another kind may not count at all, so it switches nothing off.
       for (const [effect, isOn] of style.effects)
-        if (!effects.has(effect) && (isOn || style.kind === kind)) effects.set(effect, isOn);
-      for (const effect of style.parts) parts.add(effect);
+        if (!own.has(effect) && (isOn || style.kind === kind)) own.set(effect, isOn);
+      if (style.parts !== undefined) parts = eitherOf(parts, style.parts);
       if (seen.size > 30) break;
     }
-    for (const effect of parts) effects.set(effect, true);
+    const effects = eitherOf(own, parts);
     // A table may stand in another one: what it switches off, the other one may still show.
-    if (kind === "table") for (const [effect, isOn] of effects) if (!isOn) effects.delete(effect);
-    const look = { isShading, effects };
-    known.set(key, look);
+    const look = { isShading, effects: shared(kind === "table" ? onlyOn(effects) : effects) };
+    known[kind].set(id, look);
     return look;
   };
   return { lookOf, standard, defaults };
 }
 
-/** What a text stands on, and the effects that the file, its tables and its paragraph give it. */
+/** What a text stands on, and the effects that its tables, or the styles around it altogether, give it. */
 interface Place {
   ground: Ground;
   effects: Said;
@@ -155,8 +161,10 @@ export function faintParagraphs(file: WordPackage): number {
 
   let count = 0;
   /** Of the page, of each table and of each cell, the innermost last. */
-  const places: Place[] = [{ ground: isFree ? PAPER : undefined, effects: defaults }];
+  const places: Place[] = [{ ground: isFree ? PAPER : undefined, effects: NOTHING_SAID }];
   const place = () => places.at(-1) as Place;
+  /** The table comes last: where a style of a paragraph says no more than the defaults do, Word may let the table win, so it switches nothing of it off. */
+  const inParagraph = (effects: Said) => laidOver(laidOver(defaults, effects), place().effects);
   const path: string[] = [];
   let skipped = 0;
   let paragraph: (Place & { isShaded: boolean; isCounted: boolean }) | undefined;
@@ -182,13 +190,13 @@ export function faintParagraphs(file: WordPackage): number {
         const { isShading, effects } = lookOf(standard, "paragraph");
         paragraph = {
           ground: isShading ? undefined : place().ground,
-          effects: laidOver(place().effects, effects),
+          effects: inParagraph(effects),
           ...{ isShaded: false, isCounted: false },
         };
       } else if (name === "w:pStyle" && parent === "w:pPr" && paragraph !== undefined) {
         const { isShading, effects } = lookOf(id(), "paragraph");
         if (!paragraph.isShaded) paragraph.ground = isShading ? undefined : place().ground;
-        paragraph.effects = laidOver(place().effects, effects);
+        paragraph.effects = inParagraph(effects);
       } else if (name === "w:r")
         run = {
           ...{ ground: paragraph?.ground, effects: paragraph?.effects ?? NOTHING_SAID },

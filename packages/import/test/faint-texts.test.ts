@@ -206,6 +206,7 @@ test("where one style only may switch off the effect of another, nobody can say 
       effectful("NoShadow", "character", off),
       effectful("NoGlow", "character", glow(0)),
       effectful("NoGlowText", "paragraph", glow(0)),
+      effectful("Twice", "paragraph", `<w:shadow/></w:rPr><w:rPr>${off}`),
       style("Head", "table", part(glow(63500))),
       style("Dull", "table", `<w:basedOn w:val="Head"/><w:rPr>${glow(0)}</w:rPr>${part(glow(0))}`),
       effectful("Odd", "character", "", "Glow"),
@@ -225,7 +226,11 @@ test("where one style only may switch off the effect of another, nobody can say 
     // Any part of a table style, also of the one it is based on, and a table in another one.
     [inTable("Dull", p(r("Text", WHITE))), 0],
     [inTable("Dull", p(r("Text", WHITE + glow(0)))), 1],
-    [inTable("Dull", inStyle("NoGlowText", WHITE)), 1],
+    // Word may let a table win over a paragraph that says no more than the defaults.
+    [inTable("Dull", inStyle("NoGlowText", WHITE)), 0],
+    [inTable("Dull", inStyle("NoGlowText", WHITE + glow(0))), 1],
+    [inTable("Dull", both("NoGlowText", "NoGlow")), 1],
+    [inStyle("Twice", WHITE), 0],
     [inTable("Head", inTable("NoSuch", p(r("Text", WHITE), shd("FFFFFF"))) + p("")), 0],
     // Of two at one text, one is off.
     [inStyle("Lit", WHITE + off), 0],

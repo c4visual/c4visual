@@ -23,6 +23,23 @@ export function laidOver(below: Said, above: Said): Said {
   return both;
 }
 
+/** Both together where nobody can say which one counts: what one of them switches on is on. */
+export function eitherOf(one: Said, other: Said): Said {
+  if (one.size === 0) return other;
+  return new Map([...one, ...[...other].filter(([name, isOn]) => isOn || !one.has(name))]);
+}
+
+/** Hands out one list for all that say the same: a file may have half a million styles, and there are not many ways to name ten effects. */
+export function sharedSaid(): (said: Said) => Said {
+  const known = new Map<string, Said>([["", NOTHING_SAID]]);
+  return (said) => {
+    const key = [...said].map(([name, isOn]) => name + isOn).join();
+    const same = known.get(key) ?? said;
+    if (same === said) known.set(key, said);
+    return same;
+  };
+}
+
 /** What makes letters visible whatever their colour, as one place of the file says it. What is said last of an effect counts. */
 export class Effects {
   private readonly own = new Map<string, boolean>();
