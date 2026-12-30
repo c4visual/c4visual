@@ -22,6 +22,7 @@ import { documentFacts } from "./document-facts";
 import { documentsByElement } from "./documents";
 import { type ProcessRuleContext, relatedData, type StepSequences } from "./journey";
 import { type ProcessHandOffs, processHandOffs, valueStreamsInOrder } from "./process-handoffs";
+import { factChain } from "./semantic-model";
 import { type DataWay, type WorkProblem, workProblems } from "./value-stream-problems";
 import { instructionWarningsOf, processesWithoutInstruction } from "./work-instructions";
 
@@ -240,15 +241,24 @@ interface Finding {
   readonly reads?: readonly DataKey[];
   readonly besides?: readonly DataWay[];
   readonly tool?: LandscapeKey;
+  /** What is wrong with a text of this process: all of it is one step, by its first rule. */
+  readonly textsOf?: ProcessKey;
   readonly mark: string;
 }
 
 /** By rule; within one, the cause that comes first in the flow. */
 function stepsOf(model: CompanyModel, findings: readonly Finding[]): NextStep[] {
+  const order = ({ rule }: Finding) => NEXT_STEP_RULES.indexOf(rule);
+  // What is wrong with the texts of one process mostly goes together: the step of its first rule stands for the rest.
+  const firstOf = (one: Finding) =>
+    findings.find(
+      (other) =>
+        one.textsOf !== undefined && other.textsOf === one.textsOf && order(other) < order(one),
+    );
   const steps = new Map<string, Finding[]>();
   for (const rule of NEXT_STEP_RULES)
     for (const finding of findings)
-      if (finding.rule === rule) {
+      if (finding.rule === rule && firstOf(finding) === undefined) {
         const key = `${rule} ${finding.cause}`;
         steps.set(key, [...(steps.get(key) ?? []), finding]);
       }
@@ -263,13 +273,20 @@ function stepsOf(model: CompanyModel, findings: readonly Finding[]): NextStep[] 
       );
     return {
       ...{ rule, places: distinct(all.map(({ place }) => place)) },
-      ways: rule === "undelivered" ? withoutRepeats(model, ways, readsOf) : ways,
+      ways: withoutCovered(
+        model,
+        rule === "undelivered" ? withoutRepeats(model, ways, readsOf) : ways,
+        rule === "handover",
+      ),
       besides: withoutRepeats(
         model,
         all.flatMap(({ besides = [] }) => besides),
       ),
       ...(tool === undefined ? {} : { tool }),
-      marks: all.map(({ mark }) => mark),
+      marks: all.flatMap((one) => [
+        one.mark,
+        ...findings.filter((other) => firstOf(other) === one).map(({ mark }) => mark),
+      ]),
     };
   });
 }
@@ -297,6 +314,31 @@ function withoutRepeats(
     return parts.every(isNamed) || [...reads].every(isNamed) ? [whole] : [];
   });
   return ways.filter((way) => !repeated.includes(way));
+}
+
+/**
+ * A line comes along with its header on the same way: the header is enough (#938). `withParts`: so is a whole object for its parts, where all of it is
+ * carried from the same system by hand.
+ */
+function withoutCovered(
+  model: CompanyModel,
+  ways: readonly DataWay[],
+  withParts: boolean,
+): DataWay[] {
+  const headersOf = ({ data }: DataWay) => factChain(model, data).slice(1);
+  const isCovered = (way: DataWay, at: number) => {
+    const element = model.elements[way.data];
+    return ways.some(
+      (whole, before) =>
+        whole.to === way.to &&
+        whole.from === way.from &&
+        ((withParts && element?.kind === "attributeGroup" && element.parent === whole.data) ||
+          (headersOf(way).includes(whole.data) &&
+            // Of a circle, the first one stays.
+            (before < at || !headersOf(whole).includes(way.data)))),
+    );
+  };
+  return ways.filter((way, at) => !isCovered(way, at));
 }
 
 /** Built the same way, equal ones have the same text. */
@@ -441,7 +483,7 @@ const findingAt = (rule: NextStepRule, { process, standing, status }: Facts): Fi
   mark: `${rule} ${process.key} ${digest([status, processOwner(process), contentOf(process)])}`,
 });
 
-/** What was right at a process and is no longer: with its instruction the first of it, for the rest mostly goes with it, and with the process itself. */
+/** What was right at a process and is no longer: with its texts and with the process itself. */
 function brokenOf(
   model: CompanyModel,
   facts: Facts,
@@ -450,14 +492,11 @@ function brokenOf(
   const { standing, status } = facts;
   const rework =
     status === "rework" && standing.checks.agreed === "open" ? [findingAt("rework", facts)] : [];
-  return [...(brokenTextOf(model, facts, stepSequences) ?? []), ...rework];
+  return [...brokenTextsOf(model, facts, stepSequences), ...rework];
 }
 
-function brokenTextOf(
-  model: CompanyModel,
-  facts: Facts,
-  stepSequences: StepSequences,
-): [Finding] | undefined {
+/** What is wrong with the texts of a process, each by itself: whoever puts one aside still hears of the next (#951). */
+function brokenTextsOf(model: CompanyModel, facts: Facts, stepSequences: StepSequences): Finding[] {
   const { standing, texts, reported } = facts;
   const { place } = findingAt("rework", facts);
   const ofDocument = (document: ModelDocument | undefined): NextStepPlace => ({
@@ -465,30 +504,33 @@ function brokenTextOf(
     ...(document === undefined ? {} : { document: document.key }),
     ...(document?.department === undefined ? {} : { department: document.department }),
   });
-  const changed = texts.find(({ standing: now }) => now?.changed === true);
-  if (standing.checks.stillRight === "open" && changed !== undefined) {
-    const { document } = changed;
-    const rests = documentFacts(model, stepSequences, document);
-    return [
-      {
-        ...{ rule: "instructionChanged", cause: "", place: ofDocument(document) },
-        // Of the text, not of the process: it is one thing to do, however many processes it serves.
-        mark: `instructionChanged ${document.key} ${digest([document.content, changed.standing?.state, rests])}`,
-      },
-    ];
-  }
-  const [report] = reported;
-  if (standing.checks.stillRight === "open" && report !== undefined)
-    return [
-      {
+  if (standing.checks.stillRight !== "open") return [];
+  return [
+    ...texts
+      .filter(({ standing: now }) => now?.changed === true)
+      .map(
+        ({ document, standing: now }): Finding => ({
+          ...{ rule: "instructionChanged", cause: "", place: ofDocument(document) },
+          textsOf: facts.process.key,
+          // Of the text, not of the process: it is one thing to do, however many processes it serves.
+          mark: `instructionChanged ${document.key} ${digest([
+            document.content,
+            now?.state,
+            documentFacts(model, stepSequences, document),
+          ])}`,
+        }),
+      ),
+    ...reported.map(
+      ({ at, mark }): Finding => ({
         ...{ rule: "reportOpen", cause: "" },
         place: ofDocument(
-          report.at.startsWith("document:") ? model.elements[report.at as DocumentKey] : undefined,
+          at.startsWith("document:") ? model.elements[at as DocumentKey] : undefined,
         ),
-        mark: `reportOpen ${report.at} ${report.mark}`,
-      },
-    ];
-  return undefined;
+        textsOf: facts.process.key,
+        mark: `reportOpen ${at} ${mark}`,
+      }),
+    ),
+  ];
 }
 
 function problemOf(problem: WorkProblem, all: readonly Facts[]): Finding {

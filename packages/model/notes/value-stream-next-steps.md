@@ -4,16 +4,18 @@
 score: it reads no score and changes no finding.
 
 - **Input from outside the model** is handed in: how the texts of the documents stand and the open reports of readers. What is left out is `unknown`, which counts as neither met nor open and makes no step.
-- **The rules, in their order** (`NEXT_STEP_RULES`): what was right and is no longer (`instructionChanged` or `reportOpen`, of which a process has one, and `rework`), `handover`, `localTool`, `undelivered`, `writeInstruction`, `placeProcess`. Within one,
+- **The rules, in their order** (`NEXT_STEP_RULES`): what was right and is no longer (`instructionChanged`, `reportOpen`, `rework`), `handover`, `localTool`, `undelivered`, `writeInstruction`, `placeProcess`. Within one,
   along the flow: stages in order, within one a predecessor before its follow-up.
 - **A missing entry is no step.** `missing` counts them for the one line below the steps; a process to be reworked and an approval that is open because there is no instruction are not counted again.
 - **The same cause is one step** (`stepsOf`): between the same two systems, around the same local tool, into the same system; every other rule is one step with all its places. So no two steps are the same sentence with another name.
+- **The texts of a process** are one step (`textsOf`): a changed instruction stands for the open reports as well. Each change and each report is a finding with a mark of its own, and the step has all of them, so whoever puts it aside still hears of the next one,
+  whichever text it is about and in whatever order they come (#951).
 - **What the model knows about the work** is `workProblems` in `value-stream-problems.ts`. Handovers are those of `processJourney` with `medienbruch`, as in C4V-PR-003. A handover into or out of a local tool is that tool's problem, and the tool does not
-  come again as `localTool`. What one of the two systems of a handover never gets (C4V-MD-003) is `besides`, one more sentence there, said once. `undelivered` is C4V-PR-005 and C4V-MD-003, but only where a step of the stream reads the data in that system, and never when an interface brings it, a step of any
+  come again as `localTool`. What one of the two systems of a handover never gets (C4V-MD-003) is `besides`, one more sentence there, said once. `undelivered` is C4V-PR-005 and C4V-MD-003, and a part that is read where only another part arrives (`isPartMissing`, #938), but only where a step of the stream reads the data in that system, and never when an interface brings it, a step of any
   process enters it there, or nobody has entered where it is kept: then only an entry is missing. Of master data with groups it names the group that is missing,
   and asks for each by itself whether that group or the whole object is entered there: another group does not bring it (`answers`, #907). The same check decides what a handover has already said, since only the part that is read and written there is carried over.
   A line comes with its header. When a whole object and parts of it are missing, the step names one of the two (`withoutRepeats`, #923): the object where nothing of it is there; the parts where only these are read,
-  since another one may be entered there, or where all of them come from different systems. Both stay where neither says everything. Places and marks stay.
+  since another one may be entered there, or where all of them come from different systems. Both stay where neither says everything. Places and marks stay. A line is named by its header and, by hand, a part by its object, where both come the same way (`withoutCovered`, #938).
 - **Six checks** (`NEXT_STEP_CHECKS`), in the order in which a process gets there. An instruction counts as in `processesWithoutInstruction`: of the process, of a step, of a process a step calls. One with a `url` is not judged; a
   department set to `never` (ADR-0050) has no checks on instructions. `ProcessStanding.reasons` says why beside each `notApplicable`, and beside an approval
   that is `open` because there is no instruction yet; the page joins checks with the same reason and never guesses it. An open report counts in every case; with a `propertyScale review_status` nobody can say which word means agreed.

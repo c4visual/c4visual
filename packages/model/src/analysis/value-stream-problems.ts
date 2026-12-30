@@ -1,5 +1,5 @@
 import { compareElementKeys, type DataKey, type LandscapeKey } from "../keys";
-import type { CompanyModel } from "../model";
+import { type CompanyModel, elementsOfKind } from "../model";
 import { activeProcesses } from "../portfolio";
 import { pr005 } from "../rules/pr/pr-005";
 import type { Process } from "../types/process";
@@ -120,6 +120,21 @@ export function workProblems(
       .filter((gap) => systemOf(model, gap.consumer) === system && related(data).includes(gap.data))
       .map((gap) => gap.data);
   /**
+   * A part of master data that a step reads in a system which neither leads it nor gets it, though it is entered as a user of the whole object and gets another
+   * part (#938): the lineage and C4V-PR-005 are content with that. Never while an interface into the system does not say what it carries.
+   */
+  const isPartMissing = (system: LandscapeKey, data: DataKey) =>
+    model.elements[data]?.kind === "attributeGroup" &&
+    !homesOf(model, lineages, data).includes(system) &&
+    !receives(system, data) &&
+    !elementsOfKind(model, "interface").some(
+      ({ carries, source, target, middleware, bidirectional }) =>
+        carries.length === 0 &&
+        [target, middleware, bidirectional ? source : undefined].some(
+          (end) => end !== undefined && systemOf(model, end) === system,
+        ),
+    );
+  /**
    * Whether what is `written` in a system answers `data` there: itself, or the object of a part, never another part of it; for a whole object any part, as an
    * object-level consumer needs at least one; for a line also its header, with which it comes.
    */
@@ -144,7 +159,10 @@ export function workProblems(
         // Each part that is known to be missing by itself: that another one is entered there does not bring it.
         const parts = gapsAt(to, data);
         const open =
-          parts.length > 0 || !unexplained.has(`${process.key} ${step} ${data}`) ? parts : [data];
+          parts.length === 0 &&
+          (unexplained.has(`${process.key} ${step} ${data}`) || isPartMissing(to, data))
+            ? [data]
+            : parts;
         // Whoever reads one part needs that one, also where the system is entered as a user of the whole object.
         for (const one of open)
           if (!answers(entered.get(to), isObject(data) ? one : data))
