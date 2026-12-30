@@ -101,6 +101,21 @@ describe("the texts of the open versions", () => {
     expect(w.looked).toHaveLength(3);
   });
 
+  test("another version with a guess in it waits half a minute for its next look", async () => {
+    const w = world();
+    w.state.unsure.add("scenario/a");
+    const read = async () =>
+      (await w.texts.read(versions("main", "scenario/a"), "main")).get("scenario/a")?.current;
+    expect(await read()).toBe(false);
+    w.state.unsure.clear();
+    w.advance(MINUTE / 3);
+    expect(await read()).toBe(false);
+    expect(w.looked).toEqual(["main", "scenario/a"]);
+    w.advance(MINUTE / 6);
+    expect(await read()).toBe(true);
+    expect(w.looked).toEqual(["main", "scenario/a", "scenario/a"]);
+  });
+
   test("one that fails again and again is left out, so nobody waits for it for ever", async () => {
     const w = world();
     w.state.fails.add("scenario/b");

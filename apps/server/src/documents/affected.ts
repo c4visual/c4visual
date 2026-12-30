@@ -131,7 +131,7 @@ export class AffectedDocumentsService {
       judged.map((document) => [document.key, stateOf(document)]),
     );
     /** What a state leaves open. The page says the first of the two, and names nobody's approval, so the other one is for programs (#912). */
-    const marksOf = (key: string) => {
+    const marksOf = (key: DocumentKey) => {
       const { unsure, demo } = marks.get(key) ?? {};
       return { ...(unsure === true ? { unsure } : {}), ...(demo === true ? { demo } : {}) };
     };

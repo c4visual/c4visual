@@ -44,9 +44,9 @@ test("the schemas have the fields of the model's types", () => {
   expectTypeOf<Plain<z.infer<typeof AffectedDocumentReasonSchema>>>().toEqualTypeOf<
     Plain<AffectedDocumentReason>
   >();
-  // The server adds how far a document is and whether it only guesses that, and tells a removed one by the state.
+  // The server adds how far a document is, whether it only guesses that and whether the approval is an example, and tells a removed one by the state.
   expectTypeOf<
-    Plain<Omit<z.infer<typeof AffectedDocumentSchema>, "state" | "unsure" | "proposal">>
+    Plain<Omit<z.infer<typeof AffectedDocumentSchema>, "state" | "unsure" | "demo" | "proposal">>
   >().toEqualTypeOf<Plain<Omit<AffectedDocument, "removed" | "sameText">>>();
   expectTypeOf<Plain<WorkspaceDocument>>().toEqualTypeOf<Plain<DocumentFile>>();
 });

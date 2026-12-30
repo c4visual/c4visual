@@ -147,13 +147,14 @@ test("„Zu erledigen“ is not complete while a state is a guess, and counts ri
     const { complete, unconfirmed } = WaitingResponse.parse(body);
     return { complete, changed: unconfirmed.changed };
   };
-  /** The first answer that is complete; one before it never says more than is known. */
   const first = await waiting();
   expect(first.complete).toBe(false);
   expect(first.changed).toBeLessThan(TEXTS);
-  // Nobody sweeps here: that somebody asks is enough.
-  await expect.poll(waiting, { timeout: 15_000, interval: 200 }).toMatchObject({ complete: true });
-  expect(await waiting()).toEqual({ complete: true, changed: TEXTS });
+  // That somebody asks brings the sweep („asking for the list is enough“); here it is waited for. Then nobody has to do anything but ask again.
+  await s.app.documentApprovals.sweep();
+  await expect
+    .poll(waiting, { timeout: 5000, interval: 100 })
+    .toEqual({ complete: true, changed: TEXTS });
 });
 
 test("a normal save leaves nothing to look up", async () => {
