@@ -1,4 +1,4 @@
-import { inflateSync } from "node:zlib";
+import { inflateRawSync, inflateSync } from "node:zlib";
 
 // A file whose list of pages names one that is not in it. pdf.js stops at the first of them and forgets all pages behind it without a word. So the missing ones are
 // written behind the file as empty pages, as a program does that adds a change to a PDF file, and pdf.js finds all the others.
@@ -10,6 +10,9 @@ const LOOK = 20_000;
 /** The text of one object that is looked at, and of the entries before a stream. */
 const OBJECT_MAX = 4_000_000;
 const ENTRIES_MAX = 2000;
+/** What is unpacked to see whether contents come to their end, of all and of one. */
+const UNPACKED_MAX = 300_000_000;
+const STREAM_MAX = 20_000_000;
 const OBJECTS_MAX = 1_000_000;
 const PAGES_MAX = 20_000;
 const DEPTH_MAX = 60;
@@ -52,6 +55,7 @@ class Objects {
   readonly #file: Buffer;
   readonly #places = new Map<number, Place>();
   #left = LOOKED_MAX;
+  #unpacked = UNPACKED_MAX;
   #count = 0;
 
   constructor(file: Buffer) {
@@ -122,6 +126,69 @@ class Objects {
       place !== undefined &&
       !/^\s*null\b/.test(this.#file.toString("latin1", place.at, place.at + 40))
     );
+  }
+
+  /** Each place where an object stands for itself, the last one first. */
+  *#plain(number: number): Generator<number> {
+    let tries = 0;
+    for (let place = this.#places.get(number); place && tries < 20; place = place.before)
+      if (place.from === undefined) {
+        tries++;
+        this.#left -= 100;
+        yield place.at;
+      }
+  }
+
+  /** What a stream says of itself; `undefined`: it is none. */
+  entriesOf(number: number): string | undefined {
+    for (const at of this.#plain(number)) {
+      const about = this.#file.subarray(at, at + OBJECT_MAX);
+      const end = about.indexOf("stream");
+      if (end !== -1 && end < about.indexOf("endobj")) return about.toString("latin1", 0, end);
+      return undefined;
+    }
+    return undefined;
+  }
+
+  /**
+   * Whether the data of a stream come to their end. `false` only where it is certain: they are packed in the one way nearly all are, and every one with this number breaks
+   * off or cannot be unpacked.
+   */
+  isWhole(number: number): boolean {
+    const places = [...this.#plain(number)];
+    return places.length === 0 || places.some((at) => this.#endsAt(at));
+  }
+
+  #endsAt(at: number): boolean {
+    const about = this.#file.subarray(at, at + ENTRIES_MAX);
+    const begin = about.indexOf("stream");
+    const head = about.toString("latin1");
+    const isPacked =
+      /\/Filter\s{0,99}\[?\s{0,99}\/(?:FlateDecode|Fl)\s{0,99}(?:[\]>]|\/(?!\w{0,20}Decode))/;
+    const line = /^stream[ \t]{0,99}(?:\r\n?|\n)/.exec(head.slice(begin, begin + 200))?.[0];
+    if (begin === -1 || line === undefined || !isPacked.test(head.slice(0, begin))) return true;
+    const start = at + begin + line.length;
+    const end = this.#file.indexOf("endstream", start);
+    const data = this.#file.subarray(start, end === -1 ? undefined : end);
+    const [method = 0, flags = 0] = data;
+    // Nothing in it.
+    if (data.length < 4) return true;
+    if ((method & 15) !== 8 || ((method << 8) + flags) % 31 !== 0) return false;
+    if (this.#unpacked <= 0) return true;
+    this.#unpacked -= data.length;
+    try {
+      // Without the sum at the end: many programs leave it out or get it wrong, and the text is whole.
+      const most = Math.min(STREAM_MAX, this.#unpacked);
+      this.#unpacked -= inflateRawSync(data.subarray(2), { maxOutputLength: most }).length;
+      return true;
+    } catch (error) {
+      const { code } = error as { readonly code?: string };
+      this.#unpacked -= STREAM_MAX / 10;
+      // Some programs write everything and do not say that it was all.
+      if (code === "Z_BUF_ERROR")
+        return /\0\0\xff\xff\s{0,2}$/.test(data.toString("latin1", data.length - 6));
+      return code !== "Z_DATA_ERROR";
+    }
   }
 
   /** Whether so much was looked at that nothing more is said. */
@@ -239,31 +306,87 @@ export function withMissingPages(
   };
 }
 
+/** How much of the content of a page is there: nothing of it, or only a part that can be read. */
+export type Lack = "all" | "part";
+
 /**
- * The ones among these pages, by their objects, that name a content and have none of it in the file. A page that is empty on purpose names one that is there, or
- * none at all. Nothing is said of a file that costs too much to look through.
+ * The ones among these pages, by their objects, whose content is not all there, or is damaged so that it ends too early, in the page itself or in a form it draws. A page
+ * that is empty on purpose names a content that is there, or none at all. Nothing is said of a file that costs too much to look through.
  */
-export function withoutContent(data: Uint8Array, pages: Iterable<number>): Set<number> {
+export function pagesLacking(data: Uint8Array, pages: Iterable<number>): Map<number, Lack> {
   const objects = new Objects(Buffer.from(data.buffer, data.byteOffset, data.byteLength));
-  const lacking = new Set<number>();
+  const lacking = new Map<number, Lack>();
+  const forms = new Map<number, boolean>();
+  /** Whether a form that is named here, or one that is named in it, ends too early. */
+  const isBroken = (resources: string, depth: number): boolean => {
+    const named =
+      /\/XObject\s{0,99}(?:<<([^>]{0,100000})>>|(\d{1,9})\s{1,99}\d{1,5}\s{1,99}R\b)/.exec(
+        resources,
+      );
+    if (named === null || depth > DEPTH_MAX) return false;
+    const names = named[1] ?? objects.of(Number(named[2])) ?? "";
+    let isOne = false;
+    for (const [, reference] of names.matchAll(REFERENCES)) {
+      const number = Number(reference);
+      if (objects.isSpent) return false;
+      if (!forms.has(number)) {
+        // One that leads back to itself is asked once.
+        forms.set(number, false);
+        const entries = objects.entriesOf(number);
+        if (entries !== undefined && /\/Subtype\s{0,99}\/Form\b/.test(entries))
+          forms.set(
+            number,
+            !objects.isWhole(number) || isBroken(resourcesOf(objects, entries), depth + 1),
+          );
+      }
+      isOne ||= forms.get(number) === true;
+    }
+    return isOne;
+  };
   for (const page of pages) {
     const text = objects.of(page);
-    const at = text?.indexOf("/Contents") ?? -1;
-    if (objects.isSpent) return new Set();
-    if (text === undefined || at === -1) continue;
-    const isPart = (one: string) =>
-      [...one.matchAll(REFERENCES)].some(([, number]) => objects.isPlain(Number(number)));
-    const named = referenceIn(text, "/Contents")?.[0];
-    if (named === undefined) {
-      const list = /^\s*\[([^\]]{0,100000})\]/.exec(text.slice(at + 9, at + 100_100))?.[1];
-      if (list !== undefined && /\d/.test(list) && !isPart(list)) lacking.add(page);
-      continue;
-    }
-    // One reference leads to the content, or to the list of its parts.
-    const found = objects.of(named);
-    const isList = found?.startsWith("[") === true;
-    if (isList ? /\d/.test(found) && !isPart(found.slice(0, 100_000)) : !objects.isPlain(named))
-      lacking.add(page);
+    if (objects.isSpent) return new Map();
+    if (text === undefined) continue;
+    const parts = contentOf(objects, text);
+    const there = parts.filter((part) => objects.isPlain(part));
+    if (parts.length > 0 && there.length === 0) lacking.set(page, "all");
+    else if (
+      there.length < parts.length ||
+      !there.every((part) => objects.isWhole(part)) ||
+      isBroken(resourcesOf(objects, text), 0)
+    )
+      lacking.set(page, "part");
   }
-  return lacking;
+  return objects.isSpent ? new Map() : lacking;
+}
+
+/** The objects a page names as its content. */
+function contentOf(objects: Objects, page: string): number[] {
+  const at = page.indexOf("/Contents");
+  if (at === -1) return [];
+  const inList = (list: string) =>
+    [...list.matchAll(REFERENCES)].map(([, number]) => Number(number));
+  const named = referenceIn(page, "/Contents")?.[0];
+  if (named === undefined)
+    return inList(/^\s*\[([^\]]{0,100000})\]/.exec(page.slice(at + 9, at + 100_100))?.[1] ?? "");
+  // One reference leads to the content, or to the list of its parts.
+  const found = objects.of(named);
+  return found?.startsWith("[") === true ? inList(found.slice(0, 100_000)) : [named];
+}
+
+/** What a page or a form takes its pictures and forms from. A page may leave it to the list it stands in. */
+function resourcesOf(objects: Objects, text: string): string {
+  let one = text;
+  for (let depth = 0; depth < 20; depth++) {
+    const at = one.indexOf("/Resources");
+    if (at !== -1) {
+      const named = referenceIn(one, "/Resources");
+      return named === undefined ? one.slice(at) : (objects.of(named[0]) ?? "");
+    }
+    const parent = referenceIn(one, "/Parent");
+    const above = parent === undefined ? undefined : objects.of(parent[0]);
+    if (above === undefined) return "";
+    one = above;
+  }
+  return "";
 }

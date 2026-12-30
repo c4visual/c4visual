@@ -23,9 +23,9 @@ import {
 } from "./drawing";
 import { gridsOf } from "./grid";
 import { blocksByPosition, countSizes, type Sizes, sizesOf } from "./layout";
-import { annotationsOf, openWhole } from "./open";
+import { annotationsOf, openWhole, type PdfDocument } from "./open";
 import { pictureOf } from "./pictures";
-import { withoutContent } from "./repair";
+import { type Lack, pagesLacking } from "./repair";
 import { splitSheets } from "./split";
 import { blocksByTags, type TagNode } from "./tags";
 import { blocksOfTurned } from "./turned";
@@ -102,6 +102,8 @@ interface Held {
   readonly number: number;
   /** The file names it, and it is not there, or its content is not. */
   readonly isMissing: boolean;
+  /** A part of it is not in the file, or cannot be read. */
+  readonly isPart: boolean;
   readonly drawing: PageDrawing;
   readonly tree: TagNode | null;
   readonly pictures: readonly HeldPicture[];
@@ -117,7 +119,7 @@ const showsNothing = (drawing: PageDrawing): boolean =>
 
 /** A page that is not in the file. */
 const NOTHING = {
-  isMissing: true,
+  ...{ isMissing: true, isPart: false },
   drawing: {
     ...{ width: 0, height: 0, covered: 0, bars: [], rules: [], shapes: [], pictures: [] },
     ...{ texts: [], doubtful: [], unseen: [], recognised: [] },
@@ -146,28 +148,42 @@ const lettersIn = (pieces: readonly { readonly text: string }[]) =>
  * @throws PdfRefused
  */
 export async function readPdf(file: Uint8Array, options: PdfOptions): Promise<number> {
-  // pdf.js names a picture it leaves out for its size in a warning only. Nothing else of it goes on: it may quote the file.
+  // pdf.js names what it leaves out in a warning only. Nothing else of it goes on: it may quote the file.
   const { warn } = console;
-  let tooLarge = 0;
+  let leftOut: LeftOut = { tooLarge: 0, unreadable: 0 };
   console.warn = (text: unknown) => {
-    if (String(text).includes("exceeded maximum allowed size")) tooLarge++;
+    const { tooLarge, unreadable } = leftOut;
+    if (String(text).includes("exceeded maximum allowed size"))
+      leftOut = { tooLarge: tooLarge + 1, unreadable };
+    else if (UNREADABLE.test(String(text))) leftOut = { tooLarge, unreadable: unreadable + 1 };
   };
   try {
     return await readPages(file, options, () => {
-      const count = tooLarge;
-      tooLarge = 0;
-      return count;
+      const last = leftOut;
+      leftOut = { tooLarge: 0, unreadable: 0 };
+      return last;
     });
   } finally {
     console.warn = warn;
   }
 }
 
-/** `tooLarge`: how many pictures were left out for their size since it was asked last. */
+/** What pdf.js has left out of what it was to draw. */
+interface LeftOut {
+  /** Pictures, for their size. */
+  readonly tooLarge: number;
+  /** Parts that are not in the file, and what stands behind a mistake in the content. */
+  readonly unreadable: number;
+}
+
+/** How pdf.js names these. */
+const UNREADABLE = /getOperatorList - ignoring (?:XObject|errors during)|ignoring sub-stream/;
+
+/** `leftOut`: what was left out since it was asked last. */
 async function readPages(
   file: Uint8Array,
   options: PdfOptions,
-  tooLarge: () => number,
+  leftOut: () => LeftOut,
 ): Promise<number> {
   const { pdf, missing } = await openWhole(file, options);
   try {
@@ -176,17 +192,18 @@ async function readPages(
     const outline = await outlineOf(pdf, options.clean);
     const total = pdf.numPages;
     const annotations = annotationsOf(pdf);
+    const lacking = await lackingIn(pdf);
     const draw = async (number: number) => {
       const page = await pdf.getPage(number);
-      tooLarge();
+      leftOut();
       const drawn = await readDrawing(page as unknown as PdfPage, layers, () =>
         annotations(number),
       );
       const clean = (pieces: readonly TextPiece[]) =>
         pieces.map((piece) => ({ ...piece, text: options.clean(piece.text) }));
-      const left = tooLarge();
+      const left = leftOut();
       // Nobody knows where a picture lies that was left out for its size, so nobody knows what it covers.
-      const isUnknown = left > 0;
+      const isUnknown = left.tooLarge > 0;
       const drawing = {
         ...drawn,
         texts: isUnknown ? [] : withScripts(clean(drawn.texts)),
@@ -213,21 +230,6 @@ async function readPages(
     }
     const sizes = { ...sizesOf(letters), signed, exact: signed && isExact(spaces) };
 
-    /** The pages whose content is not in the file. Looked for once, and only when a page shows nothing: pdf.js says nothing of it. */
-    let lacking: ReadonlySet<number> | undefined;
-    const lacksContent = async (drawing: PageDrawing, object: number | undefined) => {
-      if (object === undefined || !showsNothing(drawing)) return false;
-      if (lacking === undefined) {
-        const objects = new Set<number>();
-        for (let number = 1; number <= total; number++) {
-          const { ref } = await pdf.getPage(number);
-          if (ref) objects.add(ref.num);
-        }
-        lacking = withoutContent(await pdf.getData(), objects);
-      }
-      return lacking.has(object);
-    };
-
     const held: Held[] = [];
     let done = 0;
     const pictures = new Map<string, Made>();
@@ -237,10 +239,11 @@ async function readPages(
       else {
         const { page, drawing, left } = await draw(number);
         const tree = (await page.getStructTree().catch(() => null)) as TagNode | null;
+        const lack = page.ref ? lacking.get(page.ref.num) : undefined;
+        const isMissing = lack === "all" && left.tooLarge === 0 && showsNothing(drawing);
         held.push({
-          ...{ number, drawing, tooLarge: left },
-          isMissing: left === 0 && (await lacksContent(drawing, page.ref?.num)),
-          tree,
+          ...{ number, drawing, tree, tooLarge: left.tooLarge },
+          ...{ isMissing, isPart: !isMissing && (lack !== undefined || left.unreadable > 0) },
           pictures: await picturesOf(page as unknown as PdfPage, drawing, options, pictures),
           edges: edgeTexts(drawing, number, tree !== null),
         });
@@ -259,6 +262,16 @@ async function readPages(
   } finally {
     await pdf.loadingTask.destroy();
   }
+}
+
+/** The pages of which something is not in the file, or is damaged, by their objects: pdf.js says nothing of it. */
+async function lackingIn(pdf: PdfDocument): Promise<ReadonlyMap<number, Lack>> {
+  const objects = new Set<number>();
+  for (let number = 1; number <= pdf.numPages; number++) {
+    const { ref } = await pdf.getPage(number);
+    if (ref) objects.add(ref.num);
+  }
+  return pagesLacking(await pdf.getData(), objects);
 }
 
 interface Outline {
@@ -555,6 +568,7 @@ async function textOfPage(
     if (count > 0) lost[code] = (lost[code] ?? 0) + count;
   };
   if (own.isMissing) lose("page-missing", 1);
+  if (own.isPart) lose("unreadable-text", 1);
   const isScanned = isScan(drawing, texts, drawing.recognised);
   let read = texts;
   let recognised: PdfBlock[] = [];
