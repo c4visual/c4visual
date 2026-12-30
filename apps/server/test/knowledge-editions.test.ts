@@ -383,6 +383,29 @@ test("a title that waits at another path goes before the path, when it stands th
   ).toEqual(itself("a/i", "b/i", "c/i"));
 });
 
+test("a title that stands there twice is at the same path by chance when everything moved on", () => {
+  // The second „Übersicht“ got another title and moved on; at its path stands a new page that is called so, too.
+  const old = { "1": "Übersicht | a", "2": "Übersicht | b", "3": "Lager | c" };
+  const now = {
+    "1": "Übersicht | a",
+    "2": "Übersicht | neu",
+    "3": "Bestand | b",
+    "4": "Lager | c",
+  };
+  expect(partnersOf(old, now)).toEqual({ "1": "1", "3": "2", "4": "3" });
+  // The other way round: the text at its path came from a page that has its title now, and moved on.
+  const came = { "1": "Vorwort | v", "2": "Übersicht | a", "3": "Lager | c" };
+  expect(
+    partnersOf({ "1": "Lager | a", "2": "Übersicht | b", "3": "Übersicht | d" }, came),
+  ).toMatchObject({
+    "2": "1",
+  });
+  // Here the page that has its text now stayed where it was, so this one did, too.
+  expect(partnersOf(old, { ...old, "2": "Übersicht | neu", "3": "Lager | b" })).toEqual(
+    itself("1", "2", "3"),
+  );
+});
+
 test("a renamed file keeps its address, also when a new one has its old name", () => {
   const old = { a: "Buchen | eins", b: "Alt | zwei" };
   expect(partnersOf(old, { c: "Buchen | eins", b: "Alt | zwei" })).toEqual({ b: "b", c: "a" });

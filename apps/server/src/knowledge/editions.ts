@@ -126,21 +126,26 @@ export function matchEdition(
 
   // A page with its path and its title is the one it was, also when its text stands elsewhere now. Not when it went along with the same title, or with one
   // that only counts further: in an export that numbers its files, both then stay at the place, and only the text tells that a chapter was put in.
+  // A title that stands there more than once may be at the same path by chance: then the pages its texts went to and came from have to be ones that stayed, too.
+  const ownTitle = (page: Titled) => (page.isCalledAfterFile === true ? null : page.words);
+  const titles = { old: alone(old, ownTitle), fresh: alone(fresh, ownTitle) };
   const moved = byText();
   const went = new Map(moved.map(({ now, before }) => [before.key, now]));
   const came = new Map(moved.map(({ now, before }) => [now.key, before]));
+  const stayed = new Set(
+    byName().flatMap(({ now, before }) => (now.words === before.words ? [now.key] : [])),
+  );
   for (const { now, before } of byName()) {
-    if (now.isCalledAfterFile === true || now.words !== before.words) continue;
+    if (now.isCalledAfterFile === true || !stayed.has(now.key)) continue;
+    const others = [went.get(before.key), came.get(now.key)].filter((page) => page !== undefined);
     const title = uncounted(now.words);
-    const isAlike = (other: Titled | undefined) =>
-      other !== undefined && uncounted(other.words) === title;
-    if (!isAlike(went.get(before.key)) && !isAlike(came.get(now.key))) pair(now, before);
+    const isOne = titles.old.has(now.words) && titles.fresh.has(now.words);
+    if (others.every(({ key, words }) => uncounted(words) !== title && (isOne || stayed.has(key))))
+      pair(now, before);
   }
   for (const { now, before } of byText()) pair(now, before);
   // A title that stands once in each edition and waits for its page at another path goes before the path, as it goes before a place below. One that
   // stands there more than once („Übersicht“ in every folder) says nothing against it.
-  const ownTitle = (page: Titled) => (page.isCalledAfterFile === true ? null : page.words);
-  const titles = { old: alone(old, ownTitle), fresh: alone(fresh, ownTitle) };
   const waits = (words: string) => {
     const [before, now] = [titles.old.get(words), titles.fresh.get(words)];
     return (
