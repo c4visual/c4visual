@@ -1021,6 +1021,9 @@ export function backupBundleArgs(override) {
   return backupHelperArgs(override, ["git", "-C", "/data/repo", "bundle", "create", "-", "--all"]);
 }
 
+/** The backup guide's dump, with its fast compression (#816), which the restore below reads back. */
+export const BACKUP_DUMP = "pg_dump -U c4visual -d c4visual -Fc --compress=zstd:1".split(" ");
+
 /** Whether `file` exists and is not empty, the restore's `test -s`. */
 function nonEmpty(file) {
   return existsSync(file) && statSync(file).size > 0;
@@ -1147,7 +1150,7 @@ async function backupAndRestore(cookie, commit, proposals, interview, picture, d
     "health: a real read-only repository returns 503 while PostgreSQL remains reachable",
   );
   const { stdout: bundle } = await compose(backupBundleArgs(override));
-  const dump = await exec("postgres", ["pg_dump", "-U", "c4visual", "-d", "c4visual", "-Fc"]);
+  const dump = await exec("postgres", BACKUP_DUMP);
 
   const day = today();
   const pair = mkdtempSync(path.join(stack.work, `${day}.`));
