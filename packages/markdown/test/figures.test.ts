@@ -252,6 +252,118 @@ describe("what a review tried (2026-12-30)", () => {
   });
 });
 
+describe("ways to write a number (#905)", () => {
+  const texts = (before: string, after: string) =>
+    [
+      ["Die Grenze für das Teil ist", "German"],
+      ["The limit of the part is", "English"],
+    ].map(([start, language]) => [language, kindOf(`${start} ${before}.`, `${start} ${after}.`)]);
+
+  test.each([
+    // Without a digit in front.
+    [".5 mg", "5 mg"],
+    [",5 mg", "5 mg"],
+    [",5kg", "5kg"],
+    ["-.5 mm", ".5 mm"],
+    ["$.50", "$50"],
+    [".5–.8 mm", "5–8 mm"],
+    // With both marks.
+    ["1.200,500 kg", "1200500 kg"],
+    ["1.200,500 kg", "1.200.500 kg"],
+    ["1,200.500 kg", "1200500 kg"],
+    ["1,200.500 kg", "1,200,500 kg"],
+    ["1'200,500 kg", "1'200'500 kg"],
+    // With one: the language says what it is.
+    ["1,200 kg", "1.200 kg"],
+    ["0,500 kg", "0.500 kg"],
+    ["0.5 mg", "5 mg"],
+  ])("„%s“ → „%s“ is another number", (before, after) => {
+    expect(texts(before, after)).toEqual([
+      ["German", "number"],
+      ["English", "number"],
+    ]);
+  });
+
+  test.each([
+    [",5 mg", "0,5 mg"],
+    [".5 mg", "0,50 mg"],
+    ["-,5 °C", "-0.5 °C"],
+    ["(.5–.8 mm)", "(0.5 bis 0.8 mm)"],
+    ["1.200,500 kg", "1200,5 kg"],
+    ["1,200.500 kg", "1200.5 kg"],
+    ["1.200.500 kg", "1200500 kg"],
+    ["1,200,500 kg", "1200500 kg"],
+    ["1.200.500,50 kg", "1200500,5 kg"],
+    ["1'200'500 kg", "1 200 500 kg"],
+    // The mark belongs to the text, not to the number.
+    ["...5 kg", "5 kg"],
+    ["… 5 kg", "5 kg"],
+    ["§ .5", "§ 5"],
+    ["in Abs.5", "in Abs.5."],
+    // Dates and times.
+    ["01.03.2025", "1.3.2025"],
+    ["14.30 Uhr", "14:30 Uhr"],
+  ])("„%s“ → „%s“ is the same one", (before, after) => {
+    expect(texts(before, after)).toEqual([
+      ["German", undefined],
+      ["English", undefined],
+    ]);
+  });
+
+  test("marks that fit neither way of writing: in doubt it is another number", () => {
+    expect(kindOf("Die Grenze ist 1234.500 kg.", "Die Grenze ist 1234500 kg.")).toBe("number");
+    expect(kindOf("Die Adresse ist 10.0.0.1.", "Die Adresse ist 1.0.0.0.1.")).toBe("number");
+  });
+});
+
+describe("two sentences are quoted together only when they stand beside each other (#906)", () => {
+  const ONE = "Ab 5.000 EUR das Blatt drucken und der Einkaufsleitung geben.";
+  const [FIRST, SECOND] = ["Ab 5.000 EUR das Blatt drucken.", "Es der Einkaufsleitung geben."];
+  const BETWEEN = "Warten, bis die Leitung freigibt.";
+  const quoted = (before: string, after: string) => found(before, after).map((one) => one.after);
+
+  test.each([
+    ["in one paragraph", `${FIRST} ${SECOND}`],
+    ["in two paragraphs", `${FIRST}\n\n${SECOND}`],
+    ["as two steps of a list", `1. ${FIRST}\n2. ${SECOND}`],
+  ])("one that became two, %s", (_, after) => {
+    expect(quoted(ONE, after)).toEqual([`${FIRST} ${SECOND}`]);
+  });
+
+  test.each([
+    ["a sentence that stood there before", BETWEEN],
+    ["what is left open", "**Offen:** Wer gibt frei?"],
+    ["a heading", "## Danach"],
+  ])("not across %s", (_, between) => {
+    const before = between === BETWEEN ? `${ONE}\n\n${between}` : ONE;
+    expect(quoted(before, `${FIRST}\n\n${between}\n\n${SECOND}`)).toEqual([FIRST]);
+  });
+
+  test("a heading is no half of one", () => {
+    expect(quoted(ONE, `## Blatt der Einkaufsleitung geben\n\n${FIRST}`)).toEqual([FIRST]);
+  });
+
+  test("with another number, both halves are still quoted when nothing stands between them", () => {
+    const [first, before] = [FIRST.replace("5.000", "6.000"), `${ONE}\n\n${BETWEEN}`];
+    const after = `${first} ${SECOND}`;
+    expect(found(before, `${after}\n\n${BETWEEN}`)).toEqual([
+      { kind: "number", before: ONE, after },
+    ]);
+  });
+
+  test("across a gap the half with the number is shown", () => {
+    const before = `Print the release form above 5000 EUR and send it for signature.\n\n${BETWEEN}`;
+    const after = `Print the release form above 6000 EUR.\n\n${BETWEEN}\n\nThen send it for signature.`;
+    expect(found(before, after)).toEqual([
+      {
+        kind: "number",
+        before: "Print the release form above 5000 EUR and send it for signature.",
+        after: "Print the release form above 6000 EUR.",
+      },
+    ]);
+  });
+});
+
 describe("a long text holds up nobody", () => {
   const many = (count: number, line: (at: number) => string) =>
     read(Array.from({ length: count }, (_, at) => line(at)).join("\n"));
