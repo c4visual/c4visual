@@ -2,6 +2,15 @@
 import { type ReactNode, useId } from "react";
 import { cn } from "../lib/utils";
 
+/**
+ * `DialogContent` and its body when the body may be longer than the window: only the body scrolls, and the buttons stay in sight. Never a height of its own for
+ * the body, and never without `relative`: what is `sr-only` in it is placed absolutely, would hang on the dialog, and give that a scroll bar of its own
+ * beside the one of the body. In a low window (a phone on its side, 200 % zoom) the dialog begins further up, or the body has room for no field.
+ */
+export const LONG_DIALOG =
+  "flex flex-col [@media(max-height:500px)]:top-4 [@media(max-height:500px)]:max-h-[calc(100dvh-32px)]";
+export const LONG_DIALOG_BODY = "relative min-h-0 flex-1 overflow-y-auto";
+
 /** A dialog section with its 12px uppercase label (SCHLÜSSEL, DATEIEN, VORSCHLAG, …). */
 export function DialogSection(props: {
   readonly title: string;

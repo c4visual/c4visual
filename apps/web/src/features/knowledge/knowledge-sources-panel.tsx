@@ -134,6 +134,7 @@ export function KnowledgeSourcesPanel(props: {
           element={element}
           source={editing === "new" ? undefined : editing}
           takesDictionary={takesDictionary}
+          container={data.container === true}
           onClose={() => setEditing(undefined)}
         />
       )}

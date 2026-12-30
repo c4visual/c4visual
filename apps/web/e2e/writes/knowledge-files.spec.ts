@@ -38,6 +38,10 @@ test("an Expert brings three files in, looks at them and uses the new state", as
   await page.goto(ERP);
   await page.getByRole("button", { name: t("knowledge.add") }).click();
   const naming = page.getByRole("dialog");
+  // Its body scrolls and not the dialog as well: something hidden in the body once stretched it.
+  const scrolls = (dialog: Element) => dialog.scrollHeight > dialog.clientHeight;
+  await expect(naming.getByRole("radio")).toHaveCount(2);
+  expect(await naming.evaluate(scrolls)).toBe(false);
   await naming.getByLabel(t("knowledge.field.name"), { exact: true }).fill(NAME);
   await naming.getByLabel(t("knowledge.field.basis")).selectOption("licence");
   await naming.getByLabel(t("knowledge.field.basisText")).fill("CC0-1.0");
@@ -52,6 +56,8 @@ test("an Expert brings three files in, looks at them and uses the new state", as
   }).toPass();
   await bringIn.click();
   const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("radio")).toHaveCount(2);
+  expect(await dialog.evaluate(scrolls)).toBe(false);
   await dialog
     .getByLabel(t("knowledge.files.choose"))
     .setInputFiles([

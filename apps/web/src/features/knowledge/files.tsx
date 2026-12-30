@@ -13,18 +13,26 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { DialogNote, DialogSection } from "../../components/dialog-parts";
+import {
+  DialogNote,
+  DialogSection,
+  LONG_DIALOG,
+  LONG_DIALOG_BODY,
+} from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
 import { ApiRequestError } from "../../lib/api";
+import { cn } from "../../lib/utils";
 import { formatDate } from "../account/api-tokens";
 import { LINK_LOOK } from "../documents/document-look";
 import { FieldError, fieldClass } from "../edit/fields";
 import { knowledgeFilesQuery, useFileQueue, useKnowledgeFileWrites } from "./knowledge-data";
-import { answersOf, Field, givenAnswers, KnowledgeQuestions } from "./questions";
+import { answersOf, Field, givenAnswers, KnowledgeQuestions, useFirstMissing } from "./questions";
 
 const ACCEPT = ".pdf,.pptx,.docx,.zip";
+/** More files than these in use are folded into one line, or the questions stand below a hundred ticks. */
+const MANY = 10;
 const TITLE_MAX = 300;
 const LABEL_MAX = 255;
 
@@ -67,7 +75,9 @@ export function FilesDialog(props: {
   const [pictures, setPictures] = useState(true);
   const [answers, setAnswers] = useState(() => answersOf(source));
   const [holder, setHolder] = useState(source.details?.rightsHolder ?? "");
-  const [tried, setTried] = useState(false);
+  const [tries, setTries] = useState(0);
+  const tried = tries > 0;
+  const body = useFirstMissing(tries);
   const busy = open.isPending;
   const number = new Intl.NumberFormat(locale);
   const megabytes = number.format(Math.floor(limits.bytes / 2 ** 20));
@@ -97,7 +107,7 @@ export function FilesDialog(props: {
                 })
               : undefined;
   const submit = () => {
-    setTried(true);
+    setTries((times) => times + 1);
     const given = givenAnswers("files", answers);
     const rightsHolder = holder.trim();
     const isNothing = files.length === 0 && (stay.length === 0 || stay.length === inUse.length);
@@ -119,18 +129,55 @@ export function FilesDialog(props: {
       },
     );
   };
+  const staying = (
+    <fieldset className="m-0 min-w-0 border-0 p-0" aria-describedby={`${id}-stay-help`}>
+      <legend className="mb-1 p-0 font-medium text-[13px]">{t("knowledge.files.stay")}</legend>
+      <p id={`${id}-stay-help`} className="m-0 mb-1.5 text-[12px] text-text-2">
+        {t("knowledge.files.stayHelp")}
+      </p>
+      <ul className="m-0 list-none p-0">
+        {inUse.map(({ name, restricted, ...file }) => (
+          <li key={name} className="py-0.5 text-[13px]">
+            <label className="flex min-h-6 items-start gap-2">
+              <input
+                type="checkbox"
+                checked={stay.includes(name)}
+                disabled={busy || names.has(name)}
+                onChange={(event) => {
+                  const next = new Set(dropped);
+                  if (event.currentTarget.checked) next.delete(name);
+                  else next.add(name);
+                  setDropped(next);
+                }}
+                className="mt-0.5"
+              />
+              <span className="min-w-0 break-words">
+                {name}
+                <Named file={file} />
+                {names.has(name) && ` (${t("knowledge.files.stayReplaced")})`}
+                {restricted && stay.includes(name) && (
+                  <span className="block text-text-2">{t("knowledge.files.stayRestricted")}</span>
+                )}
+              </span>
+            </label>
+          </li>
+        ))}
+      </ul>
+    </fieldset>
+  );
   return (
     <Dialog open onOpenChange={(isOpen) => !isOpen && !busy && props.onClose()}>
-      <DialogContent className="w-[640px]">
+      <DialogContent className={cn(LONG_DIALOG, "w-[640px]")}>
         <div className="border-border border-b px-[18px] py-3.5">
           <DialogTitle>{t("knowledge.files.bringIn")}</DialogTitle>
           <DialogDescription>{t("knowledge.files.help")}</DialogDescription>
         </div>
-        <div className="flex max-h-[65vh] flex-col gap-5 overflow-y-auto px-[18px] py-4">
+        <div ref={body} className={cn(LONG_DIALOG_BODY, "flex flex-col gap-5 px-[18px] py-4")}>
           <DialogSection title={t("knowledge.files.title")}>
             <Field
               id={`${id}-files`}
               label={t("knowledge.files.choose")}
+              required={inUse.length === 0}
               help={t("knowledge.files.chooseHelp", {
                 number: number.format(limits.files),
                 size: megabytes,
@@ -140,6 +187,7 @@ export function FilesDialog(props: {
                 id={`${id}-files`}
                 type="file"
                 multiple
+                required={inUse.length === 0}
                 accept={ACCEPT}
                 disabled={busy}
                 aria-invalid={problem !== undefined}
@@ -159,53 +207,28 @@ export function FilesDialog(props: {
               />
               {t("knowledge.files.withPictures")}
             </label>
-            {inUse.length > 0 && (
-              <fieldset className="m-0 min-w-0 border-0 p-0" aria-describedby={`${id}-stay-help`}>
-                <legend className="mb-1 p-0 font-medium text-[13px]">
-                  {t("knowledge.files.stay")}
-                </legend>
-                <p id={`${id}-stay-help`} className="m-0 mb-1.5 text-[12px] text-text-2">
-                  {t("knowledge.files.stayHelp")}
-                </p>
-                <ul className="m-0 max-h-48 list-none overflow-y-auto p-0">
-                  {inUse.map(({ name, restricted, ...file }) => (
-                    <li key={name} className="py-0.5 text-[13px]">
-                      <label className="flex min-h-6 items-start gap-2">
-                        <input
-                          type="checkbox"
-                          checked={stay.includes(name)}
-                          disabled={busy || names.has(name)}
-                          onChange={(event) => {
-                            const next = new Set(dropped);
-                            if (event.currentTarget.checked) next.delete(name);
-                            else next.add(name);
-                            setDropped(next);
-                          }}
-                          className="mt-0.5"
-                        />
-                        <span className="min-w-0 break-words">
-                          {name}
-                          <Named file={file} />
-                          {names.has(name) && ` (${t("knowledge.files.stayReplaced")})`}
-                          {restricted && stay.includes(name) && (
-                            <span className="block text-text-2">
-                              {t("knowledge.files.stayRestricted")}
-                            </span>
-                          )}
-                        </span>
-                      </label>
-                    </li>
-                  ))}
-                </ul>
-              </fieldset>
+            {inUse.length > MANY ? (
+              <details className="text-[13px]" data-knowledge-stay="">
+                <summary className="min-h-6 cursor-pointer">
+                  {t("knowledge.files.stayCount", {
+                    count: inUse.length,
+                    stay: number.format(stay.length),
+                    all: number.format(inUse.length),
+                  })}
+                </summary>
+                <div className="mt-2">{staying}</div>
+              </details>
+            ) : (
+              inUse.length > 0 && staying
             )}
           </DialogSection>
           <DialogNote>
             {t("knowledge.files.answersHold")} {t("knowledge.files.sameRights")}
           </DialogNote>
-          <Field id={`${id}-holder`} label={t("knowledge.files.rightsHolder")}>
+          <Field id={`${id}-holder`} label={t("knowledge.files.rightsHolder")} required>
             <input
               id={`${id}-holder`}
+              required
               value={holder}
               maxLength={LABEL_MAX}
               disabled={busy}
@@ -661,9 +684,10 @@ function CorrectDialog(props: {
           <DialogDescription className="break-words">{file.name}</DialogDescription>
         </div>
         <div className="flex flex-col gap-4 px-[18px] py-4">
-          <Field id={`${id}-title`} label={t("knowledge.files.titleField")}>
+          <Field id={`${id}-title`} label={t("knowledge.files.titleField")} required>
             <input
               id={`${id}-title`}
+              required
               value={title}
               maxLength={TITLE_MAX}
               disabled={busy}

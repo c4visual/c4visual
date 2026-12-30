@@ -110,9 +110,12 @@ test("an Expert has a wiki read and uses it", async ({ page }) => {
     await fromStep(page);
     await page.getByRole("link", { name, exact: true }).click();
     const tree = page.getByRole("navigation", { name: t("knowledge.page.tree.label") });
-    await tree
-      .getByRole("button", { name: t("knowledge.page.tree.below", { title: "Muster-ERP help" }) })
-      .click();
+    // One page stands at the top, so the table of contents is unfolded already.
+    await expect(
+      tree.getByRole("button", {
+        name: t("knowledge.page.tree.below", { title: "Muster-ERP help" }),
+      }),
+    ).toHaveAttribute("aria-expanded", "true");
     await tree.getByRole("link", { name: "Orders", exact: true }).click();
     const article = page.getByRole("article");
     await expect(article).toContainText("An order starts as a draft.");

@@ -394,6 +394,22 @@ test("the tree opens down to the page, loads a level when it is opened, and more
   expect(inTree.queryByRole("button", { name: "Weitere Seiten" })).toBeNull();
 });
 
+test("a source with one file opens with its table of contents unfolded, and it can be closed", async () => {
+  const levels = { top: [[row("f", 2)]], f: [[row("a"), row("b")]] };
+  const { user } = await open(server({ levels }), HOME);
+  await within(tree()).findByRole("link", { name: "Page a" });
+  await user.click(within(tree()).getByRole("button", { name: "Unterseiten von „Page f“" }));
+  expect(within(tree()).queryByRole("link", { name: "Page a" })).toBeNull();
+});
+
+test("with more than one file each stays closed", async () => {
+  const levels = { top: [[row("f", 2), row("e", 2)]], f: [[row("a")]] };
+  const api = server({ levels });
+  await open(api, HOME);
+  expect(within(tree()).getAllByRole("link")).toHaveLength(2);
+  expect(api.asked.filter((one) => one.includes("parent"))).toEqual([]);
+});
+
 test("a page that is not among those loaded of its level stands in the tree all the same, once", async () => {
   const api = server({
     pages: [page("d")],

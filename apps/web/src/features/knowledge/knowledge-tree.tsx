@@ -42,7 +42,18 @@ export function KnowledgeTree(props: Omit<Tree, "open" | "toggle">) {
   const [openedFor, setOpenedFor] = useState(current);
   if (current !== openedFor) {
     setOpenedFor(current);
-    setOpen(new Set([...open, ...keys]));
+    setOpen((before) => new Set([...before, ...keys]));
+  }
+  // A single page at the top is the file itself: closed, it would be one line that nobody takes for a table of contents.
+  const top = useInfiniteQuery(knowledgeLevelQuery(props.reading, undefined)).data?.pages;
+  const only =
+    top?.length === 1 && top[0]?.next === null && top[0].pages.length === 1
+      ? top[0].pages[0]?.key
+      : undefined;
+  const [unfolded, setUnfolded] = useState<string>();
+  if (only !== undefined && only !== unfolded) {
+    setUnfolded(only);
+    setOpen((before) => new Set([...before, only]));
   }
   const toggle = (key: string) =>
     setOpen((before) => {

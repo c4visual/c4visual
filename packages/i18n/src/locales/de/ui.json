@@ -6958,8 +6958,14 @@
       "basis": "Auf welcher Grundlage darf das Unternehmen eine Kopie aufbewahren?",
       "edit": "Wissensquelle bearbeiten",
       "everyone": "Alle, die sich anmelden, können die Seiten dieser Quelle lesen.",
-      "help": "Handbücher, ein Wiki oder eigene Dateien über dieses System. Nichts davon gilt als freigegeben.",
+      "help": "Handbücher, ein Wiki oder eigene Dateien über dieses System. Gibt es eine freigegebene Anleitung dazu, gilt diese.",
       "kindStays": "Bleibt, solange die Quelle Inhalt hat.",
+      "mandatory": "Pflichtfeld",
+      "next": {
+        "dictionary": "Zuerst die Angaben. Die Liste bringen Sie danach bei der neuen Quelle mit „{{button}}“ ein.",
+        "files": "Zuerst die Angaben. Die Dateien wählen Sie danach bei der neuen Quelle mit „{{button}}“.",
+        "wiki": "Zuerst die Angaben. Die Adresse geben Sie danach bei der neuen Quelle mit „{{button}}“ ein."
+      },
       "noAdvice": "C4visual gibt keine Rechtsberatung. Achten Sie auf Verträge, Geheimhaltung, vorbehaltene Rechte und personenbezogene Daten.",
       "outdatedHelp": "Danach steht das als Hinweis auf den Seiten. Bei Dateien zählt die Ausgabe, sonst das letzte Einlesen.",
       "outdatedHelpDictionary": "Danach erinnert „Zu erledigen“ daran, eine neue Liste einzubringen.",
@@ -7179,6 +7185,8 @@
         "waiting": "Wartet"
       },
       "stay": "Diese Dateien bleiben",
+      "stayCount_one": "{{stay}} von {{all}} Datei bleibt.",
+      "stayCount_other": "{{stay}} von {{all}} Dateien bleiben.",
       "stayHelp": "Sie werden so übernommen, wie sie sind, und müssen nicht noch einmal gesendet werden. Ohne Haken fallen sie weg. Eine neue Datei mit demselben Namen ersetzt die alte.",
       "stayReplaced": "wird durch die neue Datei ersetzt",
       "stayRestricted": "Im PDF steht: Kopieren nicht erlaubt. Bleibt die Datei, bestätigen Sie, dass eine Lizenz oder ein Vertrag das Kopieren trotzdem erlaubt.",
