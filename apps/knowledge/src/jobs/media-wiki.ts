@@ -162,7 +162,7 @@ export async function readMediaWiki(
   const told = new Map<string, ToldOfPictures>();
   const picturesOf = async (addresses: readonly string[], pageId: number, listed: string) => {
     if (shown === undefined || addresses.length === 0) return undefined;
-    told.set(listed, { isWhole: false, barred: new Map(), missing: new Set() });
+    told.set(listed, { isWhole: false, says: new Map(), missing: new Set() });
     if (silent >= 3) {
       step.leaveOpen(listed);
       return { hashes: {}, credits: {}, lost: addresses.map(() => MISSING) };
@@ -184,17 +184,12 @@ export async function readMediaWiki(
       hashes[address] = hash;
       credits[address] = { text: file.licence, address: file.filePage };
     }
-    const names = new Map(addresses.map((address) => [address, fileNameIn(address) ?? address]));
-    const isOut = (name: string) => barred.includes(answer.files.get(name)?.filePage ?? "");
     told.set(listed, {
       isWhole: answer.isWhole,
-      barred: new Map(
-        [...names.values()].flatMap((name) =>
-          isOut(name) ? [[name, answer.files.get(name)?.isFree ? NO_LICENCE : NOT_FREE]] : [],
-        ),
-      ),
+      // Also when it broke off: what has come was said.
+      says: new Map([...answer.files].map(([name, one]) => [name, verdictOf(one, covering)])),
       missing: new Set(
-        [...files.keys()].flatMap((one) => (one in hashes ? [] : (names.get(one) ?? []))),
+        [...files.keys()].flatMap((one) => (one in hashes ? [] : (fileNameIn(one) ?? one))),
       ),
     });
     return { hashes, credits, lost: [...lost, ...there.lost] };
@@ -206,106 +201,128 @@ export async function readMediaWiki(
   let unsaid = 0;
   /** Whether a store on another host has answered for any file: when none is there, it is the store that is away and not the files. */
   let hasStore = false;
-  /** The articles that are read again only because of a licence, with the files they show in the state in use: those that may stay, those that may not, and those the wiki has deleted. */
-  const relicensed = new Map<string, Shown>();
+  /** The articles that are read again only because of a licence, or because they lack other pictures. */
+  const again = new Map<string, Again>();
 
-  /** Asks for the licences of the pictures these articles show in the state in use, all with one question, and says what follows for each: whether its text may stay as it is, and which of its pictures may, may not, or are gone. */
-  const lookUp = async (articles: Kept) => {
-    const all = articles.map(({ address, credits, isOpen = false }) => ({
-      ...{ address, isOpen },
-      credits: credits.map((credit) => ({
-        ...{ ...credit, name: nameOfFilePage(credit.address) },
-        isElsewhere: new URL(credit.address).host !== new URL(start).host,
-      })),
-    }));
-    const credits = all.flatMap((one) => one.credits);
-    const open = [...new Set(credits.flatMap(({ name }) => name ?? []))].filter(
-      (name) => !rights.has(name),
+  /** Asks for the licences of the pictures these articles show in the state in use, all with one question. */
+  const ask = async (articles: Kept) => {
+    const names = articles.flatMap(({ credits }) =>
+      credits.flatMap(({ address }) => nameOfFilePage(address) ?? []),
     );
+    const open = [...new Set(names)].filter((name) => !rights.has(name));
     // One the interface did not come to stays as it is, and the next update asks again.
     if (open.length > 0 && unsaid < 2 && rights.size < MOST) {
       const said = await wiki.rights(open, () => step.tell());
       unsaid = said.size === open.length ? 0 : unsaid + 1;
       for (const [name, one] of said) rights.set(name, one);
     }
-    hasStore ||= credits.some(
-      ({ name, isElsewhere }) =>
-        isElsewhere && name !== undefined && rights.get(name) !== undefined,
+    hasStore ||= articles.some(({ credits }) =>
+      credits.some(({ address }) => {
+        const name = nameOfFilePage(address);
+        return name !== undefined && isElsewhere(address) && rights.get(name) !== undefined;
+      }),
     );
-    return all.map(({ address, credits, isOpen }) => {
-      const files = new Map<string, string>();
-      const gone = new Map<string, string>();
-      const out: Without[number][] = [];
-      let isSame = true;
-      for (const { name, text, address: file, isElsewhere } of credits) {
-        if (name === undefined) isSame = false;
-        else files.set(name, file);
-        if (name === undefined || !rights.has(name)) continue;
-        const now = rights.get(name);
-        if (now === undefined && isElsewhere && !hasStore) continue;
-        const licence = now?.licence ?? licenceOfWiki(covering);
-        const isOut = now?.isFree !== true || licence === null;
-        if (isOut) files.delete(name);
-        // One that is gone may have another name by now: only the article says so.
-        if (now === undefined) gone.set(name, file);
-        else if (isOut) out.push({ address: file, code: now.isFree ? NO_LICENCE : NOT_FREE });
-        if (isOut || licence !== text) isSame = false;
-      }
-      return { address, isSame, isOpen, files, gone, out };
-    });
+  };
+  const isElsewhere = (address: string) => new URL(address).host !== new URL(start).host;
+
+  /** What the wiki has said of a picture of the state in use when it was asked for all of them; `undefined`: nothing. */
+  const saidOf = ({ address }: PictureCredit): Said | undefined => {
+    const name = nameOfFilePage(address);
+    if (name === undefined || !rights.has(name)) return undefined;
+    const now = rights.get(name);
+    // No file of the store is there: then it is the store that is away.
+    if (now === undefined) return isElsewhere(address) && !hasStore ? undefined : "gone";
+    return verdictOf(now, covering);
   };
 
   const staysOf = async (kept: Kept) => {
+    await ask(kept);
     const stays = new Set<string>();
-    // One that lacks other pictures is read all the same.
-    for (const { address, isSame, ...shown } of await lookUp(kept))
-      if (isSame && !shown.isOpen) stays.add(address);
-      else relicensed.set(address, shown);
+    for (const { address, credits, isOpen = false } of kept) {
+      const isSame = credits.every((credit) => {
+        const name = nameOfFilePage(credit.address);
+        const said = saidOf(credit);
+        if (name === undefined || said === undefined) return name !== undefined;
+        const licence = rights.get(name)?.licence ?? licenceOfWiki(covering);
+        return said === "free" && licence === credit.text;
+      });
+      // One that lacks other pictures is read all the same.
+      if (isSame && !isOpen) stays.add(address);
+      else again.set(address, { isOpen, credits });
+    }
     return stays;
   };
+
+  /** The pictures the wiki has denied, in whichever of its two answers: when it was asked for those of all articles, or for those of this one. */
+  const deniedOf = (listed: string, credits: readonly PictureCredit[]): Without =>
+    credits.flatMap((credit) => {
+      const { address } = credit;
+      const later = told.get(listed)?.says.get(nameOfFilePage(address) ?? "");
+      const code = [later, saidOf(credit)].find((one) => one === NOT_FREE || one === NO_LICENCE);
+      return code === NOT_FREE || code === NO_LICENCE ? [{ address, code }] : [];
+    });
 
   /** Of articles that have changed and could not be read: their old text stays, but not with a picture the wiki does not allow any more (#911). */
   const outOf = async (unread: Kept) => {
     try {
-      const all = await lookUp(unread);
-      return new Map(all.flatMap(({ address, out }) => (out.length === 0 ? [] : [[address, out]])));
+      await ask(unread);
     } catch (error) {
       // Behind articles that did not come this question may be the one too many. No answer is no reason to end an update that has come this far; if the site is closed, the next page says so.
       if (!(error instanceof SiteClosed)) throw error;
-      return new Map<string, Without>();
     }
+    const out = new Map<string, Without>();
+    for (const { address, credits } of unread) {
+      const denied = deniedOf(address, credits);
+      if (denied.length > 0) out.set(address, denied);
+    }
+    return out;
   };
 
   /**
-   * An article that is read again only because of a licence, or because it lacks other pictures, must not lose anything else: it has not changed, so nobody would read it again. When a picture that may stay did not come
-   * this time, or the article itself, the text in use stays, but without those the wiki does not allow any more (#902). It keeps the number of its revision, so the next update asks for the
-   * licences of the others again.
+   * An article that is read again only because of a licence, or because it lacks other pictures, must not lose anything else: it has not changed, so nobody would read it again. When a picture
+   * that may stay did not come this time, or the article itself, the text in use stays, but without those the wiki has denied (#902). It keeps the number of its revision, so the next update
+   * asks for the licences of the others again. The table of all pairs stands in `notes/reading-a-site.md`.
    */
   const checked = (listed: string, answer: Answered): Answered => {
-    const known = relicensed.get(listed);
+    const known = again.get(listed);
     if (known === undefined || typeof answer === "string") return answer;
-    const { files, gone } = known;
-    const out = [...known.out];
+    const { credits, isOpen } = known;
+    const denied = deniedOf(listed, credits);
+    const isDenied = new Set(denied.map(({ address }) => address));
+    const stays = (out: Without): Answered => (out.length === 0 ? "stays" : { without: out });
     // Then it lacks what it lacked before, and the next update tries again.
-    if ("leftOut" in answer && known.isOpen)
-      return out.length === 0 ? answer : { without: out, unread: answer.leftOut };
-    const { isWhole, barred, missing } = told.get(listed) ?? NOTHING_TOLD;
-    // Otherwise nobody knows why a picture is not there, and it would go without a word.
-    if ("text" in answer && isWhole) {
-      const credits = creditsOf(answer.text) ?? [];
-      const shown = new Set(credits.map(({ address }) => nameOfFilePage(address)));
-      // It may be one of those that are gone, under its new name.
-      const isRenamed =
-        gone.size > 0 && [...missing].some((name) => !files.has(name) && !gone.has(name));
-      if (!isRenamed && [...files.keys()].every((name) => shown.has(name) || barred.has(name)))
-        return answer;
-      for (const [name, address] of files) {
-        const code = barred.get(name);
-        if (code !== undefined) out.push({ address, code });
-      }
-      if (!isRenamed) for (const address of gone.values()) out.push({ address, code: NO_LICENCE });
+    if ("leftOut" in answer && isOpen)
+      return denied.length === 0 ? answer : { without: denied, unread: answer.leftOut };
+    const { isWhole, says, missing } = told.get(listed) ?? NOTHING_TOLD;
+    // Without the whole answer nobody knows why a picture is not there, and it would go without a word.
+    if (!("text" in answer) || !isWhole) return stays(denied);
+    // A credit that names no file says nothing about one.
+    const others = credits.filter(
+      ({ address }) => !isDenied.has(address) && nameOfFilePage(address) !== undefined,
+    );
+    // Deleted, or not there any more under this name, and no answer has it.
+    const gone = others.filter((credit) => {
+      const said = saidOf(credit);
+      const isThere = says.has(nameOfFilePage(credit.address) ?? "");
+      return !isThere && (said === "gone" || (said === undefined && !isElsewhere(credit.address)));
+    });
+    const names = new Set(credits.map(({ address }) => nameOfFilePage(address)));
+    const shown = new Set(
+      (creditsOf(answer.text) ?? []).map(({ address }) => nameOfFilePage(address)),
+    );
+    // One of those that are gone may be there under its new name, and that did not come.
+    const isRenamed = gone.length > 0 && [...missing].some((name) => !names.has(name));
+    const isThere = others.every(
+      (credit) => gone.includes(credit) || shown.has(nameOfFilePage(credit.address)),
+    );
+    const isClean = denied.every(({ address }) => !shown.has(nameOfFilePage(address)));
+    if (isThere && isClean && !isRenamed) {
+      // Also one that only the first answer denied is named as gone.
+      if (denied.length > 0) step.bar(listed, [...isDenied]);
+      return answer;
     }
-    return out.length === 0 ? "stays" : { without: out };
+    const lost = isRenamed ? [] : gone.map(({ address }) => ({ address, code: NO_LICENCE }));
+    return stays([...denied, ...lost]);
   };
 
   const readArticle = async (listed: string, pageId: number | undefined): Promise<Answered> => {
@@ -356,7 +373,12 @@ export async function readMediaWiki(
   await readList(
     context,
     step,
-    async (listed, pageId) => checked(listed, await readArticle(listed, pageId)),
+    async (listed, pageId) => {
+      const answer = checked(listed, await readArticle(listed, pageId));
+      // One that was not read may still be asked about with its old text (`outOf`).
+      if (typeof answer === "string" || !("leftOut" in answer)) told.delete(listed);
+      return answer;
+    },
     staysOf,
     outOf,
   );
@@ -368,26 +390,32 @@ const MISSING = "picture-missing" as const;
 const NOT_FREE = "picture-not-free" as const;
 const NO_LICENCE = "picture-no-licence" as const;
 
-/** The files an article shows in the state in use, by their names, with the address of their credit. */
-interface Shown {
+/** What the wiki says of a file: it may be shown, or not, and why; or it has none of this name. */
+type Said = "free" | "gone" | Without[number]["code"];
+
+const verdictOf = ({ isFree, licence }: Rights, covering: SiteLicence | null) => {
+  if (!isFree) return NOT_FREE;
+  return (licence ?? licenceOfWiki(covering)) === null ? NO_LICENCE : "free";
+};
+
+/** An article that has not changed, with the pictures it shows in the state in use. */
+interface Again {
   /** It lacks others that may come now: it is read again for these, and not for a licence. */
   readonly isOpen: boolean;
-  readonly files: ReadonlyMap<string, string>;
-  readonly gone: ReadonlyMap<string, string>;
-  readonly out: Without;
+  readonly credits: readonly PictureCredit[];
 }
 
 interface ToldOfPictures {
   /** Whether the wiki has answered for all of them. */
   readonly isWhole: boolean;
-  /** Those that may not be shown, and why. */
-  readonly barred: ReadonlyMap<string, Without[number]["code"]>;
-  /** Those that may, but did not come. */
+  /** What it said, by the names of the files, also when there is more it did not say. */
+  readonly says: ReadonlyMap<string, Said>;
+  /** Those that may be shown, but did not come. */
   readonly missing: ReadonlySet<string>;
 }
 
 /** An article without a picture. */
-const NOTHING_TOLD: ToldOfPictures = { isWhole: true, barred: new Map(), missing: new Set() };
+const NOTHING_TOLD: ToldOfPictures = { isWhole: true, says: new Map(), missing: new Set() };
 
 /**
  * Which pictures of an article may come along, each with the licence that is shown below it: its own, or that of the wiki when somebody has said that it covers them, too

@@ -1159,3 +1159,130 @@ describe("the licences of pictures that are there already (#822)", () => {
     expect(w.silence()).toBeLessThan(7);
   });
 });
+
+describe("what the wiki says last of a picture counts, in every pair of its two answers (#945)", () => {
+  const OLD = 7;
+  const NAMES = ["A.png", "D.png"] as const;
+  const file = (name: string) => `${HOST}/wiki/Datei:${name}`;
+  const text = `${LONG}\n\n${NAMES.map((name, at) => `![Maske](picture:${String(at + 1).repeat(64)})\\\n[CC BY 4.0](${file(name)})`).join("\n\n")}\n`;
+  const SAYS = {
+    free: { LicenseShortName: "CC BY 4.0" },
+    other: { LicenseShortName: "CC0" },
+    barred: { LicenseShortName: "CC BY 4.0", NonFree: "1" },
+    none: {},
+    gone: null,
+  } as const;
+  type Says = keyof typeof SAYS;
+  const wikiThatSays = (a: Says, order: readonly string[]) =>
+    inventedMediaWiki({
+      atOnce: 1,
+      articles: [
+        {
+          ...{ id: 1, title: "Hauptseite", revision: OLD, files: order },
+          html: `<p>${LONG}</p>${NAMES.map((name) => `<p>${shows(name)}</p>`).join("")}`,
+        },
+      ],
+      files: NAMES.flatMap((name) => {
+        const about = name === "A.png" ? SAYS[a] : SAYS.free;
+        return about === null ? [] : [{ name, about }];
+      }),
+    });
+
+  interface Pair {
+    /** What the question for the pictures of all articles says of A; of D always that it is free. */
+    readonly first: Says | "silent";
+    /** What the one for this article says of A, how much of it comes, and in which order. */
+    readonly second: Says;
+    readonly comes: "whole" | "up to A" | "up to D" | "nothing";
+    readonly article: "read" | "not read";
+    readonly kind: "same" | "open" | "changed";
+    /** The file of D cannot be had today. */
+    readonly lacksD: boolean;
+  }
+  const FAILS = { status: 500 };
+
+  /** The pictures that stay with the article, whether A is named as one that had to go, and how the article was told. */
+  const after = async (pair: Pair) => {
+    const { first, second, comes, article, kind, lacksD } = pair;
+    const order = comes === "up to D" ? ["D.png", "A.png"] : NAMES;
+    const forAll = wikiThatSays(first === "silent" ? "free" : first, order);
+    const forOne = wikiThatSays(second, order);
+    const w = await world((path) => {
+      if (path.includes("titles=")) return first === "silent" ? FAILS : forAll(path);
+      if (path.includes("action=parse") && article === "not read") return FAILS;
+      if (path.includes("generator=images")) {
+        const isLater = path.includes("gimcontinue=");
+        if (comes === "nothing" || (comes !== "whole" && isLater)) return FAILS;
+      }
+      if (lacksD && path.includes("/D.png/")) return FAILS;
+      return forOne(path);
+    });
+    w.inUse.set(HOME, text);
+    if (kind === "open") w.open.add(HOME);
+    if (kind === "changed") w.changed.add(HOME);
+    await w.read({ start: HOME, mediaWiki: RUN, pictures: true });
+    const [page] = w.batches.flatMap(({ pages }) => pages);
+    const [without] = w.batches.flatMap((batch) => batch.without ?? []);
+    const out = without?.files.map(({ address }) => address) ?? [];
+    return {
+      stay:
+        page === undefined
+          ? NAMES.filter((name) => !out.includes(file(name)))
+          : NAMES.filter((name) => page.page.text.includes(file(name))),
+      isNamed: [...out, ...(page?.barred ?? [])].includes(file("A.png")),
+      asked: w.asked.filter(({ url }) => url.includes("titles=")).length,
+      isRead: page !== undefined,
+    };
+  };
+  const RUN: MediaWikiRun = {
+    ...{ way: "interface", interface: `${HOST}${API}`, articles: `${HOST}/wiki/$1` },
+    ...{ language: "de", home: HOME, nameSpaces: [0], languages: [], coveredBy: null },
+  };
+
+  /** What has to become of A, in words that know nothing of the program. */
+  const expected = ({ first, second, comes, article, kind }: Pair) => {
+    // It is not read again when nothing speaks for that.
+    const isRead = article === "read" && (kind !== "same" || !["free", "silent"].includes(first));
+    // The second answer came as far as A.
+    const later = isRead && (comes === "whole" || comes === "up to A") ? second : "silent";
+    // A denial counts, whichever of the two it stands in, and it is told.
+    if ([first, later].some((one) => one === "barred" || one === "none")) return "denied";
+    // Deleted, or under another name by now: only the whole answer for an article that was read tells. A wiki that has it in one of its answers has not deleted it.
+    const isDeleted = later === "gone" && comes === "whole" && ["gone", "silent"].includes(first);
+    return isDeleted ? "deleted" : "stays";
+  };
+
+  const FIRST = ["free", "other", "barred", "none", "gone", "silent"] as const;
+  const SECOND = ["free", "barred", "none", "gone"] as const;
+  const pairs = (kind: Pair["kind"], first: Pair["first"]): Pair[] => [
+    ...SECOND.flatMap((second) =>
+      (["whole", "up to A", "up to D", "nothing"] as const)
+        // What does not come is the same whatever it would have been.
+        .filter((comes) => comes === "whole" || comes === "up to A" || second === "free")
+        .map((comes) => ({ kind, first, second, comes, article: "read", lacksD: false }) as const),
+    ),
+    ...(["whole", "up to A"] as const).map(
+      (comes) => ({ kind, first, second: "barred", comes, article: "read", lacksD: true }) as const,
+    ),
+    { kind, first, second: "free", comes: "whole", article: "not read", lacksD: false },
+  ];
+
+  test.each(
+    (["same", "open"] as const).flatMap((kind) => FIRST.map((first) => [kind, first] as const)),
+  )("%s article, the first answer says %s", async (kind, first) => {
+    for (const pair of pairs(kind, first)) {
+      const { stay, isNamed } = await after(pair);
+      const what = expected(pair);
+      const left = what === "stays" ? ["A.png", "D.png"] : ["D.png"];
+      expect({ pair, stay }).toEqual({ pair, stay: left });
+      if (what === "denied") expect({ pair, isNamed }).toEqual({ pair, isNamed: true });
+    }
+  });
+
+  test.each(FIRST)("changed article that is not read, the answer says %s", async (first) => {
+    const rest = { second: "free", comes: "whole", article: "not read", lacksD: false } as const;
+    const pair: Pair = { kind: "changed", first, ...rest };
+    const { stay } = await after(pair);
+    expect(stay).toEqual(expected(pair) === "denied" ? ["D.png"] : ["A.png", "D.png"]);
+  });
+});
