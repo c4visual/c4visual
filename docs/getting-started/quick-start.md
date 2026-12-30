@@ -210,8 +210,8 @@ docker compose -f compose.quickstart.yaml -f compose.build.yaml up -d
 - *Not an install for a company.* It answers on `127.0.0.1` over plain http, the passwords sit in a
   Docker volume and in the log, and nothing is backed up. For your company, follow [Install C4visual](../operate/install.md): your own host name and TLS, sign-in through your company login,
   backups. An install from `compose.yaml` creates no logins of the demo's people.
-- *Not the place to bring in manuals or a wiki.* It runs without the [knowledge container](../operate/knowledge-container.md) that
-  reads them, and its search goes by words only.
+- *Not ready for manuals or a wiki of your own.* It runs without the [knowledge container](../operate/knowledge-container.md) that
+  reads them, and its search goes by words only. A second file [adds the container](../operate/knowledge-container.md#quick-start), for 2 GB of memory.
 - *Not the prepared demo.* `pnpm demo` in the repository adds open proposals and a finished
   interview of the same people, and needs Node and pnpm ([A demo for your
   team](../operate/demo.md#a-dedicated-seeded-demo-from-a-checkout)).

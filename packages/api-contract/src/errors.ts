@@ -60,6 +60,7 @@ export const API_ERROR_CODES = [
   "document_draft_full",
   "knowledge_state_open",
   "knowledge_state_changed",
+  "knowledge_answers_changed",
   "knowledge_answers_missing",
   "knowledge_sources_full",
   "knowledge_texts_full",
@@ -311,6 +312,8 @@ export const API_ERROR_STATUS = {
   knowledge_state_open: 409,
   /** The prepared state or the one in use is not the one the person looked at: nothing was used. */
   knowledge_state_changed: 409,
+  /** Other answers would hold for the prepared state than the person saw, or they did not say which they saw: nothing was used. */
+  knowledge_answers_changed: 409,
   /** One of the two questions is not answered (on what basis a copy is kept, whether excerpts may go to an AI): nothing comes in. */
   knowledge_answers_missing: 422,
   /** The system or module has `KNOWLEDGE_SOURCES_MAX` sources. */

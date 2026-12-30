@@ -964,6 +964,7 @@ describe("the reference pages", () => {
       // What compose.yaml sets for a container itself, such as the server's address for the knowledge container.
       ...names(read("compose.yaml"), /^ {6}(C4V_[A-Z0-9_]+): /gm),
       ...names(read("compose.quickstart.yaml"), /^ {6}(C4V_[A-Z0-9_]+): /gm),
+      ...names(read("compose.quickstart.knowledge.yaml"), /^ {6}(C4V_[A-Z0-9_]+): /gm),
     ]);
     // Node's own variable for a company CA, which the sign-in and mail pages set.
     const documented = new Set([...read_, "NODE_EXTRA_CA_CERTS"]);

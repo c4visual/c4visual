@@ -36,9 +36,70 @@ const BY_HAND = [
   "handover process:o2c",
 ];
 const open = async (page: Page) => {
-  await page.locator("[data-maturity-badge]").click();
-  return page.getByRole("region", { name: text("title") });
+  const section = page.getByRole("region", { name: text("title") });
+  // Always there, with the first problem; left open, it is open on the next visit.
+  await expect(section.locator("[data-next-steps-line]")).toContainText(/\d/);
+  if ((await section.getAttribute("data-next-steps")) === "closed")
+    await section.getByRole("button", { name: text("title") }).click();
+  return section;
 };
+
+test("the line stands above the map, and the map does not move when its answer comes", async ({
+  page,
+}) => {
+  await signIn(page, "expert", `${PAGE}aftermarket`, t("shell.signIn.oidc.generic"));
+  const line = page.locator("[data-next-steps-line]");
+  const map = page.locator("[data-process-map]");
+  // Where what stands below the line begins, in the card.
+  const below = () =>
+    map.evaluate((card) => {
+      const next = card.querySelector("[data-next-steps]")?.nextElementSibling as HTMLElement;
+      return next.getBoundingClientRect().top - card.getBoundingClientRect().top;
+    });
+  for (const width of [1440, 768, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    let answer = () => {};
+    const held = new Promise<void>((done) => {
+      answer = done;
+    });
+    await page.route(/\/documents\/states$/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto(`${PAGE}aftermarket`);
+    await expect(line).toHaveText(text("loading"));
+    // The map is there without it.
+    if (width >= 1024)
+      await expect(map.getByRole("button", { name: /Austauschantriebe/ })).toBeVisible();
+    const before = await below();
+    answer();
+    await expect(line).toContainText(t("explore.processMap.nextSteps.line.count", { count: 3 }));
+    expect(await below(), `${width}`).toBe(before);
+    expect(before).toBeLessThan(120);
+    await page.unroute(/\/documents\/states$/);
+
+    // Left open, the room of its content is kept as well.
+    const toggle = page.getByRole("button", { name: text("title"), exact: true });
+    await toggle.click();
+    await expect(page.locator("[data-next-step]")).toHaveCount(3);
+    const opened = await below();
+    const again = new Promise<void>((done) => {
+      answer = done;
+    });
+    await page.route(/\/documents\/states$/, async (route) => {
+      await again;
+      await route.continue();
+    });
+    await page.reload();
+    await expect(line).toHaveText(text("loading"));
+    expect(await below(), `${width} open, loading`).toBe(opened);
+    answer();
+    await expect(page.locator("[data-next-step]")).toHaveCount(3);
+    expect(await below(), `${width} open`).toBe(opened);
+    await page.unroute(/\/documents\/states$/);
+    await toggle.click();
+  }
+});
 
 test("the Aftermarket-Auftrag: typed by hand twice, and no instruction for the remote service", async ({
   page,
@@ -104,7 +165,7 @@ test("the Maschinenauftrag: three of seven, the others unfold, and one is put as
     await page.setViewportSize({ width, height: 844 });
     await expect(section.locator("[data-next-step]")).toHaveCount(3);
     const widest = await section
-      .locator("h4, li, li button, li a, [data-way], [data-way] > *, details")
+      .locator("h2, li, li button, li a, [data-way], [data-way] > *, details")
       .evaluateAll((all) => Math.max(...all.map((one) => one.getBoundingClientRect().right)));
     expect(widest).toBeLessThanOrEqual(width);
     // The table scrolls instead of breaking a stage's name: every one stands on one line.
@@ -124,7 +185,7 @@ test("the Maschinenauftrag: three of seven, the others unfold, and one is put as
     .click();
   const after = [...BY_HAND.slice(1), "handover process:fertigung_planen"];
   await expect.poll(() => steps(page)).toEqual(after);
-  await expect(section.getByRole("heading", { name: text("title") })).toBeFocused();
+  await expect(section.getByRole("button", { name: text("title") })).toBeFocused();
   await page.reload();
   await open(page);
   await expect.poll(() => steps(page)).toEqual(after);

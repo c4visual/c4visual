@@ -7,6 +7,7 @@ import {
   ElementKeySchema,
   KNOWLEDGE_BATCH_LIMITS,
   KnowledgeBasisRequest,
+  type KnowledgeFilesResponse,
   KnowledgeLost,
   KnowledgePageInput,
   KnowledgeSourceFacts,
@@ -82,7 +83,7 @@ export interface DemoKnowledgeDependencies {
   readonly entrance: Pick<KnowledgeEntrance, "open" | "addBatch" | "addTables" | "end" | "use">;
   readonly files: Pick<
     KnowledgeFiles,
-    "open" | "list" | "sending" | "addPicture" | "addPages" | "end"
+    "open" | "list" | "sending" | "addPicture" | "addPages" | "end" | "fillHere"
   >;
 }
 
@@ -169,12 +170,15 @@ async function putInUse(
 ): Promise<void> {
   // As in a login session: an API token may load the demo, but it sees no prepared state.
   const reader = { principal: { ...principal, tokenId: null } };
-  const { changedAt, live, pages: stored, report } = await sources.openState(reader, id);
+  const { changedAt, live, pages: stored, report, answers } = await sources.openState(reader, id);
   // A page that is checked too slowly is left out or stays without its text, and this one would not be the demo's then.
   const unread = Object.values(report.unread).reduce((sum, count) => sum + count, 0);
   if (stored !== expected || unread > 0)
     throw new Error(`${stored} of ${expected} pages and tables, ${unread} unread`);
-  await entrance.use(principal, DEMO_TRANSPORT, id, { state, changedAt, live });
+  await entrance.use(principal, DEMO_TRANSPORT, id, {
+    ...{ state, changedAt, live },
+    ...(answers === null ? {} : { answers }),
+  });
 }
 
 /** As if a person had sent them and the container had read them, so that a new edition finds them in use. */
@@ -189,6 +193,18 @@ async function loadFiles(
   await deps.files.open(principal, id, { ...answers, files: chosen, stay: [] });
   const { open } = await deps.files.list(principal, id);
   if (open === null) throw new Error("No prepared state");
+  const { state } = open;
+  await deps.files.fillHere(state, () => sendFiles(deps, principal, id, open, { files, pictures }));
+  await putInUse(deps, principal, id, state, pagesOfFiles(files).length);
+}
+
+async function sendFiles(
+  deps: DemoKnowledgeDependencies,
+  principal: Principal,
+  id: string,
+  open: NonNullable<KnowledgeFilesResponse["open"]>,
+  { files = [], pictures }: Pick<DemoSource, "files" | "pictures">,
+): Promise<void> {
   const { state } = open;
   const nothing = async () => {};
   for (const file of files) {
@@ -207,7 +223,6 @@ async function loadFiles(
     if (!(await deps.files.end(state, "complete", "error", nothing)))
       throw new Error(`${file.name} is not complete`);
   }
-  await putInUse(deps, principal, id, state, pagesOfFiles(files).length);
 }
 
 const pagesOfFiles = (files: readonly z.infer<typeof DemoFile>[]): KnowledgePageInput[] =>

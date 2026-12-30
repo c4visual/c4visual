@@ -12,6 +12,7 @@ import {
   knowledgeStateFiles,
   knowledgeStatePages,
   knowledgeStatePictures,
+  users,
 } from "../src/db/schema.ts";
 import { KnowledgeEntrance, pageKey } from "../src/knowledge/entrance.ts";
 import { KnowledgeFiles } from "../src/knowledge/files.ts";
@@ -299,12 +300,74 @@ describe.skipIf(!adminUrl)("20,000 pages, while a view stays fast", () => {
     await db.execute(sql`delete from knowledge_state_pictures`);
   });
 
+  test("a file of many pages is set aside and comes back in a moment, also when several look at it at once", async () => {
+    const { db, entrance, sources } = its();
+    const files = new KnowledgeFiles({
+      ...{ db, entrance, recordAudit: async () => {}, held: async () => new Set<string>() },
+      ...{ pictures: { drop: async () => {} } },
+      limits: { files: 10, fileBytes: 1, textBytes: 2 ** 40, pictureBytes: 2 ** 30 },
+    });
+    const [first] = await db.select().from(knowledgeSources);
+    const { id: _, liveState: __, ...facts } = first as NonNullable<typeof first>;
+    const [made] = await db
+      .insert(knowledgeSources)
+      .values({ ...facts, kind: "files" })
+      .returning();
+    const { id } = made as { id: string };
+    const person = { ...expert, userId: crypto.randomUUID() } as Principal;
+    await db.insert(users).values({ id: person.userId, provider: "local", subject: "eva" });
+    const word = { version: null, edition: null, pictures: true };
+    await files.open(person, id, {
+      ...{ basis: "contract", text: "x", ai: false, rightsHolder: "x", stay: [] },
+      files: [{ name: "a.pdf", bytes: 1, title: "a", ...word }],
+    });
+    const { open } = await files.list(person, id);
+    const { state } = open as NonNullable<typeof open>;
+    await db.execute(sql`
+      with made as (
+        insert into knowledge_pages (source, reference, title, text, bytes, original, lost, pictures, fingerprint)
+        select ${id}, case n when 0 then 'a.pdf' else 'a.pdf#' || n end, 'Seite ' || n, 'x', 1,
+          '{"kind":"file","file":"a.pdf"}', '[]', '{}', 'y' || n
+        from generate_series(0, 9999) n returning id, reference
+      )
+      insert into knowledge_state_pages (state, key, address, page, position, read_at)
+      select ${state}, place, place, id, 0, now()
+      from made, lateral (select left(encode(sha256(reference::bytea), 'hex'), 32) as place) placed`);
+    await db.execute(
+      sql`update knowledge_states set pages = 10000, bytes = 10000 where id = ${state}`,
+    );
+    await db.execute(
+      sql`update knowledge_state_files set status = 'read', pages = 9999, total = 9999 where state = ${state}`,
+    );
+    const places = async () =>
+      (
+        (await db.execute(
+          sql`select md5(string_agg(key || address, ' ' order by key)) as all from knowledge_state_pages where state = ${state}`,
+        )) as unknown as { rows: { all: string }[] }
+      ).rows;
+    const before = await places();
+    const file = open?.files[0]?.id ?? "";
+    const request = { bytes: 1, pictures: true, copyConfirmed: false };
+    const start = performance.now();
+    await (await files.sending(person, id, file, request)).begin();
+    expect(await places()).not.toEqual(before);
+    // Nobody reads it: each look finds that out, and one of them ends it.
+    const looks = await Promise.all([1, 2, 3, 4].map(() => files.list(person, id)));
+    expect(performance.now() - start).toBeLessThan(5000);
+    for (const look of looks)
+      expect(look.open?.files).toMatchObject([
+        { status: "read", reason: "needed-again", pages: 9999 },
+      ]);
+    expect(await places()).toEqual(before);
+    await sources.delete(person, "rest", id);
+  });
+
   test("a file in use is corrected beside the tidying up: neither waits for the other for ever", async () => {
     const { db, entrance, tidy, sources } = its();
     const files = new KnowledgeFiles({
       ...{ db, entrance, recordAudit: async () => {}, held: async () => new Set<string>() },
       ...{ pictures: { drop: async () => {} } },
-      limits: { files: 10, fileBytes: 1, textBytes: 2 ** 40 },
+      limits: { files: 10, fileBytes: 1, textBytes: 2 ** 40, pictureBytes: 2 ** 30 },
     });
     const [first] = await db.select().from(knowledgeSources);
     const { id: _, liveState: __, ...facts } = first as NonNullable<typeof first>;

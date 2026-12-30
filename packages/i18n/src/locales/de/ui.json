@@ -917,12 +917,12 @@
       "loading": "Status wird geladen …",
       "never": "noch keiner",
       "note": {
-        "off": "<b>Es ist kein Wissens-Container eingerichtet.</b> C4visual arbeitet ohne ihn wie gewohnt. Um ihn einzuschalten, setzen Sie in der Datei .env <code>{{profiles}}=knowledge</code> und <code>{{token}}</code> (oder <code>{{tokenFile}}</code>) und starten Sie C4visual neu.",
+        "off": "<b>Es ist kein Wissens-Container eingerichtet.</b> C4visual arbeitet ohne ihn wie gewohnt. Um ihn bei einer Installation mit <code>compose.yaml</code> einzuschalten, setzen Sie <code>{{profiles}}=knowledge</code> und <code>{{token}}</code> (oder <code>{{tokenFile}}</code>) in der Datei <code>.env</code> und starten Sie C4visual neu. Für den Schnellstart, Kubernetes und einzelne Container gibt es eigene Wege; sie stehen in der Anleitung.",
         "offButAsked": "<b>Jemand hat nach Aufträgen für einen Wissens-Container gefragt</b> ({{asked}}), aber hier ist keiner eingerichtet. Ist es Ihr Container, setzen Sie <code>{{token}}</code> (oder <code>{{tokenFile}}</code>) auf beiden Seiten auf denselben Wert und starten Sie beide neu.",
         "refused": "<b>Jemand hat mit falschen Zugangsdaten nach Aufträgen gefragt</b> (zuletzt {{asked}}). Ist es Ihr Wissens-Container, setzen Sie <code>{{token}}</code> auf beiden Seiten auf denselben Wert und starten Sie beide neu.",
         "unreachable": "<b>Der Wissens-Container ist nicht erreichbar</b>, seit {{since}}. Neue Inhalte warten, bis er wieder da ist. Prüfen Sie, ob er läuft, und sehen Sie in sein Protokoll.",
         "version": "<b>Der Server und der Wissens-Container haben gerade verschiedene Versionen</b>: Server {{serverVersion}}, Container {{version}}. Während einer Aktualisierung ist das normal: Aktualisieren Sie auch den anderen. Bis dahin warten die Aufträge, danach gehen sie weiter.",
-        "waiting": "<b>Der Wissens-Container hat sich noch nicht gemeldet.</b> Der Server ist bereit. Prüfen Sie, ob der Container läuft (<code>{{profiles}}=knowledge</code>), und sehen Sie in sein Protokoll."
+        "waiting": "<b>Der Wissens-Container hat sich noch nicht gemeldet.</b> Der Server ist bereit. Prüfen Sie, ob der Container läuft, und sehen Sie in sein Protokoll. Bei einer Installation mit <code>compose.yaml</code> läuft er nur mit <code>{{profiles}}=knowledge</code> in der Datei <code>.env</code>."
       },
       "panel": "Status",
       "reason": {
@@ -942,6 +942,7 @@
         "error": "Der Index ließ sich nicht neu aufbauen. Bitte versuchen Sie es noch einmal.",
         "hint": "Die Suche im Wissen geht durch Dokumente, Datenlexikon und Seiten von außen. Ihr Index ist aus ihnen abgeleitet und erstellt sich selbst.",
         "meaning": {
+          "awaited": "Ob sie auch nach Sinn sucht, steht hier, sobald sich der Wissens-Container gemeldet hat.",
           "broken": "Nach Sinn sucht sie gerade nicht: Das Suchmodell im Wissens-Container läuft nicht. Sein Protokoll nennt den Fehler; der Container versucht es weiter.",
           "busy": "Nach Sinn sucht sie gerade nicht: Der Wissens-Container liest eine Datei. Danach geht es von selbst weiter.",
           "memory": "Nach Sinn sucht sie nicht: Der Wissens-Container hat dafür zu wenig Speicher. Er braucht mindestens 1,5 GB, besser 2 (C4V_KNOWLEDGE_MEMORY).",
@@ -963,6 +964,7 @@
       "startGone": "Der Wissens-Container ist gerade nicht verbunden.",
       "startSelfTest": "Selbsttest starten",
       "state": {
+        "awaited": "Wartet auf den Container",
         "connected": "Verbunden",
         "off": "Nicht eingerichtet",
         "quiet": "Gerade kein Kontakt",
@@ -5403,6 +5405,13 @@
         },
         "lastKnown": "Wie die Anleitungen stehen, ließ sich nicht laden. Zu sehen ist der letzte Stand, der bekannt ist.",
         "lastKnownReports": "Ob Hinweise von Lesern offen sind, ließ sich nicht laden. Zu sehen ist der letzte Stand, der bekannt ist.",
+        "line": {
+          "allDone": "Kein Problem ist bekannt, und alle Angaben sind vollständig.",
+          "count_one": "{{count}} Problem",
+          "count_other": "{{count}} Probleme",
+          "first": "Zuerst: {{title}}",
+          "unsure": "Gerade lässt sich nicht alles nachsehen."
+        },
         "loading": "Es wird nachgesehen, wie die Anleitungen stehen …",
         "missing": {
           "alone": "Es fehlen noch Angaben: {{list}}.",
@@ -7063,6 +7072,7 @@
       "unnamed": "ohne Angabe",
       "unread_one": "{{number}} Zeile wurde nicht gelesen",
       "unread_other": "{{number}} Zeilen wurden nicht gelesen",
+      "useText": "Mit der Liste gelten: {{basis}} ({{text}}). Auszüge an eine KI: {{ai}}.",
       "which": {
         "added": "Neue Tabellen",
         "changed": "Geänderte Tabellen",
@@ -7160,10 +7170,18 @@
       },
       "fallingAway_one": "{{number}} Datei, die jetzt in Verwendung ist, fällt weg:",
       "fallingAway_other": "{{number}} Dateien, die jetzt in Verwendung sind, fallen weg:",
+      "former": "Die gelesene Fassung bleibt, die neue wurde nicht übernommen.",
+      "formerPictures": "Oder Sie lassen die gelesene Fassung zuerst weg und lesen die neue dann noch einmal ein.",
+      "formerUsed_one": "Von dieser Datei wird die frühere Fassung verwendet, weil die neue nicht gelesen wurde:",
+      "formerUsed_other": "Von diesen Dateien wird die frühere Fassung verwendet, weil die neue nicht gelesen wurde:",
       "goOn": "Weiter übertragen",
       "help": "Zum Beispiel die Handbücher des Herstellers, Schulungsfolien oder ein als Zip gespeichertes Wiki. Jede Datei wird einzeln gelesen, und Sie sehen für jede, was dabei fehlt.",
+      "keepRead": "Gelesene Fassung behalten",
+      "keepReadNamed": "Gelesene Fassung von „{{name}}“ behalten",
       "leaveOut": "Weglassen",
       "leaveOutNamed": "„{{name}}“ weglassen",
+      "leaveOutWhole": "Ganz weglassen",
+      "leaveOutWholeNamed": "„{{name}}“ ganz weglassen",
       "look": "Sehen Sie nach, bevor Sie den Stand verwenden: Stehen Namen, Gesichter, Kundendaten oder Vermerke wie „vertraulich“ darin?",
       "lookAt": "Ansehen",
       "lookNamed": "„{{name}}“ ansehen",
@@ -7174,6 +7192,11 @@
       "otherName": "Diese Datei heißt anders. Gebraucht wird „{{name}}“.",
       "pages_one": "{{number}} Seite",
       "pages_other": "{{number}} Seiten",
+      "pending": {
+        "again": "Wird noch einmal gelesen, sobald sie an der Reihe ist.",
+        "compared": "Wird mit der Datei verglichen, die Sie vorher gewählt hatten.",
+        "other": "Eine andere Fassung wartet."
+      },
       "pictures_one": "{{number}} Bild",
       "pictures_other": "{{number}} Bilder",
       "prepared": "Neue Dateien, vorbereitet {{by}} seit {{date}}. Nach 24 Stunden ohne Änderung werden sie gelöscht.",
@@ -7182,6 +7205,10 @@
         "other": "Die Datei konnte nicht übertragen werden.",
         "proxy": "Die Datei ist größer, als der Weg zum Server erlaubt. Ein Admin kann das im vorgeschalteten Webserver ändern. Oder Sie wählen eine kleinere mit demselben Namen oder lassen sie weg.",
         "too-large": "Die Datei ist größer, als erlaubt ist. Wählen Sie eine kleinere mit demselben Namen, oder lassen Sie sie weg."
+      },
+      "problemKept": {
+        "proxy": "Die Datei ist größer, als der Weg zum Server erlaubt. Ein Admin kann das im vorgeschalteten Webserver ändern. Oder Sie wählen eine kleinere mit demselben Namen oder behalten die gelesene Fassung.",
+        "too-large": "Die Datei ist größer, als erlaubt ist. Wählen Sie eine kleinere mit demselben Namen, oder behalten Sie die gelesene Fassung."
       },
       "read": "Trotzdem einlesen",
       "readNamed": "„{{name}}“ trotzdem einlesen",
@@ -7221,6 +7248,8 @@
       "send": "Einlesen",
       "sendAgain": "Noch einmal senden",
       "sendAgainNamed": "„{{name}}“ noch einmal senden",
+      "sendAnyway": "Trotzdem senden",
+      "sendAnywayNamed": "„{{name}}“ trotzdem senden",
       "sending": "Wird gesendet",
       "status": {
         "failed": "Nicht gelesen",
@@ -7246,9 +7275,13 @@
       "textless_other": "{{number}} von {{all}} Seiten sind Bilder ohne Text",
       "title": "Dateien",
       "titleField": "Titel",
+      "toBeReplaced_one": "„{{name}}“ soll noch ersetzt oder neu gelesen werden. Danach lässt sich der neue Stand verwenden.",
+      "toBeReplaced_other": "{{number}} Dateien sollen noch ersetzt oder neu gelesen werden. Danach lässt sich der neue Stand verwenden.",
       "tooLarge": "Größer als {{size}} MB: {{names}}",
       "tooMany": "Eine Quelle fasst höchstens {{number}} Dateien. Ausgewählt: {{chosen}}, es bleiben: {{stay}}.",
       "underWay": "{{done}} von {{all}} Dateien sind fertig. Bitte lassen Sie C4visual so lange offen.",
+      "unsent": "Der neue Stand wurde inzwischen an anderer Stelle verwendet oder verworfen. Nicht mehr gesendet: {{names}}",
+      "unsure": "Diese Datei wurde schon gelesen und deshalb nicht noch einmal gesendet.",
       "useText_one": "Sie bestätigen für {{number}} Datei von {{holder}}: {{basis}} ({{text}}). Auszüge an eine KI: {{ai}}. Ihr Name, der Tag und der Dateiname werden dazu gespeichert. Haben Sie nachgesehen, ob Namen, Gesichter, Kundendaten oder vertrauliche Vermerke darin stehen?",
       "useText_other": "Sie bestätigen für {{number}} Dateien von {{holder}}: {{basis}} ({{text}}). Auszüge an eine KI: {{ai}}. Ihr Name, der Tag und die Dateinamen werden dazu gespeichert. Haben Sie nachgesehen, ob Namen, Gesichter, Kundendaten oder vertrauliche Vermerke darin stehen?",
       "version": "Version {{version}}",
@@ -7399,7 +7432,7 @@
       "recognised": "Diese Seite ist im Original ein Bild. Der Text darunter wurde automatisch erkannt: Buchstaben und Zahlen können falsch sein. Im Zweifel gilt das Bild.",
       "remove": "Seite endgültig entfernen",
       "removeError": "Die Seite konnte nicht entfernt werden. Bitte versuchen Sie es noch einmal.",
-      "removeText": "Die Seite verschwindet sofort aus allen Wissensquellen dieses Systems und seiner Module, auch aus vorbereiteten Ständen, und mit ihr jede Seite mit demselben Text. Kein neuer Stand bringt sie wieder herein. Ihre Unterseiten bleiben. Das lässt sich nicht rückgängig machen; Sicherungen von vorher enthalten die Seite noch.",
+      "removeText": "Die Seite verschwindet sofort aus allen Wissensquellen dieses Systems und seiner Module, auch aus vorbereiteten Ständen, und mit ihr jede Seite mit demselben Text. Aus diesem Wiki kommt sie nicht wieder herein. In einer anderen Version oder Sprache des Wikis bleibt sie, wenn dort ein anderer Text steht. Ihre Unterseiten bleiben. Das lässt sich nicht rückgängig machen; Sicherungen von vorher enthalten die Seite noch.",
       "removeTextFile": "Die Seite verschwindet sofort aus allen Wissensquellen dieses Systems und seiner Module, auch aus vorbereiteten Ständen, und mit ihr jede Seite mit demselben Text. Mit diesem Text kommt sie nicht wieder herein. Bringt eine neue Ausgabe an dieser Stelle einen anderen Text, nennt der vorbereitete Stand die Stelle, und Sie entscheiden. Das lässt sich nicht rückgängig machen; Sicherungen von vorher enthalten die Seite noch.",
       "removeTitle": "„{{title}}“ endgültig entfernen?",
       "removed": "Die Seite wurde endgültig entfernt.",
@@ -7620,6 +7653,8 @@
       "zip": "Ein anderer Weg ist eine Zip-Datei mit den Seiten, wenn das Unternehmen sie haben darf."
     },
     "state": {
+      "answerChanged": "Inzwischen geändert: {{what}}, vorher <b>{{before}}</b>, jetzt <b>{{now}}</b>.",
+      "answersBack": "Jemand hatte inzwischen eine Antwort geändert. Jetzt gilt wieder, was Sie gesehen haben. Es wurde noch nichts verwendet.",
       "changes": {
         "added": "Neue Seiten",
         "below": "unter „<foreign>{{title}}</foreign>“",
@@ -7638,6 +7673,7 @@
       "loadError": "Was sich ändert, konnte nicht geladen werden. Bitte laden Sie die Seite neu.",
       "look": "Vorbereitete Seiten ansehen",
       "lookTables": "Vorbereitete Tabellen ansehen",
+      "notUsedYet": "Es wurde noch nichts verwendet.",
       "paused": "Neuer Stand, angehalten, {{by}} seit {{date}}",
       "person": "von {{name}}",
       "refuse": "Neuen Stand verwerfen",
@@ -7646,6 +7682,8 @@
       "removed_other": "{{number}} Seiten wurden früher endgültig entfernt und bleiben draußen.",
       "report_one": "{{pages}} Seite: <added>{{added}} neu</added>, <changed>{{changed}} geändert</changed>, <gone>{{gone}} weggefallen</gone>.",
       "report_other": "{{pages}} Seiten: <added>{{added}} neu</added>, <changed>{{changed}} geändert</changed>, <gone>{{gone}} weggefallen</gone>.",
+      "samePlaceOfWiki_one": "Eine Seite wurde vielleicht schon einmal endgültig entfernt. Sehen Sie sie an, bevor Sie den Stand verwenden. Soll sie draußen bleiben, entfernen Sie sie noch einmal:",
+      "samePlaceOfWiki_other": "{{number}} Seiten wurden vielleicht schon einmal endgültig entfernt. Sehen Sie sie an, bevor Sie den Stand verwenden. Sollen sie draußen bleiben, entfernen Sie sie noch einmal:",
       "samePlace_one": "An einer Stelle wurde früher eine Seite endgültig entfernt, und jetzt steht dort ein anderer Text. Sehen Sie im Original nach, bevor Sie den Stand verwenden:",
       "samePlace_other": "An {{number}} Stellen wurde früher eine Seite endgültig entfernt, und jetzt steht dort ein anderer Text. Sehen Sie im Original nach, bevor Sie den Stand verwenden:",
       "schedule": "vom Zeitplan",
@@ -7727,7 +7765,7 @@
         "ended": "Inzwischen ist angegeben, dass es das Original nicht mehr gibt.",
         "fewer-pages": "Sie hat weniger als halb so viele Seiten wie bisher.",
         "licence": "Die Website nennt jetzt eine andere Lizenz. Bisher: {{before}}. Jetzt: {{now}}.",
-        "same-place": "Wo früher eine Seite endgültig entfernt wurde, steht jetzt ein anderer Text."
+        "same-place": "Vielleicht ist eine Seite dabei, die schon einmal endgültig entfernt wurde."
       },
       "monthly": "Monatlich",
       "never": "Nie",
@@ -10769,6 +10807,10 @@
         "systems": "Anleitungen zu Systemen",
         "tests": "Testfälle"
       }
+    },
+    "unread": {
+      "here": "Von dieser Version lässt sich gerade nicht alles lesen. Es kann mehr zu tun sein, als hier steht. Es wird in einigen Minuten wieder versucht. Bleibt es dabei, findet ein Admin den Grund im Protokoll des Servers.",
+      "there": "Von {{refs}} lässt sich gerade nicht alles lesen. Dort kann mehr warten, als hier steht. Es wird in einigen Minuten wieder versucht."
     },
     "update": {
       "decide": "Seit {{date}} wartet ein neuer Stand auf eine Entscheidung.",

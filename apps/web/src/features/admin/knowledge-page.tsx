@@ -101,25 +101,27 @@ export function KnowledgeContainerPage() {
           <StateNote status={status} />
           <StatusPanel status={status} testing={testing} />
           {status.state !== "off" && <JobsPanel jobs={status.jobs} />}
-          <SearchPanel meaning={status.meaning} />
+          <SearchPanel meaning={status.meaning} awaited={status.awaited} />
         </>
       )}
     </AdminPage>
   );
 }
 
-/** What is wrong and what to do; nothing while the container is connected. */
+/** What is wrong and what to do; nothing while the container is connected, or may be in a moment. */
 function StateNote({ status }: { readonly status: KnowledgeContainerResponse }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
-  if (status.state === "connected") return null;
   const asked = status.refusedAt !== null;
+  // Quiet, and somebody asks with a wrong credential: that may well be the container.
+  if (status.awaited || (status.state === "connected" && !(status.quiet && asked))) return null;
   const key = (
     {
       off: asked ? "admin.knowledge.note.offButAsked" : "admin.knowledge.note.off",
       waiting: asked ? "admin.knowledge.note.refused" : "admin.knowledge.note.waiting",
       unreachable: asked ? "admin.knowledge.note.refused" : "admin.knowledge.note.unreachable",
       version: "admin.knowledge.note.version",
+      connected: "admin.knowledge.note.refused",
     } as const
   )[status.state];
   return (
@@ -156,7 +158,7 @@ function StateNote({ status }: { readonly status: KnowledgeContainerResponse }) 
 }
 
 /** How far the index of the search is; it works without the container, too. */
-function SearchPanel({ meaning }: Pick<KnowledgeContainerResponse, "meaning">) {
+function SearchPanel(props: Pick<KnowledgeContainerResponse, "meaning" | "awaited">) {
   const { t } = useTranslation();
   const { locale } = useLocale();
   // Also when it is complete: content comes in while the page is open, and what the meaning needs is computed long after the words are there.
@@ -166,6 +168,7 @@ function SearchPanel({ meaning }: Pick<KnowledgeContainerResponse, "meaning">) {
   });
   const rebuild = useRebuildKnowledgeIndex();
   if (index === undefined) return null;
+  const meaning = props.awaited && props.meaning === "no-container" ? "awaited" : props.meaning;
   const passages = index.passages.toLocaleString(locale);
   return (
     <Panel

@@ -16,7 +16,7 @@ Labels in `„…“` are quoted as the English interface shows them, with the G
 | Show the [demo company](demo.md) | No |
 
 **Why a container of its own:** documentation from outside is the most dangerous input C4visual gets, and reading it needs memory. So this container holds no key to anything else: no database password, no
-repository, no AI key, no volume and no open port. It asks the server for work and hands back pages, which the server checks like any other foreign input ([ADR-0053](../adr/0053-knowledge-base-about-the-systems.md)).
+repository, no AI key, no data and no open port. It asks the server for work and hands back pages, which the server checks like any other foreign input ([ADR-0053](../adr/0053-knowledge-base-about-the-systems.md)).
 
 **What it costs:**
 
@@ -36,6 +36,7 @@ repository, no AI key, no volume and no open port. It asks the server for work a
 | On Kubernetes | [Kubernetes](#kubernetes) |
 | With Docker Desktop on Windows or macOS | [Docker Desktop](#docker-desktop) |
 | As single containers, for example on Unraid | [Two single containers, without Compose](#two-single-containers-without-compose) |
+| With the [quick start](../getting-started/quick-start.md) (`compose.quickstart.yaml`) | [Quick start](#quick-start) |
 
 ## Switch it on
 
@@ -201,6 +202,47 @@ For trying it out on Windows or macOS, as [Docker Desktop in general](install.md
 [leaves as traffic of your computer](https://docs.docker.com/desktop/features/networking/), from the process `com.docker.backend`. So what protects your network is your company's own firewall for this computer: what this
 program may not reach, the container does not reach either. Bring in only files you trust there.
 
+## Quick start
+
+For trying it out, like the [quick start](../getting-started/quick-start.md) itself. It has no `.env` to put a switch into. Instead a second file adds the container, and you generate nothing: the first start writes the
+credential into a Docker volume of its own.
+
+1. **Give Docker enough memory:** 2 GB more than now ([Sizing](#sizing)).
+2. **Get both files,** in the folder of the quick start. They belong to one version, so get the first one again, too: this also upgrades C4visual to that version, and your data stays.
+
+   ```sh
+   curl -fsSLO https://raw.githubusercontent.com/c4visual/c4visual/main/compose.quickstart.yaml
+   curl -fsSLO https://raw.githubusercontent.com/c4visual/c4visual/main/compose.quickstart.knowledge.yaml
+   ```
+
+   In Windows PowerShell 5, write `curl.exe` instead of `curl`.
+
+3. **Start with both:**
+
+   ```sh
+   docker compose -f compose.quickstart.yaml -f compose.quickstart.knowledge.yaml up -d
+   ```
+
+4. **Check it:** Administration · „Knowledge container“ („Wissens-Container“) shows „Connected“ („Verbunden“). When it shows „Different versions“ („Verschiedene Versionen“), the two files are not of the same version: repeat steps 2 and 3.
+
+**From now on every command names both files,** also `logs`, `ps` and `down`. Started with the first file alone, the server is without the container again: the page says „Not set up“ („Nicht eingerichtet“), and what was brought in
+stays and can be read. The container itself keeps running without work until you remove it as below. If you set another port, set `C4V_HTTP_PORT` before this command as well.
+
+**To read a wiki on the internet,** name its host each time before you start, for example `C4V_KNOWLEDGE_HOSTS=wiki.example.com` (PowerShell: `$env:C4V_KNOWLEDGE_HOSTS = "wiki.example.com"`);
+[Read a wiki on the internet](#read-a-wiki-on-the-internet) says what to consider before. The firewall rule fits here only on a Linux host. With Docker Desktop the same holds as [above](#docker-desktop).
+
+**Switch it off** and remove the container; what was brought in stays:
+
+```sh
+docker compose -f compose.quickstart.yaml up -d --remove-orphans
+```
+
+**Remove everything,** the data and the credential, too:
+
+```sh
+docker compose -f compose.quickstart.yaml -f compose.quickstart.knowledge.yaml down -v
+```
+
 ## Sizing
 
 | Setting in `.env` | Default | What it limits |
@@ -257,7 +299,7 @@ contact address. The site's operator sees your address on the internet and what 
 
 **Reading it again:** once a site is in use, an Expert finds „Update now“ on the source, and „Update by itself“: never, weekly or monthly. It is „Never“ until somebody chooses something else. Each time the hosts allowed now and the site's `robots.txt` count.
 An update that is due waits when the container is off, another site is being read or a prepared state is open, and runs once afterwards. When finished it is used by itself. An Expert decides when it is incomplete, has fewer than half as many pages as before,
-names another licence, or has new text where a page was once removed for good. What waits stands under „To do“. While knowledge about systems is [switched off](customization.md#features-on-or-off), nobody sees it there; the updates go on.
+names another licence, or when there may be a page among them that was removed for good before. What waits stands under „To do“. While knowledge about systems is [switched off](customization.md#features-on-or-off), nobody sees it there; the updates go on.
 
 **What stops it, and nobody can override:** a ban in the site's `robots.txt`; a reservation of rights that machines can read (`tdmrep.json`, the header or meta tag `tdm-reservation`, and
 marks that forbid use by an AI or a copy); and a check whether a person is reading. Then, and for a wiki behind a login or in your own network, a zip file with the pages is the way.
@@ -434,7 +476,7 @@ docker compose --profile knowledge rm --stop --force knowledge
 docker compose up -d
 ```
 
-Leave the credential in `.env` when it is only for a while: for up to 50 seconds the page still says „Connected“ („Verbunden“), then „No contact right now“ („Gerade kein Kontakt“), and after 90 seconds that the container is not reachable. Without the credential it says that
+Leave the credential in `.env` when it is only for a while: for up to 50 seconds the page still says „Connected“ („Verbunden“), then „No contact right now“ („Gerade kein Kontakt“), and after 90 seconds that the container is not reachable. After a restart of the server it says „Waiting for the container“ („Wartet auf den Container“) for up to half a minute first. Without the credential it says that
 it is not set up. What was brought in stays in both cases. The empty Docker networks `c4visual_knowledge` and `c4visual_knowledge-out` remain and do nothing.
 
 ## Upgrade both together
@@ -545,8 +587,8 @@ both numbers. That is normal and nothing is lost: the jobs wait until both are t
 
 | The page says | What to do |
 |---|---|
-| Not set up | The server has no credential: set `C4V_KNOWLEDGE_TOKEN` and start it again. A container that asks without the right credential is named there, too |
-| Not in touch yet, not reachable | `docker compose ps` and `docker compose logs knowledge`. Is `COMPOSE_PROFILES=knowledge` still in `.env`? A firewall rule between the two shows here as well |
+| Not set up | The server has no credential: set `C4V_KNOWLEDGE_TOKEN` and start it again; with the quick start, start it [with both files](#quick-start). A container that asks without the right credential is named there, too |
+| Not in touch yet, not reachable | `docker compose ps` and `docker compose logs knowledge`. Is `COMPOSE_PROFILES=knowledge` still in `.env`? With the quick start: was the last command given with both files? A firewall rule between the two shows here as well |
 | Different versions | Upgrade both to the same version ([above](#upgrade-both-together)) |
 | Connected, but nothing is read from the internet | The dialog of the source names the reason. A host the container does not know: `C4V_KNOWLEDGE_HOSTS` differs between the two, start both again. A host that is not found: the DNS server, or [the firewall rule](#the-firewall-rule) |
 

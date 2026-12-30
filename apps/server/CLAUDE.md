@@ -159,10 +159,10 @@ Read the note before changing what its line names.
 - [Scenarios](notes/scenarios.md): create, archive, refresh, the scenario as a proposal, counter-changes.
 - [Configuration, logs, SPA and headers](notes/spa-headers-and-logs.md): also compression and client addresses.
 - [MCP endpoint and git over HTTP](notes/mcp-and-git-http.md): `/mcp`, clone and push.
-- [Running locally](notes/running-locally.md): env, migrations, database timeouts, TS start, repository upkeep.
+- [Running locally](notes/running-locally.md): env, migrations, timeouts, TS start, repository upkeep.
 - [Bundle and Docker image](notes/bundle-and-docker-image.md): `vite.config.ts`, the Dockerfile, deployment or docker-smoke.
 - [Error log privacy](notes/error-log-privacy.md): `logging.ts` or database error codes and startup hints.
-- [Tests](notes/tests.md): before writing or changing server tests, fixtures, timeouts or test databases.
+- [Tests](notes/tests.md): before changing server tests, fixtures or test databases.
 - [Edits (ADR-0022)](notes/edits.md): `write/edits.ts`, its routes.
 - [Spreadsheet import](notes/spreadsheet-import.md), [lost answers](notes/lost-answers.md).
 - [Word files](notes/word-imports.md): `word-imports/`.
@@ -170,7 +170,7 @@ Read the note before changing what its line names.
 - [Process comments (ADR-0044)](notes/process-comments.md): `comments/`, its routes or the rename listeners.
 - [Reports of readers (ADR-0052)](notes/reader-reports.md): `reader-reports/` or an `anonymous` route.
 - [Pictures](notes/pictures.md): `pictures/`.
-- [Knowledge sources](notes/knowledge.md): `knowledge/`.
+- Knowledge [sources](notes/knowledge.md), [files](notes/knowledge-files.md): `knowledge/`.
 - [Approvals and facts of documents](notes/document-approvals.md): `documents/`.
 - [What waits](notes/what-waits.md): `waiting/`.
 - [Jobs of the knowledge container (ADR-0053)](notes/knowledge-jobs.md): `knowledge-jobs/` or its routes.

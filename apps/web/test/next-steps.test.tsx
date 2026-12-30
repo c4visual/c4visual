@@ -1,4 +1,4 @@
-// „Was hilft als Nächstes?“ in the panel of the maturity badge (#727, #826): the sentences and the way, who gets which button, what is put aside, what is
+// „Was hilft als Nächstes?“ the line above the process map (#727, #826, #928): the sentences and the way, who gets which button, what is put aside, what is
 // only missing, links of old, and what is said when the server does not know how the instructions stand, also after an older answer (#829).
 import type { UserPreferences } from "@c4visual/api-contract";
 import { type CompileResult, compile } from "@c4visual/engine";
@@ -72,24 +72,26 @@ function open(
     ref?: string;
     search?: string;
     audience?: UserPreferences["audience"];
-    states?: "fails" | { state: string; changed?: boolean; unsure?: true };
+    states?: "fails" | "never" | { state: string; changed?: boolean; unsure?: true };
     reports?: readonly object[] | "fails";
     workspace?: { result: CompileResult; files: ReadonlyMap<string, string>; commit: string };
   } = {},
 ) {
   const { role = "expert", ref = "main", search = "" } = options;
   const asked: ApiRequest[] = [];
-  const routes = (request: ApiRequest): Response | undefined => {
+  const routes = (request: ApiRequest): Response | Promise<Response | undefined> | undefined => {
     asked.push(request);
     // Read anew each time, so that a test can change the answer.
     const { states = { state: "taken-over" } } = options;
     if (request.url.endsWith("/documents/states"))
-      return states === "fails"
-        ? apiErrorResponse(404, "ref_not_found")
-        : json(200, {
-            commit: "2".repeat(40),
-            documents: [{ document: DOCUMENT, changed: false, ...states }],
-          });
+      return states === "never"
+        ? new Promise(() => undefined)
+        : states === "fails"
+          ? apiErrorResponse(404, "ref_not_found")
+          : json(200, {
+              commit: "2".repeat(40),
+              documents: [{ document: DOCUMENT, changed: false, ...states }],
+            });
     if (request.url.endsWith("/reader-reports/open") && options.reports === "fails")
       return apiErrorResponse(404, "ref_not_found");
     if (request.url.endsWith("/reader-reports/open"))
@@ -107,18 +109,87 @@ function open(
     routes,
   });
 }
-/** Opens the panel with the badge, unless the address has. */
+/** The line above the map; opened, unless it was left open or the address opens it. */
 async function section(app: Awaited<ReturnType<typeof open>>) {
-  const badge = await shown(() => document.querySelector<HTMLElement>("[data-maturity-badge]"));
-  if (badge.getAttribute("aria-expanded") !== "true") await app.user.click(badge);
-  await shown(() => document.querySelector("[data-next-steps] details"));
-  return document.querySelector("[data-next-steps]") as HTMLElement;
+  const element = await shown(() => document.querySelector<HTMLElement>("[data-next-steps]"));
+  if (element.dataset.nextSteps === "closed")
+    await app.user.click(within(element).getByRole("button", { name: "Was hilft als Nächstes?" }));
+  await shown(() => element.querySelector("details"));
+  return element;
 }
 const stepsIn = (element: HTMLElement) =>
   [...element.querySelectorAll<HTMLElement>("[data-next-step]")].map((one) => [
     one.dataset.nextStep,
     one.dataset.nextStepOf,
   ]);
+
+describe("the line above the map (#928)", () => {
+  const TITLE = { name: "Was hilft als Nächstes?" } as const;
+  const line = async () =>
+    shown(() => {
+      const element = document.querySelector<HTMLElement>("[data-next-steps]");
+      return element?.textContent?.includes("…") === false ? element : null;
+    });
+
+  test("is there without a click: how many problems, and the first of them; the score is another button", async () => {
+    await open();
+    const element = await line();
+    const button = within(element).getByRole("button", TITLE);
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    const says = document.getElementById(button.getAttribute("aria-describedby") ?? "");
+    expect(says?.textContent).toBe(
+      "3 Probleme Zuerst: Kundenauftrag wird von Hand in ERP übertragen.",
+    );
+    expect(stepsIn(element)).toEqual([]);
+    expect(document.querySelector("[data-maturity-badge]")?.getAttribute("aria-expanded")).toBe(
+      "false",
+    );
+  });
+
+  test("stands above the map, and is there while the instructions are still looked up", async () => {
+    const app = await open();
+    const frame = await shown(() => document.querySelector("[data-process-map]"));
+    expect(frame.firstElementChild?.hasAttribute("data-next-steps")).toBe(true);
+    app.unmount();
+    // Never answered: the line is there and says so, and the map does not wait for it.
+    await open({ states: "never" });
+    const waiting = await shown(() => document.querySelector("[data-next-steps-line]"));
+    expect(waiting.textContent).toBe("Es wird nachgesehen, wie die Anleitungen stehen …");
+    expect(await shown(() => document.querySelector("[data-maturity-badge]"))).toBeTruthy();
+  });
+
+  test("opens with one click, stays so on the next visit, and closes again", async () => {
+    const first = await open();
+    let element = await line();
+    await first.user.click(within(element).getByRole("button", TITLE));
+    await waitFor(() => expect(stepsIn(element)).toHaveLength(3));
+    // The first one stands in the list now.
+    expect(element.querySelector("[data-next-steps-line]")?.textContent).toBe("3 Probleme");
+    first.unmount();
+    const again = await open({ ref: "snapshot%2F2026-q4" });
+    element = await line();
+    expect(stepsIn(element)).toHaveLength(3);
+    await again.user.click(within(element).getByRole("button", TITLE));
+    await waitFor(() => expect(stepsIn(element)).toEqual([]));
+    again.unmount();
+    await open();
+    expect((await line()).dataset.nextSteps).toBe("closed");
+  });
+
+  test("is there while the map is closed, as on a phone, and in Management mode", async () => {
+    localStorage.setItem("c4v.processMap.open", "false");
+    await open({ audience: "management" });
+    expect((await line()).textContent).toContain("3 Probleme");
+    expect(document.querySelector("[data-maturity-badge]")).toBeNull();
+  });
+
+  test("says what cannot be looked up beside what is known", async () => {
+    await open({ states: "fails" });
+    const text = (await line()).textContent;
+    // Before the title, which may be cut off.
+    expect(text).toContain("3 Probleme Gerade lässt sich nicht alles nachsehen. Zuerst: ");
+  });
+});
 
 test("the problems by their weight, each with the place, the way, what would help and who can do it", async () => {
   const element = await section(await open());
@@ -184,13 +255,18 @@ test("more than three: the others unfold as a list with the title and the proces
   expect(more?.querySelector("button")).toBeNull();
 });
 
-test("a link of old that holds what it was about opens the panel, and nothing is left to choose", async () => {
+test("a link of old that holds what it was about opens the line once, and nothing else", async () => {
+  localStorage.setItem("c4v.processMap.open", "false");
   for (const search of ["goal=people", "goal=system&goalSystem=erp"]) {
     const app = await open({ search });
     const element = await shown(() => document.querySelector<HTMLElement>("[data-next-steps]"));
     await shown(() => element.querySelector("[data-next-step]"));
     expect(stepsIn(element)).toHaveLength(3);
     expect(element.querySelector("select")).toBeNull();
+    // The map stays hidden, as it was left.
+    expect(document.querySelector("[data-maturity-badge]")).toBeNull();
+    // Out of the address, or a reload would open again what somebody has closed.
+    await waitFor(() => expect(app.router.state.location.search).not.toHaveProperty("goal"));
     app.unmount();
   }
 });
@@ -262,8 +338,8 @@ describe("who gets a button", () => {
       const app = await open(options);
       const element = await section(app);
       expect(stepsIn(element)).toHaveLength(3);
-      // Only the way down to the table is left.
-      expect(within(element).getAllByRole("button")).toHaveLength(1);
+      // Only the line itself and the way down to the table are left.
+      expect(within(element).getAllByRole("button")).toHaveLength(2);
       expect(element.textContent).not.toContain("Zurückstellen");
       const [first] = element.querySelectorAll("[data-next-step] a");
       expect([first?.textContent, first?.getAttribute("href")]).toEqual([
@@ -325,10 +401,10 @@ describe("putting a step aside", () => {
     }
   });
 
-  test("the focus goes to the heading, and what has happened is said", async () => {
+  test("the focus goes to the title, and what has happened is said", async () => {
     const app = await open();
     const element = await section(app);
-    const heading = within(element).getByRole("heading", { name: "Was hilft als Nächstes?" });
+    const heading = within(element).getByRole("button", { name: "Was hilft als Nächstes?" });
     within(element)
       .getByRole("button", { name: `Zurückstellen: ${BY_HAND}` })
       .focus();
@@ -572,7 +648,14 @@ describe("with other companies", () => {
 
   test("every check met: one sentence with what comes after, and a way to the test cases", async () => {
     const workspace = await company(process("a", "Anfragen", "angebot"), 'stage angebot "Angebot"');
-    const element = await section(await open({ workspace }));
+    const app = await open({ workspace });
+    const closed = await shown(() => document.querySelector("[data-next-steps-line]"));
+    await waitFor(() =>
+      expect(closed.textContent).toBe(
+        "Kein Problem ist bekannt, und alle Angaben sind vollständig.",
+      ),
+    );
+    const element = await section(app);
     const met = element.querySelector("[data-next-steps-met]") as HTMLElement;
     expect(met.textContent).toContain("ist noch etwas offen");
     expect(within(met).getByRole("link", { name: "Testfälle ansehen" }).getAttribute("href")).toBe(
@@ -586,7 +669,14 @@ describe("with other companies", () => {
       process("a", "Anfragen", "angebot", 'review_status "approved"'),
       'stage angebot "Angebot"',
     );
-    const element = await section(await open({ workspace }));
+    const app = await open({ workspace });
+    const closed = await shown(() => document.querySelector("[data-next-steps-line]"));
+    await waitFor(() =>
+      expect(closed.textContent).toBe(
+        "Auf diesem Wertstrom ist gerade kein Problem bekannt. Es fehlen noch Angaben: 1 Prozess ohne Verantwortliche.",
+      ),
+    );
+    const element = await section(app);
     expect(stepsIn(element)).toEqual([]);
     expect(element.querySelector("[data-next-steps-none]")?.textContent).toBe(
       "Auf diesem Wertstrom ist gerade kein Problem bekannt.",
@@ -600,14 +690,11 @@ describe("with other companies", () => {
     expect(unsure.querySelector("[data-next-steps-none]")).toBeNull();
   });
 
-  test("a value stream without stages has nothing to say here", async () => {
+  test("a value stream without stages has no line, not even while something loads", async () => {
     const workspace = await company('  process a "A" { step a "A" { manual } }', "");
-    const app = await open({ workspace });
-    await app.user.click(
-      await shown(() => document.querySelector<HTMLElement>("[data-maturity-badge]")),
-    );
-    await shown(() => document.querySelector("[data-maturity-panel]"));
-    await waitFor(() => expect(document.querySelector("[data-next-steps]")).toBeNull());
+    await open({ workspace, states: "never" });
+    await shown(() => document.querySelector("[data-maturity-badge]"));
+    expect(document.querySelector("[data-next-steps]")).toBeNull();
   });
 });
 

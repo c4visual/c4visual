@@ -41,9 +41,9 @@ One source can be read by its id (`knowledgeSource`): the address of a page in t
 **Persons** as for approvals: the account's id, `null` once the account is gone, beside the name of that day, which stays. So it can still be said
 who answered on what basis a copy is kept.
 
-**The files of an upload** (`files.ts`, #661): one prepared state with a row for each file (`knowledge_state_files`), one of which is read at a time.
+**The files of an upload** (`files.ts`, #661): one prepared state with a row for each file (`knowledge_state_files`), one of which is read at a time. What becomes of a file, and of the one it replaces: [knowledge-files.md](knowledge-files.md).
 
-- **A file is there as a whole or not at all.** `begin` remembers what the state counted before it (`before`); when its job fails, its pages, its pictures and what it brought into the report go in the transaction that ends the job. Leaving out is the same step
+- **A file is there as a whole or not at all.** `begin` remembers what the state counted before it (`before`); when its job fails, its pages, its pictures and what it brought into the report go in the transaction that ends the job, and the file it should have replaced is there again. Leaving out is the same step
   (`takeAway`), with what the file itself had counted (`report`). A limit of the install ends the file, not the state (`"stays-open"`).
 - **The state stays `filling` until somebody uses it.** `use` completes it in its own transaction (`complete`), so until then everything can be corrected, and „seen“ refuses whoever looked at something older. The numbers before that are `compareEdition`, which only reads.
 - **A place for a file is older than the file that comes** (#901): it may have been left out in between. So `sending` remembers whether it was left out when the place was asked for, and `begin` looks again in its own transaction; one that was left out since is refused (`conflict`). A page that shows it as not left out says so (`leftOut`), or its
@@ -54,8 +54,10 @@ who answered on what basis a copy is kept.
 - **A file in use is corrected in place** (`correctInUse`, #803), at once for everybody, by whoever maintains sources: version and day on the rows themselves, since the search makes nothing of them and a manual need not be indexed again; a new title makes a new row, and that is how the search
   learns of it. A prepared state that keeps the file gets the correction, too, but for what was changed there; one that has the file anew does not: a row both share is copied for it first (`apart`), and the one in use keeps its passages. The pages are locked by their id before the first is written (`lockPagesOf`), beside `KnowledgeTidy`. `was` says what the person saw: whoever comes second is told (`conflict`). `knowledge_confirmations` stays as it was confirmed.
 - **A correction keeps to the limit of all texts,** by what it adds once `dropPages` has let go of the old rows: the pages of a file that stays are needed twice until the state is used. Over it `knowledge_texts_full` takes the whole change back.
-- **A row that says `reading` without a job** (a stop between the two) is shown as `needed-again` and tidied by whatever is done next (`tidyLeftBehind`).
+- **A row that says `reading` without a job** (a stop between the two) is ended as `needed-again` by the next look at the files or the next change (`tidyLeftBehind`).
 - **`knowledge_confirmations`** says who used which files on what answers, one row for each use, for as long as the source is there.
+- **What holds, is shown and is written down is one thing** (#943): `holdingAnswers` (`entrance.ts`), the newer of what was said for the files and for the source since. `GET …/state` names it (`answers`, also of a dictionary), `use` gets back what the person saw and refuses with `knowledge_answers_changed`
+  when others hold by then, or when the page says none, as one of 0.6.5 does. The holder of the rights has no time of its own: a change at the source goes into the open state's answers (`nameHolder`). A wiki brings no answers.
 - **What names a page** (`placeOf`): `<file>#<number>` for a page, slide or chapter, `<file>/<path>` for a page or folder of a zip, so a name of a file has no `/` and does not end with `#12`. Only the second is a name that
   holds in the next edition (`isNamed`, `addresses.ts`). `original` says page, slide or path; a chapter has only its file.
 - **A file that stays** (`keep`) is carried over inside the transaction that opens the state, as `stays` of a batch (`entrance.carry`): the same page rows, with their address, pictures and day. Its row is `read` without a `total`, which no reader gave: that is
@@ -71,10 +73,16 @@ scenario.
 
 **A page taken out for good** (`removePage`, `removed.ts`, `knowledge_removed_pages`) goes at once from every source of the system and its modules, prepared states included, and
 nothing brings it in again there. What stays is its reference, for a wiki the page number, and a hash of its text (`textHashOf`: without spaces, line ends and case, and without the targets of
-links between pages, which carry the file's name; a page that is only a picture is told by the picture). One of a wiki is told by any of the three, address and number only within the same wiki (`wiki`, its host): another one has a page 42, too. One of a file is told by
+links between pages, which carry the file's name; a page that is only a picture is told by the picture). One of a wiki is told by any of the three, the number only within the same wiki: another one has a page 42, too. One of a file is told by
 its text only: in the next edition another page has its place. A batch leaves such a page out and counts it (`removed`), it is not refused, also when it says that the page stays; so pages that went
 along are written down by name, which bars nothing. **Where only the place fits** (`hadAt`: one of a file, or one that went along), the page comes in and the report names the place (`samePlaces`, its key and
 original, never a title), because one changed word must not bring back unnoticed what somebody took out for a name or a secret. What is in use as it is, somebody has decided on: not named again.
+
+**The same wiki** (`wikis.ts`, #942) is where its articles stand, `https://wiki.example.com/de/$1`, as the reading of the state says; page by page it may not know, then it is the folder of the page's own address, `https://wiki.example.com/de/`, without `$1`. **Never the host:** it may have a wiki for each language or version. A page that is taken out has two rows (`rowsOf`):
+the host with address and text, as 0.6.5 reads them after a way back, and the path with the number. A row from before 0.6.6 has host and number in one, but `reference` is the whole address, so it says which wiki it was when it stands right where the articles of that wiki do. Where nobody can know (`mayHave`), the page comes in and is named like a
+place of a file: the same number and title under another path, since the wiki has moved or it is another version; the same number when the source was read from the path of the removed page before (`former`), or when one of the two readings knew only a folder; and an old row whose address may be a subpage of this
+wiki or an article of one whose path lies inside it. What is in use elsewhere as such a page stays there: the question before a removal says so.
+
 `prepared` takes a page out of the state nobody has decided on. `end` lets go of pictures no page shows: they come before their page, and that may have been left out. A source that is moved takes along what was
 taken out below its old system, and leaves behind what was taken out below the new one.
 
@@ -116,6 +124,9 @@ hundreds of thousands of pages.
 - **An article of a MediaWiki that was moved** keeps its address (`moved.ts`, #836): when the state ends, its number tells it, and the report counts it as changed. Only when both states were read from the same wiki (`articles` of the reading), and when at least half of the titles that are in both kept their number: a wiki that was built anew gives other numbers to
   the same titles, and then an address belongs to its title. An article that is on the list and could not be read leaves its address to nobody. Whatever takes its old title gets an address of its own, also when it comes in a later update
   (`foreign` in `store`). A wiki that gives no numbers has none of this.
+- **An article that the wiki has and the state does not** waits for its address (`Moved.waiting`, #935): it was moved and could not be read, or the reading was stopped before it. The state remembers its number with the address (`waiting <address>` in `knowledge_site_pages`, which `forgetList` spares), hands it on from update to
+  update, and gives it to nobody else, so the old link leads nowhere until the article is read again. A whole list that does not name the article ends that: the wiki has deleted it. Page by page the number of an article that could not be read is not known, so there nothing begins to wait.
+  When the article itself was read at its new title and the newcomer at the old one could not be, the state holds an old copy of it there, under the name of another article: `leaveOutCopies` takes it out before the state ends.
 - **When a state of files ends**, `compareEdition` finds each page of a file again, file by file by their names, and gives it its old address; the report counts from that. It only reads, so the numbers can be shown before (#661). Until then a page of a file somebody brought in again
   has an address of its own.
 - **A page taken out of a prepared state** changes its numbers (`takeOut`, #836), and so does one that leaves the state in use: files are compared once more (`countFiles`), a wiki is compared once more (`countWiki`).

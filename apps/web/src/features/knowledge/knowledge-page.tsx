@@ -38,12 +38,13 @@ import { findElement } from "../views/text";
 import { PanelMessage } from "../views/ui/panel";
 import { Confirm } from "./confirm";
 import { DictionaryPage } from "./dictionary-page";
-import { isUsable } from "./files";
+import { isToBeReplaced, isUsable } from "./file-state";
 import {
   type KnowledgeReading,
   knowledgeFilesQuery,
   knowledgePageQuery,
   knowledgeSourceQuery,
+  useFileQueue,
   useFreshTree,
   useGrownTree,
   useKnowledgeRights,
@@ -439,6 +440,7 @@ function usePreparedProgress(
   const ofSite = isFilling && details?.kind === "wiki";
   const files = useQuery({ ...knowledgeFilesQuery(id), enabled: ofFiles }).data?.open;
   const site = useQuery({ ...siteQuery(id), enabled: ofSite }).data;
+  const { state: queued } = useFileQueue(id, files?.state);
   const progress = progressOf();
   const isKnown = open != null && (ofFiles ? files != null : !ofSite || site !== undefined);
   const isGrowing = progress === "growing";
@@ -460,7 +462,8 @@ function usePreparedProgress(
     if (!ofFiles || files == null) return undefined;
     // Not counted while a file is being read.
     if (files.counts === null) return "growing";
-    return files.files.some(isUsable) && !files.files.some(({ status }) => status === "waiting")
+    return files.files.some(isUsable) &&
+      !files.files.some((file) => file.status === "waiting" || isToBeReplaced(file, queued))
       ? "ready"
       : undefined;
   }

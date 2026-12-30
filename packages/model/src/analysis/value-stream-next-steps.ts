@@ -22,6 +22,7 @@ import { documentFacts } from "./document-facts";
 import { documentsByElement } from "./documents";
 import { type ProcessRuleContext, relatedData, type StepSequences } from "./journey";
 import { type ProcessHandOffs, processHandOffs, valueStreamsInOrder } from "./process-handoffs";
+import { factChain } from "./semantic-model";
 import { type DataWay, type WorkProblem, workProblems } from "./value-stream-problems";
 import { instructionWarningsOf, processesWithoutInstruction } from "./work-instructions";
 
@@ -180,13 +181,14 @@ export function valueStreamNextSteps(
     }
   }
 
+  const stageOf = new Map(facts.map(({ process, standing }) => [process, standing.stage]));
   const findings = [
     ...facts.flatMap((one) => brokenOf(model, one, input)),
     ...workProblems(
       model,
       facts.map(({ process }) => process),
       input,
-    ).map((problem) => problemOf(problem, facts)),
+    ).map((problem) => problemOf(problem, stageOf.get(problem.process) as StageKey)),
     ...facts
       .filter(({ standing }) => standing.checks.instruction === "open")
       .map((one) => findingAt("writeInstruction", one)),
@@ -225,7 +227,14 @@ export function valueStreamNextSteps(
     },
     putAside: stepsOf(model, once.filter(isAside)).length,
     marks: [...marks],
-    unknown: facts.some(({ standing }) => Object.values(standing.checks).includes("unknown")),
+    // Also beside something that is known to be open: what is missing here may be of steps that were put aside.
+    unknown: facts.some(
+      ({ standing: { checks, reasons }, texts }) =>
+        Object.values(checks).includes("unknown") ||
+        input.reports === undefined ||
+        (reasons.instruction !== "notChecked" &&
+          texts.some(({ standing }) => standing === undefined)),
+    ),
   };
 }
 
@@ -250,7 +259,9 @@ function stepsOf(model: CompanyModel, findings: readonly Finding[]): NextStep[] 
     for (const finding of findings)
       if (finding.rule === rule) {
         const key = `${rule} ${finding.cause}`;
-        steps.set(key, [...(steps.get(key) ?? []), finding]);
+        const known = steps.get(key);
+        if (known === undefined) steps.set(key, [finding]);
+        else known.push(finding);
       }
   return [...steps.values()].map((all) => {
     const [{ rule, tool }] = all as [Finding];
@@ -258,12 +269,12 @@ function stepsOf(model: CompanyModel, findings: readonly Finding[]): NextStep[] 
     const readsOf = (one: DataWay) =>
       new Set(
         all.flatMap(({ way, reads = [] }) =>
-          way?.data === one.data && way.to === one.to ? reads : [],
+          way?.data === one.data && way.from === one.from && way.to === one.to ? reads : [],
         ),
       );
     return {
       ...{ rule, places: distinct(all.map(({ place }) => place)) },
-      ways: rule === "undelivered" ? withoutRepeats(model, ways, readsOf) : ways,
+      ways: withoutLines(model, withoutRepeats(model, ways, readsOf)),
       besides: withoutRepeats(
         model,
         all.flatMap(({ besides = [] }) => besides),
@@ -277,7 +288,8 @@ function stepsOf(model: CompanyModel, findings: readonly Finding[]): NextStep[] 
 /**
  * A whole object and its parts on the way into the same system are the same thing said twice. The object is enough where nothing of it is there: a step reads
  * the whole of it, or every part of it is missing. Otherwise it only stands for the parts that are read, and these are named; so they are when they come from
- * different systems, which the object cannot say. Where neither says everything, both stay. `readsOf`: what the steps read there; left out: nothing is there.
+ * different systems, which the object cannot say. Where neither says everything, both stay. `readsOf`: what the steps read there, or what is carried there by hand; left out:
+ * nothing is there.
  */
 function withoutRepeats(
   model: CompanyModel,
@@ -286,7 +298,13 @@ function withoutRepeats(
 ): DataWay[] {
   const repeated = ways.flatMap((whole) => {
     const parts = relatedData(model)(whole.data).filter((key) => key !== whole.data);
-    const named = ways.filter(({ data, to }) => to === whole.to && parts.includes(data));
+    const named = ways.filter(
+      ({ data, from, to }) =>
+        // A part that comes from elsewhere than the object is another way, unless nobody can say where the object comes from.
+        to === whole.to &&
+        parts.includes(data) &&
+        (from === whole.from || whole.from === undefined),
+    );
     if (model.elements[whole.data]?.kind !== "masterData" || named.length === 0) return [];
     const reads = readsOf?.(whole);
     const isNamed = (part: DataKey) => named.some(({ data }) => data === part);
@@ -297,6 +315,22 @@ function withoutRepeats(
     return parts.every(isNamed) || [...reads].every(isNamed) ? [whole] : [];
   });
   return ways.filter((way) => !repeated.includes(way));
+}
+
+/** A line comes along with its header on the same way: the header is enough (#938). */
+function withoutLines(model: CompanyModel, ways: readonly DataWay[]): DataWay[] {
+  const headersOf = ({ data }: DataWay) => factChain(model, data).slice(1);
+  return ways.filter(
+    (way, at) =>
+      !ways.some(
+        (header, before) =>
+          header.to === way.to &&
+          header.from === way.from &&
+          headersOf(way).includes(header.data) &&
+          // Of a circle, the first one stays.
+          (before < at || !headersOf(header).includes(way.data)),
+      ),
+  );
 }
 
 /** Built the same way, equal ones have the same text. */
@@ -441,7 +475,7 @@ const findingAt = (rule: NextStepRule, { process, standing, status }: Facts): Fi
   mark: `${rule} ${process.key} ${digest([status, processOwner(process), contentOf(process)])}`,
 });
 
-/** What was right at a process and is no longer: with its instruction the first of it, for the rest mostly goes with it, and with the process itself. */
+/** What was right at a process and is no longer: with its texts and with the process itself. */
 function brokenOf(
   model: CompanyModel,
   facts: Facts,
@@ -450,50 +484,48 @@ function brokenOf(
   const { standing, status } = facts;
   const rework =
     status === "rework" && standing.checks.agreed === "open" ? [findingAt("rework", facts)] : [];
-  return [...(brokenTextOf(model, facts, stepSequences) ?? []), ...rework];
+  return [...brokenTextsOf(model, facts, stepSequences), ...rework];
 }
 
-function brokenTextOf(
-  model: CompanyModel,
-  facts: Facts,
-  stepSequences: StepSequences,
-): [Finding] | undefined {
-  const { standing, texts, reported } = facts;
+/** What is wrong with the texts of a process: each change and each report by itself, so that none hides behind another that was put aside (#951). */
+function brokenTextsOf(model: CompanyModel, facts: Facts, stepSequences: StepSequences): Finding[] {
+  const { texts, reported } = facts;
   const { place } = findingAt("rework", facts);
   const ofDocument = (document: ModelDocument | undefined): NextStepPlace => ({
     ...place,
     ...(document === undefined ? {} : { document: document.key }),
     ...(document?.department === undefined ? {} : { department: document.department }),
   });
-  const changed = texts.find(({ standing: now }) => now?.changed === true);
-  if (standing.checks.stillRight === "open" && changed !== undefined) {
-    const { document } = changed;
-    const rests = documentFacts(model, stepSequences, document);
-    return [
-      {
-        ...{ rule: "instructionChanged", cause: "", place: ofDocument(document) },
-        // Of the text, not of the process: it is one thing to do, however many processes it serves.
-        mark: `instructionChanged ${document.key} ${digest([document.content, changed.standing?.state, rests])}`,
-      },
-    ];
-  }
-  const [report] = reported;
-  if (standing.checks.stillRight === "open" && report !== undefined)
-    return [
-      {
+  // Where instructions are not judged, a change in one is not either; what a reader reports counts everywhere.
+  const judged = facts.standing.reasons.instruction === "notChecked" ? [] : texts;
+  return [
+    ...judged
+      .filter(({ standing: now }) => now?.changed === true)
+      .map(
+        ({ document, standing: now }): Finding => ({
+          ...{ rule: "instructionChanged", cause: "", place: ofDocument(document) },
+          // Of the text, not of the process: it is one thing to do, however many processes it serves.
+          mark: `instructionChanged ${document.key} ${digest([
+            document.content,
+            now?.state,
+            documentFacts(model, stepSequences, document),
+          ])}`,
+        }),
+      ),
+    ...reported.map(
+      ({ at, mark }): Finding => ({
         ...{ rule: "reportOpen", cause: "" },
         place: ofDocument(
-          report.at.startsWith("document:") ? model.elements[report.at as DocumentKey] : undefined,
+          at.startsWith("document:") ? model.elements[at as DocumentKey] : undefined,
         ),
-        mark: `reportOpen ${report.at} ${report.mark}`,
-      },
-    ];
-  return undefined;
+        mark: `reportOpen ${at} ${mark}`,
+      }),
+    ),
+  ];
 }
 
-function problemOf(problem: WorkProblem, all: readonly Facts[]): Finding {
+function problemOf(problem: WorkProblem, stage: StageKey): Finding {
   const { rule, cause, process, step, way, reads, besides, tool, basis } = problem;
-  const stage = all.find((one) => one.process === process)?.standing.stage as StageKey;
   const about = [process.key, step, way?.from, way?.data, way?.to, tool].filter(Boolean).join(" ");
   return {
     ...{ rule, cause },

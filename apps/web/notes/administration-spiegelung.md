@@ -17,8 +17,8 @@ ausgelöst" (kind "Spiegelung"). Texts: `admin.mirror.*`, `admin.tabs.mirror`. T
 ## Administration: Wissens-Container
 
 `/admin/knowledge-container` (`knowledge-page.tsx`, `knowledge-query.ts`; ADR-0053 §3) is built like the page above:
-`knowledgeContainerQuery` reads `ROUTES.knowledgeContainer`, every 2 s while a job waits or runs, else every 15 s, and not
-at all without a container. A note under the tabs says what is wrong and what to do: not set up, not in touch yet, not
+`knowledgeContainerQuery` reads `ROUTES.knowledgeContainer`, every 2 s while a job waits or runs or the server
+waits for the container after its start (`awaited`: a chip of its own and no note, #937), else every 15 s, also without a container: whoever sets it up has the page open. A note under the tabs says what is wrong and what to do: not set up, not in touch yet, not
 reachable since, another version, and, from `refusedAt`, somebody who asks with a wrong credential. Connected: no note, and
 „Selbsttest starten“ is the header's primary action, disabled while one is open. A new kind of job needs its name under
 `admin.knowledge.kind.*`, a new reason one in `REASON_LABELS`. „Suche“ asks for

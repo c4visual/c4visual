@@ -88,7 +88,7 @@ Eine fertige Aktualisierung wird von selbst verwendet. Sie wartet auf einen Expe
 - wenn sie nicht zu Ende gekommen ist,
 - wenn sie weniger als halb so viele Seiten hat wie bisher,
 - wenn die Website eine andere Lizenz nennt oder keine mehr; dann wird auch die Frage nach der Grundlage der Kopie noch einmal gestellt,
-- wenn dort, wo früher eine Seite endgültig entfernt wurde, jetzt ein anderer Text steht,
+- wenn vielleicht eine Seite dabei ist, die schon einmal endgültig entfernt wurde, zum Beispiel weil das Wiki umgezogen ist,
 - wenn inzwischen angegeben ist, dass es das Original nicht mehr gibt.
 
 Ist eine Aktualisierung fällig und der Wissens-Container aus, der Host nicht mehr erlaubt, eine andere Website an der Reihe oder ein vorbereiteter Stand offen, dann wartet sie und läuft danach einmal. Was auf einen Experten wartet, steht bei „Prüfung“ unter **Zu erledigen**, auch eine Website,
@@ -111,8 +111,11 @@ Entfernen Sie solche Stellen vorher in der Datei selbst, mit einem Programm, das
 4. „Einlesen“. Lassen Sie C4visual offen, bis alle gesendet sind; weiterlesen können Sie darin. Was fehlt, steht danach als „Noch nicht gesendet“ da, und Sie haben 24 Stunden, es noch einmal zu wählen.
 5. **Sehen Sie jede Datei an,** bevor Sie „Neuen Stand verwenden“ wählen: Stehen Namen, Gesichter, Kundendaten oder Vermerke wie *vertraulich* darin? Kopf- und Fußzeilen kommen nicht mit. C4visual zählt sie und sagt es, wenn ein Vermerk wie *vertraulich* oder *intern* darin steht, findet aber nicht jeden: Sehen Sie dafür auch ins Original. Titel, Version und Ausgabe berichtigen Sie unter „Angaben ändern“.
 
+Ändert jemand eine dieser Antworten bei der Quelle, bevor Sie den neuen Stand verwenden, gilt die neuere. „Neuen Stand verwenden“ zeigt sie dann und verwendet nichts, bis Sie sie bestätigt haben.
+
 **Eine neue Ausgabe:** Wählen Sie „Neue Dateien einbringen“. Die bisherigen Dateien stehen unter „Diese Dateien bleiben“. Eine neue mit demselben Namen ersetzt die alte. Heißt sie anders, nehmen Sie das Häkchen bei der alten weg. Vor dem Verwenden steht da, welche Dateien wegfallen. In einer Zip-Datei hilft ein eigener Titel auf jeder Seite, *Bestellung anlegen* statt *Teil 3*: Daran erkennt C4visual die Seite in der neuen Ausgabe wieder, und Links auf sie bleiben richtig.
 Ihre Antworten auf die beiden Fragen gelten dann auch für die Dateien, die bleiben, auch ein Ja bei der KI.
+**Kommt eine Datei ein zweites Mal,** weil Sie eine andere mit demselben Namen gewählt haben oder sie ohne Bilder neu lesen lassen, bleibt die gelesene Fassung, bis die neue ganz gelesen ist. Kommt die neue nicht an oder lässt sie sich nicht lesen, steht bei der Datei, warum. Wartet die neue noch, können Sie den Stand nicht verwenden, außer Sie wählen „Gelesene Fassung behalten“.
 Titel, Version und Ausgabe der alten Datei kommen nicht mit: Tragen Sie die der neuen unter „Angaben ändern“ ein, bevor Sie den neuen Stand verwenden. **Die Version der Quelle bleibt, bis jemand sie ändert,** und steht auf jeder Seite, deren Datei keine eigene nennt. Gilt sie nicht mehr, ändern Sie sie danach unter „Bearbeiten“.
 
 **Etwas übersehen?** Titel, Version und Ausgabe berichtigen Sie auch noch, wenn die Datei schon in Verwendung ist, ohne sie noch einmal zu senden. Klappen Sie auf der Karte der Quelle die Zeile auf, in der steht, wer die Dateien bestätigt hat, und wählen Sie bei der Datei „Angaben ändern“.
@@ -133,7 +136,7 @@ Das kann jeder Experte und Admin, und es gilt sofort für alle: auf den Seiten, 
 sie gedruckt ist. Wo sich die Reihenfolge des Textes auf zwei Arten lesen lässt, sagt es die Seite und nennt die Stelle im Original. Text, den auf der Seite niemand sieht, etwa ein Name unter einem schwarzen Balken, wird weggelassen und gezählt, wo C4visual sicher ist. Im Zweifel bleibt er stehen, mit einem Hinweis, und auf einer gescannten Seite können unkenntlich gemachte Namen trotzdem herauskommen ([was vorher aus der Datei heraus muss](#dateien-einbringen)).
 Eine gescannte Seite kommt als Bild; was ein Scanner erkannt hat, steht darunter mit dem Hinweis, dass es falsch sein kann. Die App sagt für jede Datei, wie viele Seiten keinen Text haben und was fehlt.
 Ausprobiert haben wir Dateien aus LibreOffice, Browsern, TeX und mehreren PDF-Programmen, nicht aber Dateien, die Microsoft Office selbst gespeichert hat. Eine Tabelle, die über die Breite von zwei Seiten geht, bleibt geteilt:
-Auf der zweiten Seite stehen Werte ohne die Namen ihrer Zeilen.
+Auf der zweiten Seite stehen Werte ohne die Namen ihrer Zeilen. C4visual kennzeichnet diese Seite, wenn es sicher ist, also nicht bei einer Tabelle mit bis zu drei Zeilen und nicht, wenn neben dem ersten Teil noch Platz war.
 
 **Was aus den anderen Dateien wird.**
 
@@ -153,6 +156,7 @@ Eine Seite zeigt lieber weniger als etwas Falsches. Was fehlt oder unsicher ist,
 |---|---|
 | „Die Reihenfolge des Textes auf dieser Seite ist unsicher. Bitte sehen Sie im Original nach: handbuch.pdf, Seite 12.“ | Der Text steht im Original in Spalten oder Kästen, und C4visual ist nicht sicher, was zuerst kommt. Sätze können vertauscht sein. Oder die Seite setzt eine andere nach rechts fort, wie bei einer breiten Tabelle aus Excel: Dann stehen die Namen ihrer Zeilen auf einer früheren Seite. Es zählt das Original |
 | „1 Seite fehlt in der Datei“ | Die Datei nennt diese Seite und hat sie nicht, oder nicht das, was darauf steht: Die Datei ist also beschädigt. Die anderen Seiten sind gelesen. Holen Sie die Datei noch einmal von dort, wo sie herkommt |
+| „1 Text nicht lesbar“ | Ein Teil der Seite ließ sich nicht lesen: Er fehlt in der Datei oder ist beschädigt, oder seine Buchstaben sind nicht zu erkennen. Der Rest der Seite ist da. Sehen Sie sich die Seite im Original an. Ist sie auch dort nicht vollständig, holen Sie die Datei noch einmal von dort, wo sie herkommt |
 | „2 Tabellen wie gedruckt“ | Welcher Wert zu welcher Spalte gehört, war nicht sicher. Die Zeilen stehen deshalb so da, wie sie gedruckt sind, auch mit ihren Lücken |
 | „1 Seite nur als Bild“ | Eine gescannte Seite. Sie ist als Bild zu sehen, und die Suche findet nichts darin, außer der nächste Hinweis steht dabei |
 | „1 Text automatisch erkannt“ | Der Text unter dem Bild kommt von einem Scanner, und die Suche findet ihn. Buchstaben und Zahlen können falsch sein; im Zweifel gilt das Bild |
@@ -238,7 +242,7 @@ C4visual speichert nicht, wonach Sie suchen, und es steht in keiner Adresse und 
 - **Wer dafür zuständig ist:** Nennen Sie unter „Zuständig im Unternehmen“ eine Abteilung oder Rolle.
 - **Wie alt es ist:** Nach so vielen Monaten, wie Sie einstellen, steht auf den Seiten „Möglicherweise veraltet.“. Bei Dateien zählt die Ausgabe, oder der Tag des Einlesens, wenn niemand sie kennt; bei einem Wiki das letzte Einlesen. Bei einer Tabellenliste erinnert „Zu erledigen“ daran, eine neue einzubringen.
 - **Das Original gibt es nicht mehr:** Kreuzen Sie es an. Die Seiten bleiben und sagen es.
-- **Eine Seite, die weg muss,** weil ein Name oder ein Geheimnis darin steht: „Seite endgültig entfernen“ auf dieser Seite. Sie verschwindet sofort aus allen Quellen des Systems und seiner Module, und mit ihr jede Seite mit demselben Text. Dieselbe Seite eines Wikis kommt nicht wieder herein. **Bei Dateien sehen Sie nach der nächsten Ausgabe noch einmal nach:** Eine
+- **Eine Seite, die weg muss,** weil ein Name oder ein Geheimnis darin steht: „Seite endgültig entfernen“ auf dieser Seite. Sie verschwindet sofort aus allen Quellen des Systems und seiner Module, und mit ihr jede Seite mit demselben Text. Aus diesem Wiki kommt sie nicht wieder herein, auch nicht unter einem anderen Titel. In einer anderen Version oder Sprache des Wikis ist sie eine andere Seite und bleibt, wenn dort ein anderer Text steht: Sehen Sie dort nach. Zieht das Wiki um, nennt der vorbereitete Stand die Seite, und Sie entscheiden. **Bei Dateien sehen Sie nach der nächsten Ausgabe noch einmal nach:** Eine
   Seite mit anderem Text an derselben Stelle kommt wieder herein, und der neue Stand nennt die Stelle. Nur der Verweis und ein Fingerabdruck des Textes bleiben.
 - **Eine ganze Quelle:** „Löschen“ auf ihrer Karte. Ab diesem Moment kann niemand sie mehr lesen.
 - **Sicherungen von vorher enthalten noch, was Sie gelöscht haben,** bis Sie sie aussondern ([Sicherung](../operate/backup.md#eine-sicherung-erstellen)).

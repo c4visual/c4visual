@@ -90,7 +90,7 @@ A finished update is used by itself. It waits for an Expert
 - when it did not come to its end,
 - when it has fewer than half as many pages as before,
 - when the site names another licence, or none any more; then the question on the basis of the copy is asked again, too,
-- when another text stands where a page was once removed for good,
+- when there may be a page among them that was removed for good before, for example because the wiki has moved,
 - when somebody has said meanwhile that the original does not exist any more.
 
 When an update is due while the knowledge container is off, its host is no longer allowed, another site is being read or a prepared state is open, it waits and runs once afterwards. What waits for an Expert stands at „Review“ under **To do**, also a site that has not been read to its end.
@@ -113,8 +113,11 @@ Remove such places in the file itself before, with a program that really deletes
 4. „Read“ („Einlesen“). Keep C4visual open until all are sent; you can go on reading in it. What is missing stands there as „Not sent yet“ afterwards, and you have 24 hours to choose it once more.
 5. **Look at each file** before you choose „Use the new state“: are there names, faces, customer data or marks such as *confidential* in it? Headers and footers do not come along. C4visual counts them and says so when a mark such as *confidential* or *internal* stands in them, but does not find every one: look into the original for these as well. Correct title, version and edition under „Change details“.
 
+If somebody changes one of these answers at the source before you use the new state, the newer one holds. „Use the new state“ then shows it and uses nothing until you have confirmed it.
+
 **A new edition:** choose „Bring in new files“ („Neue Dateien einbringen“). The files so far stand under „These files stay“. A new one of the same name replaces the old one. If it has another name, take the tick away from the old one. Before you use the state, it says which files fall away. In a zip a title of its own on every page helps, *Create a purchase order* and not *Part 3*: by it C4visual finds the page again in the new edition, and links to it stay right.
 Your answers to the two questions then hold for the files that stay as well, also a yes on AI.
+**When a file comes a second time,** because you have chosen another one of the same name or have it read again without pictures, the version that was read stays until the new one is read to its end. If the new one does not arrive or cannot be read, the file says why. While the new one still waits you cannot use the state, unless you choose „Keep the version that was read“ („Gelesene Fassung behalten“).
 Title, version and edition of the old file do not come along: enter those of the new one under „Change details“ before you use the new state. **The version of the source stays until somebody changes it,** and stands on every page whose file names none of its own. If it is no longer right, change it afterwards under „Edit“ („Bearbeiten“).
 
 **Overlooked something?** Title, version and edition can still be corrected when the file is already in use, without sending it again. On the card of the source, unfold the line that says who confirmed the files, and choose „Change details“ („Angaben ändern“) at the file.
@@ -135,7 +138,7 @@ Every Expert and admin can do that, and it holds at once for everybody: on the p
 Where the order of the text on a page can be read in two ways, the page says so and names the place in the original. Text nobody sees on the page, such as a name below a black bar, is left out and counted where C4visual is certain. In doubt it stays, with a mark, and on a scanned page names that somebody made unreadable can still come out ([what has to be out of the file before](#bring-in-files)).
 A scanned page comes as a picture; what a scanner has recognised stands below it and says that it may be wrong. For each file the app says how many pages have no text and what is missing. We tried
 files from LibreOffice, browsers, TeX and several PDF programs, not files saved by Microsoft Office itself. A sheet whose table goes over the width of two pages stays split: the second page has values without
-the names of their rows.
+the names of their rows. C4visual marks that page when it is certain, so not for a table of up to three rows, and not when there was room left beside its first part.
 
 **What comes out of the other files.**
 
@@ -155,6 +158,7 @@ A page rather shows less than something wrong. What is missing or uncertain stan
 |---|---|
 | „The order of the text on this page is uncertain. Please look at the original: manual.pdf, page 12.“ | In the original the text stands in columns or boxes, and C4visual is not certain what comes first. Sentences may be mixed up. Or the page goes on beside another one, as a wide sheet does: then the names of its rows stand on an earlier page. The original counts |
 | „1 page missing from the file“ | The file names this page and does not have it, or not what stands on it, so the file is damaged. The other pages are read. Get the file once more from where it came |
+| „1 text unreadable“ | A part of the page could not be read: it is missing from the file or damaged, or its letters cannot be told from each other. The rest of the page is there. Look at the page in the original. If it is not whole there either, get the file once more from where it came |
 | „2 tables as printed“ | Which value belongs to which column was not certain. So the lines stand as they are printed, with their gaps |
 | „1 page only as a picture“ | A scanned page. You see it as a picture, and the search finds nothing in it, unless the next mark stands with it |
 | „1 text recognised automatically“ | The text below the picture comes from a scanner, and the search finds it. Letters and numbers may be wrong; if in doubt, the picture counts |
@@ -240,7 +244,7 @@ C4visual does not store what you search for, and it stands in no address or log.
 - **Who answers for it:** name a department or role in „Responsible in the company“ („Zuständig im Unternehmen“).
 - **How old it is:** after the months you set, the pages say „Possibly out of date.“ („Möglicherweise veraltet.“). For files the edition counts, or the day they were brought in when nobody knows it; for a wiki the last reading. For a list of tables „To do“ reminds you to bring in a new one.
 - **The original is gone:** tick it. The pages stay and say so.
-- **A page that must go,** for a name or a secret in it: „Remove page for good“ („Seite endgültig entfernen“) on that page. It disappears at once from all sources of the system and its modules, and with it every page that has the same text. The same page of a wiki never comes in again. **With files look again after the next edition:** a page there with another
+- **A page that must go,** for a name or a secret in it: „Remove page for good“ („Seite endgültig entfernen“) on that page. It disappears at once from all sources of the system and its modules, and with it every page that has the same text. It does not come in again from this wiki, not under another title either. In another version or language of the wiki it is another page and stays when the text there is another one: look there. When the wiki moves, the prepared state names the page, and you decide. **With files look again after the next edition:** a page there with another
   text comes in again, and the new state names the place. Only the reference and a fingerprint of the text stay.
 - **A whole source:** „Delete“ on its card. Nobody can read it from that moment on.
 - **Backups made before still hold what you deleted,** until you rotate them out ([Backup](../operate/backup.md#take-a-backup)).

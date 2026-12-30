@@ -35,24 +35,33 @@ export interface TextContext {
 const listOf = (names: readonly string[], locale: string) =>
   new Intl.ListFormat(locale, { type: "conjunction" }).format(names);
 
-/** The texts of steps that are read together: two titles never are the same, so the second says more, and the third still more. */
-export function stepTexts(context: TextContext, steps: readonly NextStep[]): StepText[] {
-  const isTwice = (title: string, _: number, all: readonly string[]) =>
-    all.filter((other) => other === title).length > 1;
+/** The titles of steps that are read together: two never are the same, so the second says more, and the third still more. */
+export function stepTitles(context: TextContext, steps: readonly NextStep[]): string[] {
+  const repeated = (titles: readonly string[]) => {
+    const seen = new Set<string>();
+    return new Set(titles.filter((title) => seen.has(title) || seen.add(title) === undefined));
+  };
   const short = steps.map((step) => titleOf(context, step, false));
+  const twice = repeated(short);
   const long = short.map((title, at) =>
-    isTwice(title, at, short) ? titleOf(context, steps[at] as NextStep, true) : title,
+    twice.has(title) ? titleOf(context, steps[at] as NextStep, true) : title,
   );
-  return steps.map((step, at) => {
-    const title = long[at] as string;
-    const process = valuesOf(context, step).values.process;
-    return {
-      title: isTwice(title, at, long) ? title.replace(/\.$/, ` (${process}).`) : title,
-      help: helpOf(context, step),
-      besides: besidesOf(context, step),
-      who: whoOf(context, step),
-    };
-  });
+  const stillTwice = repeated(long);
+  return long.map((title, at) =>
+    stillTwice.has(title)
+      ? title.replace(/\.$/, ` (${valuesOf(context, steps[at] as NextStep).values.process}).`)
+      : title,
+  );
+}
+
+export function stepTexts(context: TextContext, steps: readonly NextStep[]): StepText[] {
+  const titles = stepTitles(context, steps);
+  return steps.map((step, at) => ({
+    title: titles[at] as string,
+    help: helpOf(context, step),
+    besides: besidesOf(context, step),
+    who: whoOf(context, step),
+  }));
 }
 
 /** Whether the title says already which process or stage it is about. */

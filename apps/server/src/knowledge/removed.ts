@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { KNOWLEDGE_REPORT_EXAMPLES, type KnowledgeOriginal } from "@c4visual/api-contract";
-import { and, eq, or, sql } from "drizzle-orm";
+import { and, eq, isNotNull, or, sql } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
 import {
   knowledgeGonePages,
@@ -11,9 +11,11 @@ import {
   knowledgeStates,
 } from "../db/schema.ts";
 import { countFiles } from "./addresses.ts";
+import { isSetAside, withoutMark } from "./aside.ts";
 import { countWiki } from "./moved.ts";
 import { dropPages, dropUnshown, type LockedState, lockState, type StateRow } from "./rows.ts";
 import { settle } from "./tree.ts";
+import { articlesOf, hostOf, isSameWiki, mayBeSamePage, wikiOf } from "./wikis.ts";
 
 // Pages an Expert took out for good below a system (ADR-0053 §7): how one is told again, and how such pages leave the states that have them.
 
@@ -33,18 +35,17 @@ interface Page {
 
 export interface RemovedPages {
   readonly rows: readonly RemovedRow[];
-  /** Whether the page is one of them. One of a wiki by its address, its number or its text, one of a file by its text only. */
-  has(page: Page, isWiki: boolean): boolean;
+  /** Whether the page is one of them. One of a wiki by its address, its text, or its number in the same wiki, one of a file by its text only. `wiki`: `wikiOf`; `null` for files. */
+  has(page: Page, wiki: string | null): boolean;
+  /**
+   * Whether it may be one of them and nobody can tell (`mayBeSamePage`), or the source was read from `former` before, where the page was: the wiki has moved. Such a page comes in, and
+   * a person looks at it.
+   */
+  mayHave(page: Page, wiki: string | null, former: string | null): boolean;
   /** Whether a page of this name was taken out: enough for a reader who says that it stays. */
   names(reference: string): boolean;
   /** Whether one was taken out at this place without barring it: whatever else stands there now, a person has to look at it. */
   hadAt(reference: string): boolean;
-}
-
-/** The wiki a page comes from: numbers and names of pages mean something only there. */
-export function wikiOf(original: KnowledgeOriginal): string | null {
-  if (original.kind !== "web" || !URL.canParse(original.url)) return null;
-  return new URL(original.url).host;
 }
 
 /** The targets of links between pages carry the name of the file or the page's place in it. */
@@ -67,26 +68,57 @@ export function removedPages(rows: readonly RemovedRow[]): RemovedPages {
   const named = new Set(rows.map(({ reference }) => reference));
   const places = new Set(rows.flatMap((row) => (row.wiki === null ? [row.reference] : [])));
   const texts = new Set(rows.flatMap(({ textHash }) => (textHash === null ? [] : [textHash])));
-  const ofWikis = rows.filter(({ wiki }) => wiki !== null);
-  const addresses = new Set(ofWikis.map(({ wiki, reference }) => `${wiki} ${reference}`));
-  const numbers = new Set(
-    ofWikis.flatMap(({ wiki, pageId }) => (pageId === null ? [] : [`${wiki} ${pageId}`])),
+  const ofWikis = rows.flatMap((row) => (row.wiki === null ? [] : [{ ...row, wiki: row.wiki }]));
+  const addresses = new Set(ofWikis.map(({ wiki, reference }) => `${hostOf(wiki)} ${reference}`));
+  const numbers = Map.groupBy(
+    ofWikis.filter(({ pageId }) => pageId !== null),
+    ({ pageId }) => pageId as number,
   );
+  const sameNumber = ({ pageId }: Page) => (pageId == null ? [] : (numbers.get(pageId) ?? []));
+  const has = (page: Page, wiki: string | null) => {
+    if (rows.length === 0) return false;
+    if (wiki !== null) {
+      const { reference } = page;
+      if (addresses.has(`${hostOf(wiki)} ${reference}`)) return true;
+      if (sameNumber(page).some((row) => isSameWiki(row, { wiki, reference }))) return true;
+    }
+    const hash = page.textHash ?? (page.text === undefined ? null : textHashOf(page.text));
+    return hash !== null && texts.has(hash);
+  };
   return {
     rows,
     names: (reference) => named.has(reference),
     hadAt: (reference) => places.has(reference),
-    has: (page, isWiki) => {
-      if (rows.length === 0) return false;
-      if (isWiki) {
-        const wiki = wikiOf(page.original);
-        if (addresses.has(`${wiki} ${page.reference}`)) return true;
-        if (page.pageId != null && numbers.has(`${wiki} ${page.pageId}`)) return true;
-      }
-      const hash = page.textHash ?? (page.text === undefined ? null : textHashOf(page.text));
-      return hash !== null && texts.has(hash);
+    has,
+    mayHave: (page, wiki, former) => {
+      if (wiki === null) return false;
+      const { reference } = page;
+      const isDoubtful = sameNumber(page).some(
+        (row) =>
+          mayBeSamePage(row, { wiki, reference }) ||
+          (former !== null &&
+            former !== wiki &&
+            isSameWiki(row, { wiki: former, reference: row.reference })),
+      );
+      return isDoubtful && !has(page, wiki);
     },
   };
+}
+
+/**
+ * What is written down of a page that is taken out for good. One of a wiki with a number takes two rows, for the way back to 0.6.5, which knows the host only: by the first it keeps
+ * the page out at its address and with its text, and the number, which it would look for in every wiki of the host, stands in the second, where it finds nothing.
+ */
+export function rowsOf(
+  page: Pick<RemovedRow, "reference" | "pageId" | "textHash">,
+  wiki: string | null,
+): RemovedRow[] {
+  if (wiki === null) return [{ ...page, wiki }];
+  const { reference, pageId } = page;
+  return [
+    { ...page, wiki: hostOf(wiki), pageId: null },
+    ...(pageId === null ? [] : [{ reference, wiki, pageId, textHash: null }]),
+  ];
 }
 
 type Report = StateRow["report"];
@@ -171,6 +203,8 @@ export async function takeOut(
     "bigint",
   );
   const unshown = new Set<string>();
+  /** Pages of a prepared state that may be one that is taken out, for a person to look at. */
+  const doubtful = new Map<string, Report["samePlaces"]>();
   const pages = new Set<number>();
   const references = new Set<string>();
   /** What each state lost, by reference. */
@@ -207,9 +241,21 @@ export async function takeOut(
           ),
         ),
       );
+    const articles = await articlesOf(tx, [id, ...(state.base === null ? [] : [state.base])]);
+    const wiki = ({ original }: Page) => (isWiki ? wikiOf(original, articles(id)) : null);
+    const former = state.base === null ? null : articles(state.base);
     const out = maybe.filter(
-      (page) => (also?.state === id && page.key === also.key) || removed.has(page, isWiki),
+      (page) => (also?.state === id && page.key === also.key) || removed.has(page, wiki(page)),
     );
+    if (state.status !== "live")
+      doubtful.set(
+        id,
+        maybe.flatMap((page) =>
+          !out.includes(page) && removed.mayHave(page, wiki(page), former)
+            ? [{ key: page.key, original: page.original }]
+            : [],
+        ),
+      );
     if (out.length === 0) continue;
     lost.set(id, new Set(out.map(({ reference }) => reference)));
     const unread =
@@ -217,6 +263,8 @@ export async function takeOut(
         ? []
         : await (isWiki ? unreadOfWiki(tx, state, out) : unreadOfFiles(tx, state, out));
     const keys = out.map(({ key }) => key);
+    // Of a file that another one may replace: neither the state nor its report counts them.
+    const counted = out.filter(({ key }) => !isSetAside(key));
     await tx
       .delete(knowledgeStatePages)
       .where(
@@ -246,10 +294,14 @@ export async function takeOut(
     await tx
       .update(knowledgeStates)
       .set({
-        pages: state.pages - out.length,
-        bytes: state.bytes - out.reduce((sum, page) => sum + page.bytes, 0),
+        pages: state.pages - counted.length,
+        bytes: state.bytes - counted.reduce((sum, page) => sum + page.bytes, 0),
         pictureBytes: state.pictureBytes - bytes,
-        report: reportWithout(state, keys, unread),
+        report: reportWithout(
+          state,
+          counted.map(({ key }) => key),
+          unread,
+        ),
         // Whoever looks at a prepared state has to look again; one in use keeps its day.
         ...(state.status === "live" ? {} : { changedAt: input.now }),
       })
@@ -280,7 +332,8 @@ export async function takeOut(
     ...rows.flatMap(({ wiki, reference }) => (wiki === null ? [reference] : [])),
   ].filter((name) => !rows.some(({ wiki, reference }) => wiki !== null && reference === name));
   for (const { id, status } of states)
-    if (status !== "live") await namePlaces(tx, id, places, input.now);
+    if (status !== "live")
+      await namePlaces(tx, id, { references: places, pages: doubtful.get(id) ?? [] }, input.now);
   // Last, as everybody: the pages, then the total.
   await dropPages(tx, [...pages]);
   return [...unshown];
@@ -351,9 +404,9 @@ async function unreadOfFiles(
   });
   for (const { id, name, report, before } of rows) {
     const own = counted.filter(({ original }) => original.file === name);
-    // What was there before the file was read has nothing of the file itself.
+    // What was there before the file was read has nothing of the file itself, but for the pages that were set aside for it.
     const others = pages.filter(
-      ({ original }) => original.kind !== "file" || original.file !== name,
+      ({ key, original }) => isSetAside(key) || original.kind !== "file" || original.file !== name,
     );
     if (own.length === 0 && (before === null || others.length === 0)) continue;
     await tx
@@ -364,7 +417,7 @@ async function unreadOfFiles(
           ...before,
           report: reportWithout(
             { ...state, report: before.report },
-            others.map(({ key }) => key),
+            others.map(({ key }) => withoutMark(key)),
             counted.filter(({ original }) => original.file !== name),
           ),
         },
@@ -424,24 +477,46 @@ function reportWithout(
 async function namePlaces(
   tx: Database,
   state: string,
-  references: readonly string[],
+  of: { readonly references: readonly string[]; readonly pages: Report["samePlaces"] },
   now: Date,
 ): Promise<void> {
-  const found = await tx
+  const there = await tx
     .select({ key: knowledgeStatePages.key, original: knowledgePages.original })
     .from(knowledgeStatePages)
     .innerJoin(knowledgePages, eq(knowledgePages.id, knowledgeStatePages.page))
     .where(
       and(
         eq(knowledgeStatePages.state, state),
-        sql`${knowledgePages.reference} = any(${sql.param(references)}::text[])`,
+        sql`${knowledgePages.reference} = any(${sql.param(of.references)}::text[])`,
       ),
     )
     .orderBy(knowledgeStatePages.key);
+  const known = new Set(there.map(({ key }) => key));
+  const found = [...there, ...of.pages.filter(({ key }) => !known.has(key))];
   const row = found.length === 0 ? undefined : await lockState(tx, state);
   if (row === undefined) return;
+  const shown = found.filter(({ key }) => !isSetAside(key));
   await tx
     .update(knowledgeStates)
-    .set({ report: { ...row.report, ...withPlaces(row.report, found) }, changedAt: now })
+    .set({ report: { ...row.report, ...withPlaces(row.report, shown) }, changedAt: now })
     .where(eq(knowledgeStates.id, state));
+  // While a file is read, what the state goes back to when that fails has the pages of the others, and those that were set aside for it.
+  const files = await tx
+    .select()
+    .from(knowledgeStateFiles)
+    .where(and(eq(knowledgeStateFiles.state, state), isNotNull(knowledgeStateFiles.before)));
+  for (const { id, name, before } of files) {
+    if (before === null) continue;
+    const places = found
+      .filter(
+        ({ key, original }) =>
+          isSetAside(key) || original.kind !== "file" || original.file !== name,
+      )
+      .map(({ key, original }) => ({ key: withoutMark(key), original }));
+    const report = { ...before.report, ...withPlaces(before.report, places) };
+    await tx
+      .update(knowledgeStateFiles)
+      .set({ before: { ...before, report } })
+      .where(eq(knowledgeStateFiles.id, id));
+  }
 }

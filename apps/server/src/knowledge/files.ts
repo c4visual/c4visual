@@ -19,20 +19,24 @@ import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import type { Principal, Transport } from "../auth/permissions.ts";
 import type { Database } from "../db/client.ts";
 import {
+  type BeforeFile,
   knowledgeConfirmations,
   knowledgePages,
   knowledgeSources,
   knowledgeStateFiles,
   knowledgeStatePages,
   knowledgeStates,
+  pictures,
 } from "../db/schema.ts";
 import { ApiProblem } from "../errors.ts";
 import type { PictureService } from "../pictures/service.ts";
 import type { RecordAudit } from "../write/audit.ts";
 import { compareEdition } from "./addresses.ts";
+import { bringBack, deletePlaces, notAside, setAside } from "./aside.ts";
 import {
   EMPTY_REPORT,
   fingerprintOf,
+  holdingAnswers,
   type KnowledgeEntrance,
   pageKey,
   seesState,
@@ -46,6 +50,7 @@ import {
   lockState,
   lockStates,
   openState,
+  type SourceRow,
   type StateRow,
 } from "./rows.ts";
 import { settle } from "./tree.ts";
@@ -68,9 +73,13 @@ export interface KnowledgeFilesDeps {
     readonly fileBytes: number;
     /** Of the texts of all sources. */
     readonly textBytes: number;
+    /** Of the pictures of one state. */
+    readonly pictureBytes: number;
   };
-  /** The states a job is filling now. */
-  readonly held: () => Promise<ReadonlySet<string>>;
+  /** The states a job is filling now, looked up within a transaction when there is one. */
+  readonly held: (tx?: Database) => Promise<ReadonlySet<string>>;
+  /** The state a file is on its way to, from its first byte on: its job is made only after its row says so. */
+  readonly onItsWay?: () => string | undefined;
   readonly log?: { error(object: object, message: string): void };
   readonly now?: () => Date;
 }
@@ -79,6 +88,8 @@ export class KnowledgeFiles {
   private readonly deps: KnowledgeFilesDeps;
   private readonly db: Database;
   private readonly now: () => Date;
+  /** States that are filled right here, without a job. */
+  private readonly filledHere = new Set<string>();
 
   constructor(deps: KnowledgeFilesDeps) {
     this.deps = deps;
@@ -93,14 +104,17 @@ export class KnowledgeFiles {
     principal: Pick<Principal, "userId">,
     source: string,
   ): Promise<KnowledgeFilesResponse> {
-    const { live } = await this.source(source);
-    const found = await openState(this.db, source);
+    const row = await this.source(source);
+    const live = row.liveState;
+    let found = await openState(this.db, source);
     // Of another person's upload nobody learns more than that there is one.
     const isTheirs =
       found?.answers != null &&
       "rightsHolder" in found.answers &&
       found.uploaded &&
       seesState(found, principal);
+    if (isTheirs && found !== undefined && (await this.tidied(found.id)))
+      found = await openState(this.db, source);
     const [confirmed] = await this.db
       .select()
       .from(knowledgeConfirmations)
@@ -108,7 +122,7 @@ export class KnowledgeFiles {
       .orderBy(desc(knowledgeConfirmations.id))
       .limit(1);
     return {
-      open: isTheirs ? await this.opened(found) : null,
+      open: isTheirs && found !== undefined ? await this.opened(found, row) : null,
       inUse: live === null ? [] : (await filesInUse(this.db, live)).map(({ row }) => row),
       confirmed:
         confirmed === undefined
@@ -123,15 +137,15 @@ export class KnowledgeFiles {
     };
   }
 
-  private async opened(state: StateRow): Promise<KnowledgeFilesResponse["open"]> {
+  private async opened(
+    state: StateRow,
+    source: SourceRow,
+  ): Promise<KnowledgeFilesResponse["open"]> {
     const rows = await this.db
       .select()
       .from(knowledgeStateFiles)
       .where(eq(knowledgeStateFiles.state, state.id))
       .orderBy(asc(knowledgeStateFiles.position));
-    // One that a stop of the server left behind is no longer being read.
-    const isHeld =
-      rows.some(({ status }) => status === "reading") && (await this.deps.held()).has(state.id);
     const pages = await this.db
       .select({ key: knowledgeStatePages.key, address: knowledgeStatePages.address })
       .from(knowledgeStatePages)
@@ -149,10 +163,10 @@ export class KnowledgeFiles {
       state: state.id,
       changedAt: state.changedAt.toISOString(),
       live: state.base,
-      answers: state.answers as KnowledgeFilesAnswers,
-      files: rows.map((row) => fileOf(row, addresses.get(pageKey(row.name)) ?? null, isHeld)),
+      answers: holdingAnswers(state, source) as KnowledgeFilesAnswers,
+      files: rows.map((row) => fileOf(row, addresses.get(pageKey(row.name)) ?? null)),
       fallingAway: await this.fallingAway(state, rows),
-      counts: isHeld ? null : await this.counts(state),
+      counts: rows.some(({ status }) => status === "reading") ? null : await this.counts(state),
     };
   }
 
@@ -275,7 +289,7 @@ export class KnowledgeFiles {
     };
   }
 
-  /** What was read of it before goes, and it is being read. Answers the state its job fills. */
+  /** It is being read, and what was read of it before is set aside until then. Answers the state its job fills. */
   private async begin(
     stateId: string,
     file: string,
@@ -283,21 +297,23 @@ export class KnowledgeFiles {
     /** It was left out when the place was asked for, so somebody wants it after all. */
     isWanted: boolean,
   ): Promise<string> {
-    const isHeld = (await this.deps.held()).has(stateId);
     await this.change(stateId, async (tx, state) => {
-      if (isHeld) throw new ApiProblem("conflict", "A file of this state is being read");
+      // Not `isBeingFilled`: what is on its way is this very file.
+      if ((await this.deps.held(tx)).has(stateId))
+        throw new ApiProblem("conflict", "A file of this state is being read");
       await this.tidyLeftBehind(tx, state);
       const row = (await filesOf(tx, stateId)).find(({ id }) => id === file);
       if (row === undefined) throw notFound();
       if (row.status === "left-out" && !isWanted) throw leftOutSince();
-      await this.takeAway(tx, stateId, row);
       const { lastBatch, slowPages, report } = await stateOf(tx, stateId);
+      const old = row.status === "read" ? await this.setAside(tx, stateId, row) : undefined;
       await tx
         .update(knowledgeStateFiles)
         .set({
-          ...{ bytes, pictures, copyConfirmed, status: "reading", reason: null, report: null },
-          ...{ restricted: row.restricted && copyConfirmed },
-          before: { lastBatch, slowPages, report },
+          ...{ ...NOTHING, bytes, pictures, copyConfirmed, status: "reading", reason: null },
+          // Nobody confirms that before a reader has said that the PDF forbids it.
+          restricted: copyConfirmed,
+          before: { lastBatch, slowPages, report, ...(old === undefined ? {} : { old }) },
         })
         .where(eq(knowledgeStateFiles.id, file));
     });
@@ -315,9 +331,9 @@ export class KnowledgeFiles {
     if (await this.correctInUse(principal, transport, source, file, request)) return;
     const { title, version, edition, leftOut } = request;
     const { state } = await this.own(this.db, principal, source, file);
-    const isHeld = (await this.deps.held()).has(state.id);
     await this.change(state.id, async (tx, locked) => {
-      if (isHeld) throw new ApiProblem("conflict", "A file of this state is being read");
+      if (await this.isBeingFilled(state.id, tx))
+        throw new ApiProblem("conflict", "A file of this state is being read");
       await this.tidyLeftBehind(tx, locked);
       const row = (await filesOf(tx, state.id)).find(({ id }) => id === file);
       if (row === undefined) throw notFound();
@@ -372,18 +388,20 @@ export class KnowledgeFiles {
         open === undefined
           ? undefined
           : (await filesOf(tx, open.id)).find(({ name }) => name === row.name);
+      const { before } = theirFile ?? {};
       const kept = theirFile !== undefined && isKept(theirFile) ? theirFile : undefined;
       // Another edition of it has words of its own, though a page that is the same in both is one row.
       const apart = kept === undefined ? open?.id : undefined;
       await lockPagesOf(tx, open === undefined ? [liveState] : [liveState, open.id], row.name);
       await this.write(tx, liveState, row, words, apart);
+      const follow = <T>(now: T, was: T, next: T) => (now === was ? next : now);
+      const followed = (one: FileWords): FileWords => ({
+        title: follow(one.title, row.title, title),
+        version: follow(one.version, row.version, version),
+        edition: follow(one.edition, row.edition, edition),
+      });
       if (open !== undefined && kept !== undefined) {
-        const follow = <T>(now: T, before: T, next: T) => (now === before ? next : now);
-        const theirs = {
-          title: follow(kept.title, row.title, title),
-          version: follow(kept.version, row.version, version),
-          edition: follow(kept.edition, row.edition, edition),
-        };
+        const theirs = followed(kept);
         if (!isSameWords(kept, theirs)) {
           await this.write(tx, open.id, kept, theirs);
           // Whoever has looked at that state looks once more before using it.
@@ -392,7 +410,12 @@ export class KnowledgeFiles {
             .set({ changedAt: this.now() })
             .where(eq(knowledgeStates.id, open.id));
         }
-      }
+      } else if (theirFile !== undefined && before?.old?.total === null)
+        // Another one is being read in its place. Should that fail, it is there again, with these words on its pages.
+        await tx
+          .update(knowledgeStateFiles)
+          .set({ before: { ...before, old: { ...before.old, ...followed(before.old) } } })
+          .where(eq(knowledgeStateFiles.id, theirFile.id));
       const actor = { userId: principal.userId, tokenId: principal.tokenId, transport };
       const { id, element, name } = source;
       await this.deps.recordAudit(
@@ -518,6 +541,8 @@ export class KnowledgeFiles {
         await counted(tx);
       },
       "stays-open",
+      undefined,
+      row.before.old?.textBytes,
     );
     if ("stored" in answer) return "stored";
     const reason = LIMITS[answer.refused.code];
@@ -563,25 +588,32 @@ export class KnowledgeFiles {
     reason: KnowledgeFileReason,
     settled: Within,
   ): Promise<boolean> {
-    const row = await this.reading(state);
-    const isWhole = row === undefined || row.total !== null || row.reason !== null;
+    const asked = await this.reading(state);
+    const isWhole = asked === undefined || asked.total !== null || asked.reason !== null;
     if (how === "complete" && !isWhole) return false;
     await this.change(
       state,
       async (tx, before) => {
+        // Read again under the lock: somebody may have corrected the file in use, or taken a page out, which its `before` has to know.
+        const row = (await filesOf(tx, state)).find(({ status }) => status === "reading");
         // Refused or deleted meanwhile, or ended before: the job's own row all the same.
         if (row === undefined || before.status !== "filling") return;
         if (how === "failed" || row.reason !== null)
           await this.failed(tx, before, row, row.reason ?? reason);
+        else if (row.before?.old !== undefined && (await this.isOverPictures(tx, state)))
+          await this.failed(tx, before, row, "limit-pictures");
         else {
+          const old = row.before?.old?.report ?? null;
+          await this.letGoOfOld(tx, state, row);
           await settle(tx, state);
+          const others = row.before?.report ?? EMPTY_REPORT;
           await tx
             .update(knowledgeStateFiles)
             .set({
               status: "read",
               reason: null,
               before: null,
-              report: minus(before.report, row.before?.report ?? EMPTY_REPORT, row.name),
+              report: minus(before.report, old === null ? others : minus(others, old), row.name),
             })
             .where(eq(knowledgeStateFiles.id, row.id));
         }
@@ -593,12 +625,49 @@ export class KnowledgeFiles {
 
   // -------------------------------------------------------------------------------------------------------- the rows
 
-  /** The server was stopped between the row and its job: nobody reads that file any more. */
+  /** Whether somebody is filling the state. In this order: a file on its way has its job before it has arrived. */
+  private async isBeingFilled(state: string, tx?: Database): Promise<boolean> {
+    return (
+      this.filledHere.has(state) ||
+      this.deps.onItsWay?.() === state ||
+      (await this.deps.held(tx)).has(state)
+    );
+  }
+
+  /** Runs `work`, which fills the state without a job, as the demo does. */
+  async fillHere<Result>(state: string, work: () => Promise<Result>): Promise<Result> {
+    this.filledHere.add(state);
+    try {
+      return await work();
+    } finally {
+      this.filledHere.delete(state);
+    }
+  }
+
+  /**
+   * Ends what a stop of the server left behind, so that everybody sees what is there: the file as it was before, or none. `false`: there was nothing to do. Asked again under the
+   * lock of the state: another one may have done it, or sent the next file.
+   */
+  private async tidied(id: string): Promise<boolean> {
+    if ((await this.reading(id)) === undefined || (await this.isBeingFilled(id))) return false;
+    try {
+      await this.change(id, async (tx, state) => {
+        if (!(await this.isBeingFilled(id, tx))) await this.tidyLeftBehind(tx, state);
+      });
+    } catch (error) {
+      // Used, refused or deleted meanwhile.
+      if (!(error instanceof ApiProblem && error.code === "not_found")) throw error;
+    }
+    return true;
+  }
+
+  /** The server was stopped between the row and its job, or while the file was read: nobody reads it any more. */
   private async tidyLeftBehind(tx: Database, state: StateRow): Promise<void> {
     for (const row of await filesOf(tx, state.id))
       if (row.status === "reading") await this.failed(tx, state, row, "needed-again");
   }
 
+  /** Of a file that was not read to its end nothing stays, and the one that was read before is there again. The row says why the other one was not taken. */
   private async failed(
     tx: Database,
     state: StateRow,
@@ -606,47 +675,106 @@ export class KnowledgeFiles {
     reason: KnowledgeFileReason,
   ): Promise<void> {
     await this.takeAway(tx, state.id, row);
+    if (row.before?.old === undefined) {
+      await tx
+        .update(knowledgeStateFiles)
+        .set({ status: "failed", reason })
+        .where(eq(knowledgeStateFiles.id, row.id));
+      return;
+    }
+    const { textBytes: _, pictureBytes, ...old } = row.before.old;
+    await bringBack(tx, state.id);
+    await this.count(tx, state.id, pictureBytes);
     await tx
       .update(knowledgeStateFiles)
-      .set({ ...NOTHING, status: "failed", reason })
+      .set({ ...old, status: "read", reason })
       .where(eq(knowledgeStateFiles.id, row.id));
+    // The file in use was corrected meanwhile, and this is the same one.
+    if (!isSameWords(old, row)) await renamePages(tx, state.id, { ...row, ...old });
   }
 
-  /** Takes the pages of a file out of the state, and what they brought out of its report. */
-  private async takeAway(tx: Database, state: string, row: FileRow): Promise<void> {
-    const gone = await tx
-      .delete(knowledgeStatePages)
+  /** What was read of the file stays, but nobody sees it and nothing counts it until the next one is read or fails. Answers what its row said. */
+  private async setAside(
+    tx: Database,
+    state: string,
+    row: FileRow,
+  ): Promise<NonNullable<BeforeFile["old"]>> {
+    const freed = await setAside(tx, state, row.name);
+    await this.count(tx, state, -freed.pictureBytes);
+    const { report: all } = await stateOf(tx, state);
+    await tx
+      .update(knowledgeStates)
+      .set({ report: withoutFile(all, row) })
+      .where(eq(knowledgeStates.id, state));
+    const { bytes, title, version, edition, pictures, restricted, copyConfirmed } = row;
+    const { pages, total, textless, tables, pictureCount, report } = row;
+    return {
+      ...{ bytes, title, version, edition, pictures, restricted, copyConfirmed },
+      ...{ pages, total, textless, tables, pictureCount, report },
+      ...freed,
+    };
+  }
+
+  /**
+   * Whether the pictures that would stay are too many for one state. One that both files show cost the new one nothing when it came, since it was there; those that go did not
+   * count at all.
+   */
+  private async isOverPictures(tx: Database, state: string): Promise<boolean> {
+    const [shown] = await tx
+      .select({ bytes: sql<number>`coalesce(sum(${pictures.bytes}), 0)`.mapWith(Number) })
+      .from(pictures)
       .where(
         and(
-          eq(knowledgeStatePages.state, state),
-          sql`${knowledgeStatePages.key} = any(array(${ofFile(tx, state, row.name)}))`,
+          sql`${pictures.removedAt} is null`,
+          sql`${pictures.hash} = any(array(
+            select distinct unnest(${knowledgePages.pictures}) from ${knowledgeStatePages}
+            join ${knowledgePages} on ${knowledgePages.id} = ${knowledgeStatePages.page}
+            where ${knowledgeStatePages.state} = ${state} and ${notAside}))`,
         ),
-      )
-      .returning({ page: knowledgeStatePages.page });
-    if (gone.length > 0) await settle(tx, state);
-    const current = await stateOf(tx, state);
-    const [left] = await tx
+      );
+    return (shown?.bytes ?? 0) > this.deps.limits.pictureBytes;
+  }
+
+  /** The next one is read to its end: now the one before goes. */
+  private async letGoOfOld(tx: Database, state: string, { name, before }: FileRow): Promise<void> {
+    if (before?.old === undefined) return;
+    await dropPages(tx, await deletePlaces(tx, state, name, "aside"));
+    await this.count(tx, state, before.old.pictureBytes);
+  }
+
+  /** Counts the pages of a state anew, and `pictureBytes` more. */
+  private async count(tx: Database, state: string, pictureBytes = 0): Promise<void> {
+    const [there] = await tx
       .select({
         pages: sql<number>`count(*)`.mapWith(Number),
         bytes: sql<number>`coalesce(sum(${knowledgePages.bytes}), 0)`.mapWith(Number),
       })
       .from(knowledgeStatePages)
       .innerJoin(knowledgePages, eq(knowledgePages.id, knowledgeStatePages.page))
-      .where(eq(knowledgeStatePages.state, state));
+      .where(and(eq(knowledgeStatePages.state, state), notAside));
     await tx
       .update(knowledgeStates)
       .set({
-        ...(left ?? { pages: 0, bytes: 0 }),
-        slowPages: row.before?.slowPages ?? current.slowPages,
-        report:
-          row.before?.report ??
-          (row.report === null ? current.report : minus(current.report, row.report)),
+        ...(there ?? { pages: 0, bytes: 0 }),
+        pictureBytes: sql`${knowledgeStates.pictureBytes} + ${pictureBytes}`,
       })
       .where(eq(knowledgeStates.id, state));
-    await dropPages(
-      tx,
-      gone.map(({ page }) => page),
-    );
+  }
+
+  /** Takes the pages of a file out of the state, and what they brought out of its report. What is set aside stays. */
+  private async takeAway(tx: Database, state: string, row: FileRow): Promise<void> {
+    const gone = await deletePlaces(tx, state, row.name, "others");
+    if (gone.length > 0) await settle(tx, state);
+    await this.count(tx, state);
+    const current = await stateOf(tx, state);
+    await tx
+      .update(knowledgeStates)
+      .set({
+        slowPages: row.before?.slowPages ?? current.slowPages,
+        report: row.before?.report ?? withoutFile(current.report, row),
+      })
+      .where(eq(knowledgeStates.id, state));
+    await dropPages(tx, gone);
     await tx.update(knowledgeStateFiles).set(NOTHING).where(eq(knowledgeStateFiles.id, row.id));
   }
 
@@ -687,7 +815,7 @@ export class KnowledgeFiles {
 
   private async source(id: string) {
     const [source] = await this.db
-      .select({ kind: knowledgeSources.kind, live: knowledgeSources.liveState })
+      .select()
       .from(knowledgeSources)
       .where(and(eq(knowledgeSources.id, id), sql`${knowledgeSources.deletedAt} is null`));
     if (source === undefined) throw notFound();
@@ -1001,6 +1129,16 @@ const lessCounts = <T extends Counts>(all: T, part: Counts): T =>
     }),
   ) as T;
 
+/** What a report says without a file: also without the places in it where a page was taken out since it was read (`namePlaces`). */
+function withoutFile(all: KnowledgeReport, { name, report }: Pick<FileRow, "name" | "report">) {
+  const left = report === null ? all : minus(all, report);
+  const samePlaces = (left.samePlaces ?? []).filter(
+    ({ original }) => original.kind !== "file" || original.file !== name,
+  );
+  const gone = (left.samePlaces ?? []).length - samePlaces.length;
+  return { ...left, samePlaces, samePlace: Math.max(0, (left.samePlace ?? 0) - gone) };
+}
+
 /** A report without what `part` counts. `file`: only the examples of this one stay, else all but those of `part`. */
 function minus(all: KnowledgeReport, part: KnowledgeReport, file?: string): KnowledgeReport {
   const has = new Set(part.unreadExamples.map(({ reference }) => reference));
@@ -1027,21 +1165,19 @@ function minus(all: KnowledgeReport, part: KnowledgeReport, file?: string): Know
   };
 }
 
-function fileOf(row: FileRow, page: string | null, isHeld: boolean): KnowledgeFile {
+function fileOf(row: FileRow, page: string | null): KnowledgeFile {
   const { id, name, bytes, title, version, edition, pictures, restricted, copyConfirmed } = row;
-  const { pages, textless, tables, pictureCount, report } = row;
-  const isLeftBehind = row.status === "reading" && !isHeld;
+  const { pages, textless, tables, pictureCount, report, reason } = row;
   return {
     ...{ id, name, bytes, title, version, edition, pictures, restricted, copyConfirmed },
     ...{ pages, textless, tables, pictureCount, page },
-    status: isLeftBehind
-      ? "failed"
-      : isKept(row)
-        ? "kept"
-        : row.status === "read" && textless === pages
-          ? "no-text"
-          : row.status,
-    reason: isLeftBehind ? "needed-again" : row.reason,
+    status: isKept(row)
+      ? "kept"
+      : row.status === "read" && textless === pages
+        ? "no-text"
+        : row.status,
+    // Of one that is read: why another one of its name was not taken.
+    reason,
     lost: Object.entries(report?.lost ?? {}).map(([code, count]) => ({
       code: code as keyof KnowledgeReport["lost"],
       count: count as number,
