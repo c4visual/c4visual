@@ -305,7 +305,7 @@ Steering (no process has a lifecycle yet, two of the Maschinenauftrag and most o
 description), the Aftermarket-Auftrag also in Coverage (several of its processes are not approved
 yet).
 
-**How to raise it:** the panel lists the elements that cost points, each with its reason. Above them **What helps next?** names at most three problems to begin with
+**How to raise it:** the panel lists the elements that cost points, each with its reason. Where to begin with the work itself, the line **What helps next?** above the map says
 ([See what helps next](../use/process-map.md#see-what-helps-next)).
 
 - Place a process on every stage, and the departments' core processes on a value stream; draw a

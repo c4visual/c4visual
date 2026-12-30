@@ -108,7 +108,9 @@ department that owns this step links it to that process, also when it is not the
 
 ## See what helps next
 
-A click on the maturity badge opens the panel below the map. At its top, **What helps next?** names at most three real problems of the value stream: what happens, in which
+Above the map stands the line **What helps next?** It says how many problems are known and names the first one, also while the map is hidden. A click opens the rest, and this browser remembers whether you left it open.
+
+It names at most three real problems of the value stream at once: what happens, in which
 process and step, what would help and who can solve it. Where data is carried over by hand, it also shows the way: system, data, system.
 
 ![What helps next: three problems of the Aftermarket-Auftrag. Two times data is carried over by hand, each with the way from system to system, and one process has no instruction. Below them the entries that are missing and the table of where the processes stand](../img/process-map-next-steps-en.png "Three problems, the most important first. A button leads to the very step. The table below them shows where every process stands.")
@@ -163,7 +165,7 @@ value stream without stages or without a placed core process shows **Maturity: n
 yet**. [Value streams and hand-offs](../model/value-streams.md#the-maturity-score) explains
 every rule.
 
-The score stands at the top of the panel; below the next steps follow its parts:
+The score stands at the top of the panel; below it follow its parts:
 
 | Part | Shows |
 |---|---|

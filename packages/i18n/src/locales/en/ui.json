@@ -5403,6 +5403,13 @@
         },
         "lastKnown": "How the instructions stand could not be loaded. What you see is the last state that is known.",
         "lastKnownReports": "Whether readers' reports are open could not be loaded. What you see is the last state that is known.",
+        "line": {
+          "allDone": "No problem is known, and all entries are complete.",
+          "count_one": "{{count}} problem",
+          "count_other": "{{count}} problems",
+          "first": "First: {{title}}",
+          "unsure": "Not everything can be looked up just now."
+        },
         "loading": "Looking up how the instructions stand …",
         "missing": {
           "alone": "Some entries are still missing: {{list}}.",

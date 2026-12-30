@@ -5403,6 +5403,13 @@
         },
         "lastKnown": "Wie die Anleitungen stehen, ließ sich nicht laden. Zu sehen ist der letzte Stand, der bekannt ist.",
         "lastKnownReports": "Ob Hinweise von Lesern offen sind, ließ sich nicht laden. Zu sehen ist der letzte Stand, der bekannt ist.",
+        "line": {
+          "allDone": "Kein Problem ist bekannt, und alle Angaben sind vollständig.",
+          "count_one": "{{count}} Problem",
+          "count_other": "{{count}} Probleme",
+          "first": "Zuerst: {{title}}",
+          "unsure": "Gerade lässt sich nicht alles nachsehen."
+        },
         "loading": "Es wird nachgesehen, wie die Anleitungen stehen …",
         "missing": {
           "alone": "Es fehlen noch Angaben: {{list}}.",
