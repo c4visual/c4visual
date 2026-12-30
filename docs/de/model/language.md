@@ -325,7 +325,8 @@ process goods_receipt "Goods receipt" {
 Einen Prozess, den die Abteilung nicht mehr ausführt, können Sie **archivieren**, statt ihn zu
 löschen: Sein `lifecycle` ist `end_of_life`. Er behält seine Dateien und seine Geschichte und bleibt
 in der Suche, im Editor und im Vergleich, verlässt aber die Prozessliste, die Prozesslandkarte, die
-Übergaben und die Befunde zu Wertströmen und Medienbrüchen. Entfernen Sie den Schlüssel oder setzen
+Übergaben und die Befunde zu Wertströmen und Medienbrüchen. Die Systeme seiner Schritte gelten durch
+ihn nicht mehr als genutzt. Entfernen Sie den Schlüssel oder setzen
 Sie einen anderen Wert, ist er wiederhergestellt:
 
 ```c4v

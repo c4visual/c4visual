@@ -46,7 +46,7 @@ the setting. Each of the three documents has its text, no `.md` file below `depa
 `catalog/` is left without a document, and each described step exists, so none of C4V-DOC-001 to
 C4V-DOC-005 appears. The two
 date-relative findings (C4V-VAL-008, C4V-VAL-009) are not part of a compile; `validate` adds them
-for its reference date, and the example's dates trigger none before 2029-03-30 (the EDI
+for its reference date, and the example's dates trigger none before 2028-12-31 (the EDI
 converter's notice period).
 
 | Severity | Code | Target | Why it is there |
@@ -93,7 +93,7 @@ What the analyses should show:
   warehouse system (LVS) phasing out until 2029-12-31 (disposition `migrate`); nine state a
   yearly cost, 292,300 EUR in total. With a reference date of 2030-01-15 the date-relative
   findings are C4V-VAL-008 for the LVS (vendor support ended on 2029-12-31, Order-to-Cash still
-  uses it) and C4V-VAL-009 for the ERP and the DMS (contract ends within the notice period).
+  uses it) and C4V-VAL-009 for the ERP and the DMS (the last day to give notice has passed or is near).
 - **Capability heatmap:** a gap at Qualitätsprüfung; Bestandsführung supported twice (ERP Einkauf
   and WMS). Coloured by the property `criticality`, graded by its declared order from niedrig
   (lightest) to hoch (strongest): niedrig (Dokumentenarchivierung), mittel (Ersatzteilverkauf,
@@ -112,7 +112,7 @@ node apps/cli/dist/c4visual.mjs validate examples/muster-fertigung --lang en
 ```
 
 It prints exactly the thirty findings of the table above, one line each, and exits with code 0
-(no errors). From 2029-03-30 on, the current date adds date-relative infos about the systems'
+(no errors). From 2028-12-31 on, the current date adds date-relative infos about the systems'
 contracts and vendor support; `--today 2026-11-14` keeps the output as it is here:
 
 ```text

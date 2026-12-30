@@ -44,6 +44,9 @@ const plain = (text) =>
     .map((part, i) => (i % 2 ? part : part.replaceAll("<", "&lt;").replaceAll(">", "&gt;")))
     .join("");
 
+/** A message of which one param is a sentence of its own (`enums:<set>.<value>`): the page shows this one of them. */
+const SENTENCES = { "C4V-VAL-009": { param: "notice", set: "noticeDay", value: "open" } };
+
 /** A message with "…" where the app puts the names of the model. */
 export const messageText = (message) =>
   plain(message.replace(/\{\{[^}]*\}\}/g, "…").replaceAll("….", "…"));
@@ -52,6 +55,13 @@ export const messageText = (message) =>
 export function areaEntries(area, locale) {
   const words = WORDS[locale];
   const messages = JSON.parse(read(`packages/i18n/src/locales/${locale}/diagnostics.json`));
+  const enums = JSON.parse(read(`packages/i18n/src/locales/${locale}/enums.json`));
+  const messageOf = (code) => {
+    const sentence = SENTENCES[code];
+    return sentence === undefined
+      ? messages[code]
+      : messages[code].replace(`{{${sentence.param}}}`, enums[sentence.set][sentence.value]);
+  };
   const codes = Object.keys(diagnosticSeverity)
     .filter((code) => code.startsWith(`C4V-${area}-`))
     .sort();
@@ -70,7 +80,7 @@ export function areaEntries(area, locale) {
       "",
       `### ${code}: ${help?.name}`,
       "",
-      `**${words.severity[diagnosticSeverity[code]]}.** ${words.says} ${messageText(messages[code])}`,
+      `**${words.severity[diagnosticSeverity[code]]}.** ${words.says} ${messageText(messageOf(code))}`,
       "",
       `**${words.means}** ${plain(help?.means ?? "")}`,
       "",

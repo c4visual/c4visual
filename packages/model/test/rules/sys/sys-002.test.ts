@@ -48,6 +48,20 @@ describe("C4V-SYS-002: system not used by any role, actor, department or process
     expect(sys002.check(used)).toEqual([]);
   });
 
+  test("an archived process is no use; beside one in use it changes nothing (#784)", () => {
+    const archived = process("alt", {
+      department: "vertrieb",
+      properties: { lifecycle: "end_of_life" },
+      steps: [{ id: "fax", system: "erp.pps" }],
+    });
+    const running = process("neu", { department: "vertrieb", steps: [{ id: "a", system: "erp" }] });
+    const erp = [system("erp"), module("erp.pps")];
+    expect(sys002.check(model(...erp, archived)).map(({ target }) => target)).toEqual([
+      "element:erp",
+    ]);
+    expect(sys002.check(model(...erp, archived, running))).toEqual([]);
+  });
+
   test("interface endpoints, middleware and leading systems are not usage", () => {
     const findings = sys002.check(
       model(

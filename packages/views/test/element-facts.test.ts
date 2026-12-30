@@ -25,6 +25,24 @@ describe("element facts", () => {
     }
   });
 
+  test("the archived processes on a system or module come last and say so (#784)", () => {
+    const steps = [{ id: "a", system: "erp.pps" }];
+    const archived = { properties: { lifecycle: "end_of_life" } };
+    const small = modelOf(
+      system("erp"),
+      module("erp.pps"),
+      process("alt", { department: "x", steps, ...archived }),
+      process("neu", { department: "x", steps }),
+    );
+    for (const key of ["element:erp", "element:erp.pps"]) {
+      const usage = elementFacts(small, [], key, {})?.usage;
+      expect(usage?.find((fact) => fact.name === "processes")?.values, key).toEqual([
+        { kind: "element", key: "process:neu" },
+        { kind: "element", key: "process:alt", archived: true },
+      ]);
+    }
+  });
+
   test("a zone names its assets and its conduits: the interfaces across its boundary", () => {
     const values = (zone: string, name: string, list: "details" | "usage") =>
       elementFacts(model, exampleDiagnostics(), zone, {})

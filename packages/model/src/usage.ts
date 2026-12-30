@@ -14,6 +14,7 @@ import {
   type RoleKey,
 } from "./keys";
 import { type CompanyModel, elementsOfKind } from "./model";
+import { isArchivedProcess } from "./portfolio";
 import type { Usage } from "./types/common";
 
 /** One element a department uses: its own `uses` and those of its roles together (spec §12). */
@@ -90,19 +91,23 @@ export type SystemUser = OrgKey | RoleKey | LandscapeKey | ProcessKey;
 /** The direct users of one system. */
 export interface SystemUsers {
   readonly system: LandscapeKey;
-  /** Sorted by key; empty when nothing uses the system (C4V-SYS-002). */
+  /** Sorted by key; empty when nothing uses the system (C4V-SYS-002). No archived process. */
   readonly users: readonly SystemUser[];
+  /** The archived processes (`isArchivedProcess`) whose steps name it: no use, but worth showing. */
+  readonly archived: readonly ProcessKey[];
 }
 
 /**
  * Every system with its direct users, sorted by system key: departments through their own `uses`,
- * roles and actors through theirs, processes through steps that run on the system. Using a part
+ * roles and actors through theirs, processes through steps that run on the system. An archived
+ * process does not run any more: it is no user and stands apart. Using a part
  * (`erp.pps`, `erp.app.api`) counts for its system. A department whose roles use a system is not
  * listed itself; `departmentUsage` has that union.
  */
 export function systemUsers(model: CompanyModel): readonly SystemUsers[] {
   const systems = elementsOfKind(model, "system");
   const users = new Map(systems.map((system) => [system.key, new Set<SystemUser>()]));
+  const archived = new Map(systems.map((system) => [system.key, new Set<ProcessKey>()]));
   const add = (user: SystemUser, target: LandscapeKey) => {
     const system = owningSystem(model, target);
     if (system !== undefined) users.get(system)?.add(user);
@@ -111,14 +116,31 @@ export function systemUsers(model: CompanyModel): readonly SystemUsers[] {
     for (const usage of user.uses) add(user.key, usage.target);
   }
   for (const process of elementsOfKind(model, "process")) {
+    const isArchived = isArchivedProcess(model, process);
     for (const step of process.steps) {
-      if (step.system !== undefined) add(process.key, step.system);
+      if (step.system === undefined) continue;
+      if (!isArchived) {
+        add(process.key, step.system);
+        continue;
+      }
+      const system = owningSystem(model, step.system);
+      if (system !== undefined) archived.get(system)?.add(process.key);
     }
   }
   return systems.map((system) => ({
     system: system.key,
     users: [...(users.get(system.key) ?? [])].sort(compareElementKeys),
+    archived: [...(archived.get(system.key) ?? [])].sort(compareElementKeys),
   }));
+}
+
+/** The systems that a step of a process in use runs on (a part counts for its system). */
+export function systemsUsedByProcesses(model: CompanyModel): ReadonlySet<LandscapeKey> {
+  return new Set(
+    systemUsers(model)
+      .filter(({ users }) => users.some((user) => user.startsWith("process:")))
+      .map(({ system }) => system),
+  );
 }
 
 /**

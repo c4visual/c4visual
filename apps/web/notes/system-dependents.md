@@ -13,6 +13,7 @@
   `splitByMark`, `dependentsSummary` (the Überblick count line), `DEPENDENTS_ID`. A step links
   its journey with the page's system as `?system=`, never the step's declared module or container
   (the journey highlights by the step's system).
+- **Archived processes** count nowhere; `[data-archived-processes]` below the table names them, also when the list is empty (#851).
 - **Comparison:** `useRefCompare()`; marks only when `compare` is a scenario other than the ref
   shown. The scenario's model is `compiledQuery(compare)` (its step sequences go into
   `compareDependents`); while it loads the list is unmarked with „Vergleich mit … wird geladen …“,

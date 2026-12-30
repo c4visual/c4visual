@@ -995,7 +995,7 @@
       "Nobody uses it any more: ask IT whether it can be switched off, and then remove the entry and everything that still names it, such as interfaces."
     ],
     "matters": "The company may be paying for a system that nobody needs. Or it is needed, and nobody asks the people affected when it is replaced.",
-    "means": "No department, no role, no external actor and no process step names this system or one of its parts. Interfaces, reports, and data for which it is the leading system do not count as use here.",
+    "means": "No department, no role, no external actor and no step of a process in use names this system or one of its parts. Archived processes do not count, even if they still name it. Interfaces, reports, and data for which it is the leading system do not count as use here.",
     "name": "System without recorded use"
   },
   "C4V-VAL-001": {
@@ -1067,34 +1067,35 @@
       "Another system has replaced it already: enter the new one on the steps.",
       "There is no replacement yet: plan one with the departments affected. The finding stays until the steps have been changed.",
       "The system is only phasing out or is still in operation: correct the lifecycle.",
-      "The process no longer exists: delete it. An archived process still counts here."
+      "The process no longer exists: archive it or delete it. Archived processes do not count here."
     ],
     "matters": "When the system is switched off, these steps can no longer be done the way they are now.",
-    "means": "This system is entered as end of life. All the same, it or one of its parts is still named on at least one process step.",
+    "means": "This system is entered as end of life. All the same, it or one of its parts is still named on at least one step of a process that is not archived.",
     "name": "System at end of life still in processes"
   },
   "C4V-VAL-008": {
     "fix": [
       "The support was extended, or the system was brought to a new version: enter the new date.",
       "The support really has ended: plan an update, an extension or a replacement with IT. Until then, the finding stays.",
-      "The steps use another system by now: correct them. Steps of archived processes count as well.",
+      "The steps use another system by now: correct them. Archived processes do not count.",
       "The date is wrong: correct it or remove it."
     ],
     "matters": "Without support there are usually no more corrections or security updates. If the system fails, the vendor may not help.",
-    "means": "The date until which the vendor supports this system has passed. At least one process step still uses the system or one of its parts.",
+    "means": "The date until which the vendor supports this system has passed. At least one step of a process that is not archived still uses the system or one of its parts.",
     "name": "Vendor support has ended"
   },
   "C4V-VAL-009": {
     "fix": [
-      "Find out at once with purchasing and the responsible department whether the contract continues or ends.",
+      "Find out with purchasing and the responsible department whether the contract should continue. If it should end, give notice by the day the finding names.",
+      "That day has already passed: ask purchasing at once whether the contract ends all the same or is extended.",
       "It was extended: enter the new contract end.",
       "It continues without a fixed end: remove the contract end.",
       "Notice has been given: nothing needs to change here. The finding goes away by itself after the contract end.",
       "The contract end or the notice period is wrong: correct it."
     ],
-    "matters": "The last day to give notice in time is today or has already passed. The contract may be extended although nobody wants that, or it ends without a replacement.",
-    "means": "The contract for this system or asset has an end date. The time left until then is no longer than the notice period entered.",
-    "name": "Notice period of a contract reached"
+    "matters": "If the last day to give notice is missed, the contract may be extended although nobody wants that. And whoever gives notice needs time before that to find a replacement.",
+    "means": "The contract for this system or asset has an end date and a notice period. Together they give the last day on which you can give notice in time. The finding appears 90 days before that day and stays until the contract ends. C4visual only calculates with these two entries: what the contract says decides.",
+    "name": "Contract: mind the notice period"
   },
   "C4V-VS-001": {
     "fix": [

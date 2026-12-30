@@ -100,7 +100,7 @@ is off says so. Findings, scores, the editor, git, the API and MCP stay as they 
   numbers in the language's format, „Kosten pro Jahr“ with the workspace's currency. A value the
   check warns about, and a company's own scale word, read as written. Properties with other
   keys stay below, listed by key as before. „Befunde“ also lists the date-relative findings of
-  the viewer's current day (vendor support ended, a contract end within its notice period). The
+  the viewer's current day (vendor support ended, the last day to give notice near or past). The
   Architektur overview („Überblick“) has the same section for the whole catalog: the table
   „Systeme nach Lebenszyklus“ (each phase opens the landscape filtered by it; „Ohne Angabe“ last),
   the total of „Kosten pro Jahr“ with „n von m Systemen mit Angabe“, and „Hinweise zu Terminen“,

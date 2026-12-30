@@ -189,7 +189,7 @@ describe("element page", () => {
     const findings = await screen.findByRole("complementary", { name: "Befunde" });
     await waitFor(() =>
       expect(findings.querySelector('[data-code="C4V-VAL-008"]')?.textContent).toContain(
-        "Der Herstellersupport für das System „Lagerverwaltung (LVS)“ endete am 2029-12-31, aber Prozesse nutzen es noch.",
+        "Der Herstellersupport für das System „Lagerverwaltung (LVS)“ endete am 31.12.2029, aber Prozesse nutzen es noch.",
       ),
     );
   });
@@ -234,7 +234,7 @@ describe("Architektur overview", () => {
       "C4V-VAL-009 /r/main/e/element%3Aerp",
     ]);
     expect(section.textContent).toContain(
-      "Der Vertrag für „ERP“ endet am 2030-12-31 und liegt damit innerhalb der Kündigungsfrist (Monate: 12).",
+      "Der Vertrag für „ERP“ endet am 31.12.2030. Die Frist zum Kündigen ist am 31.12.2029 abgelaufen.",
     );
   });
 });

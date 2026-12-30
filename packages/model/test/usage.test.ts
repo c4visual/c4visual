@@ -99,13 +99,33 @@ describe("systemUsers", () => {
       {
         system: "element:crm",
         users: ["element:kunde", "role:vertrieb.aussendienst", "role:vertrieb.innendienst"],
+        archived: [],
       },
-      { system: "element:dms", users: ["org:vertrieb", "role:vertrieb.innendienst"] },
+      { system: "element:dms", users: ["org:vertrieb", "role:vertrieb.innendienst"], archived: [] },
       {
         system: "element:erp",
         users: ["org:produktion", "org:vertrieb", "process:o2c", "role:geist.rolle"],
+        archived: [],
       },
-      { system: "element:unbenutzt", users: [] },
+      { system: "element:unbenutzt", users: [], archived: [] },
+    ]);
+  });
+
+  test("an archived process stands apart, by the system of the part it names", () => {
+    const archived = process("fax", {
+      department: "vertrieb",
+      properties: { lifecycle: "end_of_life" },
+      steps: [{ id: "fax", system: "erp.app" }],
+    });
+    const erp = systemUsers(model(...Object.values(workspace.elements), archived)).find(
+      ({ system }) => system === "element:erp",
+    );
+    expect(erp?.archived).toEqual(["process:fax"]);
+    expect(erp?.users).toEqual([
+      "org:produktion",
+      "org:vertrieb",
+      "process:o2c",
+      "role:geist.rolle",
     ]);
   });
 

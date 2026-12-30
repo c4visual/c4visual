@@ -554,7 +554,6 @@ export {
   monthsBefore,
   PORTFOLIO_CODES,
   type PortfolioField,
-  portfolioDateFindings,
   portfolioFields,
   portfolioValue,
   portfolioValueOrder,
@@ -562,7 +561,6 @@ export {
   processReviewStatus,
   REVIEW_STATUSES,
   type ReviewStatus,
-  systemsUsedByProcesses,
   WELL_KNOWN_PROPERTIES,
   WELL_KNOWN_PROPERTY_KEYS,
   type WellKnownProperty,
@@ -571,6 +569,7 @@ export {
   wellKnownProperty,
   wellKnownValue,
 } from "./portfolio";
+export { portfolioDateFindings } from "./portfolio-dates";
 export {
   isProcessDescriptionId,
   isProcessDescriptionText,
@@ -753,6 +752,7 @@ export {
   departmentUsage,
   type SystemUser,
   type SystemUsers,
+  systemsUsedByProcesses,
   systemUsers,
 } from "./usage";
 export { validateProcessDescription } from "./validate-process-description";
