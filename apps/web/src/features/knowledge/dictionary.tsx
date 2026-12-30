@@ -10,6 +10,7 @@ import {
   DialogSection,
   LONG_DIALOG,
   LONG_DIALOG_BODY,
+  useFirstMissing,
 } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
@@ -19,7 +20,7 @@ import { cn } from "../../lib/utils";
 import { formatDate } from "../account/api-tokens";
 import { FieldError, fieldClass } from "../edit/fields";
 import { FileLost, useDictionaryUpload } from "./knowledge-data";
-import { answersOf, Field, givenAnswers, KnowledgeQuestions, useFirstMissing } from "./questions";
+import { answersOf, Field, givenAnswers, KnowledgeQuestions } from "./questions";
 
 const FILES = ".csv,.gz,.tsv,.txt,.xlsx,.xls,.ods";
 /** Databases and schemas a line names. */

@@ -278,6 +278,51 @@ describe("a MediaWiki", () => {
     });
   });
 
+  test("a large one: each long list is one line that says what is chosen, and opens", async () => {
+    const codes = "en fr es it pt nl pl cs sk hu ro".split(" ");
+    const names = ["", "Hilfe", "Vorlagen", ...Array.from({ length: 8 }, (_, n) => `Bereich ${n}`)];
+    const mediaWiki = WIKI.mediaWiki?.way === "interface" ? WIKI.mediaWiki : undefined;
+    const nameSpaces = names.map((name, id) => ({
+      ...{ id, name, isContent: id < 2, count: 10 },
+      languages: codes.map((code) => ({ code, count: 1 })),
+    }));
+    const answer = {
+      ...WIKI,
+      mediaWiki: mediaWiki === undefined ? null : { ...mediaWiki, nameSpaces },
+    };
+    const api = server({ answer });
+    const { user, dialog } = await look(api);
+    const areas = await dialog.findByText("2 von 11 Bereichen gewählt: Artikel, Hilfe");
+    const languages = dialog.getByText("Keine von 11 Übersetzungen gewählt");
+    const isOpen = (line: HTMLElement) => line.closest("details")?.open;
+    expect([isOpen(areas), isOpen(languages)]).toEqual([false, false]);
+    await user.click(areas);
+    expect(isOpen(areas)).toBe(true);
+    const group = within(dialog.getByRole("group", { name: "Bereiche des Wikis (Namensräume)" }));
+    await user.click(group.getByRole("checkbox", { name: /^Vorlagen/ }));
+    await user.click(group.getByRole("checkbox", { name: /^Bereich 0/ }));
+    // The first ones by name, the others by their number.
+    expect(areas.textContent).toBe(
+      "4 von 11 Bereichen gewählt: Artikel, Hilfe, Vorlagen und 1 mehr",
+    );
+    await user.click(areas);
+    expect([isOpen(areas), areas.textContent?.startsWith("4 von 11")]).toEqual([false, true]);
+    await user.click(languages);
+    await user.click(dialog.getByRole("checkbox", { name: /^Französisch/ }));
+    expect(languages.textContent).toBe("1 von 11 Übersetzungen gewählt: Französisch");
+    await user.click(dialog.getByRole("button", { name: "Lesen starten" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(api.asked.at(-1)?.body).toMatchObject({
+      mediaWiki: { nameSpaces: [0, 1, 2, 3], languages: ["fr"] },
+    });
+  });
+
+  test("a small one shows its lists as they are", async () => {
+    const { dialog } = await look(server({ answer: WIKI }));
+    await dialog.findByRole("button", { name: "Lesen starten" });
+    expect(dialog.getByRole("group", { name: "Übersetzungen" }).closest("details")).toBeNull();
+  });
+
   test("with pictures: whether its licence covers those without one is said by a person, never by itself", async () => {
     const answer = { ...WIKI, pictureHosts: ["upload.example.org"] };
     const api = server({ answer });

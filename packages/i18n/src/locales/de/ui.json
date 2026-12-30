@@ -7520,6 +7520,13 @@
       "articles_other": "{{number}} Artikel nach der Liste des Wikis",
       "asksAgain": "Wenn Sie es noch einmal versuchen, wird die Website zuerst wieder gefragt, ob sie gelesen werden darf.",
       "background": "Das Lesen geht im Hintergrund weiter und übersteht Neustarts. Danach sehen Sie den neuen Stand hier und entscheiden, ob er verwendet wird.",
+      "chosen": {
+        "languages": "{{number}} von {{all}} Übersetzungen gewählt: {{names}}",
+        "languagesNone": "Keine von {{all}} Übersetzungen gewählt",
+        "more": "und {{number}} mehr",
+        "nameSpaces": "{{number}} von {{all}} Bereichen gewählt: {{names}}",
+        "nameSpacesNone": "Keiner von {{all}} Bereichen gewählt"
+      },
       "closed": {
         "bot-check": "Die Website weist Programme ab oder prüft, ob ein Mensch sie liest.",
         "no-page": "Unter dieser Adresse gibt es keine Seite, die sich lesen lässt, oder die Website leitet in einen anderen Ordner weiter. Öffnen Sie die Adresse im Browser, und nehmen Sie die, die dort am Ende steht.",

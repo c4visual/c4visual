@@ -7520,6 +7520,13 @@
       "articles_other": "{{number}} articles by the wiki's own list",
       "asksAgain": "When you try again, the site is first asked once more whether it may be read.",
       "background": "Reading goes on in the background and survives restarts. After that you see the new state here and decide whether to use it.",
+      "chosen": {
+        "languages": "{{number}} of {{all}} translations chosen: {{names}}",
+        "languagesNone": "None of {{all}} translations chosen",
+        "more": "and {{number}} more",
+        "nameSpaces": "{{number}} of {{all}} areas chosen: {{names}}",
+        "nameSpacesNone": "None of {{all}} areas chosen"
+      },
       "closed": {
         "bot-check": "The site turns programs away or checks whether a person is reading.",
         "no-page": "There is no page at this address that can be read, or the site leads on to another folder. Open the address in a browser and take the one that it ends up at.",

@@ -6,9 +6,14 @@ import {
   ROUTES,
 } from "@c4visual/api-contract";
 import type { DataKey, EditOperation, LandscapeKey, OrgKey } from "@c4visual/model";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { DialogNote, LONG_DIALOG, LONG_DIALOG_BODY } from "../../components/dialog-parts";
+import {
+  DialogNote,
+  LONG_DIALOG,
+  LONG_DIALOG_BODY,
+  useFirstMissing,
+} from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
@@ -101,6 +106,13 @@ export function DraftCorrection(props: {
   const [invalid, setInvalid] = useState<readonly string[]>([]);
   // Save pressed while every field still shows the selection: a neutral note, no field marks.
   const [unchanged, setUnchanged] = useState(false);
+  const [tries, setTries] = useState(0);
+  const body = useFirstMissing(tries);
+  // Without a field to go to, what is wrong stands at the top alone.
+  useEffect(() => {
+    if (tries > 0 && body.current?.querySelector("[aria-invalid=true]") === null)
+      body.current.scrollTop = 0;
+  }, [tries, body]);
   const changed = props.selected.revision !== props.revision;
   const locked = props.disabled || !props.writer || pending || uncertain || changed;
   const label = (key: string) =>
@@ -243,10 +255,12 @@ export function DraftCorrection(props: {
     )
       return;
     const edits = frozen.current?.operations ?? operations();
+    const stop = () => setTries((times) => times + 1);
     if (edits.length === 0) {
       setInvalid([]);
       setFailure(undefined);
       setUnchanged(true);
+      stop();
       return;
     }
     // A step of a process without a diagram needs a name (C4V-PR-006), and so does a step of a
@@ -259,6 +273,7 @@ export function DraftCorrection(props: {
       name !== (selection.step.name ?? "")
     ) {
       setInvalid(["name"]);
+      stop();
       return;
     }
     const parsed = CorrectInterviewDraftRequest.safeParse(
@@ -275,6 +290,7 @@ export function DraftCorrection(props: {
           typeof issue.path.at(-1) === "string" ? [String(issue.path.at(-1))] : [],
         ),
       );
+      stop();
       return;
     }
     frozen.current = parsed.data;
@@ -299,6 +315,7 @@ export function DraftCorrection(props: {
         error.code === "invalid_response";
       setUncertain(unknown);
       if (!unknown) frozen.current = null;
+      stop();
     } finally {
       pendingRef.current = false;
       setPending(false);
@@ -362,7 +379,7 @@ export function DraftCorrection(props: {
             void save();
           }}
         >
-          <div className={cn(LONG_DIALOG_BODY, "space-y-4 p-[18px]")}>
+          <div ref={body} className={cn(LONG_DIALOG_BODY, "space-y-4 p-[18px]")}>
             {changed && !uncertain && (
               <DialogNote role="status">{t("interview.chat.correctionChanged")}</DialogNote>
             )}
