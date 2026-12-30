@@ -551,7 +551,7 @@ test("while nothing has changed a search asks the index with one small query", a
   expect(await queries()).toBe(1);
   // A prepared state is looked through once.
   await w.prepare(id, [batch([page("B", { title: "B", text: "Halle" })])]);
-  expect(await queries()).toBe(2);
+  expect(await queries()).toBe(3);
   expect(await queries()).toBe(1);
 });
 

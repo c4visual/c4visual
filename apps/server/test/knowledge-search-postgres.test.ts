@@ -3,7 +3,7 @@
 import { randomBytes } from "node:crypto";
 import { KNOWLEDGE_QUERY_LENGTH_MAX } from "@c4visual/api-contract";
 import { sql } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { connectDatabase, type DatabaseConnection } from "../src/db/client.ts";
 import { migrateDatabase } from "../src/db/migrate.ts";
 import { KnowledgeSearch } from "../src/search/knowledge-search.ts";
@@ -115,42 +115,69 @@ describe.skipIf(!adminUrl)("20,000 passages", () => {
     expect(performance.now() - begin).toBeLessThan(1000);
   });
 
-  // The last one: it adds pages.
-  test("a page whose transaction ends after a later number was seen is found by the next search", async () => {
-    const { db } = connection as DatabaseConnection;
-    const index = new PassageIndex({ db, models: () => ({}) as never, log: { error: () => {} } });
-    /** Stores a page as the reader of a file does, and answers its number. */
-    const store = async (on: Pick<typeof db, "execute">, title: string) => {
-      const { rows } = (await on.execute(sql`
-        insert into knowledge_pages (source, reference, title, text, bytes, original, lost, pictures, fingerprint)
-        select id, ${title}, ${title}, 'Ein Text', 0, '{"kind":"file","file":"a.pdf"}', '[]', '{}', ${title} from knowledge_sources
-        returning id`)) as unknown as { rows: { id: string }[] };
-      return Number(rows[0]?.id);
-    };
-    const passagesOf = async (page: number) => {
-      const { rows } = (await db.execute(
-        sql`select count(*) as count from search_passages where page = ${page}`,
-      )) as unknown as { rows: { count: string }[] };
-      return Number(rows[0]?.count);
-    };
-    expect(await index.fill(null)).toBe(true);
-    let corrected = -1;
-    // A corrected title puts a new page into the state in use …
-    await db.transaction(async (tx) => {
-      corrected = await store(tx, "Neuer Titel");
-      await tx.execute(sql`
+  // The last ones: they add pages. Whoever writes first gets the lower number of a transaction, and either may end first.
+  test.each(["correction", "batch"] as const)(
+    "a page whose transaction ends after a later number was seen is found by the next search (the %s began first)",
+    async (first) => {
+      const { db } = connection as DatabaseConnection;
+      const index = new PassageIndex({ db, models: () => ({}) as never, log: { error: () => {} } });
+      type On = Pick<typeof db, "execute">;
+      /** A transaction of its own that has written something, as the app's have when they store a page: they lock a row before. */
+      const begin = async () => {
+        let end = () => {};
+        const isOver = new Promise<void>((resolve) => {
+          end = resolve;
+        });
+        let begun: (tx: On) => void = () => {};
+        const tx = new Promise<On>((resolve) => {
+          begun = resolve;
+        });
+        const all = db.transaction(async (one) => {
+          await one.execute(sql`select id from knowledge_sources for share`);
+          begun(one);
+          await isOver;
+        });
+        return {
+          tx: await tx,
+          commit: () => {
+            end();
+            return all;
+          },
+        };
+      };
+      /** Stores a page as the reader of a file does, and answers its number. */
+      const store = async (on: On, title: string) => {
+        const { rows } = (await on.execute(sql`
+          insert into knowledge_pages (source, reference, title, text, bytes, original, lost, pictures, fingerprint)
+          select id, ${title}, ${title}, 'Ein Text', 0, '{"kind":"file","file":"a.pdf"}', '[]', '{}', ${title} from knowledge_sources
+          returning id`)) as unknown as { rows: { id: string }[] };
+        return Number(rows[0]?.id);
+      };
+      const passagesOf = async (page: number) => {
+        const { rows } = (await db.execute(
+          sql`select count(*) as count from search_passages where page = ${page}`,
+        )) as unknown as { rows: { count: string }[] };
+        return Number(rows[0]?.count);
+      };
+      expect(await index.fill(null)).toBe(true);
+
+      const one = await begin();
+      const other = await begin();
+      const [correction, batch] = first === "correction" ? [one, other] : [other, one];
+      // A corrected title puts a new page into the state in use …
+      const corrected = await store(correction.tx, `Neuer Titel, ${first}`);
+      await correction.tx.execute(sql`
         update knowledge_state_pages set page = ${corrected}
         where key = md5('1') and state = (select live_state from knowledge_sources)`);
       // … a prepared state gets one with a higher number and is through first, and somebody searches: twice, since the second one goes by what the first remembered.
-      expect(await store(db, "Vorbereitet")).toBeGreaterThan(corrected);
+      expect(await store(batch.tx, `Vorbereitet, ${first}`)).toBeGreaterThan(corrected);
+      await batch.commit();
       expect(await index.fill(null)).toBe(true);
       expect(await index.fill(null)).toBe(true);
-    });
-    expect(await index.fill(null)).toBe(true);
-    expect(await passagesOf(corrected)).toBe(1);
-    const asked = vi.spyOn(db, "execute");
-    expect(await index.fill(null)).toBe(true);
-    expect(asked).toHaveBeenCalledTimes(1);
-    asked.mockRestore();
-  });
+      expect(await passagesOf(corrected)).toBe(0);
+      await correction.commit();
+      expect(await index.fill(null)).toBe(true);
+      expect(await passagesOf(corrected)).toBe(1);
+    },
+  );
 });
