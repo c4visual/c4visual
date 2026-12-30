@@ -6,6 +6,7 @@
 import {
   ApiError,
   type ApiErrorCode,
+  REPEAT_HEADER,
   ROUTES,
   type RouteDescriptor,
   type RouteInput,
@@ -13,9 +14,13 @@ import {
   routeUrl,
 } from "@c4visual/api-contract";
 import { type QueryClient, queryOptions, useQuery } from "@tanstack/react-query";
+import { newUuid } from "./uuid";
 
-/** Why a call failed: an API error code, no answer at all, or an answer that breaks the contract. */
-export type ApiFailure = ApiErrorCode | "network_error" | "invalid_response";
+/**
+ * Why a call failed: an API error code, no answer at all, an answer that breaks the contract, or a save (`once` route)
+ * of which nobody could say whether it came in.
+ */
+export type ApiFailure = ApiErrorCode | "network_error" | "invalid_response" | "outcome_unknown";
 
 export class ApiRequestError extends Error {
   override readonly name = "ApiRequestError";
@@ -32,6 +37,8 @@ export class ApiRequestError extends Error {
      * sent before the session was last confirmed says nothing about that session.
      */
     readonly sentAt?: number,
+    /** The request may have arrived all the same: the connection broke, or a proxy answered in the server's place. */
+    readonly answerLost: boolean = false,
   ) {
     super(message);
   }
@@ -71,64 +78,123 @@ type CallInput<R extends RouteDescriptor> = RouteInput<R> & {
 // `routeUrl` types its input per route; `callApi` has already typed it as `RouteInput<R>`.
 const urlOf = routeUrl as (route: RouteDescriptor, input?: unknown) => string;
 
+type CallArgs<R extends RouteDescriptor> =
+  Record<never, never> extends CallInput<R> ? [input?: CallInput<R>] : [input: CallInput<R>];
+
 /**
- * Calls a route and validates the answer against the route's response schema.
+ * The pauses before the page asks again how a save ended, while the asking fails as well: some 20 seconds, and as long
+ * as the asking takes. While the server answers that the save runs, the page goes on asking.
+ */
+export const ASK_PAUSES_MS: readonly number[] = [500, 1000, 2000, 3000, 5000, 5000, 5000];
+
+/**
+ * Calls a route and validates the answer against the route's response schema. A save (`once` route) whose answer gets
+ * lost is never sent again: the page asks the server how it ended (#939).
  *
- * @throws ApiRequestError with the API's error code, `network_error` or `invalid_response`.
+ * @throws ApiRequestError with the API's error code, `network_error`, `invalid_response` or, for a save,
+ *   `outcome_unknown`.
  */
 export async function callApi<R extends RouteDescriptor>(
   route: R,
-  ...[input]: Record<never, never> extends CallInput<R>
-    ? [input?: CallInput<R>]
-    : [input: CallInput<R>]
+  ...[input]: CallArgs<R>
+): Promise<RouteResponse<R>> {
+  if (route.once !== true) return send(route, input);
+  const id = newUuid();
+  try {
+    return await send(route, input, id);
+  } catch (error) {
+    if (!(error instanceof ApiRequestError && error.answerLost)) throw error;
+    const { message, sentAt } = error;
+    const end = await endOfSave(id, input?.signal);
+    if (end === undefined) {
+      throw new ApiRequestError("outcome_unknown", 0, message, undefined, sentAt);
+    }
+    return answerOf(route, end.status, end.body, message, sentAt);
+  }
+}
+
+/** How the save `id` ended; `undefined` when the server does not know it or cannot be asked. */
+async function endOfSave(id: string, signal: AbortSignal | undefined) {
+  for (const pause of ASK_PAUSES_MS) {
+    await new Promise((resolve) => setTimeout(resolve, pause));
+    signal?.throwIfAborted();
+    try {
+      for (;;) {
+        const outcome = await send(ROUTES.requestOutcome, { params: { id }, signal });
+        if (outcome.state === "ended") return outcome;
+      }
+    } catch (error) {
+      if (!(error instanceof ApiRequestError)) throw error;
+      if (!error.answerLost) return undefined;
+    }
+  }
+  return undefined;
+}
+
+async function send<R extends RouteDescriptor>(
+  route: R,
+  input: CallInput<R> | undefined,
+  id?: string,
 ): Promise<RouteResponse<R>> {
   const url = urlOf(route, input);
   const body = input?.body;
   const file = input?.file;
   const type = file === undefined ? "application/json" : "application/octet-stream";
   const sentAt = requestStamp();
+  const call = `${route.method} ${url}`;
   let response: Response;
   try {
     response = await fetch(url, {
       method: route.method,
       credentials: "same-origin",
-      headers:
-        body === undefined && file === undefined
-          ? { accept: "application/json" }
-          : { accept: "application/json", "content-type": type },
+      headers: {
+        accept: "application/json",
+        ...(body === undefined && file === undefined ? {} : { "content-type": type }),
+        ...(id === undefined ? {} : { [REPEAT_HEADER]: id }),
+      },
       body: file ?? (body === undefined ? undefined : JSON.stringify(body)),
       signal: input?.signal,
     });
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") throw error;
-    throw new ApiRequestError(
-      "network_error",
-      0,
-      `${route.method} ${url} failed`,
-      undefined,
-      sentAt,
-    );
+    throw new ApiRequestError("network_error", 0, `${call} failed`, undefined, sentAt, true);
   }
 
+  let unreadable = false;
   const payload: unknown =
-    response.status === 204 ? undefined : await response.json().catch(() => undefined);
-  if (!response.ok) {
+    response.status === 204
+      ? undefined
+      : await response.json().catch(() => {
+          unreadable = true;
+          return undefined;
+        });
+  // Broken off in the middle of a success, or a proxy's own page instead of the server's answer.
+  const lost = response.ok
+    ? unreadable
+    : response.status >= 500 && !ApiError.safeParse(payload).success;
+  return answerOf(route, response.status, payload, call, sentAt, lost);
+}
+
+/** The success body of an answer; its refusal is thrown. */
+function answerOf<R extends RouteDescriptor>(
+  route: R,
+  status: number,
+  payload: unknown,
+  call: string,
+  sentAt: number | undefined,
+  lost = false,
+): RouteResponse<R> {
+  if (status < 200 || status > 299) {
     const error = ApiError.safeParse(payload);
     if (error.success) {
       const { code, message, details } = error.data;
-      throw new ApiRequestError(code, response.status, message, details, sentAt);
+      throw new ApiRequestError(code, status, message, details, sentAt);
     }
-    throw new ApiRequestError(
-      "invalid_response",
-      response.status,
-      `${route.method} ${url}`,
-      undefined,
-      sentAt,
-    );
+    throw new ApiRequestError("invalid_response", status, call, undefined, sentAt, lost);
   }
   const parsed = route.response.safeParse(payload);
   if (!parsed.success) {
-    throw new ApiRequestError("invalid_response", response.status, `${route.method} ${url}`);
+    throw new ApiRequestError("invalid_response", status, call, undefined, undefined, lost);
   }
   return parsed.data as RouteResponse<R>;
 }

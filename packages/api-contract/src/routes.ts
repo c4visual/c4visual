@@ -295,6 +295,7 @@ import {
   SetReaderReportStateRequest,
 } from "./reader-reports";
 import { RefInfo, RefParams, RefsResponse } from "./refs";
+import { RepeatParams, RequestOutcome } from "./repeats";
 import {
   ProcessReviewHistory,
   ProcessReviewHistoryParams,
@@ -404,6 +405,21 @@ export const ROUTES = {
     status: 200,
     response: HealthResponse,
     errors: ["service_unavailable"],
+  },
+  /**
+   * How a save of the caller's own ended whose answer got lost (`once` routes, #939): `:id` is what its `REPEAT_HEADER`
+   * said. Waits a few seconds for a save that still runs. 404 `not_found`: the server knows nothing of it. It never
+   * arrived, it was minutes ago, the server started again, or the caller's rights changed since.
+   */
+  requestOutcome: {
+    method: "GET",
+    path: "/api/v1/requests/:id",
+    role: "viewer",
+    tokenScope: "none",
+    status: 200,
+    request: { params: RepeatParams },
+    response: RequestOutcome,
+    errors: ["not_found"],
   },
   /**
    * User name and password: the local bootstrap admin (`C4V_ADMIN_*`) or a local account
@@ -2314,6 +2330,7 @@ export const ROUTES = {
     path: "/api/v1/refs/:ref/import",
     role: "expert",
     tokenScope: "commit",
+    once: true,
     status: 200,
     request: { params: ImportTargetParams, body: CommitImportRequest },
     response: CommitImportResponse,
@@ -2338,6 +2355,7 @@ export const ROUTES = {
     path: "/api/v1/refs/:ref/import/proposals",
     role: "expert",
     tokenScope: "propose",
+    once: true,
     status: 201,
     request: { params: ImportTargetParams, body: ProposeImportRequest },
     response: ProposalSummary,
@@ -2380,6 +2398,7 @@ export const ROUTES = {
     path: "/api/v1/refs/:ref/import/local/proposals",
     role: "keyuser",
     tokenScope: "propose",
+    once: true,
     status: 201,
     request: { params: ImportTargetParams, body: ProposeLocalImportRequest },
     response: ProposalSummary,

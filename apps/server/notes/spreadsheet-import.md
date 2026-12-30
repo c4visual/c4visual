@@ -161,6 +161,16 @@ submit.
   checks with `propose`, `ProposalService.create` with the origin `import`, the plan's compile as
   `staged` and the operations and summaries stored (`proposal_operations`). Migration
   `0026_import_origin` adds `import` to the origin checks of `audit_events` and `proposals`.
+- **A lost answer** (#939): `commitImport`, `proposeImport` and `proposeLocalImport` are `once` routes. A proxy may cut the
+  answer off while the save goes on, and Chromium sends a POST a second time by itself when the connection had been used
+  before and breaks before any answer. `RequestMemory` (`routes/request-memory.ts`, in front of every `once` handler, in
+  `addContractRoute`) runs the id in the `Idempotency-Key` header once: the same id gets the answer of the first run, with
+  another content or after the person's rights changed 409 `conflict`. `GET /api/v1/requests/:id` (`requestOutcome`,
+  session only, the person's own) waits 5 seconds for a running save and then says `running`, or how it ended.
+  Memory only, `REPEAT_LIMITS`: 10 minutes, 20 per person, 500 in all, an answer up to 32 KB; of the request a hash. A
+  restart forgets it, and the page then says that it does not know. A server that stops waits for these saves
+  (`preClose`), also when their connection is gone; without the header it does not. Tests with a proxy:
+  `test/request-memory.test.ts`.
 - **Body limit:** the base64 of a file at `C4V_UPLOAD_MAX_MB` plus 1 MiB; the reader refuses a
   larger file with 413 `payload_too_large` (`PayloadTooLargeDetails`).
 - **Speed:** the time grows with the number of operations and with the size of the files they change, since a changed file is parsed

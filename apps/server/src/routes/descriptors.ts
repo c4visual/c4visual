@@ -25,6 +25,7 @@ import type { Transport } from "../auth/permissions.ts";
 import type { RouteRole } from "../auth/roles.ts";
 import type { UndeclaredErrors } from "../config.ts";
 import { type ApiError, ApiProblem, apiError } from "../errors.ts";
+import { repeatKeyOf } from "./request-memory.ts";
 
 declare module "fastify" {
   interface FastifyContextConfig {
@@ -396,7 +397,14 @@ export function addContractRoute<R extends ContractRoute>(
           );
         return reply.code(400).send(parsed.error);
       }
-      const answer = await handler(parsed.data, request, reply);
+      const run = () => handler(parsed.data, request, reply);
+      // A save whose request names its id runs once, however often the request arrives (#939).
+      const memory = route.once === true ? request.server.requestMemory : undefined;
+      const key = memory === undefined ? undefined : repeatKeyOf(request);
+      const answer =
+        memory === undefined || key === undefined
+          ? await run()
+          : await memory.run(key, route.status, run);
       // A started response is answered: a stream whose client went away mid-response never
       // ended (`sent` stays false), yet its headers and frames are already on the wire. Answered
       // with `undefined`, which Fastify sends nothing for once the reply was sent, its headers

@@ -89,10 +89,28 @@ describe("route table", () => {
     }
   });
 
+  test("a save that runs once changes something, and answers a second content with `conflict`", () => {
+    const once = Object.entries<RouteDescriptor>(ROUTES).filter(([, route]) => route.once === true);
+    expect(once.map(([name]) => name)).toEqual([
+      "commitImport",
+      "proposeImport",
+      "proposeLocalImport",
+    ]);
+    for (const [name, route] of once) {
+      expect(route.method, name).not.toBe("GET");
+      // The answer is kept in memory and told again: one body, and somebody it belongs to.
+      expect(route.role, name).not.toBe("public");
+      expect(route.grantAware, name).not.toBe(true);
+      expect(routeErrorCodes(route), name).toContain("conflict");
+    }
+    expect(routeErrorCodes(ROUTES.previewImport)).not.toContain("conflict");
+  });
+
   // ADR-0024's table. Routes appended later declare their scope in their own story and add it
   // here; a route missing from this list fails the test.
   test("token scopes follow ADR-0024: reads and previews read, proposals propose, main commit", () => {
     const expected: Readonly<Record<string, string>> = {
+      requestOutcome: "none",
       proposalInterview: "none",
       myInterviewProposals: "none",
       interviewProposal: "none",

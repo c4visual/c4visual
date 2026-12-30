@@ -178,6 +178,8 @@ import { registerPreferenceRoutes } from "./routes/preferences.ts";
 import { registerProcessCommentRoutes } from "./routes/process-comments.ts";
 import { registerProposalRoutes } from "./routes/proposals.ts";
 import { registerReaderReportRoutes } from "./routes/reader-reports.ts";
+import { RequestMemory } from "./routes/request-memory.ts";
+import { registerRequestOutcomeRoute } from "./routes/request-outcome.ts";
 import { registerRoleAssignmentRoutes } from "./routes/role-assignments.ts";
 import { registerRoleMappingRoutes } from "./routes/role-mappings.ts";
 import { registerScenarioRoutes } from "./routes/scenarios.ts";
@@ -1026,6 +1028,10 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     knowledgeJobs.close();
   });
   app.addHook("onClose", () => knowledgeWatch.stop());
+  const requestMemory = new RequestMemory(() => (deps.now?.() ?? new Date()).getTime());
+  app.decorate("requestMemory", requestMemory);
+  // A save whose connection was torn has no open request the server would wait for.
+  app.addHook("preClose", () => requestMemory.settled());
   registerAccessControl(app, {
     db,
     cookie,
@@ -1481,6 +1487,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     adminUsername: config.localAdmin?.username ?? null,
     ...(deps.now ? { now: deps.now } : {}),
   });
+  registerRequestOutcomeRoute(app, requestMemory);
   registerAuditRoutes(app, { db, retentionDays: config.auditRetentionDays });
   registerModelRoutes(app, { models, proposals });
   registerUploadRoutes(app, { db, models, staged, limits: config.upload, proposals });
