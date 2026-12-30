@@ -49,6 +49,8 @@ who answered on what basis a copy is kept.
 - **Nothing is changed while a file is being read** (`conflict`): the row's `before` would no longer be true.
 - **Title, version and day of the edition stand on the pages.** A correction makes new rows for them (`renamePages`), never changes one: the state in use may share it. The database keeps `original` in an order of its own, so the fingerprint is made of the parts in
   the order they were sent.
+- **A file in use is corrected in place** (`correctInUse`, #803), at once for everybody, by whoever maintains sources: version and day on the rows themselves, since the search makes nothing of them and a manual need not be indexed again; a new title makes a new row, and that is how the search
+  learns of it. A prepared state that keeps the file gets the correction, too, but for what was changed there; one that has the file anew does not: a row both share is copied for it first (`apart`), and the one in use keeps its passages. The pages are locked by their id before the first is written (`lockPagesOf`), beside `KnowledgeTidy`. `was` says what the person saw: whoever comes second is told (`conflict`). `knowledge_confirmations` stays as it was confirmed.
 - **A correction keeps to the limit of all texts,** by what it adds once `dropPages` has let go of the old rows: the pages of a file that stays are needed twice until the state is used. Over it `knowledge_texts_full` takes the whole change back.
 - **A row that says `reading` without a job** (a stop between the two) is shown as `needed-again` and tidied by whatever is done next (`tidyLeftBehind`).
 - **`knowledge_confirmations`** says who used which files on what answers, one row for each use, for as long as the source is there.

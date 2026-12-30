@@ -3203,7 +3203,10 @@ export const ROUTES = {
     response: KnowledgeFilePlace,
     errors: ["not_found", "knowledge_no_container", "knowledge_busy", "payload_too_large"],
   },
-  /** Corrects title and edition of a file, or leaves it out. `conflict`: a file is being read. */
+  /**
+   * Corrects title, version and day of the edition of a file, or leaves it out. `conflict`: a file is being read. One in use is corrected for everybody at
+   * once, by whoever maintains sources; `conflict` then: it does not say `was` any more, or should be left out.
+   */
   changeKnowledgeFile: {
     method: "PUT",
     path: "/api/v1/knowledge/sources/:id/files/:file",

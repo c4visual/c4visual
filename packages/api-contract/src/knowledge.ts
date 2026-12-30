@@ -656,6 +656,8 @@ export const KNOWLEDGE_ACTIONS = [
   "read-site",
   "update-site",
   "schedule",
+  /** Title, version or day of the edition of a file in use. */
+  "correct-file",
 ] as const;
 
 export const KnowledgeAction = z.enum(KNOWLEDGE_ACTIONS);

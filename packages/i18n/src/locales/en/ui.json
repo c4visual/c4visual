@@ -723,6 +723,7 @@
         "knowledgeAiYes": "allowed excerpts of the knowledge source “{{name}}” for {{element}} to go to an AI",
         "knowledgeBasis": "answered on what basis the copy of the knowledge source “{{name}}” for {{element}} is kept",
         "knowledgeChange": "changed the details of the knowledge source “{{name}}” for {{element}}",
+        "knowledgeCorrectFile": "corrected the title, version or edition of a file of the knowledge source “{{name}}” for {{element}}",
         "knowledgeCreate": "added the knowledge source “{{name}}” for {{element}}",
         "knowledgeDelete": "deleted the knowledge source “{{name}}” for {{element}}",
         "knowledgeMove": "moved the knowledge source “{{name}}” to {{element}}",
@@ -7088,6 +7089,7 @@
       "answersBefore": "{{basis}} ({{text}}), rights held by {{holder}}, excerpts to an AI: {{ai}}",
       "answersChange": "The files that stay were confirmed with other answers: {{before}}. With the new state the new answers hold for them, too.",
       "answersHold": "These details and answers hold for exactly these files once the new state is used. A no on AI holds at once.",
+      "atOnce": "The change holds at once for everybody who reads these pages.",
       "bringIn": "Bring in files",
       "choose": "Choose files",
       "chooseAgain_one": "{{number}} file has not been sent yet. Choose it once more:",
@@ -7110,9 +7112,12 @@
       "emptyFile": "One of the files is empty.",
       "error": {
         "change": "The change was not saved. Perhaps a file is being read right now. Please try again.",
+        "changed": "Not saved: somebody else has changed these details since you opened this window. They now say:",
         "full": "The change was not saved: with it the texts of all knowledge sources together would be over the limit. Until the new state is in use, the changed pages exist twice. It helps to delete a source nobody needs.",
         "open": "A new state is already prepared for this source. Please decide on that one first.",
-        "other": "That did not work. Please try again."
+        "other": "That did not work. Please try again.",
+        "replaced": "Not saved: this file is no longer in use, a new state has taken its place. Please close this window and look again.",
+        "replaces": "“Save” replaces that with your details, “Cancel” leaves it as it is."
       },
       "fallingAway_one": "{{number}} file in use now falls away:",
       "fallingAway_other": "{{number}} files in use now fall away:",
