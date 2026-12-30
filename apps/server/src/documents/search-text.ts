@@ -283,6 +283,10 @@ export interface SearchWord {
   readonly forms: readonly string[];
   /** Beginnings its other forms share: `bestell` for „Bestellungen“. A text without any of them has no form either. */
   readonly stems: readonly string[];
+  /** Where the word itself stands: between spaces, and a short one also beside a sign or with an ending ({@link wholesOf}). */
+  readonly wholes: readonly string[];
+  /** Of so few letters that it stands in many words it has nothing to do with: „MES“ in „Messe“. */
+  readonly isShort: boolean;
 }
 
 /** Words that say nothing about what is searched, folded. */
@@ -338,10 +342,18 @@ export function searchWords(query: string): SearchWord[] {
     } else if (/^\d{1,3}(?:\.\d{3})+$/.test(base)) forms.add(base.replaceAll(".", ""));
     // A single digit counts only where it stands alone: „Halle 3“.
     if (/^\d$/.test(base)) {
-      words.set(base, { forms: [` ${base} `], stems: [` ${base} `] });
+      const alone = [` ${base} `];
+      // A digit never counts as a whole word: how often it stands somewhere says little.
+      words.set(base, { forms: alone, stems: alone, wholes: [`  ${base}  `], isShort: false });
       continue;
     }
-    words.set(base, { forms: [...forms], stems: shortest([...forms].flatMap(stemsOf)) });
+    const isShort = LETTERS.test(base) && base.length < STEM_MIN;
+    words.set(base, {
+      forms: [...forms],
+      stems: shortest([...forms].flatMap(stemsOf)),
+      wholes: [...forms].flatMap((form) => (isShort ? wholesOf(form) : [` ${form} `])),
+      isShort,
+    });
   }
   const all = [...words];
   const long = all.filter(([base]) => base.length > 1 || /\d/.test(base));
@@ -352,6 +364,16 @@ export function searchWords(query: string): SearchWord[] {
     .slice(0, SEARCH_WORDS_MAX)
     .map(([, word]) => word);
 }
+
+/** What a short word has behind it and is still the same: „Tore“, „LKWs“. */
+const SHORT_ENDINGS = ["e", "en", "er", "es", "n", "s"];
+/** The places where a short word stands for itself, folded: „MES“, „MES-Terminal“, `ID` in `C_ORDER_ID`, „LKWs“, but not „Messe“. */
+const wholesOf = (form: string): string[] => [
+  ...[" ", "-", "_"].flatMap((before) =>
+    [" ", "-", "_"].map((behind) => `${before}${form}${behind}`),
+  ),
+  ...SHORT_ENDINGS.map((ending) => ` ${form}${ending} `),
+];
 
 const foldWord = (word: string) => fold(word).text.trim();
 
@@ -403,9 +425,9 @@ export const LEVEL_WEIGHTS = [0, 0.3, 0.5, 0.7, 0.9, 1] as const satisfies Recor
 >;
 
 /** The {@link SearchLevel} of a word in folded text; `search.ts` asks PostgreSQL the same. */
-export function levelOf(folded: string, { forms, stems }: SearchWord): SearchLevel {
+export function levelOf(folded: string, { forms, stems, wholes }: SearchWord): SearchLevel {
   if (!stems.some((stem) => folded.includes(stem))) return 0;
-  if (forms.some((form) => folded.includes(` ${form} `))) return 5;
+  if (wholes.some((whole) => folded.includes(whole))) return 5;
   if (forms.some((form) => folded.includes(` ${form}`))) return 4;
   if (forms.some((form) => folded.includes(form))) return 3;
   return stems.some((stem) => folded.includes(` ${stem}`)) ? 2 : 1;

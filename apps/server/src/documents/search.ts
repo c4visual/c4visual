@@ -176,6 +176,13 @@ export class DocumentSearch {
     });
     const has = ({ texts, names }: (typeof entries)[number], at: number) =>
       names[at] !== 0 || texts[at]?.level !== 0;
+    /** Beside other words a short one inside a longer one is hardly a hit: „MES“ in „Messekontakte“. Alone it may be the beginning somebody has typed so far. */
+    const isInside = (level: SearchLevel, at: number) =>
+      words.length > 1 && words[at]?.isShort === true && level < 5;
+    const worthOf = (level: SearchLevel, at: number) =>
+      LEVEL_WEIGHTS[level !== 0 && isInside(level, at) ? 1 : level];
+    const hasItself = ({ texts, names }: (typeof entries)[number], at: number) =>
+      [names[at] ?? 0, texts[at]?.level ?? 0].some((level) => level !== 0 && !isInside(level, at));
     // A word that few documents have says more; one that none has says nothing.
     const weights = words.map((_, at) => {
       const having = entries.filter((entry) => has(entry, at)).length;
@@ -190,7 +197,7 @@ export class DocumentSearch {
         ? complete
         : entries.filter((entry) => {
             const share = weights.reduce(
-              (sum, weight, at) => sum + (has(entry, at) ? weight : 0),
+              (sum, weight, at) => sum + (hasItself(entry, at) ? weight : 0),
               0,
             );
             return share / all >= SHARE_MIN;
@@ -207,9 +214,9 @@ export class DocumentSearch {
             return (
               sum +
               weight *
-                (LEVEL_WEIGHTS[level] * (0.5 + count / (count + 3)) +
+                (worthOf(level, at) * (0.5 + count / (count + 3)) +
                   (heading ? HEADING_WEIGHT : 0) +
-                  LEVEL_WEIGHTS[name] * (name >= 3 ? NAME_WEIGHT : LIKE_NAME_WEIGHT))
+                  worthOf(name, at) * (name >= 3 ? NAME_WEIGHT : LIKE_NAME_WEIGHT))
             );
           }, 0),
       }))
@@ -259,10 +266,10 @@ export class DocumentSearch {
   ): Promise<ReadonlyMap<string, { readonly words: Found[]; readonly phrase: boolean }>> {
     const has = (text: string) => sql`strpos(t.words, ${text}) > 0`;
     const any = (texts: readonly string[]) => sql`(${sql.join(texts.map(has), sql` or `)})`;
-    const columns = words.map(({ forms, stems }) => {
+    const columns = words.map(({ forms, stems, wholes }) => {
       // The order and the numbers of `levelOf`.
       const level = sql`case when not ${any(stems)} then 0
-        when ${any(forms.map((form) => ` ${form} `))} then 5
+        when ${any(wholes)} then 5
         when ${any(forms.map((form) => ` ${form}`))} then 4
         when ${any(forms)} then 3
         when ${any(stems.map((stem) => ` ${stem}`))} then 2 else 1 end`;

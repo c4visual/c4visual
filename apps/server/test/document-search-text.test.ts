@@ -160,7 +160,7 @@ describe("searchWords", () => {
     // A single digit only where it stands alone.
     ["3", [" 3 "], [" 3 "]],
   ])("the forms and stems of „%s“", (query, forms, stems) => {
-    expect(searchWords(query)).toEqual([{ forms, stems }]);
+    expect(searchWords(query)).toMatchObject([{ forms, stems }]);
   });
 
   test.each<[what: string, query: string, words: string[]]>([

@@ -315,6 +315,39 @@ describe("ordinary German words", () => {
   });
 });
 
+describe("a short word", () => {
+  const TEXTS = {
+    "Messekontakte erfassen": "Visitenkarten abtippen.\n",
+    Endprüfung: "Der Strom wird gemessen. Fehlt ein Messwert, wird noch einmal gemessen.\n",
+    "Am Terminal anmelden":
+      "Das MES-Terminal zeigt die Anmeldung. Fehlt sie, die Schicht fragen.\n",
+    Tagesbericht: "Er fehlt oft am Montag.\n",
+  };
+
+  test("inside a longer one does not make a hit where a word of the search is missing", async () => {
+    const { search } = await startOn(TEXTS);
+    const titles = async (query: string) => (await search(query)).map(({ title }) => title);
+    // No text has „Störgrund“: what has nothing but „mes“ in „Messe“ says nothing about the question.
+    for (const query of ["MES Störgrund fehlt", "mes störgrund fehlt", "Störgrund fehlt MES"]) {
+      const found = await titles(query);
+      expect(found[0], query).toBe("Am Terminal anmelden");
+      expect(found, query).not.toContain("Messekontakte erfassen");
+    }
+    expect(await titles("Störgrund MES")).toEqual(["Am Terminal anmelden"]);
+    // Both have both words, and the one that means the MES stands first.
+    expect(await titles("MES fehlt")).toEqual(["Am Terminal anmelden", "Endprüfung"]);
+  });
+
+  test("is still found where somebody has typed only the beginning", async () => {
+    const { search } = await startOn(TEXTS);
+    const titles = async (query: string) => (await search(query)).map(({ title }) => title);
+    for (const query of ["Mes", "mes", "Messe"])
+      expect((await titles(query))[0], query).toBe("Messekontakte erfassen");
+    expect((await titles("Visitenkarten Mes"))[0]).toBe("Messekontakte erfassen");
+    expect((await titles("Terminal anm"))[0]).toBe("Am Terminal anmelden");
+  });
+});
+
 describe("the index", () => {
   test("a text that cannot be prepared costs the others nothing", async () => {
     const unpreparable = `Den Gabelstapler laden. ${UNPREPARABLE}\n`;

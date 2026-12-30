@@ -44,6 +44,9 @@ digits or signs are taken as typed, a single digit only where it stands alone (�
 („Stelle“ and „Bestellung“, `levelInName`) is no hit in the name and counts less than the exact word in a text. Then by how rare a word is, how well and how often the text has it, headings
 and the name. When no document has every word, those with most of them, and the answer says so (`everyWord`).
 
+**A word of up to three letters** stands inside many others: „MES“ in „Messekontakte“, „gemessen“ (#812). It is itself also beside a sign and with an ending (`wholes`: „MES-Terminal“, „LKWs“, „Tore“). Beside other words, a
+place inside a longer one counts little, and nothing when no document has every word. Alone it counts as ever: it may be the beginning of what somebody is typing.
+
 **What the page shows already** (`without`, #624) is ranked with the others and only then left out, before the cut at
 `limit` and out of `total`: so a word in many names still shows the texts that have it, and the order stays the same.
 
