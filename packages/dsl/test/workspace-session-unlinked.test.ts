@@ -112,9 +112,17 @@ describe("`load` and `update`, which editors and the compiler use", () => {
     expect(linked()).toBe(true);
     await session.updateUnlinked(CRM);
     expect([linked(), heard]).toEqual([false, 0]);
-    const { relinked } = await session.update({});
+    // Also of a change that leaves every file linked.
+    await session.update({});
+    heard = 0;
+    await session.updateUnlinked({ delete: ["catalog/half.c4v"] });
+    expect([linked(), heard]).toEqual([true, 0]);
+    const { linked: files } = await session.update({});
     expect([linked(), heard]).toEqual([true, 1]);
-    expect(relinked).toContain("departments/sales/sales.c4v");
+    expect(files.files.map(({ file }) => file)).toEqual([
+      "catalog/systems.c4v",
+      "departments/sales/sales.c4v",
+    ]);
     await session.update({ upsert: [["catalog/systems.c4v", ERP]] });
     expect([linked(), heard]).toEqual([true, 2]);
   });

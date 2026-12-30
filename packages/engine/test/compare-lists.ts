@@ -3,6 +3,8 @@
 // thousands of them, from the repository root:
 //
 //   node --import ./apps/server/src/resolve-hooks.ts packages/engine/test/compare-lists.ts <first seed> <number of lists> <muster|demo> [and so on]
+//
+// A list has 12 operations, `demo:500` makes it 500.
 import { readdirSync, readFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 import {
@@ -269,14 +271,19 @@ async function compareStates(
   return differences;
 }
 
-async function compareMany(first: number, count: number, example: Example): Promise<void> {
+async function compareMany(
+  first: number,
+  count: number,
+  example: Example,
+  length: number | undefined,
+): Promise<void> {
   const company = readCompany(example);
   const kinds = new Set<string>();
   const reasons = new Set<string>();
   let [planned, refused, different] = [0, 0, 0];
   const began = Date.now();
   for (let seed = first; seed < first + count; seed++) {
-    const one = await compareList(seed, company);
+    const one = await compareList(seed, company, length);
     planned += one.planned;
     refused += one.refused;
     for (const kind of one.kinds) kinds.add(kind);
@@ -294,10 +301,13 @@ async function compareMany(first: number, count: number, example: Example): Prom
 
 if (process.argv[1]?.replaceAll("\\", "/").endsWith("/test/compare-lists.ts")) {
   const rest = process.argv.slice(2);
-  for (let i = 0; i < rest.length; i += 3)
+  for (let i = 0; i < rest.length; i += 3) {
+    const [example, length] = (rest[i + 2] ?? "muster").split(":");
     await compareMany(
       Number(rest[i]),
       Number(rest[i + 1]),
-      rest[i + 2] === "demo" ? "demo" : "muster",
+      example === "demo" ? "demo" : "muster",
+      length === undefined ? undefined : Number(length),
     );
+  }
 }

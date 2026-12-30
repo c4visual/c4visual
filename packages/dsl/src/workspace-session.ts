@@ -179,7 +179,8 @@ class Session implements WorkspaceSession {
       // Every build, also one that links no document (another caller deletes a file nothing
       // depends on): Langium's `onBuildPhase` skips a phase without documents.
       builder.onBuilt(() => {
-        this.#publish();
+        // The changes of `updateUnlinked` are reported with the next `update`.
+        if (!builder.linkWhenRead) this.#publish();
       }),
     ];
   }
@@ -217,14 +218,7 @@ class Session implements WorkspaceSession {
       const trees = new Map(
         this.#documents().map(({ file, document }) => [file, document.parseResult]),
       );
-      // `c4visualServicesOf` checked that the builder is a `C4visualDocumentBuilder`.
-      const builder = this.shared.workspace.DocumentBuilder as C4visualDocumentBuilder;
-      builder.linkWhenRead = true;
-      try {
-        await this.#build(upsert, deleted);
-      } finally {
-        builder.linkWhenRead = false;
-      }
+      await this.#build(upsert, deleted, true);
       const documents = this.#documents();
       for (const { file, document } of documents) {
         if (trees.get(file) === document.parseResult) trees.delete(file);
@@ -307,9 +301,15 @@ class Session implements WorkspaceSession {
     return this.#last;
   }
 
-  /** Has the shared services build the change. */
-  async #build(upsert: ReadonlyMap<string, string>, deleted: readonly string[]): Promise<void> {
+  /** Has the shared services build the change, and with `linkWhenRead` leave the affected documents unlinked. */
+  async #build(
+    upsert: ReadonlyMap<string, string>,
+    deleted: readonly string[],
+    linkWhenRead = false,
+  ): Promise<void> {
     this.#endUnlinked();
+    // `c4visualServicesOf` checked that the builder is a `C4visualDocumentBuilder`.
+    const builder = this.shared.workspace.DocumentBuilder as C4visualDocumentBuilder;
     const documents = this.shared.workspace.LangiumDocuments;
     const changed: URI[] = [];
     const removed: URI[] = [];
@@ -337,7 +337,13 @@ class Session implements WorkspaceSession {
     for (;;) {
       let completed = false;
       await this.shared.workspace.WorkspaceLock.write(async (token) => {
-        await this.shared.workspace.DocumentBuilder.update(changed, removed, token);
+        // Inside the lock, so that no build of another caller runs with it.
+        builder.linkWhenRead = linkWhenRead;
+        try {
+          await builder.update(changed, removed, token);
+        } finally {
+          builder.linkWhenRead = false;
+        }
         completed = true;
       });
       if (completed) break;

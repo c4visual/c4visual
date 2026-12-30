@@ -300,7 +300,13 @@ const MAKERS: Makers = {
   }),
   setProcessBpmn: (d) => ({
     process: d.key("process"),
-    bpmn: d.orNull(() => `processes/${d.id()}.bpmn`),
+    bpmn: d.orNull(() => {
+      const another = d.world.model.elements[d.key("process")];
+      const drawn = another?.kind === "process" ? another.bpmnFile : undefined;
+      return drawn !== undefined && d.chance(0.7)
+        ? drawn
+        : `departments/x/processes/${d.id()}.bpmn`;
+    }),
   }),
   mapLocal: (d) => ({ local: d.local(), target: d.key("element", "interface", "data") }),
   promoteLocal: (d) => ({ local: d.local(), ...d.maybe("id", () => d.id()) }),
