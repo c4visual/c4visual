@@ -1610,9 +1610,11 @@ async function findsByMeaning(cookie) {
   // The index is made at the first search or by its sweep, the numbers after it.
   do {
     const index = await request("GET", "/api/v1/admin/knowledge-index", { cookie });
+    const container = await request("GET", "/api/v1/admin/knowledge-container", { cookie });
     const found = await request("POST", url, { cookie, body });
     seen = {
       ...index.json,
+      meaning: container.json?.meaning,
       by: found.json?.by,
       first: found.json?.documents?.hits?.[0]?.document,
     };

@@ -3,12 +3,13 @@
 import { createHash } from "node:crypto";
 import {
   KNOWLEDGE_LEASE_HEADER,
+  KNOWLEDGE_TIMES,
   KNOWLEDGE_VERSION_HEADER,
   type KnowledgeRefusal,
 } from "@c4visual/api-contract";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { selfTestPicture } from "../src/jobs/self-test";
-import { runLane } from "../src/lane";
+import { type LaneOptions, runLane } from "../src/lane";
 import { createLog } from "../src/log";
 import { ServerClient } from "../src/server-client";
 import { type Answer, type Asked, fakeServer } from "./fake-server";
@@ -155,6 +156,52 @@ test("the lease is renewed beside the work, and its loss ends the work", async (
   });
   expect(names.filter((name) => name === "*/renew")).toHaveLength(3);
   expect(names).not.toContain("*/end");
+});
+
+/**
+ * The pages for admins say „Gerade kein Kontakt“ after two waits without a request (`KNOWLEDGE_QUIET_MS` of the server): however long something takes here, the
+ * server hears of it before.
+ */
+test.each([
+  ["a file of 2,000 pages is read", { kind: "file", parameters: { reader: "probe", bytes: 1 } }],
+  ["a site wants long pauses between two pages", { kind: "site", parameters: {} }],
+  ["there is no job, and the search model starts", null],
+] as const)("for ten minutes %s: a sign of life at least every 25 seconds", async (_what, job) => {
+  vi.useFakeTimers();
+  const stop = new AbortController();
+  onTestFinished(() => {
+    stop.abort();
+    vi.useRealTimers();
+  });
+  const signs = [Date.now()];
+  const never = () => new Promise<never>(() => {});
+  let isGiven = false;
+  const client = {
+    wait: async () => {
+      signs.push(Date.now());
+      if (job !== null && !isGiven) {
+        isGiven = true;
+        return { id: JOB, lease: LEASE, next: 1, job };
+      }
+      // As the server holds it open.
+      await new Promise((resolve) => setTimeout(resolve, KNOWLEDGE_TIMES.wait));
+      return null;
+    },
+    renew: async () => void signs.push(Date.now()),
+    // The work itself says nothing all the time.
+    ...{ next: never, input: never, picture: never, batch: never, end: never },
+  } as unknown as LaneOptions["client"];
+  void runLane({
+    ...{ lane: "other", client, signal: stop.signal, alive: () => {}, pauses: PAUSES },
+    log: createLog(() => {}),
+    alone: never,
+    site: new Proxy({}, { get: () => never }) as LaneOptions["site"],
+  });
+  await vi.advanceTimersByTimeAsync(10 * 60_000);
+  signs.push(Date.now());
+  const gaps = signs.slice(1).map((at, index) => at - (signs[index] as number));
+  expect(signs.length).toBeGreaterThan(20);
+  expect(Math.max(...gaps)).toBeLessThanOrEqual(KNOWLEDGE_TIMES.wait);
 });
 
 test.each([

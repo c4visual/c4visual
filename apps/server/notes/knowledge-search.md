@@ -58,7 +58,7 @@ error. When its numbers are not there in time (the container is away, reads a fi
 **Passages go out together by their length** (`SIGNS`), at most one of full length or as many short ones: a question that comes meanwhile waits for them. It was five of any length:
 measured in turns on a busy machine with 2 processors for the container, 8 of 100 searches went by words while a large source came in, now 3, and half of them take 0.17 s instead of 0.35 s. Working through the texts is about an eighth slower. A request with only empty queries starts the model and
 reads the vectors: a page sends it when its field opens. The wait is before the line of searches, so nobody waits for the numbers of another. A text the model cannot do comes back as zeros and is near to nothing.
-What the container says of its model (`ready`, `memory`, `busy`, `broken`) is what an admin sees.
+What the container says of its model (`ready`, `memory`, `busy`, `broken`) is what an admin sees, while the container is here as its presence has it (`isHere`): both stand in one answer, `knowledgeContainer` (#811).
 
 **The vectors are compared in a worker thread,** all of them in memory (256 bytes each), read at the first search and added to as they come. After passages have gone they are read anew beside the old ones, which answer meanwhile; when that fails, the next search tries again. Only owners the reader may
 see are compared, so nothing about a closed source shows.

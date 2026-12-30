@@ -543,6 +543,7 @@
           "missing_key": "Es fehlt der Schlüssel"
         },
         "hint": "Diese Schalter gibt es schon",
+        "lastContact": "{{state}}, zuletzt gemeldet {{at}}",
         "loading": "wird geladen …",
         "meaningState": {
           "broken": "Fehlgeschlagen",
@@ -963,6 +964,7 @@
       "state": {
         "connected": "Verbunden",
         "off": "Nicht eingerichtet",
+        "quiet": "Gerade kein Kontakt",
         "unreachable": "Nicht erreichbar",
         "version": "Verschiedene Versionen",
         "waiting": "Noch nicht gemeldet"
