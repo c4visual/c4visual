@@ -43,6 +43,17 @@ test("compose.yaml, the quick start and the Kubernetes base run the image of the
   ]);
 });
 
+test("the README, the support table and the roadmap name the root version as the released one", () => {
+  if (version === "0.0.0") return; // Placeholder until the owner's first release decision.
+  // After the tag no file of a release changes any more (docs/process/release.md, step 2).
+  for (const [file, text] of [
+    ["README.md", `**Status:** version ${version}, released `],
+    ["SECURITY.md", `the latest release (${version}) | Yes |`],
+    ["docs/product/roadmap.md", `(release ${version}, see `],
+  ])
+    expect(read(file), file).toContain(text);
+});
+
 test("a chosen release version has its own changelog heading", () => {
   if (version === "0.0.0") return; // Placeholder until the owner's first release decision.
   expect(

@@ -42,6 +42,10 @@
   mode), `Explanation`, and `useExplanations` + `ExplanationRow` for the lists that open it below a row. The page
   keeps the open code in `?explain=` and the clicked row in its state. `useCloseWithEscape` listens on `window` in the
   capture phase: Radix closes a dialog in the capture phase of `document`, and Esc must close the explanation first.
+  An explanation takes the focus after a click and when the search of Ctrl+K opened it (`focusExplanation` in the
+  state of the history entry, #814), never because its address alone names it. The state is taken away once it is used, so „Zurück“ and a reload take no
+  focus, and it is dropped when the person clicks or types before the list is there. Filtered by a department it says
+  „2 in dieser Abteilung, 15 insgesamt“ (#815): the first is the number of its button, the second that of the version.
 - Eligible findings link to their existing guided edits. Local review and candidate successors
   use focusable card fragments. The data-flow link carries a handover identity in `?flow=`;
   Mein Bereich looks it up in the current department's compiled findings before opening its usual
