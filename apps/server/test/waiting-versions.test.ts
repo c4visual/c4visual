@@ -75,8 +75,8 @@ describe("the texts of the open versions", () => {
     const w = world();
     w.state.fails.add("main");
     const read = async () => (await w.texts.read(versions("main"), "main")).get("main");
-    expect(await read()).toEqual({ texts: [], current: false });
-    expect(await read()).toEqual({ texts: [], current: false });
+    expect(await read()).toEqual({ texts: [], current: false, leftOut: false });
+    expect(await read()).toEqual({ texts: [], current: false, leftOut: false });
     expect(w.looked).toHaveLength(1);
     expect(w.errors).toHaveLength(1);
     w.state.fails.clear();
@@ -134,6 +134,64 @@ describe("the texts of the open versions", () => {
     w.advance(10 * MINUTE);
     expect(await read()).toBe(true);
     expect(w.looked).toHaveLength(length + 2);
+  });
+
+  describe("a version whose new state cannot be read three times in a row", () => {
+    const at = async (w: ReturnType<typeof world>, head: string) =>
+      (await w.texts.read([{ ref: "main", head }], "main")).get("main");
+    /** What the list has after each of three failures at `head`, a minute apart. */
+    const failing = async (w: ReturnType<typeof world>, head: string) => {
+      w.state.fails.add("main");
+      const told: [number, boolean][] = [];
+      for (let failure = 0; failure < 3; failure++) {
+        w.advance(MINUTE);
+        const read = await at(w, head);
+        told.push([read?.texts.length ?? -1, read?.current === true]);
+      }
+      return told;
+    };
+
+    test("shows the texts of the one before only while the list is not complete", async () => {
+      const w = world();
+      expect(await at(w, "A")).toMatchObject({ current: true, texts: [{ name: "main" }] });
+      expect(await failing(w, "B")).toEqual([
+        [1, false],
+        [1, false],
+        [0, true],
+      ]);
+      // The next failure brings nothing back, and once it can be read it is there again.
+      w.advance(10 * MINUTE);
+      expect(await at(w, "B")).toEqual({ texts: [], current: true, leftOut: true });
+      w.state.fails.clear();
+      w.advance(10 * MINUTE);
+      expect(await at(w, "B")).toMatchObject({ current: true, texts: [{ name: "main" }] });
+    });
+
+    test("does not turn a guess into an answer, of an older head or of its own", async () => {
+      for (const head of ["A", "B"]) {
+        const w = world();
+        w.state.unsure.add("main");
+        expect(await at(w, "A")).toMatchObject({ current: false, texts: [{ name: "main" }] });
+        expect((await failing(w, head)).at(-1)).toEqual([0, true]);
+      }
+    });
+
+    test("keeps what was read of this very head until something is stored about it", async () => {
+      const w = world();
+      await at(w, "A");
+      // Looked at again only because of its age.
+      w.advance(10 * MINUTE);
+      expect(await failing(w, "A")).toEqual([
+        [1, false],
+        [1, false],
+        [1, true],
+      ]);
+      expect(await at(w, "A")).toMatchObject({ leftOut: false });
+      w.stored("A");
+      expect(await at(w, "A")).toMatchObject({ current: false });
+      w.advance(MINUTE);
+      expect(await at(w, "A")).toEqual({ texts: [], current: true, leftOut: true });
+    });
   });
 
   test("an answer waits only so long, and has the older texts then", async () => {
