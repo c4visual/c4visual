@@ -35,8 +35,14 @@ export interface ApprovalSweepDeps {
   readonly settleMs?: number | undefined;
 }
 
-/** So many records at once, and what is told of the texts is made anew: in a large adopted repository nobody waits for the last one. */
-const TELL_AFTER = 50;
+/** So often a long sweep has what is told of the texts made anew: in a large adopted repository nobody waits for the last one, and each time costs some walks. */
+const TELL_AFTER_MS = 30_000;
+
+/** When a head that failed is looked at again while somebody asks for it; after the last time only the hourly sweep does. */
+const AGAIN_AFTER_MS = [60_000, 5 * 60_000, 15 * 60_000];
+
+/** Versions remembered as looked at, beside the heads of today: old ones somebody has opened. */
+const THROUGH = 2000;
 
 /** Texts remembered as looked up in the history, over all heads. */
 const EXAMINED = 10_000;
@@ -76,10 +82,14 @@ export class ApprovalSweep {
   private readonly examined = new LruCache<string, true>(EXAMINED);
   /** Heads that were looked at completely: when, and what was stored then ({@link TextRecordStore.at}). */
   private readonly finished = new LruCache<string, Look>(FINISHED);
-  /** Heads a sweep has gone through to their end in this process, well or not: what is without a record still will not get one by waiting. */
+  /** Versions a sweep has gone through in this process: what is without a record there will not get one by waiting. The latest last. */
   private readonly through = new Set<string>();
-  /** Heads somebody waits for ({@link soon}), so that each is put into the line once. */
+  /** Versions in a sweep that waits or runs. */
+  private readonly inLine = new Set<string>();
+  /** Versions somebody waits for ({@link isAhead}); one sweep takes all that have come together. */
   private readonly asked = new Set<string>();
+  /** Versions whose sweep failed: how often, and when the next try may be. */
+  private readonly failed = new Map<string, { readonly tries: number; readonly next: number }>();
   private stopped = false;
   /** The sweep running now; the next one waits for it. */
   private sweeping: Promise<void> = Promise.resolve();
@@ -114,8 +124,6 @@ export class ApprovalSweep {
   /** {@link run} for the shared heads that were not looked at completely within a day, or about which something was stored since. */
   async hourly(): Promise<void> {
     const heads = await this.sharedHeads();
-    // Heads of long ago need not be remembered.
-    for (const head of this.through) if (!heads.includes(head)) this.through.delete(head);
     const since = this.now().getTime() - FINISHED_FOR_MS;
     await this.run(
       heads.filter((head) => {
@@ -130,26 +138,64 @@ export class ApprovalSweep {
     await this.sweeping;
   }
 
-  /** Changes whenever a head was looked at to its end: with it, what was told as a guess is old, also where nothing was found. */
+  /** Changes whenever another version was looked at to its end: with it, what was told as a guess is old, also where nothing was found. */
   seen = 0;
 
   /**
    * Whether waiting may still tell something of the texts of `head`, a version that a shared branch has (`isShared`) or not: such a one is looked at itself; in any other one a text
-   * was let in by nobody once all shared heads were looked at. What was not looked at yet is, as soon as the sweep that runs is done.
+   * was let in by nobody once all shared heads were looked at. What was not looked at yet goes into the next sweep, unless its write is still being recorded (`isBusy`): the sweep
+   * knows less than that does.
    */
-  async isAhead(head: string, isShared: boolean): Promise<boolean> {
+  async isAhead(
+    head: string,
+    isShared: boolean,
+    isBusy: (head: string) => boolean,
+  ): Promise<boolean> {
     const open = (isShared ? [head] : await this.sharedHeads()).filter(
       (one) => !this.through.has(one),
     );
-    const fresh = this.stopped ? [] : open.filter((one) => !this.asked.has(one));
-    for (const one of fresh) this.asked.add(one);
-    if (fresh.length > 0) this.later(fresh, undefined);
+    const now = this.now().getTime();
+    for (const one of open)
+      if (!this.inLine.has(one) && !isBusy(one) && (this.failed.get(one)?.next ?? 0) <= now)
+        this.ask(one);
     return open.length > 0;
+  }
+
+  private ask(head: string): void {
+    if (this.stopped || this.asked.has(head)) return;
+    this.asked.add(head);
+    if (this.asked.size > 1) return;
+    // The first one asks for a sweep, and those that come until it begins go along.
+    const heads = async () => {
+      const all = [...this.asked].filter((one) => !this.through.has(one));
+      this.asked.clear();
+      return all;
+    };
+    void this.run(heads).catch((error: unknown) =>
+      this.log.error({ err: error }, "document approvals: sweep failed"),
+    );
   }
 
   /** The app has moved a branch and recorded what that brought: its new head holds nothing else that waits for a sweep. */
   goesOn(from: string | null, to: string): void {
-    if (from !== null && this.through.has(from)) this.through.add(to);
+    if (from !== null && this.through.has(from)) this.isThrough(to);
+  }
+
+  private isThrough(head: string): void {
+    this.failed.delete(head);
+    if (this.through.has(head)) return;
+    this.through.add(head);
+    this.seen += 1;
+    const [oldest] = this.through;
+    if (this.through.size > THROUGH && oldest !== undefined) this.through.delete(oldest);
+  }
+
+  /** One that fails again and again counts as looked at in the end, or its lists would wait for ever; the log says why. */
+  private hasFailed(head: string): void {
+    const tries = (this.failed.get(head)?.tries ?? 0) + 1;
+    const wait = AGAIN_AFTER_MS[tries - 1];
+    if (wait === undefined) this.isThrough(head);
+    else this.failed.set(head, { tries, next: this.now().getTime() + wait });
   }
 
   /** Looks at `heads` in the background. */
@@ -164,11 +210,20 @@ export class ApprovalSweep {
    * crash between a commit and its record, in an adopted or restored repository, and for the demo company
    * beside the own data (ADR-0049 §7).
    */
-  run(heads?: readonly string[], settleMs = this.settleMs): Promise<void> {
+  run(
+    heads?: readonly string[] | (() => Promise<readonly string[]>),
+    settleMs = this.settleMs,
+  ): Promise<void> {
+    const known = typeof heads === "function" ? [] : (heads ?? []);
+    for (const head of known) this.inLine.add(head);
     const run = this.sweeping.then(async () => {
       const models = this.models();
-      const seen = new Set(heads ?? (await this.sharedHeads()));
-      if (settleMs > 0) await this.pause(settleMs);
+      if (typeof heads === "function" && settleMs > 0) await this.pause(settleMs);
+      const seen = new Set(
+        typeof heads === "function" ? await heads() : (heads ?? (await this.sharedHeads())),
+      );
+      for (const head of seen) this.inLine.add(head);
+      if (typeof heads !== "function" && settleMs > 0) await this.pause(settleMs);
       /** The heads that go well, each with what was stored before it was looked at. */
       const done = new Map<string, Look>();
       for (const head of seen) {
@@ -177,15 +232,16 @@ export class ApprovalSweep {
         try {
           // One `ls-tree`: a workspace without documents is compiled for nobody.
           const empty = (await models.readDocuments(head)).length === 0;
-          if (empty || (await this.sweepHead(head))) done.set(head, look);
+          if (empty || (await this.sweepHead(head))) {
+            done.set(head, look);
+            this.isThrough(head);
+          } else if (!this.stopped) this.hasFailed(head);
         } catch (error) {
+          this.hasFailed(head);
           // One old snapshot that cannot be read does not cost the others their records.
           this.log.error({ err: error, commit: head }, "document approvals: sweep failed");
         }
-        if (this.stopped) return;
-        this.through.add(head);
-        this.asked.delete(head);
-        this.seen += 1;
+        this.inLine.delete(head);
       }
       // Once every head has its records, since those of an older branch say what a newer one gave up.
       for (const head of seen) {
@@ -242,14 +298,15 @@ export class ApprovalSweep {
       return (missing.approval === undefined ? 0 : 1) + missing.facts.length;
     };
     let recorded = 0;
-    let told = 0;
+    let told = this.now().getTime();
     const failed: unknown[] = [];
     for (const document of documents) {
       if (this.stopped) return false;
       try {
         recorded += await record(document);
-        if (recorded - told >= TELL_AFTER) {
-          told = recorded;
+        const now = this.now().getTime();
+        if (recorded > 0 && now - told >= TELL_AFTER_MS) {
+          told = now;
           this.records.changed();
         }
       } catch (error) {

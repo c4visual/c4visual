@@ -157,6 +157,8 @@ export class DocumentApprovals {
   readonly histories: Histories;
   private readonly commits: CommitRecords;
   private readonly sweeper: ApprovalSweep;
+  /** Heads whose update is being recorded, or waits for another try: no sweep may read them meanwhile. */
+  private readonly recording = new Set<string>();
   private readonly states = new LruCache<string, Promise<DocumentStates>>(STATES);
   private readonly retryAfterMs: readonly number[];
   /** Records that failed and wait for their next try, each with what starts it at once. */
@@ -195,6 +197,7 @@ export class DocumentApprovals {
   private async record(event: RefUpdateEvent, tries: number): Promise<void> {
     const { ref, new: head } = event;
     if (head === null) return;
+    this.recording.add(head);
     const errors: unknown[] = [];
     try {
       // Before any history of the head is read for good.
@@ -223,12 +226,14 @@ export class DocumentApprovals {
       this.log.error({ err: error, ref, commit: head }, "document approvals not recorded");
     }
     // A version that cannot be read stays so.
-    if (errors.some((error) => !isUnreadable(error))) this.retry(event, tries);
+    if (!errors.some((error) => !isUnreadable(error)) || !this.retry(event, tries))
+      this.recording.delete(head);
   }
 
-  private retry(event: RefUpdateEvent, tries: number): void {
+  /** `false`: it was the last try. */
+  private retry(event: RefUpdateEvent, tries: number): boolean {
     const wait = this.retryAfterMs[tries];
-    if (wait === undefined || this.stopped) return;
+    if (wait === undefined || this.stopped) return false;
     let now = () => {};
     const due = new Promise<void>((resolve) => {
       const timer = setTimeout(resolve, wait);
@@ -241,6 +246,7 @@ export class DocumentApprovals {
     const again = due.then(() => this.record(event, tries + 1));
     this.waiting.set(again, now);
     void again.finally(() => this.waiting.delete(again));
+    return true;
   }
 
   private async recordUpdate(event: RefUpdateEvent, head: string): Promise<void> {
@@ -419,9 +425,13 @@ export class DocumentApprovals {
    */
   async statesAt(ref: string, head: string): Promise<DocumentStates> {
     const side = await this.sideOf(ref);
-    const told = `${this.records.revision}.${this.sweeper.seen}`;
-    const key = `${told} ${head} ${side?.target ?? ""} ${side?.source ?? ""}`;
+    const key = `${this.told()} ${head} ${side?.target ?? ""} ${side?.source ?? ""}`;
     return remembered(this.states, key, () => this.readStates(ref, head, side));
+  }
+
+  /** Another one, and what was told of the texts is old. */
+  private told(): string {
+    return `${this.records.revision}.${this.sweeper.seen}`;
   }
 
   private async readStates(
@@ -463,6 +473,7 @@ export class DocumentApprovals {
   ): Promise<TextState[]> {
     const documents = textDocuments(compiled.model);
     if (documents.length === 0) return [];
+    const told = this.told();
     const [here, records] = await Promise.all([
       history(),
       this.records.of([...new Set(documents.map(({ content }) => content))]),
@@ -504,7 +515,11 @@ export class DocumentApprovals {
         known !== null && standing === undefined && !looked.has(document.key),
     );
     // A shared version gets its records from a sweep; in any other one what is left once all of those were looked at is nobody's.
-    const isUnsure = guessed.length > 0 && (await this.sweeper.isAhead(head, shared));
+    const isUnsure =
+      guessed.length > 0 &&
+      ((await this.sweeper.isAhead(head, shared, (one) => this.recording.has(one))) ||
+        // The sweep came to its end while this was worked out: what was read before is old, and the next answer has it.
+        this.told() !== told);
     const unsure = new Set(isUnsure ? guessed.map(({ document }) => document.key) : []);
     return found.map(({ document, known, standing }) => ({
       document,

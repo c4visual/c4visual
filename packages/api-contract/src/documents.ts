@@ -360,6 +360,8 @@ export const AffectedDocumentSchema = z.object({
   reasons: z.array(AffectedDocumentReasonSchema),
   /** `null` for a document that was removed: those come last. */
   state: AffectedDocumentState.nullable(),
+  /** The state is a guess for now, as in `DocumentStatesResponse`. */
+  unsure: z.literal(true).optional(),
   /** The open proposal that changes it, for `waiting`; `null` on the list of the proposal itself. */
   proposal: ProposalNumber.nullable(),
 });

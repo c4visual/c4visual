@@ -128,3 +128,49 @@ test("a normal save leaves nothing to look up", async () => {
   expect(documents.length).toBeGreaterThan(0);
   expect(documents.some(({ unsure }) => unsure)).toBe(false);
 });
+
+test("a version whose sweep fails stays unsure and is tried again, but not at every question", async () => {
+  const { s } = await adopted();
+  const records = s.app.documentApprovals as unknown as {
+    records: { add: (...rows: unknown[]) => Promise<void> };
+  };
+  const add = vi.spyOn(records.records, "add").mockRejectedValue(new Error("no database"));
+  expect((await statesOf(s, "main")).some((one) => one.unsure)).toBe(true);
+  await expect
+    .poll(() => add.mock.calls.length, { timeout: 8000, interval: 50 })
+    .toBeGreaterThanOrEqual(TEXTS);
+  for (let at = 0; at < 3; at++)
+    expect((await statesOf(s, "main")).some((one) => one.unsure)).toBe(true);
+  await s.app.documentApprovals.sweep([]);
+  // The main version once, and nothing more until a minute is over.
+  const tried = add.mock.calls.length;
+  await statesOf(s, "main");
+  await s.app.documentApprovals.sweep([]);
+  expect(add).toHaveBeenCalledTimes(tried);
+  add.mockRestore();
+  await s.app.documentApprovals.sweep();
+  expect((await statesOf(s, "main")).some((one) => one.unsure)).toBe(false);
+});
+
+test("an answer during which the sweep came to its end says that it is old", async () => {
+  const { s } = await adopted();
+  const inside = s.app.documentApprovals as unknown as {
+    recordsWith: (...all: unknown[]) => Promise<unknown>;
+  };
+  const real = inside.recordsWith.bind(inside);
+  let isFirst = true;
+  const walk = vi.spyOn(inside, "recordsWith").mockImplementation(async (...all) => {
+    if (isFirst) {
+      isFirst = false;
+      await s.app.documentApprovals.sweep();
+    }
+    return real(...all);
+  });
+  const states = await statesOf(s, "main");
+  walk.mockRestore();
+  for (const { document, state, changed, unsure } of states)
+    if (unsure !== true) expect(await pageOf(s, "main", document)).toEqual({ state, changed });
+  expect(
+    (await statesOf(s, "main")).every(({ changed, unsure }) => changed && unsure === undefined),
+  ).toBe(true);
+});

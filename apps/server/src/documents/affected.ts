@@ -145,6 +145,9 @@ export class AffectedDocumentsService {
             : reason,
         ),
         state: removed ? null : (states.get(document.document) ?? null),
+        ...(!removed && marks.get(document.document)?.unsure === true
+          ? { unsure: true as const }
+          : {}),
         proposal: removed ? null : (waiting.get(document.document) ?? null),
       })),
       processes: processes.map(({ testCases, ...process }) => {
