@@ -14,7 +14,7 @@
 | Das [Beispielunternehmen](demo.md) zeigen | Nein |
 
 **Warum ein eigener Container:** Dokumentation von außen ist die gefährlichste Eingabe, die C4visual bekommt, und sie zu lesen braucht Speicher. Deshalb hat dieser Container keinen Schlüssel zu irgendetwas anderem: kein Datenbankpasswort, kein
-Repository, keinen KI-Schlüssel, kein Volume und keinen offenen Port. Er fragt den Server nach Aufträgen und gibt Seiten zurück, die der Server wie jede andere fremde Eingabe prüft ([ADR-0053](../../adr/0053-knowledge-base-about-the-systems.md)).
+Repository, keinen KI-Schlüssel, keine Daten und keinen offenen Port. Er fragt den Server nach Aufträgen und gibt Seiten zurück, die der Server wie jede andere fremde Eingabe prüft ([ADR-0053](../../adr/0053-knowledge-base-about-the-systems.md)).
 
 **Was er kostet:**
 
@@ -34,6 +34,7 @@ Repository, keinen KI-Schlüssel, kein Volume und keinen offenen Port. Er fragt 
 | Auf Kubernetes | [Kubernetes](#kubernetes) |
 | Mit Docker Desktop unter Windows oder macOS | [Docker Desktop](#docker-desktop) |
 | Als einzelne Container, zum Beispiel auf Unraid | [Zwei einzelne Container, ohne Compose](#zwei-einzelne-container-ohne-compose) |
+| Mit dem [Schnellstart](../getting-started/quick-start.md) (`compose.quickstart.yaml`) | [Schnellstart](#schnellstart) |
 
 ## Einschalten
 
@@ -197,6 +198,47 @@ Zum Ausprobieren unter Windows oder macOS, wie [Docker Desktop allgemein](instal
 **Die Firewall-Regel passt hier nicht,** denn sie ist für einen Linux-Host gemacht. Docker Desktop führt die Container in einer eigenen virtuellen Maschine aus, und was sie senden,
 [geht als Verkehr Ihres Rechners hinaus](https://docs.docker.com/desktop/features/networking/), vom Prozess `com.docker.backend`. Ihr Netz schützt deshalb die Firewall Ihres Unternehmens für diesen Rechner: Was dieses
 Programm nicht erreichen darf, erreicht auch der Container nicht. Bringen Sie dort nur Dateien ein, denen Sie vertrauen.
+
+## Schnellstart
+
+Zum Ausprobieren, wie der [Schnellstart](../getting-started/quick-start.md) selbst. Er hat keine `.env`, in die ein Schalter gehört. Stattdessen bringt eine zweite Datei den Container dazu, und Sie erzeugen nichts: Der erste Start schreibt die
+Zugangsdaten in ein eigenes Docker-Volume.
+
+1. **Geben Sie Docker genug Speicher:** 2 GB mehr als jetzt ([Dimensionierung](#dimensionierung)).
+2. **Holen Sie beide Dateien,** im Ordner des Schnellstarts. Sie gehören zu einer Version; holen Sie also auch die erste noch einmal. Damit wird C4visual auf diese Version aktualisiert, und Ihre Daten bleiben.
+
+   ```sh
+   curl -fsSLO https://raw.githubusercontent.com/c4visual/c4visual/main/compose.quickstart.yaml
+   curl -fsSLO https://raw.githubusercontent.com/c4visual/c4visual/main/compose.quickstart.knowledge.yaml
+   ```
+
+   In Windows PowerShell 5 schreiben Sie `curl.exe` statt `curl`.
+
+3. **Starten Sie mit beiden:**
+
+   ```sh
+   docker compose -f compose.quickstart.yaml -f compose.quickstart.knowledge.yaml up -d
+   ```
+
+4. **Prüfen Sie es:** „Administration“ · „Wissens-Container“ zeigt „Verbunden“. Steht dort „Verschiedene Versionen“, sind die beiden Dateien nicht von derselben Version: Wiederholen Sie die Schritte 2 und 3.
+
+**Ab jetzt nennt jeder Befehl beide Dateien,** auch `logs`, `ps` und `down`. Mit der ersten Datei allein gestartet, ist der Server wieder ohne den Container: Die Seite sagt „Nicht eingerichtet“, und was eingebracht wurde,
+bleibt und lässt sich lesen. Der Container selbst läuft ohne Arbeit weiter, bis Sie ihn wie unten entfernen. Haben Sie einen anderen Port gesetzt, setzen Sie `C4V_HTTP_PORT` auch vor diesem Befehl.
+
+**Um ein Wiki aus dem Internet zu lesen,** nennen Sie vor jedem Start seinen Host, zum Beispiel `C4V_KNOWLEDGE_HOSTS=wiki.example.com` (PowerShell: `$env:C4V_KNOWLEDGE_HOSTS = "wiki.example.com"`);
+was Sie vorher bedenken sollten, steht unter [Ein Wiki im Internet lesen](#ein-wiki-im-internet-lesen). Die Firewall-Regel passt hier nur auf einem Linux-Host. Mit Docker Desktop gilt dasselbe wie [oben](#docker-desktop).
+
+**Ausschalten** und den Container entfernen; was eingebracht wurde, bleibt:
+
+```sh
+docker compose -f compose.quickstart.yaml up -d --remove-orphans
+```
+
+**Alles entfernen,** auch die Daten und die Zugangsdaten:
+
+```sh
+docker compose -f compose.quickstart.yaml -f compose.quickstart.knowledge.yaml down -v
+```
 
 ## Dimensionierung
 
@@ -540,8 +582,8 @@ beiden Nummern. Das ist normal, und es geht nichts verloren: Die Aufträge warte
 
 | Die Seite sagt | Was zu tun ist |
 |---|---|
-| Nicht eingerichtet | Dem Server fehlen die Zugangsdaten: Setzen Sie `C4V_KNOWLEDGE_TOKEN`, und starten Sie ihn neu. Ein Container, der ohne die richtigen Zugangsdaten fragt, wird dort ebenfalls genannt |
-| Noch nicht gemeldet, nicht erreichbar | `docker compose ps` und `docker compose logs knowledge`. Steht `COMPOSE_PROFILES=knowledge` noch in `.env`? Auch eine Firewall-Regel zwischen beiden zeigt sich hier |
+| Nicht eingerichtet | Dem Server fehlen die Zugangsdaten: Setzen Sie `C4V_KNOWLEDGE_TOKEN`, und starten Sie ihn neu; den Schnellstart starten Sie [mit beiden Dateien](#schnellstart). Ein Container, der ohne die richtigen Zugangsdaten fragt, wird dort ebenfalls genannt |
+| Noch nicht gemeldet, nicht erreichbar | `docker compose ps` und `docker compose logs knowledge`. Steht `COMPOSE_PROFILES=knowledge` noch in `.env`? Beim Schnellstart: Nannte der letzte Befehl beide Dateien? Auch eine Firewall-Regel zwischen beiden zeigt sich hier |
 | Verschiedene Versionen | Bringen Sie beide auf dieselbe Version ([oben](#beide-zusammen-aktualisieren)) |
 | Verbunden, aber aus dem Internet wird nichts gelesen | Der Dialog der Quelle nennt den Grund. Einen Host, den der Container nicht kennt: `C4V_KNOWLEDGE_HOSTS` ist bei beiden verschieden, starten Sie beide neu. Einen Host, der nicht gefunden wird: der DNS-Server oder [die Firewall-Regel](#die-firewall-regel) |
 

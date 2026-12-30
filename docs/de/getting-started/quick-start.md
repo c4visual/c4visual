@@ -218,6 +218,8 @@ docker compose -f compose.quickstart.yaml -f compose.build.yaml up -d
   folgen Sie [C4visual installieren](../operate/install.md): eigener Hostname und TLS,
   Anmeldung über Ihre Unternehmensanmeldung, Sicherungen. Eine Installation aus `compose.yaml` legt
   keine Anmeldungen der Demo-Personen an.
+- *Nicht bereit für eigene Handbücher oder ein Wiki.* Er läuft ohne den [Wissens-Container](../operate/knowledge-container.md), der
+  sie liest, und seine Suche geht nur nach Wörtern. Eine zweite Datei [bringt den Container dazu](../operate/knowledge-container.md#schnellstart), für 2 GB Speicher.
 - *Nicht die vorbereitete Demo.* `pnpm demo` im Repository ergänzt offene Vorschläge und ein fertiges
   Interview derselben Personen und braucht Node und pnpm ([Eine Demo fürs
   Team](../operate/demo.md#eine-eigene-vorbereitete-demo-aus-einem-checkout)).

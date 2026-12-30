@@ -13,13 +13,13 @@
 # and its node image are pinned in scripts/k8s-smoke.mjs and bumped by hand). When an image's
 # tag is rebuilt with Debian, Node or PostgreSQL fixes, Dependabot proposes its new digest. The
 # quick start (compose.quickstart.yaml) pins the same `postgres:17` digest twice (its services
-# `quickstart` and `postgres`), and scripts/quick-start.test.mjs holds both to compose.yaml's; the
+# `quickstart` and `postgres`), compose.quickstart.knowledge.yaml once, and scripts/quick-start.test.mjs holds them to compose.yaml's; the
 # Kubernetes base (deploy/kubernetes/base/postgres.yaml) pins it too. Its own `docker` entry (that
 # ecosystem reads Kubernetes manifests) shares the multi-ecosystem group `postgres` with the
 # compose files, so both digests arrive in one PR; scripts/base-images.test.mjs holds them equal and
 # fails when a PR brings one alone (then copy the digest by hand). The
 # `docker-compose` entry reads every root file named like `compose*.yaml` and rewrites each
-# `image:` line of the old digest, so one PR moves all three pins (dependabot-core's docker_compose
+# `image:` line of the old digest, so one PR moves all these pins (dependabot-core's docker_compose
 # fetcher and updater, read on 2026-11-15; the test holds the names and lines to that form).
 # No digest PR has come yet to show it: should one leave the file behind, copy the digest by hand.
 # Majors are ignored: a Node major moves with .node-version and engines, and a PostgreSQL major
