@@ -453,7 +453,18 @@ export class KnowledgeSearch {
     const hits = await this.ranked(plans, { kind: "document", owners: [...documents.keys()] });
     if (hits.length === 0) return NO_HITS;
     const states = new Map(
-      (await this.deps.statesOnMain(main.commit)).map(({ document, state }) => [document, state]),
+      (await this.deps.statesOnMain(main.commit)).map(
+        ({ document, state, changed, unsure, demo }) => [
+          document,
+          // A state without its marks says more than holds, than is known, or than a person said.
+          {
+            state,
+            ...(changed ? { changed: true as const } : {}),
+            ...(unsure === true ? { unsure } : {}),
+            ...(demo === true ? { demo } : {}),
+          },
+        ],
+      ),
     );
     const first = hits.slice(0, limit);
     const shown = await this.shown(first);
@@ -464,7 +475,7 @@ export class KnowledgeSearch {
       return keys.map((document) => ({
         document,
         name,
-        state: states.get(document) ?? "taken-over",
+        ...(states.get(document) ?? { state: "taken-over" as const }),
         ...place,
       }));
     });

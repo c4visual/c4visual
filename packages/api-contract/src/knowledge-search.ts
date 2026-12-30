@@ -55,6 +55,13 @@ export const KnowledgeDocumentHit = z.object({
   document: DocumentKeySchema,
   name: z.string(),
   state: z.enum([...DOCUMENT_APPROVAL_STATES, "proposed"]),
+  /**
+   * As in `DocumentStatesResponse`, each only where it holds: something it describes has changed since; the state is a guess for now; the approval came with the demo
+   * company, and no person gave it.
+   */
+  changed: z.literal(true).optional(),
+  unsure: z.literal(true).optional(),
+  demo: z.literal(true).optional(),
   ...place,
 });
 

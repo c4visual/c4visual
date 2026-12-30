@@ -8,7 +8,9 @@ export interface CharacterFormat {
   bold?: boolean;
   italic?: boolean;
   hidden?: boolean;
+  /** Two switches: with one line, and with two. */
   struck?: boolean;
+  struckTwice?: boolean;
   /** Raised or lowered. */
   shifted?: "raised" | "lowered" | false;
   /** The symbol font whose signs the letters stand for; empty for any other font. */
@@ -75,7 +77,8 @@ export function readCharacterFormat(
   if (name === "w:b") format.bold = onOff(attrs());
   else if (name === "w:i") format.italic = onOff(attrs());
   else if (name === "w:vanish") format.hidden = onOff(attrs());
-  else if (name === "w:strike" || name === "w:dstrike") format.struck = onOff(attrs());
+  else if (name === "w:strike") format.struck = onOff(attrs());
+  else if (name === "w:dstrike") format.struckTwice = onOff(attrs());
   else if (name === "w:vertAlign")
     format.shifted = SHIFTS[wordAttribute(attrs(), "val") ?? ""] ?? false;
   else if (name === "w:rFonts") {

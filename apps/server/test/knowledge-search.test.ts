@@ -1,11 +1,18 @@
 // The search of the knowledge base (#665) by words, over REST: documents on `main`, dictionaries and pages from outside, each with places of its own.
 // Every text is invented.
 import { execFileSync } from "node:child_process";
-import { KnowledgeSearchResponse } from "@c4visual/api-contract";
+import { DocumentStatesResponse, KnowledgeSearchResponse } from "@c4visual/api-contract";
+import type { DocumentKey, ModelDocument } from "@c4visual/model";
 import { GitWorkspace } from "@c4visual/workspace";
 import { sql } from "drizzle-orm";
 import { describe, expect, test, vi } from "vitest";
-import { searchPassages, searchTerms, searchTotals } from "../src/db/schema.ts";
+import {
+  documentConfirmations,
+  searchPassages,
+  searchTerms,
+  searchTotals,
+} from "../src/db/schema.ts";
+import { demoWordOf } from "../src/documents/demo-word.ts";
 import { KnowledgeTidy } from "../src/knowledge/tidy.ts";
 import { documentsOf } from "../src/search/passage-index.ts";
 import { sessionFor, useTestServer } from "./helpers.ts";
@@ -343,6 +350,52 @@ test("documents on main stand in their own layer, with where they stand and thei
   const near = await w.search("Drucker", { element: "element:erp.pps", layers: ["documents"] });
   expect(near.documents.hits.map(({ document }) => document)).toEqual(["document:erp_hilfe"]);
   expect(near.pages).toEqual({ hits: [], more: false });
+});
+
+test("an approval that came with the demo company is marked, one of a person is not", async () => {
+  const w = await world();
+  const names = ["beispiel", "eigene", "offen"];
+  await w.commit({
+    "catalog/hilfen.c4v": names
+      .map(
+        (id) =>
+          `document ${id} "Hilfe ${id}" {\n  kind system_guide\n  file "${id}.md"\n  describes erp\n}\n`,
+      )
+      .join(""),
+    ...Object.fromEntries(names.map((id) => [`catalog/${id}.md`, `Der Drucker, ${id}.\n`])),
+  });
+  const main = await w.server.app.models.getCompiled("main");
+  if (main === null) throw new Error("no main");
+  const approve = async (id: string, personId: string | null, personName: string) => {
+    const document = `document:${id}`;
+    const { content } = main.result.model.elements[document as DocumentKey] as ModelDocument;
+    await w.server.db.insert(documentConfirmations).values({
+      ...{ document, content: content as string, commit: main.commit, state: "approved" as const },
+      ...{ personId, personName, at: new Date(), facts: [] },
+    });
+  };
+  await approve("beispiel", null, demoWordOf("IT"));
+  await approve("eigene", w.expert.userId, "Eva Expertin");
+
+  const { documents } = await w.search("Drucker");
+  // Every field but where the passage stands: a mark that does not hold is not there at all.
+  expect(
+    Object.fromEntries(
+      documents.hits.map(({ document, name: _, path: _path, heading, passage, weak, ...rest }) => [
+        document,
+        rest,
+      ]),
+    ),
+  ).toEqual({
+    "document:beispiel": { state: "approved", demo: true },
+    "document:eigene": { state: "approved" },
+    "document:offen": { state: "taken-over" },
+  });
+  // The list of the states says the same.
+  const { json } = await w.call(w.viewer, "GET", "/api/v1/refs/main/documents/states");
+  expect(DocumentStatesResponse.parse(json).documents.filter(({ demo }) => demo)).toEqual([
+    expect.objectContaining({ document: "document:beispiel", state: "approved" }),
+  ]);
 });
 
 test("each of two documents with one text is found by its own name, and a renamed one gets new passages", async () => {
