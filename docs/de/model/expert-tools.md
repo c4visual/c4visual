@@ -1299,6 +1299,9 @@ meldet ein Mensch mit **Stimmt nicht oder fehlt?**, was fehlt.
 | `POST /api/v1/knowledge/sources/:id/tables/search`, `GET /api/v1/knowledge/sources/:id/tables/:table` | Tabellen eines Datenlexikons oder eine mit ihren Spalten |
 | `POST /api/v1/knowledge/search` | Die Suche über alles, mit den Dokumenten von `main` |
 
+Bei einem Dokument nennt die Suche über alles den Stand (`state`: `approved` oder `taken-over`, wie in der [Tabelle oben](#die-dokumente-eines-schritts)). `changed` und `demo` bedeuten dasselbe wie dort; `unsure` heißt, dass der
+Stand noch nachgesehen wird, etwa kurz nachdem ein Repository übernommen wurde, und bis dahin geraten ist. Trifft eines davon nicht zu, fehlt das Feld.
+
 **Bilder:** Bei einem Ja bekommt ein Token über die API die Bilder einer Seite. Ein MCP-Client bekommt nie eines, nur die Beschreibung.
 
 ### Eigene Daten des Unternehmens neben C4visual

@@ -1,6 +1,6 @@
 // Right after a repository was adopted nothing is recorded about its texts. The list of documents looks up a few of them, says of all others that it does not know yet, and is right once
 // the sweep was there (#823).
-import type { DocumentStatesResponse } from "@c4visual/api-contract";
+import { type DocumentStatesResponse, KnowledgeSearchResponse } from "@c4visual/api-contract";
 import { expect, test, vi } from "vitest";
 import {
   ADOPTER,
@@ -85,6 +85,39 @@ test("the list never contradicts the page of a document: it is right, or says th
   expect(await pageOf(s, "main", unsure[0]?.document ?? "")).toEqual({
     ...{ state: "taken-over", changed: true },
   });
+});
+
+test("the search over everything says of the same documents that it does not know yet, and later what has changed", async () => {
+  const { s } = await adopted();
+  const search = async () => {
+    const { status, body } = await call(s, s.expert, "POST", "/api/v1/knowledge/search", {
+      ...{ queries: ["Text"], layers: ["documents"], limit: 50 },
+    });
+    expect(status, JSON.stringify(body)).toBe(200);
+    return KnowledgeSearchResponse.parse(body).documents.hits.filter(({ document }) =>
+      document.startsWith("document:lager."),
+    );
+  };
+  const hits = await search();
+  expect(hits).toHaveLength(TEXTS);
+  const unsure = hits.filter((one) => one.unsure);
+  const named = (all: readonly { readonly document: string }[]) =>
+    all.map(({ document }) => document).sort();
+  expect(unsure.length).toBeGreaterThan(0);
+  expect(unsure.length).toBeLessThan(TEXTS);
+  // The list may know more a moment later, since the sweep is on its way, but never less.
+  const listed = (await statesOf(s, "main")).filter((one) => one.unsure);
+  expect(named(unsure)).toEqual(expect.arrayContaining(named(listed)));
+  // Not there at all where it does not hold, so an answer reads as it did before.
+  expect(hits.filter((one) => "unsure" in one)).toEqual(unsure);
+
+  await s.app.documentApprovals.sweep();
+  const then = await search();
+  // The system of each step has changed since: known now, and said.
+  expect(then.map(({ state, changed }) => [state, changed])).toEqual(
+    numbers.map(() => ["taken-over", true]),
+  );
+  expect(then.some((one) => "unsure" in one)).toBe(false);
 });
 
 test("asking for the list is enough: nobody has to wait for the next hour", async () => {
