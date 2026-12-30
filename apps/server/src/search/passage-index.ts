@@ -2,11 +2,17 @@ import { createHash } from "node:crypto";
 import { compareStrings, type DocumentKey, elementsOfKind } from "@c4visual/model";
 import { sql } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
-import { searchPassages } from "../db/schema.ts";
+import {
+  knowledgeSources,
+  knowledgeStatePages,
+  searchPassages,
+  searchVectors,
+} from "../db/schema.ts";
 import { searchableText } from "../documents/search-text.ts";
 import type { CompiledRef, ModelService } from "../model/model-service.ts";
 import { type Schedule, schedule } from "../schedule.ts";
 import { type Passage, passagesOf } from "./passages.ts";
+import { SEARCH_MODEL } from "./vector-index.ts";
 import { isGerman, PART, partsOf, wordsOf } from "./words.ts";
 
 // The index of the search in the knowledge base (#665): the passages of all pages of sources, and of the documents on `main`,
@@ -62,7 +68,6 @@ export class PassageIndex {
   private isClosing = false;
   /** Somebody waits for the work to pause. */
   private isWanted = false;
-  private isFull = false;
   /** Runs {@link sweep} at once, when a timer has it. */
   private again: () => void = () => {};
   /** Up to here everything has its passages: a commit of `main`, and the highest number of a page. */
@@ -122,14 +127,13 @@ export class PassageIndex {
   private async alone(work: () => Promise<boolean>): Promise<boolean> {
     this.working = work();
     try {
-      this.isFull = await this.working;
+      return await this.working;
     } catch (error) {
-      this.isFull = false;
       this.deps.log.error({ err: error }, "knowledge search: index not brought up to date");
+      return false;
     } finally {
       this.working = undefined;
     }
-    return this.isFull;
   }
 
   /**
@@ -155,13 +159,36 @@ export class PassageIndex {
     if (gone) this.deps.changed?.(true);
   }
 
-  /** Whether nothing was missing when somebody looked last. */
-  get isComplete(): boolean {
-    return this.isFull;
-  }
-
-  async size(): Promise<number> {
-    return this.db.$count(searchPassages);
+  /**
+   * How much of what can be found is there now: passages of the pages in use and of the documents on `main`, those of them with numbers of their meaning, and whether
+   * none of these texts lacks its own. Looked up each time and never remembered: a text that has just come in is missing at once. Of a prepared state nobody can find anything.
+   */
+  async progress(
+    main: CompiledRef | null,
+  ): Promise<{ readonly passages: number; readonly vectors: number; readonly complete: boolean }> {
+    const documents = main === null ? [] : [...documentsOf(main).keys()];
+    const { rows } = (await this.db.execute(sql`
+      with owners as materialized (
+        select distinct sp.page, null::text as document from ${knowledgeStatePages} sp
+          join ${knowledgeSources} s on s.live_state = sp.state where s.deleted_at is null
+        union all select null, d from unnest(${sql.param(documents)}::text[]) as d
+      ), found as (
+        select p.id, p.format, p.page, p.document from owners o join ${searchPassages} p on p.page = o.page
+        union all select p.id, p.format, p.page, p.document from owners o join ${searchPassages} p on p.document = o.document
+      )
+      select count(*) as passages,
+        (select count(*) from found f join ${searchVectors} v on v.passage = f.id and v.model = ${SEARCH_MODEL}) as vectors,
+        (select count(*) from owners)
+          = count(distinct page) filter (where format = ${PASSAGE_FORMAT}) + count(distinct document) filter (where format = ${PASSAGE_FORMAT}) as complete
+      from found`)) as unknown as {
+      rows: { passages: string | number; vectors: string | number; complete: boolean }[];
+    };
+    const [row] = rows;
+    return {
+      passages: Number(row?.passages ?? 0),
+      vectors: Number(row?.vectors ?? 0),
+      complete: row?.complete === true,
+    };
   }
 
   schedule(intervalMs = PASSAGE_SWEEP_INTERVAL_MS): Schedule {

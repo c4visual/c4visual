@@ -5,7 +5,7 @@ import { KnowledgeSearchResponse } from "@c4visual/api-contract";
 import { GitWorkspace } from "@c4visual/workspace";
 import { sql } from "drizzle-orm";
 import { describe, expect, test, vi } from "vitest";
-import { searchTerms, searchTotals } from "../src/db/schema.ts";
+import { searchPassages, searchTerms, searchTotals } from "../src/db/schema.ts";
 import { KnowledgeTidy } from "../src/knowledge/tidy.ts";
 import { documentsOf } from "../src/search/passage-index.ts";
 import { sessionFor, useTestServer } from "./helpers.ts";
@@ -445,6 +445,94 @@ test("an admin sees how far the index is and has it made anew", async () => {
     expect((await w.call(admin, "GET", url)).json).toMatchObject({ passages: 7, complete: true }),
   );
   expect(await w.titles("Vollmacht")).toEqual(["Bestellfreigabe"]);
+});
+
+describe("what an admin reads of the index", () => {
+  const counted = async (files: Readonly<Record<string, string>> = {}) => {
+    const w = await world(files);
+    const admin = await sessionFor(w.server, [{ role: "admin" }]);
+    const index = async () => {
+      const { json } = await w.call(admin, "GET", "/api/v1/admin/knowledge-index");
+      return [json.passages, json.complete ? "complete" : "building"];
+    };
+    return { ...w, admin, index, sweep: () => w.server.app.passageIndex.sweep() };
+  };
+  const HELP = {
+    "catalog/hilfe.c4v":
+      'document hilfe "Hilfe" {\n  kind system_guide\n  file "hilfe.md"\n  describes erp\n}\n',
+    "catalog/hilfe.md": "Das Lager\n",
+  };
+
+  test("content that has just come in makes it incomplete at once, until its passages are there", async () => {
+    const w = await counted();
+    await w.sweep();
+    expect(await w.index()).toEqual([0, "complete"]);
+    // The first pages of an install, or those of the demo company.
+    await w.inUse("Handbuch", { A: "Lager" });
+    expect(await w.index()).toEqual([0, "building"]);
+    await w.sweep();
+    expect(await w.index()).toEqual([1, "complete"]);
+    // The first document.
+    await w.commit(HELP);
+    expect(await w.index()).toEqual([1, "building"]);
+    await w.sweep();
+    expect(await w.index()).toEqual([2, "complete"]);
+    // A commit that brings no text in.
+    await w.commit({ "catalog/crm.c4v": 'system crm "CRM" {\n  category crm\n}\n' });
+    expect(await w.index()).toEqual([2, "complete"]);
+  });
+
+  test("after an upgrade that cuts texts anew and after a restore without the index it is incomplete until it is made", async () => {
+    const w = await counted(HELP);
+    await w.inUse("Handbuch", { A: "Lager" });
+    await w.sweep();
+    await w.server.db.update(searchPassages).set({ format: 0 });
+    // The old ones are found until the new ones are there.
+    expect(await w.index()).toEqual([2, "building"]);
+    await w.sweep();
+    expect(await w.index()).toEqual([2, "complete"]);
+    for (const table of [searchPassages, searchTerms, searchTotals])
+      await w.server.db.delete(table);
+    expect(await w.index()).toEqual([0, "building"]);
+    await w.sweep();
+    expect(await w.index()).toEqual([2, "complete"]);
+  });
+
+  test("when main cannot be read, the pages are counted, it is not complete, and it can be made anew", async () => {
+    const w = await counted(HELP);
+    await w.inUse("Handbuch", { A: "Lager" });
+    await w.sweep();
+    const broken = vi
+      .spyOn(w.server.app.models, "getCompiled")
+      .mockRejectedValue(new Error("the volume is away"));
+    expect(await w.index()).toEqual([1, "building"]);
+    const url = "/api/v1/admin/knowledge-index/rebuild";
+    expect((await w.call(w.admin, "POST", url)).status).toBe(200);
+    broken.mockRestore();
+    await w.sweep();
+    expect(await w.index()).toEqual([2, "complete"]);
+  });
+
+  test("only what can be found is counted: no prepared state, no last one, nothing of a deleted source", async () => {
+    const w = await counted();
+    const id = await w.inUse("Handbuch", { A: "Lager" });
+    await w.sweep();
+    const next = Object.entries({ A: "Lager", B: "Halle", C: "Rampe" });
+    await w.prepare(id, [batch(next.map(([title, text]) => page(title, { title, text })))]);
+    // Whether they have passages already is no matter: nobody can find them.
+    expect(await w.index()).toEqual([1, "complete"]);
+    await w.sweep();
+    expect(await w.titles("Halle")).toEqual([]);
+    expect(await w.index()).toEqual([1, "complete"]);
+    // Prepared early, so they are there at the moment the state is used.
+    expect((await w.use(id)).status).toBe(200);
+    expect(await w.index()).toEqual([3, "complete"]);
+    await w.bring(id, { D: "Tor" });
+    await w.sweep();
+    expect(await w.index()).toEqual([1, "complete"]);
+    expect((await w.call(w.expert, "DELETE", id)).status).toBe(204);
+    expect(await w.index()).toEqual([0, "complete"]);
+  });
 });
 
 test("while the index is made, others search in what is there and are told so", async () => {

@@ -88,6 +88,8 @@ async function measure(app: FastifyInstance, cookie: string): Promise<void> {
     "Bestellungen anlegen",
     "Wareneingang zum Lieferschein buchen",
     "ORA-10042",
+    // Inside „Lager“ in every text, and nowhere for itself: each place is looked for in vain.
+    "LAG Material buchen",
   ]) {
     const times: number[] = [];
     for (let round = 0; round < 3; round++) times.push((await search(query)).ms);
