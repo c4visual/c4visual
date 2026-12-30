@@ -1080,7 +1080,10 @@ export const knowledgeSites = pgTable("knowledge_sites", {
   startedAt: timestamptz("started_at").notNull(),
 });
 
-/** The pages of a site by their address, in the order they were found: the server decides what is read next. They go when the reading is complete. */
+/**
+ * The pages of a site by their address, in the order they were found: the server decides what is read next. They go when the reading is complete, but for the redirects of a wiki
+ * read page by page, which stay with their state (#836).
+ */
 export const knowledgeSitePages = pgTable(
   "knowledge_site_pages",
   {
@@ -1092,7 +1095,7 @@ export const knowledgeSitePages = pgTable(
     address: text("address").notNull(),
     place: bigint("place", { mode: "number" }).generatedAlwaysAsIdentity().notNull(),
     isDone: boolean("is_done").notNull().default(false),
-    /** Of an article of a MediaWiki, as its list has them. */
+    /** Of an article of a MediaWiki, as its list has them; page by page, the number of the article a redirect at this address led to. */
     pageId: bigint("page_id", { mode: "number" }),
     revision: text("revision"),
   },
@@ -1169,24 +1172,6 @@ export const knowledgeStatePages = pgTable(
     index("knowledge_state_pages_page_idx").on(table.page),
     uniqueIndex("knowledge_state_pages_address_idx").on(table.state, table.address),
   ],
-);
-
-/**
- * Of a site read page by page: an address on its list that led to a page with another one, as a redirect does (#836). Texts name the address they were written with, and are never
- * rewritten; so a link over a redirect finds its page here.
- */
-export const knowledgeStateLeads = pgTable(
-  "knowledge_state_leads",
-  {
-    state: uuid("state")
-      .notNull()
-      .references(() => knowledgeStates.id, { onDelete: "cascade" }),
-    /** The place such an address would have (`pageKey`). */
-    key: text("key").notNull(),
-    /** The place of the page. */
-    to: text("to").notNull(),
-  },
-  (table) => [primaryKey({ columns: [table.state, table.key] })],
 );
 
 /**

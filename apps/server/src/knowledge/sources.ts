@@ -32,15 +32,15 @@ import {
   type LandscapeKey,
   picturesOf,
 } from "@c4visual/model";
-import { and, asc, eq, inArray, isNull, ne, type SQL, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, ne, type SQL, sql } from "drizzle-orm";
 import type { Principal, Transport } from "../auth/permissions.ts";
 import type { Database } from "../db/client.ts";
 import {
   KNOWLEDGE_OPEN_STATUSES,
   knowledgeGonePages,
   knowledgePages,
+  knowledgeSitePages,
   knowledgeSources,
-  knowledgeStateLeads,
   knowledgeStatePages,
   knowledgeStatePictures,
   knowledgeStates,
@@ -697,19 +697,38 @@ export class KnowledgeSourceService {
     const found = await this.addressesOf(state, [...places]);
     const open = [...places].filter((key) => !found.has(key));
     if (open.length > 0) {
+      // Of a wiki read page by page: what its reading found behind an address that has no page of its own (`numbers` in `knowledge-jobs/sites.ts`).
       const leads = await this.db
-        .select({ key: knowledgeStateLeads.key, address: knowledgeStatePages.address })
-        .from(knowledgeStateLeads)
+        .select({ key: knowledgeSitePages.key, address: knowledgeStatePages.address })
+        .from(knowledgeSitePages)
+        .innerJoin(knowledgeStatePages, eq(knowledgeStatePages.state, knowledgeSitePages.state))
         .innerJoin(
-          knowledgeStatePages,
+          knowledgePages,
           and(
-            eq(knowledgeStatePages.state, knowledgeStateLeads.state),
-            eq(knowledgeStatePages.key, knowledgeStateLeads.to),
+            eq(knowledgePages.id, knowledgeStatePages.page),
+            eq(knowledgePages.pageId, knowledgeSitePages.pageId),
           ),
         )
-        .where(and(eq(knowledgeStateLeads.state, state), inArray(knowledgeStateLeads.key, open)))
-        .orderBy(asc(knowledgeStateLeads.key));
+        .where(and(eq(knowledgeSitePages.state, state), inArray(knowledgeSitePages.key, open)))
+        .orderBy(asc(knowledgeSitePages.key), asc(knowledgeStatePages.key));
       for (const { key, address } of leads) found.set(key, address);
+    }
+    // An article that has moved away has the address of its old place, and a text that has not changed names that one still.
+    const left = open.filter((key) => !found.has(key));
+    if (left.length > 0) {
+      const moved = await this.db
+        .select({ address: knowledgeStatePages.address })
+        .from(knowledgeStatePages)
+        .innerJoin(knowledgePages, eq(knowledgePages.id, knowledgeStatePages.page))
+        .where(
+          and(
+            eq(knowledgeStatePages.state, state),
+            inArray(knowledgeStatePages.address, left),
+            isNotNull(knowledgePages.pageId),
+          ),
+        )
+        .orderBy(asc(knowledgeStatePages.address));
+      for (const { address } of moved) found.set(address, address);
     }
     return [...found].map(([page, key]) => ({ page, key }));
   }

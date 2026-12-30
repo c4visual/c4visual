@@ -109,7 +109,8 @@ hundreds of thousands of pages.
 
 - **A new way of reading answers `address`, never `key`.** The two are the same in the first state of a source and for most pages of a wiki, so a mistake shows only from the second edition of a file on: test with one (`knowledge-addresses.test.ts`).
 - **A new page** gets its place as address in a wiki and in the first state; later an address made of the state's id, which nobody ever had. So the address of a page that is gone never leads to another one.
-- **An article of a MediaWiki that was moved** keeps its address (`moved.ts`, #836): when the state ends, its number tells it, within the same wiki only, and the report counts it as changed. Whatever takes its old title gets an address of its own, also when it comes in a later update
+- **An article of a MediaWiki that was moved** keeps its address (`moved.ts`, #836): when the state ends, its number tells it, and the report counts it as changed. Only when both states were read from the same wiki (`articles` of the reading), and when at least half of the titles that are in both kept their number: a wiki that was built anew gives other numbers to
+  the same titles, and then an address belongs to its title. An article that is on the list and could not be read leaves its address to nobody. Whatever takes its old title gets an address of its own, also when it comes in a later update
   (`foreign` in `store`). A wiki that gives no numbers has none of this.
 - **When a state of files ends**, `compareEdition` finds each page of a file again, file by file by their names, and gives it its old address; the report counts from that. It only reads, so the numbers can be shown before (#661). Until then a page of a file somebody brought in again
   has an address of its own.
@@ -118,7 +119,7 @@ hundreds of thousands of pages.
 - **A source with content keeps its kind** (`conflict`), since the addresses hang on it.
 - **An address without a page** says since when, if it had one (`knowledge_gone_pages`, `knowledge_page_gone`): `rememberGone` when a state is replaced, `takeOut` when a page is taken out of the state in use. The table holds the address and the day, nothing that says what the page was
   or why it went. (Whoever compares the day with the one the pages in use came in can tell that a page went by itself.) Only after `readable`, and never for a prepared state. A page of a wiki that comes back is forgotten there.
-- **Links are never rewritten in the text,** which is compared and hashed: a page answers `links`, what is written and the address it leads to in this state. A link over a redirect names an address that has no page: `knowledge_state_leads` says where the reading was led from there (#836).
+- **Links are never rewritten in the text,** which is compared and hashed: a page answers `links`, what is written and the address it leads to in this state. A link over a redirect of a wiki read page by page names an address that has no page: the list of the reading keeps such an address with the number of the article it led to (#836), and so does the old place of an article that has moved, which is its address.
 
 **Finding a page again** (`editions.ts`, pure): by its text where that stands alone; by its reference where that names it in every edition (the page of the file itself, a page of a zip by its path); by its title below the same page, by its place where as many pages are left on both sides between two
 neighbours that are found, unless a title says otherwise. A title that ends with the page's own number („Seite 12“) finds nobody, since after an insertion it is another page's.

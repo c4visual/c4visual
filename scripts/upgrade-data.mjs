@@ -27,8 +27,6 @@ export const UNSEEDED_TABLES = {
   knowledge_sites:
     "the reading of a site that is still going on; what it leaves is a prepared state",
   knowledge_site_pages: "the list of pages of such a reading",
-  knowledge_state_leads:
-    "which address of a site led to which page, told by the knowledge container while it reads one",
   search_passages: "the index of the search in the knowledge base, made anew by itself",
   search_terms: "the words of that index",
   search_totals: "how much it holds",

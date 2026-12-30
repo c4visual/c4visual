@@ -1,5 +1,6 @@
 // An article of a MediaWiki that moved to another title, and so to another web address, keeps the address people have linked to; its number tells it (#836).
 import { expect, test } from "vitest";
+import { knowledgeSitePages, knowledgeSites } from "../src/db/schema.ts";
 import { pageKey } from "../src/knowledge/entrance.ts";
 import { useTestServer } from "./helpers.ts";
 import { batch, knowledgeWorld, page } from "./knowledge-world.ts";
@@ -20,6 +21,11 @@ const article = (
     ...change,
   });
 
+const WIKI = {
+  ...{ way: "interface" as const, language: "de", home: null, nameSpaces: [0], languages: [] },
+  ...{ interface: "https://wiki.example.com/w/api.php", coveredBy: null },
+};
+
 async function world() {
   const w = await knowledgeWorld(startServer);
   const { id } = await w.source();
@@ -29,9 +35,32 @@ async function world() {
     const { json } = await w.call(w.expert, "GET", `${id}/pages/${pageKey(at(title))}${query}`);
     return json.code ?? json.text;
   };
-  const next = async (articles: ReturnType<typeof page>[], stays: string[] = []) => {
-    const rest = { stays: stays.map((title) => ({ reference: at(title) })) };
-    await w.prepare(id, [batch(articles, rest)]);
+  /** A reading of the wiki, with what its list names; `path`: where its articles are. */
+  const next = async (
+    articles: ReturnType<typeof page>[],
+    {
+      stays = [],
+      unread = [],
+      path = "https://wiki.example.com/wiki/$1",
+    }: { stays?: string[]; unread?: [title: string, pageId: number][]; path?: string } = {},
+  ) => {
+    const state = await w.entrance.open(id, w.by(), { uploaded: false });
+    const mediaWiki = { ...WIKI, articles: path };
+    const site = { state, start: at("A"), pictures: false, pause: 1, startedAt: new Date() };
+    await w.server.db.insert(knowledgeSites).values({ ...site, mediaWiki });
+    if (unread.length > 0)
+      await w.server.db.insert(knowledgeSitePages).values(
+        unread.map(([title, pageId]) => ({
+          ...{ state, key: pageKey(at(title)), address: at(title), pageId, revision: "9" },
+        })),
+      );
+    const answer = await w.entrance.addBatch(state, 1, {
+      pages: articles,
+      stays: stays.map((title) => ({ reference: at(title) })),
+      unread: unread.map(([title]) => ({ reference: at(title), code: "unreadable" as const })),
+    });
+    expect(answer).toMatchObject({ stored: true });
+    await w.entrance.end(state, "complete");
   };
   return { w, id, report, read, next };
 }
@@ -40,7 +69,7 @@ test("its old address leads to it, before the update is used and after; it count
   const { w, id, report, read, next } = await world();
   await next([article("Hauptseite", 1), article("Bestellung", 2)]);
   await w.use(id);
-  await next([article("Bestellung_anlegen", 2, { revision: "2" })], ["Hauptseite"]);
+  await next([article("Bestellung_anlegen", 2, { revision: "2" })], { stays: ["Hauptseite"] });
   expect(await report()).toMatchObject({ added: 0, changed: 1, same: 1, gone: 0 });
   expect(await read("Bestellung", "?prepared=true")).toBe("Artikel 2");
   await w.use(id);
@@ -48,11 +77,11 @@ test("its old address leads to it, before the update is used and after; it count
   // It has one address, and the one of its new title was never given out.
   expect(await read("Bestellung_anlegen")).toBe("not_found");
   // The next updates keep it, whether it is read again or stays.
-  await next([], ["Hauptseite", "Bestellung_anlegen"]);
+  await next([], { stays: ["Hauptseite", "Bestellung_anlegen"] });
   expect(await report()).toMatchObject({ added: 0, changed: 0, same: 2, gone: 0 });
   await w.use(id);
   expect(await read("Bestellung")).toBe("Artikel 2");
-  await next([article("Bestellung_anlegen", 2, { revision: "3" })], ["Hauptseite"]);
+  await next([article("Bestellung_anlegen", 2, { revision: "3" })], { stays: ["Hauptseite"] });
   await w.use(id);
   expect(await read("Bestellung")).toBe("Artikel 2");
 });
@@ -61,14 +90,14 @@ test("a new article at the old title gets an address of its own, at once or year
   const { w, id, report, read, next } = await world();
   await next([article("A", 1), article("B", 2)]);
   await w.use(id);
-  await next([article("A_neu", 1), article("A", 3)], ["B"]);
+  await next([article("A_neu", 1), article("A", 3)], { stays: ["B"] });
   expect(await report()).toMatchObject({ added: 1, changed: 1, same: 1, gone: 0 });
   await w.use(id);
   expect(await read("A")).toBe("Artikel 1");
   const third = await w.addressOf(id, at("A"));
   expect(third).not.toBe(pageKey(at("A")));
   // Later, beside the moved one that has not changed: both would claim the same address.
-  await next([article("A", 3, { revision: "2", text: "Neuer" })], ["A_neu", "B"]);
+  await next([article("A", 3, { revision: "2", text: "Neuer" })], { stays: ["A_neu", "B"] });
   await w.use(id);
   expect(await read("A")).toBe("Artikel 1");
   expect(await w.addressOf(id, at("A"))).toBe(third);
@@ -76,30 +105,105 @@ test("a new article at the old title gets an address of its own, at once or year
 
 test("two articles that change places take their addresses along", async () => {
   const { w, id, report, read, next } = await world();
-  await next([article("A", 1), article("B", 2)]);
+  await next([article("A", 1), article("B", 2), article("C", 3), article("D", 4)]);
   await w.use(id);
-  await next([article("B", 1), article("A", 2)]);
-  expect(await report()).toMatchObject({ added: 0, changed: 2, gone: 0 });
+  await next([article("B", 1), article("A", 2)], { stays: ["C", "D"] });
+  expect(await report()).toMatchObject({ added: 0, changed: 2, same: 2, gone: 0 });
   await w.use(id);
   expect([await read("A"), await read("B")]).toEqual(["Artikel 1", "Artikel 2"]);
 });
 
 test("another number at the same title is another article, but keeps the address, as before", async () => {
   const { w, id, report, read, next } = await world();
-  await next([article("A", 1)]);
+  await next([article("A", 1), article("B", 2)]);
   await w.use(id);
-  await next([article("A", 7)]);
-  expect(await report()).toMatchObject({ added: 0, changed: 1, gone: 0 });
+  await next([article("A", 7)], { stays: ["B"] });
+  expect(await report()).toMatchObject({ added: 0, changed: 1, same: 1, gone: 0 });
   await w.use(id);
   expect(await read("A")).toBe("Artikel 7");
 });
 
-test("numbers of another wiki say nothing", async () => {
+test("one that takes the place of a deleted one: the deleted one is counted as gone", async () => {
+  const { w, id, report, read, next } = await world();
+  await next([article("A", 1), article("B", 2), article("C", 3)]);
+  await w.use(id);
+  await next([article("B", 1, { revision: "2" })], { stays: ["C"] });
+  expect(await report()).toMatchObject({ added: 0, changed: 1, same: 1, gone: 1 });
+  await w.use(id);
+  expect([await read("A"), await read("B")]).toEqual(["Artikel 1", "knowledge_page_gone"]);
+});
+
+test("a wiki that was built anew gives other numbers to the same titles: every address stays with its title", async () => {
+  const { w, id, report, read, next } = await world();
+  await next([article("A", 1), article("B", 2), article("C", 3)]);
+  await w.use(id);
+  await next([article("A", 2), article("B", 3), article("C", 1)]);
+  expect(await report()).toMatchObject({ added: 0, gone: 0 });
+  await w.use(id);
+  expect([await read("A"), await read("B"), await read("C")]).toEqual([
+    ...["Artikel 2", "Artikel 3", "Artikel 1"],
+  ]);
+});
+
+test("numbers of another wiki say nothing, not even of one on the same host", async () => {
   const { w, id, report, read, next } = await world();
   await next([article("A", 1)]);
   await w.use(id);
-  await next([article("B", 1, {}, "andere.example.com")]);
+  await next([article("v11/B", 1)], { path: "https://wiki.example.com/wiki/v11/$1" });
   expect(await report()).toMatchObject({ added: 1, changed: 0, gone: 1 });
   await w.use(id);
   expect(await read("A")).toBe("knowledge_page_gone");
+});
+
+test("an article that is there twice, as before an update saw its move, keeps its address where it stays", async () => {
+  for (const [stays, goes] of [
+    ["A", "B"],
+    ["B", "A"],
+  ] as const) {
+    const { w, id, read, next } = await world();
+    await next([article("A", 1), article("B", 1), article("C", 3)]);
+    await w.use(id);
+    await next([], { stays: [stays, "C"] });
+    await w.use(id);
+    expect([await read(stays), await read(goes)]).toEqual(["Artikel 1", "knowledge_page_gone"]);
+  }
+});
+
+test("when a moved article cannot be read, its address leads nowhere rather than to the one that took its title", async () => {
+  const { w, id, read, next } = await world();
+  await next([article("A", 1), article("C", 3), article("D", 4)]);
+  await w.use(id);
+  await next([article("A", 9)], { stays: ["C", "D"], unread: [["B", 1]] });
+  await w.use(id);
+  expect(await read("A")).toBe("knowledge_page_gone");
+  expect(await w.addressOf(id, at("A"))).not.toBe(pageKey(at("A")));
+});
+
+test("a text that has not changed leads to an article under its old title, until another one has that", async () => {
+  const { w, id, next } = await world();
+  const text = `Siehe [dort](page:${pageKey(at("A"))}).`;
+  await next([article("A", 1), article("X", 2, { text }), article("Y", 3)]);
+  await w.use(id);
+  const links = async () =>
+    (await w.call(w.expert, "GET", `${id}/pages/${pageKey(at("X"))}`)).json.links;
+  await next([article("A_neu", 1)], { stays: ["X", "Y"] });
+  await w.use(id);
+  expect(await links()).toEqual([{ page: pageKey(at("A")), key: pageKey(at("A")) }]);
+  await next([article("A", 7)], { stays: ["A_neu", "X", "Y"] });
+  await w.use(id);
+  // As on the wiki itself: the link names a title, and that is the new article's now.
+  expect(await links()).toEqual([{ page: pageKey(at("A")), key: await w.addressOf(id, at("A")) }]);
+});
+
+test("a page without a number keeps its address at the old title of a moved article", async () => {
+  const { w, id, next } = await world();
+  const noNumber = (text: string) => ({ ...article("A", 1, { text }), pageId: undefined });
+  await next([article("A", 1), article("C", 3)]);
+  await w.use(id);
+  await next([article("B", 1), noNumber("eins")], { stays: ["C"] });
+  await w.use(id);
+  const address = await w.addressOf(id, at("A"));
+  await next([noNumber("zwei")], { stays: ["B", "C"] });
+  await w.use(id);
+  expect(await w.addressOf(id, at("A"))).toBe(address);
 });

@@ -208,28 +208,6 @@ describe("a reading", () => {
     expect(await w.state()).toMatchObject({ pages: 2, status: "complete" });
   });
 
-  test("a link over a redirect leads to the page, whichever of the two came first (#836)", async () => {
-    const w = await siteWorld();
-    const run = await w.start();
-    const linkTo = (path: string) => `[dort](page:${pageKey(START + path)})`;
-    const text = ["alt", "auch-alt", "a", "fehlt"].map(linkTo).join(" ");
-    await run.batch({
-      ...NOTHING,
-      pages: [read(START, { text })],
-      found: ["alt", "a", "auch-alt"].map((path) => START + path),
-    });
-    // The first brings the page under its own address, the others lead to one that is there.
-    await run.batch({ ...NOTHING, pages: [read(`${START}alt`, {}, `${START}a`)] });
-    await run.batch({ ...NOTHING, pages: [read(`${START}auch-alt`, {}, `${START}a`)] });
-    expect(await run.end()).toBe("ended");
-    expect((await w.use(w.id)).status).toBe(200);
-    const { json } = await w.call(w.expert, "GET", `${w.id}/pages/${pageKey(START)}`);
-    const to = pageKey(`${START}a`);
-    expect(
-      new Map(json.links.map((one: { page: string; key: string }) => [one.page, one.key])),
-    ).toEqual(new Map(["alt", "auch-alt", "a"].map((path) => [pageKey(START + path), to])));
-  });
-
   test("pictures come in before their page", async () => {
     const w = await siteWorld();
     const run = await w.start(true);
@@ -715,6 +693,43 @@ describe("a MediaWiki over its interface", () => {
     expect(await w.state()).toMatchObject({ pages: 3, report: { unread: { unreadable: 1 } } });
     const [row] = await w.server.db.select().from(knowledgeSites);
     expect(row?.licence).toEqual({ name: null, address: "https://licence.example.com/x" });
+  });
+
+  test("page by page a link over a redirect leads to the article, whichever of the two came first (#836)", async () => {
+    const w = await siteWorld();
+    const mediaWiki = {
+      way: "pages" as const,
+      articles: WIKI.articles,
+      language: "de",
+      home: MAIN,
+    };
+    const look = await w.look({ ...LOOKED, mediaWiki }, MAIN);
+    expect((await w.site("POST", "/start", { look })).status).toBe(200);
+    const run = await w.take("wiki");
+    const named = ["Order", "Auftrag", "Bestellung", "Fehlt"];
+    const text = named.map((title) => `[dort](page:${pageKey(at(title))})`).join(" ");
+    const main = article("Hauptseite", 1, 10);
+    await run.batch({
+      ...NOTHING,
+      pages: [{ ...main, page: { ...main.page, text } }],
+      found: named.slice(0, 3).map(at),
+    });
+    // The first brings the article under its own address, the others lead to one that is there.
+    const order = article("Bestellung", 2, 20);
+    for (const title of named.slice(0, 3))
+      expect(await run.batch({ ...NOTHING, pages: [{ ...order, listed: at(title) }] })).toBe(
+        "stored",
+      );
+    expect(await run.end()).toBe("ended");
+    expect((await w.use(w.id)).status).toBe(200);
+    const { json } = await w.call(w.expert, "GET", `${w.id}/pages/${pageKey(MAIN)}`);
+    const links = json.links.map((one: { page: string; key: string }) => [one.page, one.key]);
+    expect(new Map(links)).toEqual(
+      new Map(named.slice(0, 3).map((title) => [pageKey(at(title)), pageKey(at("Bestellung"))])),
+    );
+    // Only the redirects are left of the list.
+    const left = await w.server.db.select().from(knowledgeSitePages);
+    expect(left.map(({ address }) => address).sort()).toEqual([at("Auftrag"), at("Order")]);
   });
 
   test("two articles with one title: the second keeps the address it was asked for under", async () => {

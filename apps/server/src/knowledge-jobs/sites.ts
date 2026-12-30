@@ -30,7 +30,6 @@ import {
   knowledgeSitePages,
   knowledgeSites,
   knowledgeSources,
-  knowledgeStateLeads,
   knowledgeStatePages,
   knowledgeStates,
 } from "../db/schema.ts";
@@ -179,11 +178,12 @@ export const siteJob = (
     const within = async (tx: Database) => {
       if (isNewList) await tx.delete(knowledgeSitePages).where(eq(knowledgeSitePages.state, id));
       await list(tx, id, [...step.found, ...step.articles]);
-      if (step.leads.length > 0)
+      // Before they are done: which article stands behind each address of the list, for links over a redirect (`redirectsTo`).
+      for (const { key, pageId } of step.numbers)
         await tx
-          .insert(knowledgeStateLeads)
-          .values(step.leads.map(([key, to]) => ({ state: id, key, to })))
-          .onConflictDoNothing();
+          .update(knowledgeSitePages)
+          .set({ pageId })
+          .where(and(eq(knowledgeSitePages.state, id), eq(knowledgeSitePages.key, key)));
       if (step.done.length > 0)
         await tx
           .update(knowledgeSitePages)
@@ -245,7 +245,9 @@ const endingOf = (
 ): Ending => ({
   arrange: (pages) => parentsByAddress(mediaWiki?.home ?? start, pages),
   async within(tx) {
-    await tx.delete(knowledgeSitePages).where(eq(knowledgeSitePages.state, state));
+    // But for the redirects of a wiki, which go with the state: links in its texts name them.
+    const redirects = mediaWiki?.way === "pages" ? isNull(knowledgeSitePages.pageId) : undefined;
+    await tx.delete(knowledgeSitePages).where(and(eq(knowledgeSitePages.state, state), redirects));
     await settled?.(tx);
   },
 });
@@ -334,24 +336,13 @@ async function stepOf(
     return true;
   };
   const twice: { reference: string; code: "unreadable" }[] = [];
-  /** From the place of a listed address to that of the page it led to. */
-  const leads: (readonly [string, string])[] = [];
-  const leadsTo = (address: string, reference: string) => {
-    if (address !== reference) leads.push([pageKey(address), pageKey(reference)]);
-  };
   const stored = pages.flatMap(({ listed: address, page }) => {
     const position = Math.min(10_000_000, rows.get(pageKey(address))?.place ?? 0);
     const { reference, pageId } = page;
     const first = there.get(pageKey(reference));
-    if (isNew(reference, pageId)) {
-      leadsTo(address, reference);
-      return [{ ...page, position }];
-    }
+    if (isNew(reference, pageId)) return [{ ...page, position }];
     // The same article under another address, as a redirect gives it.
-    if (pageId === undefined || first == null || first === pageId) {
-      leadsTo(address, reference);
-      return [];
-    }
+    if (pageId === undefined || first == null || first === pageId) return [];
     // Another article that calls itself the same: it keeps the address it was asked for under, or is counted. None may disappear without a word.
     if (isNew(address, pageId))
       return [
@@ -371,7 +362,14 @@ async function stepOf(
         ...twice,
       ],
     },
-    leads,
+    numbers:
+      mediaWiki?.way === "pages"
+        ? pages.flatMap(({ listed: address, page: { reference, pageId } }) =>
+            pageId === undefined || address === reference
+              ? []
+              : [{ key: pageKey(address), pageId }],
+          )
+        : [],
     // An article may call itself what another one is: that one is read all the same.
     done: mediaWiki?.way === "pages" ? listed : [...new Set([...listed, ...keys])],
     found: found.flatMap((address) => {

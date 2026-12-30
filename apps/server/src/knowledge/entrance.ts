@@ -579,7 +579,9 @@ export class KnowledgeEntrance {
       page: number,
       place: { readonly parent: string | null; readonly position: number },
       readAt: Date,
-      address = foreign.has(key) ? freshAddress(state, key) : newAddress(state, isWiki, key),
+      // In a wiki the place names the page, unless the numbers of its articles say otherwise in the end (`movedArticles`).
+      address = (isWiki ? inUse.get(key)?.address : undefined) ??
+        (foreign.has(key) ? freshAddress(state, key) : newAddress(state, isWiki, key)),
     ) => {
       places.push({ state: stateId, key, address, page, ...place, below: place.parent, readAt });
     };
@@ -788,15 +790,14 @@ export class KnowledgeEntrance {
       .from(knowledgeSources)
       .where(eq(knowledgeSources.id, source));
     if (of?.kind === "wiki") {
-      const { addresses, counts } = await movedArticles(tx, { id, base });
+      const moved = await movedArticles(tx, { id, base });
+      if (moved === undefined) return { gone: await goneOf(tx, base, id) };
+      const { addresses, counts } = moved;
       // First out of the way: two articles may have changed places, and no address may be there twice.
       await writeAddresses(tx, id, new Map([...addresses.keys()].map((key) => [key, `- ${key}`])));
       await writeAddresses(tx, id, addresses);
-      return {
-        added: Math.max(0, report.added + counts.added),
-        changed: Math.max(0, report.changed + counts.changed),
-        gone: (await goneOf(tx, base, id)) + counts.gone,
-      };
+      const { added, gone } = counts;
+      return { added, changed: Math.max(0, report.changed + counts.changed), gone };
     }
     const { addresses, counts } = await compareEdition(tx, { id, base });
     await writeAddresses(tx, id, addresses);
