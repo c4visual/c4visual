@@ -6,7 +6,7 @@ import { atomsOf } from "./cells";
 
 /** Pages back that are compared: a long sheet comes from top to bottom first and goes on to the right then. */
 const PAGES = 64;
-/** Rows from which on it is no chance that they stand at the same heights. */
+/** Rows from which on it is no chance that they stand at the same heights. Two or three do so in any two short lists, so these get no mark by decision (#932). */
 const ROWS = 4;
 
 /** The texts of a table are shorter than this. */
@@ -96,7 +96,7 @@ export function splitSheets(): (runs: readonly Run[], width: number) => boolean 
       other.share > 0.5 &&
       own.heights.length > 0.6 * other.heights.length &&
       isNear(own.left, other.left) &&
-      // The next column had no room there.
+      // The next column had no room there. With room left, two lists of one workbook look exactly the same (#932).
       other.right + first + ROOM * size > width - other.left &&
       own.heights.every((y) => other.heights.some((one) => isNear(one, y))) &&
       // Pages made from one form say the same at the same place.
