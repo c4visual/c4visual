@@ -9,10 +9,24 @@ const ink = (colour: string, more = "") => `<w:color w:val="${colour}"/>${more}`
 const WHITE = ink("FFFFFF");
 const style = (id: string, kind: string, content: string) =>
   `<w:style w:type="${kind}" w:styleId="${id}"${id === "Normal" ? ' w:default="1"' : ""}><w:name w:val="${id}"/>${content}</w:style>`;
+const W14 = 'xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml"';
 const styles = [
   style("Normal", "paragraph", ""),
   style("Banner", "paragraph", `<w:pPr>${shd("1F4E79")}</w:pPr>`),
   style("BannerSmall", "paragraph", '<w:basedOn w:val="Banner"/>'),
+  style("Shadowed", "paragraph", "<w:rPr><w:shadow/></w:rPr>"),
+  // Each part of a table style has a look of its own, and what a change took back is over.
+  style(
+    "Lit",
+    "table",
+    `<w:tblStylePr w:type="firstRow"><w:rPr><w:shadow/><w:rPrChange w:id="1" w:author="x"><w:rPr><w:shadow w:val="0"/></w:rPr></w:rPrChange></w:rPr></w:tblStylePr><w:tblStylePr w:type="lastRow"><w:rPr><w:shadow w:val="0"/></w:rPr></w:tblStylePr>`,
+  ),
+  style("Plain", "paragraph", '<w:rPr><w:shadow w:val="0"/></w:rPr>'),
+  style(
+    "Outlined",
+    "character",
+    `<w:rPr><w14:textOutline ${W14} w14:w="9525"><w14:solidFill><w14:srgbClr w14:val="000000"/></w14:solidFill></w14:textOutline></w:rPr>`,
+  ),
   style("TableGrid", "table", ""),
   style(
     "Coloured",
@@ -51,6 +65,13 @@ test("white text everybody sees in a Word file gets no mark", async () => {
     // An outline or a shadow shows it.
     p(r("Text", `${WHITE}<w:shadow/>`)),
     p(r("Text", `${WHITE}<w:outline/>`)),
+    // The same by its style.
+    p(r("Text", WHITE), styled("Shadowed")),
+    p(r("Text", `${WHITE}<w:rStyle w:val="Outlined"/>`)),
+    // Also where the ground is said at the text itself.
+    p(r("Text", WHITE), styled("Shadowed") + shd("FFFFFF")),
+    p(r("Text", `<w:rStyle w:val="Outlined"/>${WHITE}<w:highlight w:val="white"/>`)),
+    table(named("Lit"), tr(tc(text, shd("FFFFFF")))),
     // Another colour, and Word's own choice.
     p(r("Text", ink("C00000"))),
     p(r("Text", ink("auto"))),
@@ -60,6 +81,74 @@ test("white text everybody sees in a Word file gets no mark", async () => {
     ),
   ])
     expect([body, await marksOf(body)]).toEqual([body, 0]);
+});
+
+const w14 = (name: string, attributes = "", content = ""): string =>
+  `<w14:${name} ${W14} ${attributes.replace(/(\w+=)/g, "w14:$1")}>${content}</w14:${name}>`;
+const BLACK = '<w14:srgbClr w14:val="000000"/>';
+const line = (fill: string) => w14("textOutline", 'w="9525" cap="flat"', `${fill}<w14:round/>`);
+const LINE = line(`<w14:solidFill>${BLACK}</w14:solidFill>`);
+const camera = w14(
+  "scene3d",
+  "",
+  '<w14:camera w14:prst="orthographicFront"/><w14:lightRig w14:rig="threePt" w14:dir="t"/>',
+);
+/** What Word writes for "none", and what it writes for an effect that is seen. */
+const EFFECTS: readonly (readonly [none: string, seen: string])[] = [
+  ...["shadow", "outline", "emboss", "imprint"].flatMap((name) => [
+    [`<w:${name} w:val="0"/>`, `<w:${name}/>`] as const,
+    [`<w:${name} w:val="false"/>`, `<w:${name} w:val="true"/>`] as const,
+    [`<w:${name} w:val="off"/>`, `<w:${name} w:val="on"/>`] as const,
+  ]),
+  [line("<w14:noFill/>"), LINE],
+  [w14("textOutline", 'w="0"'), line("<w14:gradFill/>")],
+  // An outline of some width that does not say what it is drawn with, and a surface that may show edges.
+  [w14("textOutline"), w14("textOutline", 'w="9525"', "<w14:round/>")],
+  [
+    w14("props3d", 'extrusionH="0" contourW="0" prstMaterial="warmMatte"'),
+    w14("props3d", 'extrusionH="0" contourW="0" prstMaterial="legacyWireframe"'),
+  ],
+  [w14("glow", 'rad="0"', BLACK), w14("glow", 'rad="63500"', BLACK)],
+  [
+    w14("shadow", 'blurRad="0" dist="0" dir="0" sx="0" sy="0" kx="0" ky="0" algn="none"', BLACK),
+    w14("shadow", 'blurRad="50800" dist="38100" dir="2700000" sx="100000" sy="100000"', BLACK),
+  ],
+  [
+    w14("shadow", 'blurRad="0" dist="0"', BLACK),
+    // Smaller than the letters, it falls between them.
+    w14("shadow", 'blurRad="0" dist="0" sx="50000" sy="50000"', BLACK),
+  ],
+  // Right behind the letters.
+  [
+    w14("shadow", 'blurRad="0" dist="0" sx="100000" sy="100000" kx="0" ky="0"', BLACK),
+    w14("shadow", 'blurRad="0" dist="0" sx="110000" sy="110000" kx="0" ky="0"', BLACK),
+  ],
+  [w14("reflection", 'stA="0" endA="0"'), w14("reflection", 'stA="60000" endA="900"')],
+  [
+    w14("props3d", 'extrusionH="0" contourW="0" prstMaterial="none"') + camera,
+    w14("props3d", 'extrusionH="57150" contourW="0"') + camera,
+  ],
+  [
+    w14("props3d", 'extrusionH="0" contourW="0"', '<w14:bevelT w14:w="0" w14:h="0"/>'),
+    w14("props3d", "", '<w14:bevelT w14:w="25400" w14:h="38100"/>'),
+  ],
+  [w14("textFill", "", "<w14:noFill/>"), w14("textFill", "", "<w14:gradFill/>")],
+];
+
+test.each(EFFECTS)("%s does not show white text on paper, %s does", async (none, seen) => {
+  const marks = (look: string) => marksOf(p(r("Text", look)));
+  expect([await marks(WHITE + none), await marks(none + WHITE)]).toEqual([1, 1]);
+  expect([await marks(WHITE + seen), await marks(seen + WHITE)]).toEqual([0, 0]);
+  // Said twice, the last one counts, and one that is off takes none of the others away.
+  expect([await marks(WHITE + seen + none), await marks(WHITE + none + seen)]).toEqual([1, 0]);
+  expect(await marks(WHITE + (none.includes("textOutline") ? "<w:shadow/>" : LINE) + none)).toBe(0);
+});
+
+test("a text that is said to be not hidden is one, with an effect or without", async () => {
+  const shown = '<w:vanish w:val="0"/>';
+  expect(await marksOf(p(r("Text", WHITE + shown)))).toBe(1);
+  expect(await marksOf(p(r("Text", `${WHITE}<w:shadow/>${shown}`)))).toBe(0);
+  expect(await marksOf(p(r("Text", WHITE), styled("Plain")))).toBe(1);
 });
 
 test("in a Word file with something behind the text nobody can say what it stands on", async () => {
@@ -97,6 +186,7 @@ const CM = 360_000;
 type Where = readonly [number, number, number, number];
 const cm = (at: Where) => at.map((one) => one * CM) as unknown as Where;
 const rgb = (value: string) => `<a:solidFill><a:srgbClr val="${value}"/></a:solidFill>`;
+const rgbColour = '<a:srgbClr val="000000"/>';
 const theme = (value: string, more = "") =>
   `<a:solidFill><a:schemeClr val="${value}">${more}</a:schemeClr></a:solidFill>`;
 const AT: Where = [2, 5, 10, 1.5];
@@ -146,6 +236,13 @@ test("white text everybody sees on a slide gets no mark", async () => {
     label(white, "<a:gradFill><a:gsLst/></a:gradFill>"),
     label(outline + white),
     label(`${white}<a:effectLst><a:outerShdw/></a:effectLst>`),
+    label(
+      `${white}<a:effectLst><a:outerShdw blurRad="0" dist="38100">${rgbColour}</a:outerShdw></a:effectLst>`,
+    ),
+    label(
+      `${white}<a:effectLst><a:outerShdw blurRad="0" dist="0" sx="90000" sy="90000">${rgbColour}</a:outerShdw></a:effectLst>`,
+    ),
+    label(`${white}<a:effectLst><a:glow rad="63500">${rgbColour}</a:glow></a:effectLst>`),
     label(`${white}<a:highlight><a:srgbClr val="003366"/></a:highlight>`),
     // On something else: a panel, a photo, also one that lies below a part of it only.
     panel([1, 4, 14, 4], rgb("1F4E79")) + label(white),
@@ -176,6 +273,12 @@ test("text of a slide in the colour of the slide, its shape, its marker or its c
     label(theme("bg1")),
     label(rgb("FAFAFA")),
     label(`${white}<a:effectLst/>`),
+    // Named, and with nothing in them.
+    label(`<a:ln w="12700"><a:noFill/></a:ln>${white}`),
+    label(`${white}<a:effectLst><a:glow rad="0">${rgbColour}</a:glow></a:effectLst>`),
+    label(
+      `${white}<a:effectLst><a:outerShdw blurRad="0" dist="0">${rgbColour}</a:outerShdw></a:effectLst>`,
+    ),
     label(theme("accent1"), theme("accent1")),
     label(`${rgb("000000")}<a:highlight><a:srgbClr val="000000"/></a:highlight>`),
     panel([1, 4, 14, 4], rgb("1F4E79")) + label(rgb("1F4E79")),

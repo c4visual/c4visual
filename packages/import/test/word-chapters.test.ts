@@ -99,3 +99,20 @@ test("a file whose list of links is damaged says so", async () => {
 test("a file without a word in it is empty", async () => {
   expect(await refusal(wordFile({ body: p("") }))).toBe("empty");
 });
+
+test("a form field keeps what somebody has filled in, and only a hint is left out", async () => {
+  const textOf = async (properties: string) => {
+    const { pages, lost } = await readFile(
+      wordFile({
+        body: `${p(r("Davor"))}<w:sdt><w:sdtPr>${properties}</w:sdtPr><w:sdtContent>${p(r("Halle 7"))}</w:sdtContent></w:sdt>`,
+      }),
+    );
+    expect(lost).toEqual({});
+    return pages.map(({ text }) => text);
+  };
+  const said = (value: string) => `<w:showingPlcHdr w:val="${value}"/>`;
+  for (const filled of ["", said("0"), said("false"), said("off")])
+    expect([filled, await textOf(filled)]).toEqual([filled, ["Davor\n\nHalle 7"]]);
+  for (const hint of ["<w:showingPlcHdr/>", said("1"), said("true"), said("on")])
+    expect([hint, await textOf(hint)]).toEqual([hint, ["Davor"]]);
+});
