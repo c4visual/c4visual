@@ -1,8 +1,8 @@
-import { deflateSync } from "node:zlib";
+import { constants, deflateSync } from "node:zlib";
 import { expect, test } from "vitest";
 import { PdfRefused } from "../src/pdf/index";
 import { isInside, shapeOf } from "../src/pdf/shape";
-import { line, pdfFile } from "./pdf-fixtures";
+import { line, type PageContent, type PdfParts, pdfFile, stream } from "./pdf-fixtures";
 import { gaps, readAll } from "./pdf-reading";
 
 // Pages the file names and does not have, and sheets and tables that no page shows as a whole.
@@ -151,6 +151,142 @@ test("a page whose content is not in the file is named like one that is missing,
     FILE.replace(content, "/Contents []"),
   ])
     expect(await pagesOf(empty)).toEqual(["1 Seite 1", "2 ", "3 Seite 3", "4 Seite 4"]);
+});
+
+/** What is lost of each page, and how many of the lines "Zeile …" came out of the first one. */
+async function partsOf(file: Uint8Array | string) {
+  const { pages } = await readAll(
+    typeof file === "string" ? new Uint8Array(Buffer.from(file, "latin1")) : file,
+  );
+  return [pages[0]?.text.match(/Zeile/g)?.length ?? 0, ...pages.map(({ lost }) => lost)];
+}
+
+test("a page of which one part is not in the file says so, and the rest is read", async () => {
+  const parts = async (file: string) =>
+    (await readAll(new Uint8Array(Buffer.from(file, "latin1")))).pages.map(({ text, lost }) => [
+      text,
+      lost,
+    ]);
+  const whole = ["Seite 1", "Seite 2", "Seite 3", "Seite 4"].map((text) => [text, {}]);
+  const some = whole.map((one, at) => (at === 1 ? ["Seite 2", { "unreadable-text": 1 }] : one));
+  const content = "/Contents 8 0 R";
+  for (const list of ["[8 0 R 88 0 R]", "[88 0 R 8 0 R]", "[ 88 0 R\n8 0 R 89 0 R ]"])
+    expect(await parts(FILE.replace(content, `/Contents ${list}`))).toEqual(some);
+  const behind = (list: string) =>
+    FILE.replace(content, "/Contents 90 0 R").replace(
+      "\nxref",
+      `\n90 0 obj\n${list}\nendobj\nxref`,
+    );
+  expect(await parts(behind("[8 0 R 88 0 R]"))).toEqual(some);
+  // All of them are there, twice the same one, and a list in a list of its own.
+  for (const file of [
+    FILE,
+    FILE.replace(content, "/Contents [8 0 R]"),
+    FILE.replace(content, "/Contents [8 0 R 8 0 R]").replace("(Seite 2)", "( )"),
+    behind("[8 0 R]"),
+  ])
+    expect((await parts(file)).map(([, lost]) => lost)).toEqual([{}, {}, {}, {}]);
+});
+
+const LINES = Array.from({ length: 60 }, (_, at) =>
+  line(`Zeile ${at} ${(at * 7919) % 1000}`, 20, 190 - 3 * at, 3),
+).join("");
+const FLATE = "/Filter /FlateDecode";
+const ZIP = deflateSync(LINES);
+const PART = { "unreadable-text": 1 };
+
+/** A page that draws these data as its content, and one that draws them as a form between two lines of its own. */
+const damaged = (data: Buffer, filter = FLATE): readonly Uint8Array[] => {
+  const second: PageContent = { draw: line("Seite 2") };
+  const form = `/Type /XObject /Subtype /Form /BBox [0 0 200 200] /Resources << /Font << /F1 3 0 R >> >> ${filter}`;
+  const inForm = (objects: readonly Buffer[], parts: PdfParts) =>
+    pdfFile([{ draw: `/X1 Do\n${line("Unten", 20, 5)}` }, second], { objects, ...parts });
+  const outer = stream(
+    "/Type /XObject /Subtype /Form /BBox [0 0 200 200] /Resources << /XObject 7 0 R >>",
+    "/X1 Do",
+  );
+  const named = (one: string) => ({ resources: `/XObject ${one}` });
+  const own = Buffer.from(pdfFile([{ draw: "@" }, second])).toString("latin1");
+  return [
+    new Uint8Array(
+      Buffer.from(
+        own.replace(/<<\s+\/Length 1 >>\nstream\n@\nendstream/, () =>
+          stream(filter, data).toString("latin1"),
+        ),
+        "latin1",
+      ),
+    ),
+    inForm([stream(form, data)], named("<< /X1 5 0 R >>")),
+    // A form in a form, and lists of their own.
+    inForm([stream(form, data), outer, Buffer.from("<< /X1 5 0 R >>")], named("<< /X1 6 0 R >>")),
+  ];
+};
+
+test.each([
+  ["breaks off", ZIP.subarray(0, ZIP.length / 2)],
+  [
+    "is broken in the middle",
+    Buffer.concat([ZIP.subarray(0, 300), Buffer.alloc(9, 255), ZIP.subarray(309)]),
+  ],
+  ["has a broken beginning", Buffer.concat([Buffer.from("xx"), ZIP.subarray(2)])],
+])("a page says so when its content, or a form it draws, %s", async (_, data) => {
+  for (const file of damaged(data)) {
+    const [lines, ...lost] = await partsOf(file);
+    expect(lines).toBeLessThan(60);
+    expect(lost).toEqual([PART, {}]);
+  }
+});
+
+test("a content that is all there gets no mark, however it is packed", async () => {
+  const open = deflateSync(LINES, { finishFlush: constants.Z_SYNC_FLUSH });
+  for (const [data, filter] of [
+    [ZIP, FLATE],
+    [ZIP, "/Filter [ /FlateDecode ]"],
+    [Buffer.from(LINES), ""],
+    // Without the sum at its end, with a wrong one, not closed, and with something behind it.
+    [ZIP.subarray(0, -4), FLATE],
+    [Buffer.concat([ZIP.subarray(0, -4), Buffer.from("abcd")]), FLATE],
+    [open, FLATE],
+    [Buffer.concat([ZIP, Buffer.from("\r\n\r\n")]), FLATE],
+    [Buffer.from(`${ZIP.toString("hex")}>`), "/Filter [/ASCIIHexDecode /FlateDecode]"],
+  ] as const)
+    for (const file of damaged(data, filter)) expect(await partsOf(file)).toEqual([60, {}, {}]);
+});
+
+test("a page that draws a form or a picture the file does not have says so, one that only names it does not", async () => {
+  const draws = { draw: `${line("Oben", 20, 180)}q 50 0 0 50 20 20 cm /X1 Do Q` };
+  const second = { draw: line("Seite 2") };
+  const resources = "/XObject << /X1 99 0 R >>";
+  expect(await partsOf(pdfFile([draws, second], { resources }))).toEqual([0, PART, {}]);
+  expect(await partsOf(pdfFile([second, second], { resources }))).toEqual([0, {}, {}]);
+  // What stands behind a mistake pdf.js stops at.
+  const stops = { draw: `${line("Oben")}<< /A [ 1 ${line("Unten", 20, 50)}` };
+  expect(await partsOf(pdfFile([stops, second]))).toEqual([0, PART, {}]);
+});
+
+test("a form that leads back to itself, and contents that become very long, cost little", async () => {
+  const form = (at: number) =>
+    stream(
+      `/Type /XObject /Subtype /Form /BBox [0 0 9 9] /Resources << /XObject << ${Array.from({ length: 60 }, (_, one) => `/X${one} ${5 + one} 0 R`).join(" ")} >> >>`,
+      `/Y${at}`,
+    );
+  const long = deflateSync(Buffer.alloc(30_000_000, 32));
+  const start = performance.now();
+  const page = { draw: line("Zeile") };
+  expect(
+    await partsOf(
+      pdfFile([page], {
+        objects: Array.from({ length: 60 }, (_, at) => form(at)),
+        resources: "/XObject << /X0 5 0 R >>",
+      }),
+    ),
+  ).toEqual([1, {}]);
+  const objects = Array.from({ length: 200 }, () =>
+    stream(`/Type /XObject /Subtype /Form ${FLATE}`, long.subarray(0, -9)),
+  );
+  const names = objects.map((_, at) => `/X${at} ${5 + at} 0 R`).join(" ");
+  await partsOf(pdfFile([page], { objects, resources: `/XObject << ${names} >>` }));
+  expect(performance.now() - start).toBeLessThan(4000);
 });
 
 test("a file made to cost much when its pages are looked for costs little", async () => {

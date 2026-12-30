@@ -1,8 +1,10 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { deflateSync } from "node:zlib";
 import { expect, test } from "vitest";
 import { openPdf } from "../src/pdf/open";
-import { line, pdfFile } from "./pdf-fixtures";
+import { line, pdfFile, stream } from "./pdf-fixtures";
+import { readAll } from "./pdf-reading";
 
 const refusal = async (
   file: Uint8Array,
@@ -76,11 +78,26 @@ function withPermissions(allowed: number): Uint8Array {
   const digest = createHash("md5")
     .update(Buffer.concat([padding, owner, flags, id]))
     .digest();
-  const user = rc4(digest.subarray(0, 5), padding);
+  const key = digest.subarray(0, 5);
+  const user = rc4(key, padding);
   const hex = (bytes: Buffer) => `<${bytes.toString("hex")}>`;
-  return pdfFile([page], {
-    trailer: `/ID [${hex(id)} ${hex(id)}] /Encrypt << /Filter /Standard /V 1 /R 2 /O ${hex(owner)} /U ${hex(user)} /P ${allowed} >>`,
-  });
+  // Its content is encrypted with a key of its own: 5 is the number of the object.
+  const own = createHash("md5")
+    .update(Buffer.concat([key, Buffer.from([5, 0, 0, 0, 0])]))
+    .digest();
+  const content = stream(
+    "/Filter /FlateDecode",
+    rc4(own.subarray(0, 10), deflateSync(line("Auftrag"))),
+  );
+  const packed = Buffer.from(
+    pdfFile([{ draw: "" }], {
+      objects: [content],
+      trailer: `/ID [${hex(id)} ${hex(id)}] /Encrypt << /Filter /Standard /V 1 /R 2 /O ${hex(owner)} /U ${hex(user)} /P ${allowed} >>`,
+    }),
+  ).toString("latin1");
+  return new Uint8Array(
+    Buffer.from(packed.replace("/Contents 7 0 R", "/Contents 5 0 R"), "latin1"),
+  );
 }
 
 test("a file that forbids copying its text is read only when a person has confirmed the right to do so", async () => {
@@ -88,4 +105,7 @@ test("a file that forbids copying its text is read only when a person has confir
   expect(await refusal(withPermissions(-4))).toBe("read");
   expect(await refusal(withPermissions(-4 & ~16))).toBe("restricted");
   expect(await refusal(withPermissions(-4 & ~16), { copyAllowed: true })).toBe("read");
+  // Encrypted data do not look like packed ones, and nothing is missing from them.
+  const { pages } = await readAll(withPermissions(-4));
+  expect(pages.map(({ text, lost }) => [text, lost])).toEqual([["Auftrag", {}]]);
 });

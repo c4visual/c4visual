@@ -28,6 +28,8 @@ const referenceIn = (text: string, key: string): Reference | undefined => {
   return at === -1 || found === null ? undefined : [Number(found[1]), Number(found[2])];
 };
 
+/** An entry that leads to an object: its name and the number of that. */
+const NAMED = /\/([^\s/<>[\](){}%]{1,200})\s{1,99}(\d{1,9})\s{1,99}\d{1,5}\s{1,99}R\b/g;
 const REFERENCES = /(\d{1,9})\s{1,99}(\d{1,5})\s{1,99}R\b/g;
 
 const isDictionary = (text: string | undefined): text is string => text?.startsWith("<<") === true;
@@ -50,16 +52,23 @@ interface Place {
   readonly before: Place | undefined;
 }
 
+/** A content becomes ten times as long, not a thousand times. One that does may cost more than it is worth. */
+const unpackedAtMost = (data: Buffer): number =>
+  Math.min(STREAM_MAX, Math.max(100_000, 50 * data.length));
+
 /** The objects of a file by their number. */
 class Objects {
   readonly #file: Buffer;
   readonly #places = new Map<number, Place>();
   #left = LOOKED_MAX;
-  #unpacked = UNPACKED_MAX;
+  /** What may still be unpacked to see whether it comes to its end. Of an encrypted file nobody can say it here. */
+  #unpacked: number;
+  readonly #whole = new Map<number, boolean>();
   #count = 0;
 
   constructor(file: Buffer) {
     this.#file = file;
+    this.#unpacked = file.includes("/Encrypt") ? 0 : UNPACKED_MAX;
     // Whether they stand for themselves or in a stream of several, in the order of the file. Each search goes on where the last one ended.
     let packed = file.indexOf("/ObjStm");
     let at = this.#next(0);
@@ -144,8 +153,9 @@ class Objects {
     for (const at of this.#plain(number)) {
       const about = this.#file.subarray(at, at + OBJECT_MAX);
       const end = about.indexOf("stream");
-      if (end !== -1 && end < about.indexOf("endobj")) return about.toString("latin1", 0, end);
-      return undefined;
+      this.#left -= end === -1 ? about.length : end;
+      const entries = about.toString("latin1", 0, Math.max(0, end));
+      return end === -1 || entries.includes("endobj") ? undefined : entries;
     }
     return undefined;
   }
@@ -155,39 +165,81 @@ class Objects {
    * off or cannot be unpacked.
    */
   isWhole(number: number): boolean {
+    const known = this.#whole.get(number);
+    if (known !== undefined) return known;
     const places = [...this.#plain(number)];
-    return places.length === 0 || places.some((at) => this.#endsAt(at));
+    const isWhole = places.length === 0 || places.some((at) => this.#endsAt(at));
+    this.#whole.set(number, isWhole);
+    return isWhole;
   }
 
-  #endsAt(at: number): boolean {
-    const about = this.#file.subarray(at, at + ENTRIES_MAX);
+  /** The forms and pictures that a content draws, by their names; `undefined`: nobody can say it. */
+  drawnIn(number: number): Set<string> | undefined {
+    const [at] = this.#plain(number);
+    const stream = at === undefined ? undefined : this.#streamAt(at);
+    if (stream === undefined) return undefined;
+    let { data } = stream;
+    if (stream.isPacked)
+      try {
+        data = inflateRawSync(data.subarray(2), { maxOutputLength: unpackedAtMost(data) });
+      } catch {
+        return undefined;
+      }
+    this.#unpacked -= data.length;
+    const names = data.toString("latin1").matchAll(/\/([^\s/<>[\](){}%]{1,200})\s{1,99}Do\b/g);
+    return new Set(Array.from(names, ([, name = ""]) => name));
+  }
+
+  /** The data of a stream that is not packed, or in the one way nearly all are. */
+  #streamAt(at: number): { readonly data: Buffer; readonly isPacked: boolean } | undefined {
+    const about = this.#file.subarray(at, at + OBJECT_MAX);
     const begin = about.indexOf("stream");
-    const head = about.toString("latin1");
+    this.#left -= begin === -1 ? about.length : begin;
+    if (begin === -1 || this.#unpacked <= 0) return undefined;
+    const entries = about.toString("latin1", 0, begin);
     const isPacked =
-      /\/Filter\s{0,99}\[?\s{0,99}\/(?:FlateDecode|Fl)\s{0,99}(?:[\]>]|\/(?!\w{0,20}Decode))/;
-    const line = /^stream[ \t]{0,99}(?:\r\n?|\n)/.exec(head.slice(begin, begin + 200))?.[0];
-    if (begin === -1 || line === undefined || !isPacked.test(head.slice(0, begin))) return true;
+      /\/Filter\s{0,99}(?:\/(?:FlateDecode|Fl)\b|\[\s{0,99}\/(?:FlateDecode|Fl)\s{0,99}\])/.test(
+        entries,
+      );
+    const line = /^stream[ \t]{0,99}(?:\r\n?|\n)/.exec(
+      about.toString("latin1", begin, begin + 200),
+    )?.[0];
+    if (line === undefined || (!isPacked && entries.includes("/Filter"))) return undefined;
     const start = at + begin + line.length;
     const end = this.#file.indexOf("endstream", start);
     const data = this.#file.subarray(start, end === -1 ? undefined : end);
-    const [method = 0, flags = 0] = data;
-    // Nothing in it.
-    if (data.length < 4) return true;
-    if ((method & 15) !== 8 || ((method << 8) + flags) % 31 !== 0) return false;
-    if (this.#unpacked <= 0) return true;
     this.#unpacked -= data.length;
+    return { data, isPacked };
+  }
+
+  #endsAt(at: number): boolean {
+    const stream = this.#streamAt(at);
+    // One of a few bytes has nothing in it.
+    if (stream === undefined || !stream.isPacked || stream.data.length < 4) return true;
+    const { data } = stream;
+    const [method = 0, flags = 0] = data;
+    if ((method & 15) !== 8 || ((method << 8) + flags) % 31 !== 0) return false;
+    const maxOutputLength = unpackedAtMost(data);
+    this.#unpacked -= maxOutputLength;
     try {
-      // Without the sum at the end: many programs leave it out or get it wrong, and the text is whole.
-      const most = Math.min(STREAM_MAX, this.#unpacked);
-      this.#unpacked -= inflateRawSync(data.subarray(2), { maxOutputLength: most }).length;
+      this.#unpacked += maxOutputLength - inflateSync(data, { maxOutputLength }).length;
       return true;
     } catch (error) {
       const { code } = error as { readonly code?: string };
-      this.#unpacked -= STREAM_MAX / 10;
       // Some programs write everything and do not say that it was all.
-      if (code === "Z_BUF_ERROR")
-        return /\0\0\xff\xff\s{0,2}$/.test(data.toString("latin1", data.length - 6));
-      return code !== "Z_DATA_ERROR";
+      const isOpen = /\0\0\xff\xff\s{0,2}$/.test(data.toString("latin1", data.length - 6));
+      if (code === "Z_BUF_ERROR" ? isOpen : code !== "Z_DATA_ERROR") return true;
+    }
+    // Some leave the sum at the end out or get it wrong, and the text is whole. Where much stands behind the end, damaged data only look like one.
+    this.#unpacked -= maxOutputLength;
+    try {
+      const options = { maxOutputLength, info: true };
+      const { engine } = inflateRawSync(data.subarray(2), options) as unknown as {
+        readonly engine: { readonly bytesWritten: number };
+      };
+      return !/[^\s\0]/.test(data.toString("latin1", 2 + engine.bytesWritten + 8));
+    } catch {
+      return false;
     }
   }
 
@@ -317,16 +369,16 @@ export function pagesLacking(data: Uint8Array, pages: Iterable<number>): Map<num
   const objects = new Objects(Buffer.from(data.buffer, data.byteOffset, data.byteLength));
   const lacking = new Map<number, Lack>();
   const forms = new Map<number, boolean>();
-  /** Whether a form that is named here, or one that is named in it, ends too early. */
-  const isBroken = (resources: string, depth: number): boolean => {
+  /** Whether one of these contents draws a form that ends too early, or one that does so itself. Several pages may name the same forms, and only one draws them. */
+  const drawsBroken = (contents: readonly number[], resources: string, depth: number): boolean => {
     const named =
       /\/XObject\s{0,99}(?:<<([^>]{0,100000})>>|(\d{1,9})\s{1,99}\d{1,5}\s{1,99}R\b)/.exec(
         resources,
       );
     if (named === null || depth > DEPTH_MAX) return false;
     const names = named[1] ?? objects.of(Number(named[2])) ?? "";
-    let isOne = false;
-    for (const [, reference] of names.matchAll(REFERENCES)) {
+    const broken = new Set<string>();
+    for (const [, name = "", reference] of names.matchAll(NAMED)) {
       const number = Number(reference);
       if (objects.isSpent) return false;
       if (!forms.has(number)) {
@@ -336,12 +388,16 @@ export function pagesLacking(data: Uint8Array, pages: Iterable<number>): Map<num
         if (entries !== undefined && /\/Subtype\s{0,99}\/Form\b/.test(entries))
           forms.set(
             number,
-            !objects.isWhole(number) || isBroken(resourcesOf(objects, entries), depth + 1),
+            !objects.isWhole(number) ||
+              drawsBroken([number], resourcesOf(objects, entries), depth + 1),
           );
       }
-      isOne ||= forms.get(number) === true;
+      if (forms.get(number) === true) broken.add(name);
     }
-    return isOne;
+    return (
+      broken.size > 0 &&
+      contents.some((one) => [...(objects.drawnIn(one) ?? [])].some((name) => broken.has(name)))
+    );
   };
   for (const page of pages) {
     const text = objects.of(page);
@@ -353,7 +409,7 @@ export function pagesLacking(data: Uint8Array, pages: Iterable<number>): Map<num
     else if (
       there.length < parts.length ||
       !there.every((part) => objects.isWhole(part)) ||
-      isBroken(resourcesOf(objects, text), 0)
+      drawsBroken(there, resourcesOf(objects, text), 0)
     )
       lacking.set(page, "part");
   }
