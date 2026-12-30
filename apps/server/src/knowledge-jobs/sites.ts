@@ -179,10 +179,6 @@ export const siteJob = (
     const step = await stepOf(db, id, run, await leftOpen(db, run, batch), own);
     if (step === undefined) return "refused";
     const gone = await picturesGone(db, run.base, batch.pages);
-    const readAgain = [
-      ...(oldTexts?.size ? [] : batch.pages.map(({ listed }) => listed)),
-      ...(batch.stays ?? []),
-    ].map(pageKey);
     // Told again after a stop at the very end: the list that is whole stays the one that counts.
     const isNewList = parsed.data.beginsList === true && !run.isListed;
     let number = run.lastBatch + 1;
@@ -216,7 +212,6 @@ export const siteJob = (
         })
         .where(eq(knowledgeSites.state, id));
       if (gone.count > 0) await addGone(tx, id, gone);
-      if (run.base !== null && run.onlyChanged) await closeOpen(tx, id, run.base, readAgain);
       await counted(tx);
       // Should this run be given out again, it is one that goes on.
       const before = SiteJobParameters.parse(job.parameters);
@@ -543,26 +538,6 @@ async function leftOpen(
       return { ...one, page: { ...one.page, revision: open } };
     }),
   };
-}
-
-/** The articles at `keys` were read once more: whatever came of it, the pages in use are open no longer. In their own row, since nothing else of them has changed. */
-async function closeOpen(tx: Database, state: string, base: string, keys: readonly string[]) {
-  if (keys.length === 0) return;
-  const open = tx
-    .select({ id: knowledgePages.id })
-    .from(knowledgePages)
-    .innerJoin(knowledgeStatePages, eq(knowledgeStatePages.page, knowledgePages.id))
-    .innerJoin(knowledgeSitePages, eq(knowledgeSitePages.key, knowledgeStatePages.key))
-    .where(
-      and(
-        ...[eq(knowledgeStatePages.state, base), eq(knowledgeSitePages.state, state)],
-        ...[inArray(knowledgeStatePages.key, keys), isOpenInUse],
-      ),
-    );
-  await tx
-    .update(knowledgePages)
-    .set({ revision: sql`rtrim(revision, '+')` })
-    .where(inArray(knowledgePages.id, open));
 }
 
 /**

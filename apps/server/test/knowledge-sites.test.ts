@@ -870,8 +870,21 @@ describe("a MediaWiki over its interface", () => {
         before: [],
       });
       expect(await w.progress()).toMatchObject({ left: 1, questions: 1 });
+      // Read with its pictures in an update that comes to nothing, it is still open for the next one.
+      const whole = lacks(20, `${shows(hash, "A.png")}\n\n${shows(hash, "B.png")}`);
+      expect((await second.picture(Buffer.from(files.png, "base64"))).hash).toBe(hash);
+      expect(await second.batch({ ...NOTHING, pages: [{ ...whole, isOpen: undefined }] })).toBe(
+        "stored",
+      );
+      expect(await second.end()).toBe("ended");
+      const refused = (await w.state()).id;
+      expect(
+        (await w.call(w.expert, "POST", `${w.id}/state/refuse`, { state: refused })).status,
+      ).toBeLessThan(300);
+      const retry = await said(20);
+      expect((await retry.nextRaw()).json.kept).toMatchObject([{ address: one, isOpen: true }]);
       // The others did not come this time either. Nothing has changed by that, and now it rests.
-      expect(await finish(second, { pages: [lacks(20)] })).toMatchObject({ same: 2, changed: 0 });
+      expect(await finish(retry, { pages: [lacks(20)] })).toMatchObject({ same: 2, changed: 0 });
       const third = await said(20);
       expect((await third.nextRaw()).json.kept).toEqual([{ address: one, credits }]);
       await finish(third, { stays: [one] });
@@ -881,7 +894,16 @@ describe("a MediaWiki over its interface", () => {
       const fifth = await said(21);
       expect((await fifth.nextRaw()).json.kept).toMatchObject([{ isOpen: true }]);
       expect(await finish(fifth, { stays: [one] })).toMatchObject({ same: 2, changed: 0 });
-      expect((await (await said(21)).nextRaw()).json.kept).toEqual([{ address: one, credits }]);
+      const sixth = await said(21);
+      expect((await sixth.nextRaw()).json.kept).toEqual([{ address: one, credits }]);
+      await finish(sixth, { stays: [one] });
+
+      // Who has everything read again gives it the chance anew, also when nothing else has changed.
+      const all = await said(21, false);
+      expect((await all.picture(Buffer.from(files.png, "base64"))).hash).toBe(hash);
+      const same = [article("Hauptseite", 1, 10), lacks(21, `Neu\n\n${shows(hash, "A.png")}`)];
+      expect(await finish(all, { pages: same })).toMatchObject({ same: 2, changed: 0 });
+      expect((await (await said(21)).nextRaw()).json.kept).toMatchObject([{ isOpen: true }]);
     });
 
     test("an open one that was not read stays open, also when one of its pictures has to go", async () => {

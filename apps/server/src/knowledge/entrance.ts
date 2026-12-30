@@ -532,6 +532,7 @@ export class KnowledgeEntrance {
                 position: knowledgeStatePages.position,
                 readAt: knowledgeStatePages.readAt,
                 fingerprint: knowledgePages.fingerprint,
+                revision: knowledgePages.revision,
                 bytes: knowledgePages.bytes,
                 pictures: knowledgePages.pictures,
               })
@@ -621,7 +622,10 @@ export class KnowledgeEntrance {
       bytes += row.bytes;
       for (const { code, count } of input.lost)
         report.lost = { ...report.lost, [code]: (report.lost[code] ?? 0) + count };
-      if (old?.fingerprint === row.fingerprint) {
+      const isSame = old?.fingerprint === row.fingerprint;
+      // Everything was read again, and it lacks its pictures only for today: that has to be noted, and not in the page that is in use.
+      const opens = isOpen(row.revision) && !isOpen(old?.revision ?? null);
+      if (old !== undefined && isSame && !opens) {
         report.same++;
         for (const hash of shown) brought.add(hash);
         put(key, old.page, placeOf(input), now);
@@ -635,6 +639,7 @@ export class KnowledgeEntrance {
         brought.add(hash);
       }
       if (old === undefined) report.added++;
+      else if (isSame) report.same++;
       else report.changed++;
       const failed = oldTexts.get(input.reference);
       // What somebody took out there was another text than the one in use.
@@ -920,6 +925,7 @@ export class KnowledgeEntrance {
         .set({ status: "gone" })
         .where(eq(knowledgeStates.id, source.liveState));
       await rememberGone(tx, source.liveState, state, this.now());
+      await closeOpen(tx, source.liveState, state);
     }
     await tx
       .update(knowledgeStates)
@@ -1151,6 +1157,20 @@ type PageContent = Pick<
 
 /** The revision of an article of a wiki that lacks pictures which may come another day: none that its list ever names, so that the next update reads it again (#924). */
 export const openRevision = (revision: string) => `${revision}+`;
+const isOpen = (revision: string | null) => /^\d+\+$/.test(revision ?? "");
+
+/**
+ * The open articles that an update has read once more, and that are the same as before, are open no longer: not before it is in use, or one that comes to nothing would cost them their
+ * chance. A page that was read has the day of that; one that could not be read keeps its own, and stays open. Who had everything read again wants the chance anew.
+ */
+async function closeOpen(tx: Database, before: string, now: string): Promise<void> {
+  await tx.execute(sql`
+    update knowledge_pages p set revision = rtrim(p.revision, '+')
+    from knowledge_state_pages n
+    join knowledge_state_pages b on b.state = ${before}::uuid and b.key = n.key and b.page = n.page and b.read_at <> n.read_at
+    join knowledge_sites s on s.state = n.state and s.only_changed
+    where n.state = ${now}::uuid and p.id = n.page and p.revision ~ '^[0-9]+[+]$'`);
+}
 
 /** What tells whether a page has changed in anything. That it is open is no change. */
 export function fingerprintOf(page: PageContent): string {
