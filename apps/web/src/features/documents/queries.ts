@@ -29,11 +29,16 @@ export const documentVersionsQuery = (ref: string, key: DocumentKey) =>
   });
 
 /** How every text of a version stands (#571): asked beside a list, which never waits for it. */
+/** Texts whose history the server is still looking up, right after a repository was adopted: asked again until it is done. */
+const UNSURE_AGAIN_MS = 10_000;
+
 export const documentStatesQuery = (ref: string) =>
   queryOptions({
     queryKey: [...refQueryKey(ref), DOCUMENT_STATES],
     queryFn: ({ signal }) => callApi(ROUTES.documentStates, { params: { ref }, signal }),
     retry: false,
+    refetchInterval: ({ state }) =>
+      state.data?.documents.some(({ unsure }) => unsure) === true ? UNSURE_AGAIN_MS : false,
   });
 
 export const affectedDocumentsQuery = (base: string, head: string, mode: CompareMode) =>
@@ -43,6 +48,7 @@ export const affectedDocumentsQuery = (base: string, head: string, mode: Compare
       callApi(ROUTES.affectedDocuments, { query: { base, head, mode }, signal }),
     // An approval or a proposal changes a state without a commit.
     staleTime: 0,
+    refetchInterval: ({ state }) => (state.data?.unsure === undefined ? false : UNSURE_AGAIN_MS),
   });
 
 /** Since when each change of a document's step or system is there. */

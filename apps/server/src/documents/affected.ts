@@ -130,7 +130,9 @@ export class AffectedDocumentsService {
     const states = new Map<string, AffectedDocumentState>(
       judged.map((document) => [document.key, stateOf(document)]),
     );
+    const unsure = judged.filter(({ key }) => marks.get(key)?.unsure === true).length;
     return {
+      ...(unsure > 0 ? { unsure } : {}),
       from,
       fromCommittedAt: compared.fromCommittedAt,
       commit: headCommit,
@@ -143,6 +145,9 @@ export class AffectedDocumentsService {
             : reason,
         ),
         state: removed ? null : (states.get(document.document) ?? null),
+        ...(!removed && marks.get(document.document)?.unsure === true
+          ? { unsure: true as const }
+          : {}),
         proposal: removed ? null : (waiting.get(document.document) ?? null),
       })),
       processes: processes.map(({ testCases, ...process }) => {
