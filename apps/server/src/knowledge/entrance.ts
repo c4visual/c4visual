@@ -45,7 +45,7 @@ import type { PictureService } from "../pictures/service.ts";
 import type { RecordAudit } from "../write/audit.ts";
 import { countFiles, freshAddress, newAddress, rememberGone } from "./addresses.ts";
 import { closeReport, emptyDictionaryReport, isSeen, storeTables } from "./dictionary.ts";
-import { settleWiki } from "./moved.ts";
+import { leaveOutCopies, settleWiki } from "./moved.ts";
 import type { PageChecker } from "./page-checker.ts";
 import {
   contentHashOf,
@@ -799,6 +799,7 @@ export class KnowledgeEntrance {
         return [];
       }
       const now = this.now();
+      const copies = status === "failed" ? { pages: 0, bytes: 0 } : await leaveOutCopies(tx, state);
       if (arrange !== undefined)
         await reparent(tx, stateId, arrange(await addressesOf(tx, stateId)));
       const isDictionary = state.dictionary !== null;
@@ -815,6 +816,8 @@ export class KnowledgeEntrance {
           reason: reason ?? null,
           report: { ...state.report, ...counts },
           dictionary,
+          pages: state.pages - copies.pages,
+          bytes: state.bytes - copies.bytes,
           pictureBytes: state.pictureBytes - bytes,
           changedAt: now,
           endedAt: now,

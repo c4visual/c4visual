@@ -1082,7 +1082,7 @@ export const knowledgeSites = pgTable("knowledge_sites", {
 
 /**
  * The pages of a site by their address, in the order they were found: the server decides what is read next. They go when the reading is complete, but for the redirects of a wiki
- * read page by page, which stay with their state (#836).
+ * read page by page (#836) and the articles that wait for their address (#935, `forgetList` in `knowledge/moved.ts`), which stay with their state.
  */
 export const knowledgeSitePages = pgTable(
   "knowledge_site_pages",
