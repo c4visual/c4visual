@@ -20,7 +20,7 @@ stellen Sie beide wieder her. Diese Seite verwendet die Referenzinstallation aus
 
 Ein git-Bundle und ein Datenbank-Dump sind jeweils für sich konsistent, aber getrennte Befehle
 ergeben keinen atomaren Snapshot über beide Speicher hinweg. Deshalb hält die Sicherung die
-Anwendung an, solange sie läuft (je mehr Bilder und Wissensquellen die Datenbank enthält, desto länger), lässt PostgreSQL weiterlaufen und liest das Repository über einen einmaligen
+Anwendung an, solange sie läuft (je mehr Bilder und Wissensquellen die Datenbank enthält, desto länger: [wie lange](#wie-lange-die-app-weg-ist)), lässt PostgreSQL weiterlaufen und liest das Repository über einen einmaligen
 Hilfscontainer, der das Volume `repo` schreibgeschützt einhängt, ohne den Server zu starten.
 
 Legen Sie das Verzeichnis `/var/backups/c4visual` mit Modus 700 an, lesbar nur für die Person, die
@@ -57,7 +57,7 @@ PAIR=$(mktemp -d "$BACKUP_DIR/$DAY.XXXXXX")
 docker compose stop c4visual
 trap 'status=$?; trap - 0; docker compose up -d --wait c4visual || exit 1; exit "$status"' 0
 docker compose -f compose.yaml -f "$BACKUP_DIR/compose.backup.yaml" run --rm --no-deps -T c4visual git -C /data/repo bundle create - --all > "$PAIR/c4visual-repo-$DAY.bundle"
-docker compose exec -T postgres pg_dump -U c4visual -d c4visual -Fc > "$PAIR/c4visual-db-$DAY.dump"
+docker compose exec -T postgres pg_dump -U c4visual -d c4visual -Fc --compress=zstd:1 > "$PAIR/c4visual-db-$DAY.dump"
 (
 cd "$PAIR"
 git bundle list-heads "c4visual-repo-$DAY.bundle" > /dev/null
@@ -93,6 +93,25 @@ printf '%s\n' "$PAIR"
   Autoren und Kommentaren. Die App löscht sie innerhalb von 24 Stunden, eine wiederhergestellte beim Start; der
   Dump behält sie, bis er aus der Rotation fällt ([Sicherungen im Sicherheitsüberblick](security.md#sicherung-und-wiederherstellung)). Dasselbe gilt für
   Dateien, die jemand für den [KI-Entwurf eines Dokuments](ai-assistant.md#entwürfe-von-dokumenten) hochgeladen hat.
+
+### Wie lange die App weg ist
+
+Fast die ganze Zeit braucht die Komprimierung des Dumps. Gemessen mit 3.000 MB Bildern:
+
+| Befehl | App weg | Dump |
+|---|---|---|
+| Mit `--compress=zstd:1`, wie oben | etwa eine halbe Minute | 3,0 GB |
+| Ohne, wie es bis Version 0.6.3 in dieser Anleitung stand | etwa 3 Minuten | 3,4 GB |
+
+Mit wenigen Bildern dauert beides Sekunden. Haben Sie ein eigenes Skript, ergänzen Sie die Option bei seinem `pg_dump`.
+
+- **Sicherungen, die Sie schon haben,** lassen sich wie bisher wiederherstellen. Die Befehle unter [Wiederherstellen](#wiederherstellen) lesen beide Arten
+  von Dumps. Wir haben beide mit diesen 3.000 MB ausprobiert: Jede Tabelle, jedes Bild und jede Ref kam zurück.
+- **PostgreSQL-Version:** Die Option braucht PostgreSQL 16 oder neuer mit zstd, und ein Dump geht in dieselbe Hauptversion zurück, aus der er kommt, oder in eine neuere. Das
+  Image von `compose.yaml`, PostgreSQL 17, kann beides. Lehnt Ihr PostgreSQL die Option ab, lassen Sie sie weg: Die Sicherung ist genauso gut, sie dauert nur länger.
+- **Auf Kubernetes** steht die Option in [den Befehlen dort](kubernetes.md#auf-kubernetes-betreiben).
+- **Mit einzelnen Containern,** ohne Compose, gehört sie an dieselbe Stelle. Schreiben Sie kein `-t` dazu, es würde die Datei beschädigen:
+  `docker exec <PostgreSQL-Container> pg_dump -U c4visual -d c4visual -Fc --compress=zstd:1 > c4visual-db.dump`
 
 ::: warning Schützen Sie die Sicherung wie die Installation
 `umask 077` macht die Dateien nur für Sie lesbar. Das Bundle enthält die Architektur des

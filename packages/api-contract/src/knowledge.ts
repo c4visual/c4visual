@@ -321,6 +321,19 @@ export const KnowledgeReport = z.object({
     .array(z.object({ key: z.string(), original: KnowledgeOriginal }))
     .max(KNOWLEDGE_REPORT_EXAMPLES)
     .default([]),
+  /** Of an update of a MediaWiki: pages that lost pictures the state before had, because its wiki names them as not free or without a licence by now. */
+  picturesGone: count.default(0),
+  /** The first of them. */
+  picturesGoneFrom: z
+    .array(
+      z.object({
+        ...{ key: z.string(), original: KnowledgeOriginal },
+        /** Read when somebody asks, never stored: the page may be taken out for its title. */
+        title: z.string().optional(),
+      }),
+    )
+    .max(KNOWLEDGE_REPORT_EXAMPLES)
+    .default([]),
 });
 
 export type KnowledgeReport = z.infer<typeof KnowledgeReport>;

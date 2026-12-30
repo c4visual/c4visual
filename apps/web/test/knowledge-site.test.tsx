@@ -64,6 +64,7 @@ const READING: KnowledgeSiteProgress = {
   byPerson: false,
   closed: null,
   left: 1234,
+  questions: 1234,
   pause: 2,
   startedAt: AT,
 };

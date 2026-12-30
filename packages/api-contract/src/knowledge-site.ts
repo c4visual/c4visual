@@ -188,11 +188,19 @@ export const SITE_BATCH_LIMITS = {
 /** A step of the reading. `listed` is the address as the server gave it out; the page may have another one by a redirect. */
 export const SiteBatch = z.strictObject({
   pages: z
-    .array(z.strictObject({ listed: address, page: KnowledgePageInput }))
+    .array(
+      z.strictObject({
+        ...{ listed: address, page: KnowledgePageInput },
+        /** Of a MediaWiki: the pages of the files that were left out because of their licence, so that the server knows which of them it had. */
+        barred: z.array(z.string().max(4000)).max(500).optional(),
+      }),
+    )
     .max(SITE_BATCH_LIMITS.pages),
   unread: z
     .array(z.strictObject({ listed: address, code: KnowledgeUnread.shape.code }))
     .max(KNOWLEDGE_BATCH_LIMITS.references),
+  /** Of a MediaWiki: articles of {@link SiteNext} `kept` that stay as they are, because the licences of their pictures are the same. */
+  stays: z.array(address).max(KNOWLEDGE_BATCH_LIMITS.references).optional(),
   /** What is no article for this reading, as a talk page or one in another language: done, and nobody misses it. */
   skipped: z.array(address).max(KNOWLEDGE_BATCH_LIMITS.references).optional(),
   found: z.array(z.string().max(4000)).max(SITE_BATCH_LIMITS.found),
@@ -219,11 +227,22 @@ export const SiteBatch = z.strictObject({
 
 export type SiteBatch = z.infer<typeof SiteBatch>;
 
+/** The licence below a picture, and the page of its file. */
+const KeptCredit = z.object({ text: z.string(), address: z.string() });
+
 /** The addresses to read next, in their order; none: there is nothing left. */
 export const SiteNext = z.object({
   addresses: z.array(address).max(SITE_BATCH_LIMITS.next),
   /** Of a MediaWiki, the number of each article, in the same order; empty for any other site. */
   pageIds: z.array(z.int().positive()).max(SITE_BATCH_LIMITS.next).default([]),
+  /**
+   * Those of them that have not changed since the state in use, with the licences their pictures stand under there: a licence can change without the article. Only when
+   * one has, the article is read again.
+   */
+  kept: z
+    .array(z.object({ address, credits: z.array(KeptCredit).min(1) }))
+    .max(SITE_BATCH_LIMITS.next)
+    .default([]),
 });
 
 export type SiteNext = z.infer<typeof SiteNext>;
@@ -333,7 +352,9 @@ export const KnowledgeSiteProgress = z.object({
   closed: KnowledgeSiteClosed.nullable(),
   /** Pages on the list that are still to be read. */
   left: z.int().min(0),
-  /** Seconds between two requests, as the look found it: what is left takes at least so long. */
+  /** Questions to the site this takes at least: one for each page, but for fifty of a MediaWiki of which only the licences of their pictures are asked. */
+  questions: z.int().min(0),
+  /** Seconds between two requests, as the look found it: what is left takes at least so long for each of them. */
   pause: z.number().min(1).max(3600),
   startedAt: IsoDateTime,
 });

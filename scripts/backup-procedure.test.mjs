@@ -12,6 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from "vitest";
+import { BACKUP_DUMP } from "./docker-smoke.mjs";
 
 // Execute exactly what an operator copies. Docker is a shell function so failure cases
 // cannot start a real project. docker-smoke covers the same operations on real volumes.
@@ -83,6 +84,23 @@ ${block}`,
 
 test("the English and German backup and restore commands are identical", () => {
   expect(commands("../docs/de/operate/backup.md")).toEqual([backup, restore]);
+});
+
+test("every guide dumps with the command that the smoke test restores from (#816)", () => {
+  for (const [file, commandsOfPage] of [
+    ["../docs/operate/backup.md", 2],
+    ["../docs/de/operate/backup.md", 2],
+    ["../docs/operate/kubernetes.md", 1],
+    ["../docs/de/operate/kubernetes.md", 1],
+  ]) {
+    const page = readFileSync(new URL(file, import.meta.url), "utf8");
+    const dumps = [...page.matchAll(/(pg_dump -U .+?) > /g)].map(([, command]) => command);
+    expect(dumps, file).toEqual(Array(commandsOfPage).fill(BACKUP_DUMP.join(" ")));
+  }
+  // The restore asks for no compression, so it reads the dumps of earlier versions of the guide as well.
+  expect(restore).toContain(
+    "pg_restore --exit-on-error --single-transaction -U c4visual -d c4visual <",
+  );
 });
 
 // One backup for all: each shell takes most of a second on Windows, and more on a busy runner.

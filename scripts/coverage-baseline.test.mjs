@@ -114,10 +114,10 @@ test("the committed baseline names workspaces with a test suite", () => {
 test("the workflow keeps the report, then compares it with the baseline", () => {
   const workflow = read(".github/workflows/coverage.yml");
   const places = [
-    "- run: node scripts/workspace-coverage.mjs\n",
+    "- run: node scripts/workspace-coverage.mjs join\n",
     "- uses: actions/upload-artifact@",
     "run: node scripts/coverage-baseline.mjs\n",
-  ].map((text) => workflow.indexOf(text));
+  ].map((text) => workflow.lastIndexOf(text));
   expect(places).not.toContain(-1);
   expect(places).toEqual([...places].sort((a, b) => a - b));
   expect(workflow).not.toContain("continue-on-error");

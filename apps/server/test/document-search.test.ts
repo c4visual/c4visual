@@ -301,17 +301,80 @@ describe("ordinary German words", () => {
     }));
     await db.insert(documentTexts).values(texts);
     const contents = texts.map(({ content }) => content);
-    for (const [query] of WORD_FORMS) {
+    const queries = WORD_FORMS.map(([query]) => query);
+    for (const query of [...queries, "MES starten", "Fräsen am MES.", "ÖL prüfen", "Wo ist ID"]) {
       const words = searchWords(query);
       const found = await app.documentSearch.match(contents, words, "");
       for (const { content, plain, words: folded } of texts) {
-        const levels = words.map((word) => levelOf(folded, word));
+        const levels = words.map((word) => levelOf(folded, word, plain));
         expect(
           found.get(content)?.words.map(({ level }) => level) ?? words.map(() => 0),
           `${query}: ${plain}`,
         ).toEqual(levels);
       }
     }
+  });
+});
+
+describe("an abbreviation among other words", () => {
+  const TEXTS = {
+    "Messekontakte erfassen": "Visitenkarten abtippen.\n",
+    Endprüfung: "Der Strom wird gemessen. Fehlt ein Messwert, wird noch einmal gemessen.\n",
+    "Am Terminal anmelden":
+      "Das MES-Terminal zeigt die Anmeldung. Fehlt sie, den Grund erfassen.\n",
+    "Ölwechsel an der Presse": "Altöl in das Fass geben.\n",
+    "Presse reinigen": "Handschuhe wechseln, wenn Öl daran ist.\n",
+  };
+  const start = async () => {
+    const { search } = await startOn(TEXTS);
+    return async (query: string) => (await search(query)).map(({ title }) => title);
+  };
+
+  test("is not found inside other words, in a name or a text", async () => {
+    const titles = await start();
+    // No text has „Störgrund“; „mes“ in „Messe“ says nothing about the question.
+    for (const query of ["MES Störgrund fehlt", "Störgrund fehlt im MES"]) {
+      const found = await titles(query);
+      expect(found[0], query).toBe("Am Terminal anmelden");
+      expect(found, query).not.toContain("Messekontakte erfassen");
+    }
+    expect(await titles("MES fehlt")).toEqual(["Am Terminal anmelden"]);
+    expect((await titles("MES erfassen"))[0]).toBe("Am Terminal anmelden");
+    // With its sentence's point behind it, too.
+    expect(await titles("Störgrund fehlt im MES.")).not.toContain("Messekontakte erfassen");
+  });
+
+  test("may alone, or in a search all in capitals, be the beginning of a word", async () => {
+    const titles = await start();
+    for (const query of ["MES", "Mes", "mes", "Messe", "VISITENKARTEN MES", "Visitenkarten Mes"])
+      expect((await titles(query))[0], query).toBe("Messekontakte erfassen");
+  });
+
+  test("is no short German word: these begin many others", async () => {
+    const titles = await start();
+    for (const query of ["Öl wechseln", "öl presse"])
+      expect((await titles(query))[0], query).toBe("Ölwechsel an der Presse");
+    expect(await titles("Öl nachfüllen")).toContain("Ölwechsel an der Presse");
+  });
+
+  test("is found where the text has it in capitals, also as a part, or for itself in small letters", async () => {
+    const { search } = await startOn({
+      Eins: "EDIFACT-Nachrichten lesen. Der Editor bleibt zu.\n",
+      Zwei: "PC01 einschalten und anmelden. Die Kapsel ist leer.\n",
+      Drei: "Unter mes.example.com anmelden.\n",
+      Vier: "Zwei LKWs an die Rampe.\n",
+      Fünf: "Vor der Messe am MES-Terminal anmelden, dann die Messung.\n",
+      Sechs: "Im Editor eine Nachricht schreiben und anmelden.\n",
+    });
+    const marked = async (query: string) =>
+      (await search(query)).map(({ title, passage }) => [title, ...foundIn(passage)]);
+    expect(await marked("EDI Nachricht")).toEqual([["Eins", "EDIFACT-Nachrichten"]]);
+    expect(await marked("PC anmelden")).toEqual([["Zwei", "PC01", "anmelden"]]);
+    expect(await marked("LKW Rampe")).toEqual([["Vier", "LKWs", "Rampe"]]);
+    expect(await marked("MES anmelden")).toEqual([
+      ["Fünf", "MES-Terminal", "anmelden"],
+      ["Drei", "mes.example.com", "anmelden"],
+    ]);
   });
 });
 
