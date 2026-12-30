@@ -5360,21 +5360,23 @@
       },
       "nextSteps": {
         "action": {
-          "agree": "Open the process",
-          "approveInstruction": "Open the instruction",
-          "describe": "Describe the process",
+          "handover": "See it in the process",
           "instructionChanged": "Open the instruction",
-          "nameResponsible": "State it",
+          "localTool": "See it in the process",
           "placeProcess": "Open the editor",
           "reportOpen": "See the reports",
           "rework": "Open the process",
+          "undelivered": "See it in the process",
           "writeInstruction": "Write an instruction"
         },
         "allAside": "You have put aside all steps that are open just now.",
         "allMet": "Nothing is left open in any process of this value stream. For the time after there are test cases before a system changes, and your own AI client, which can read the texts and answer questions about them.",
         "aside_one": "{{count}} step put aside, only for you in this browser.",
         "aside_other": "{{count}} steps put aside, only for you in this browser.",
+        "besides_one": "{{data}} does not reach “{{to}}” through any interface either.",
+        "besides_other": "{{data}} do not reach “{{to}}” through any interface either.",
         "bringIn": "Bring in files",
+        "byHand": "by hand",
         "check": {
           "agreed": "Approved",
           "described": "Described",
@@ -5383,21 +5385,44 @@
           "responsible": "Responsible",
           "stillRight": "Still right"
         },
-        "goal": {
-          "becausePeople": "Moved up because a step depends on a role of only one person: {{name}}.",
-          "becauseSystem": "Moved up because a step runs in {{name}}.",
-          "chooseSystem": "Please choose",
-          "general": "In general",
-          "label": "What is it about just now?",
-          "others": "Other systems",
-          "people": "Knowledge sits with single people",
-          "phaseOut": "Being phased out",
-          "system": "A system is being replaced",
-          "whichSystem": "Which system?",
-          "withoutCount": "For these roles it is not known how many people they are: {{roles}}."
+        "help": {
+          "handover": "An interface between the two systems would save this work by hand.",
+          "handoverAround": "“{{tool}}” is a tool of the department “{{owner}}” and has not been reviewed yet. Whoever works in a shared system right away has nothing to carry over.",
+          "handoverTool": "“{{tool}}” is a tool of the department “{{owner}}” and has not been reviewed yet. Whoever works in “{{other}}” right away has nothing to carry over.",
+          "instructionChanged": "Check and adapt it, so that nobody works by an old version.",
+          "localTool": "Settle whether it stays or whether a shared system takes over the task.",
+          "placeProcess": "Find out who works there, and place the process.",
+          "reportOpen": "Answer the reports and correct the text, so that everybody can rely on it again.",
+          "rework": "Adapt the description to the work and have it approved again.",
+          "undelivered": "An interface would deliver it.",
+          "undeliveredFrom": "An interface from “{{from}}” would deliver it.",
+          "writeInstruction": "With an instruction, somebody who does not usually do the work can step in."
         },
-        "it": "IT",
+        "lastKnown": "How the instructions stand could not be loaded. What you see is the last state that is known.",
+        "lastKnownReports": "Whether readers' reports are open could not be loaded. What you see is the last state that is known.",
         "loading": "Looking up how the instructions stand …",
+        "missing": {
+          "alone": "Some entries are still missing: {{list}}.",
+          "beside": "Some entries are missing as well: {{list}}.",
+          "first": {
+            "agreed_one": "{{count}} process not approved yet",
+            "agreed_other": "{{count}} processes not approved yet",
+            "described_one": "{{count}} process without steps",
+            "described_other": "{{count}} processes without steps",
+            "instructionApproved_one": "{{count}} process with an instruction that is not approved",
+            "instructionApproved_other": "{{count}} processes with an instruction that is not approved",
+            "responsible_one": "{{count}} process without a responsible person",
+            "responsible_other": "{{count}} processes without a responsible person"
+          },
+          "then": {
+            "agreed": "{{count}} not approved yet",
+            "instructionApproved": "{{count}} with an instruction that is not approved",
+            "responsible": "{{count}} without a responsible person"
+          }
+        },
+        "more_one": "{{count}} more problem",
+        "more_other": "{{count}} more problems",
+        "noProblem": "No problem is known on this value stream just now.",
         "nowAside": "Put aside: {{name}}",
         "nowShown": "The steps you had put aside are back.",
         "putAside": "Put aside",
@@ -5409,6 +5434,7 @@
           "ownStatusWords": "Own status words"
         },
         "retry": "Load again",
+        "seeProcess": "See the process",
         "showAgain": "Show again",
         "someUnknown": "For some processes nobody can say how their instructions stand. These points count as neither met nor open.",
         "state": {
@@ -5417,42 +5443,45 @@
           "unknown": "not known"
         },
         "step": {
-          "agree": "{{who}} agrees on “{{process}}”. Then everybody refers to the same description.",
-          "approveInstruction": "{{who}} approves the instruction “{{document}}”. Then everybody who stands in can rely on it.",
-          "approveInstruction_proposed": "{{who}} decides on the proposal for the instruction “{{document}}”. Then everybody who stands in can rely on it.",
-          "describe": "{{who}} describes the steps of “{{process}}”. Then everybody sees how the work runs and where it goes on.",
-          "instructionChanged": "{{who}} checks the instruction “{{document}}”, because one of its steps has changed since. Then nobody works by an old version.",
-          "nameResponsible": "{{who}} says who is responsible for “{{process}}”. Then it is clear whom to turn to with questions.",
-          "placeProcess": "No process belongs to the stage “{{stage}}” yet. IT finds out who works there and places the process. Then everybody sees who does the work there.",
-          "reportOpen": "{{who}} answers the readers' reports on “{{process}}”. Then the text is right again, and whoever reports something sees that it arrives.",
-          "rework": "{{who}} reworks “{{process}}” as discussed. Then the description fits the work again.",
-          "writeInstruction": "{{who}} writes an instruction for “{{process}}” or brings in an existing one. Then somebody who does not usually do the work can step in."
+          "handoverAround": "Data is carried over by hand around “{{tool}}”.",
+          "handoverFrom_one": "{{data}} is carried over by hand from “{{from}}” to “{{to}}”.",
+          "handoverFrom_other": "{{data}} are carried over by hand from “{{from}}” to “{{to}}”.",
+          "handover_one": "{{data}} is carried over by hand to “{{to}}”.",
+          "handover_other": "{{data}} are carried over by hand to “{{to}}”.",
+          "instructionChanged_one": "The instruction “{{document}}” may no longer be right: a step it describes has changed.",
+          "instructionChanged_other": "{{count}} instructions may no longer be right: steps they describe have changed.",
+          "localTool_one": "“{{tool}}” is a tool of the department “{{owner}}” and has not been reviewed yet.",
+          "localTool_other": "{{count}} tools of the departments' own have not been reviewed yet.",
+          "placeProcess_one": "No process belongs to the stage “{{stage}}” yet.",
+          "placeProcess_other": "No process belongs to {{count}} of the stages yet.",
+          "reportOpenAtDocument": "Readers have reported that something is wrong with the instruction “{{document}}”.",
+          "reportOpen_one": "Readers have reported that something is wrong with “{{process}}”.",
+          "reportOpen_other": "Readers have reported in {{count}} places that something is wrong.",
+          "rework_one": "“{{process}}” needs rework.",
+          "rework_other": "{{count}} processes need rework.",
+          "undelivered_one": "{{data}} is needed in “{{to}}”, but no interface brings the data there.",
+          "undelivered_other": "{{data}} are needed in “{{to}}”, but no interface brings the data there.",
+          "writeInstruction_one": "There is no instruction for “{{process}}”.",
+          "writeInstruction_other": "There is no instruction for {{count}} processes."
         },
         "table": {
-          "complete": "Nothing left open",
+          "complete": "Entries complete",
           "empty": "No process yet",
           "process": "Process",
           "stage": "Stage",
           "title": "Where the processes stand"
         },
         "testCases": "See the test cases",
-        "three": {
-          "agree": "{{who}} agrees on three processes. Then everybody refers to the same description.",
-          "approveInstruction": "{{who}} approves three instructions. Then everybody who stands in can rely on them.",
-          "describe": "{{who}} describes the steps of three processes. Then everybody sees how the work runs and where it goes on.",
-          "instructionChanged": "{{who}} checks three instructions, because a step of each has changed since. Then nobody works by an old version.",
-          "nameResponsible": "{{who}} says who is responsible for three processes. Then it is clear whom to turn to with questions.",
-          "placeProcess": "No process belongs to three of the stages yet. IT finds out who works there and places the processes. Then everybody sees who does the work there.",
-          "reportOpen": "{{who}} answers the readers' reports on three processes. Then the texts are right again, and whoever reports something sees that it arrives.",
-          "rework": "{{who}} reworks three processes as discussed. Then the descriptions fit the work again.",
-          "writeInstruction": "{{who}} writes an instruction for each of three processes or brings in existing ones. Then somebody who does not usually do the work can step in."
-        },
         "title": "What helps next?",
+        "toTable": "Show in the table",
         "unknown": "How the instructions stand could not be loaded. These points therefore count as neither met nor open.",
         "unknownReports": "Whether readers' reports are open could not be loaded. “Still right” therefore counts as neither met nor open.",
-        "whoCan": "The key users of {{department}} or an Expert can do this.",
-        "whoCanApprove": "The key users of {{department}} can approve it.",
-        "whoCanIt": "An Expert or an admin can do this."
+        "wayTo": "to",
+        "who": {
+          "it": "IT",
+          "withIt": "{{departments}}, together with IT"
+        },
+        "whoCan": "Who can solve it: {{who}}"
       },
       "noStages": "{{stream}} has no stages yet.",
       "open": "Open process",

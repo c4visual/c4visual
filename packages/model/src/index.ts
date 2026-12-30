@@ -218,12 +218,13 @@ export {
 export {
   type DocumentStanding,
   MAX_NEXT_STEPS,
+  type MissingEntries,
   NEXT_STEP_CHECKS,
   NEXT_STEP_RULES,
   type NextStep,
   type NextStepCheck,
   type NextStepCheckState,
-  type NextStepGoal,
+  type NextStepPlace,
   type NextStepReason,
   type NextStepRule,
   type NextSteps,
@@ -231,6 +232,7 @@ export {
   type ProcessStanding,
   valueStreamNextSteps,
 } from "./analysis/value-stream-next-steps";
+export type { DataWay } from "./analysis/value-stream-problems";
 export {
   declaresTarget,
   type StageTarget,

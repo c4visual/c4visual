@@ -1,22 +1,9 @@
 /**
- * „Was hilft als Nächstes?“ (#727) without a page: what the server answers as `valueStreamNextSteps` takes it, the systems to choose from, when
- * three steps are said in one sentence, and what somebody has put aside in this browser.
+ * „Was hilft als Nächstes?“ (#727) without a page: what the server answers as `valueStreamNextSteps` takes it, and what somebody has put aside in this
+ * browser.
  */
 import type { DocumentStatesResponse, OpenReaderReportsResponse } from "@c4visual/api-contract";
-import {
-  type CompanyModel,
-  type DocumentKey,
-  type DocumentStanding,
-  type ElementKey,
-  type LandscapeKey,
-  MAX_NEXT_STEPS,
-  type NextStep,
-  type NextSteps,
-  type ProcessRuleContext,
-  portfolioValue,
-  processJourney,
-  sequenceOf,
-} from "@c4visual/model";
+import type { DocumentKey, DocumentStanding, ElementKey } from "@c4visual/model";
 import { readPreference, removePreference, writePreference } from "../../preferences/storage";
 
 export const standingOf = (
@@ -36,53 +23,6 @@ export function reportsOf(answer: OpenReaderReportsResponse): ReadonlyMap<Elemen
     found.set(element, [...(found.get(element) ?? []), `${step}:${count}:${latest}`]);
   return new Map([...found].map(([element, all]) => [element, all.sort().join(",")]));
 }
-
-/** The systems the processes of the stream run in, by name; those that are phased out by themselves. */
-export function systemsOnStream(
-  model: CompanyModel,
-  { processes }: Pick<NextSteps, "processes">,
-  context: ProcessRuleContext,
-  locale: string,
-) {
-  const keys = new Set<LandscapeKey>();
-  for (const { process: key } of processes) {
-    const process = model.elements[key];
-    if (process === undefined) continue;
-    for (const { system } of processJourney(model, process, sequenceOf(context, key)).steps)
-      if (system !== undefined) keys.add(system);
-  }
-  const systems = [...keys]
-    .flatMap((key) => {
-      const element = model.elements[key];
-      return element?.kind === "system" ? [element] : [];
-    })
-    .sort((a, b) => a.name.localeCompare(b.name, locale) || (a.key < b.key ? -1 : 1));
-  const isPhasedOut = (system: (typeof systems)[number]) =>
-    portfolioValue(model, system, "lifecycle") === "phase_out";
-  return {
-    phasedOut: systems.filter(isPhasedOut),
-    others: systems.filter((system) => !isPhasedOut(system)),
-  };
-}
-
-/** Three steps that ask the same of the same people are said once, with a button for each. A proposal has words of its own. */
-export function isOneSentence(steps: readonly NextStep[]): boolean {
-  const [first] = steps;
-  return (
-    first !== undefined &&
-    steps.length === MAX_NEXT_STEPS &&
-    steps.every(
-      ({ rule, department, proposed }) =>
-        rule === first.rule && department === first.department && proposed === undefined,
-    )
-  );
-}
-
-/** What a step is about: the instruction, where that is what has to be seen to. */
-export const subjectOf = ({ rule, document, process, stage }: NextStep) =>
-  (rule === "approveInstruction" || rule === "instructionChanged" ? document : undefined) ??
-  process ??
-  stage;
 
 /** So many value streams and versions keep what is put aside; the oldest go first. */
 const MOST_PLACES = 50;

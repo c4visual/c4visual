@@ -510,7 +510,7 @@ wants something changed knows whom to turn to, and the [maturity score](process-
 3. As a key user you send it as a proposal; Experts and admins may also **Save** at once. An empty field removes it.
 
 Key users do this for the processes of their own department, in **Key user** mode on `main` or on a scenario.
-Which processes still lack it, **What helps next?** on the process map shows ([See what helps next](process-map.md#see-what-helps-next)).
+Which processes still lack it, the table **Where the processes stand** on the process map shows ([See what helps next](process-map.md#see-what-helps-next)).
 In the files it is the property `business_owner` ([The .c4v language](../model/language.md#processes-and-bpmn)).
 
 ## Upload files

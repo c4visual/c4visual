@@ -5360,21 +5360,23 @@
       },
       "nextSteps": {
         "action": {
-          "agree": "Prozess öffnen",
-          "approveInstruction": "Anleitung öffnen",
-          "describe": "Prozess beschreiben",
+          "handover": "Im Prozess ansehen",
           "instructionChanged": "Anleitung öffnen",
-          "nameResponsible": "Angeben",
+          "localTool": "Im Prozess ansehen",
           "placeProcess": "Editor öffnen",
           "reportOpen": "Hinweise ansehen",
           "rework": "Prozess öffnen",
+          "undelivered": "Im Prozess ansehen",
           "writeInstruction": "Anleitung schreiben"
         },
         "allAside": "Alle Schritte, die gerade offen sind, haben Sie zurückgestellt.",
         "allMet": "Bei keinem Prozess dieses Wertstroms ist noch etwas offen. Für die Zeit danach gibt es Testfälle, bevor sich ein System ändert, und den eigenen KI-Client, der die Texte lesen und Fragen dazu beantworten kann.",
         "aside_one": "{{count}} Schritt zurückgestellt, nur für Sie in diesem Browser.",
         "aside_other": "{{count}} Schritte zurückgestellt, nur für Sie in diesem Browser.",
+        "besides_one": "Auch {{data}} kommt über keine Schnittstelle in „{{to}}“.",
+        "besides_other": "Auch {{data}} kommen über keine Schnittstelle in „{{to}}“.",
         "bringIn": "Dateien einbringen",
+        "byHand": "von Hand",
         "check": {
           "agreed": "Abgestimmt",
           "described": "Beschrieben",
@@ -5383,21 +5385,44 @@
           "responsible": "Zuständig",
           "stillRight": "Passt noch"
         },
-        "goal": {
-          "becausePeople": "Steht weiter vorn, weil ein Schritt an einer Rolle mit nur einer Person hängt: {{name}}.",
-          "becauseSystem": "Steht weiter vorn, weil ein Schritt in {{name}} läuft.",
-          "chooseSystem": "Bitte wählen",
-          "general": "Allgemein",
-          "label": "Worum geht es gerade?",
-          "others": "Weitere Systeme",
-          "people": "Wissen steckt bei Einzelnen",
-          "phaseOut": "Läuft aus",
-          "system": "Ein System wird abgelöst",
-          "whichSystem": "Welches System?",
-          "withoutCount": "Bei diesen Rollen ist nicht bekannt, wie viele Personen es sind: {{roles}}."
+        "help": {
+          "handover": "Eine Schnittstelle zwischen den beiden Systemen würde diese Handarbeit ersparen.",
+          "handoverAround": "„{{tool}}“ ist ein eigenes Werkzeug der Abteilung „{{owner}}“ und noch nicht geprüft. Wer gleich in einem gemeinsamen System arbeitet, muss nichts übertragen.",
+          "handoverTool": "„{{tool}}“ ist ein eigenes Werkzeug der Abteilung „{{owner}}“ und noch nicht geprüft. Wer gleich in „{{other}}“ arbeitet, muss nichts übertragen.",
+          "instructionChanged": "Prüfen und anpassen, damit niemand nach einem alten Stand arbeitet.",
+          "localTool": "Klären, ob es bleibt oder ob ein gemeinsames System die Aufgabe übernimmt.",
+          "placeProcess": "Klären, wer dort arbeitet, und den Prozess zuordnen.",
+          "reportOpen": "Die Hinweise beantworten und den Text berichtigen, damit sich alle wieder darauf verlassen können.",
+          "rework": "Die Beschreibung an die Arbeit anpassen und wieder abstimmen.",
+          "undelivered": "Eine Schnittstelle würde sie liefern.",
+          "undeliveredFrom": "Eine Schnittstelle aus „{{from}}“ würde sie liefern.",
+          "writeInstruction": "Mit einer Anleitung kann einspringen, wer die Arbeit sonst nicht macht."
         },
-        "it": "Die IT",
+        "lastKnown": "Wie die Anleitungen stehen, ließ sich nicht laden. Zu sehen ist der letzte Stand, der bekannt ist.",
+        "lastKnownReports": "Ob Hinweise von Lesern offen sind, ließ sich nicht laden. Zu sehen ist der letzte Stand, der bekannt ist.",
         "loading": "Es wird nachgesehen, wie die Anleitungen stehen …",
+        "missing": {
+          "alone": "Es fehlen noch Angaben: {{list}}.",
+          "beside": "Außerdem fehlen Angaben: {{list}}.",
+          "first": {
+            "agreed_one": "{{count}} Prozess noch nicht abgestimmt",
+            "agreed_other": "{{count}} Prozesse noch nicht abgestimmt",
+            "described_one": "{{count}} Prozess ohne Schritte",
+            "described_other": "{{count}} Prozesse ohne Schritte",
+            "instructionApproved_one": "{{count}} Prozess mit einer Anleitung, die nicht freigegeben ist",
+            "instructionApproved_other": "{{count}} Prozesse mit einer Anleitung, die nicht freigegeben ist",
+            "responsible_one": "{{count}} Prozess ohne Verantwortliche",
+            "responsible_other": "{{count}} Prozesse ohne Verantwortliche"
+          },
+          "then": {
+            "agreed": "{{count}} noch nicht abgestimmt",
+            "instructionApproved": "{{count}} mit einer Anleitung, die nicht freigegeben ist",
+            "responsible": "{{count}} ohne Verantwortliche"
+          }
+        },
+        "more_one": "Noch {{count}} weiteres Problem",
+        "more_other": "Noch {{count}} weitere Probleme",
+        "noProblem": "Auf diesem Wertstrom ist gerade kein Problem bekannt.",
         "nowAside": "Zurückgestellt: {{name}}",
         "nowShown": "Die zurückgestellten Schritte sind wieder da.",
         "putAside": "Zurückstellen",
@@ -5409,6 +5434,7 @@
           "ownStatusWords": "Eigene Statuswörter"
         },
         "retry": "Noch einmal laden",
+        "seeProcess": "Prozess ansehen",
         "showAgain": "Wieder zeigen",
         "someUnknown": "Bei manchen Prozessen lässt sich nicht sagen, wie ihre Anleitungen stehen. Diese Punkte zählen weder als erfüllt noch als offen.",
         "state": {
@@ -5417,42 +5443,45 @@
           "unknown": "nicht bekannt"
         },
         "step": {
-          "agree": "{{who}} stimmt „{{process}}“ ab. Dann beziehen sich alle auf dieselbe Beschreibung.",
-          "approveInstruction": "{{who}} gibt die Anleitung „{{document}}“ frei. Dann kann sich jeder, der vertritt, darauf verlassen.",
-          "approveInstruction_proposed": "{{who}} entscheidet über den Vorschlag zur Anleitung „{{document}}“. Dann kann sich jeder, der vertritt, darauf verlassen.",
-          "describe": "{{who}} beschreibt die Schritte von „{{process}}“. Dann sehen alle, wie die Arbeit läuft und wo sie weitergeht.",
-          "instructionChanged": "{{who}} prüft die Anleitung „{{document}}“, denn seither hat sich einer ihrer Schritte geändert. Dann arbeitet niemand nach einem alten Stand.",
-          "nameResponsible": "{{who}} gibt an, wer für „{{process}}“ verantwortlich ist. Dann ist klar, an wen man sich mit Fragen wendet.",
-          "placeProcess": "Zum Abschnitt „{{stage}}“ gehört noch kein Prozess. Die IT klärt, wer dort arbeitet, und ordnet den Prozess zu. Dann ist zu sehen, wer die Arbeit dort macht.",
-          "reportOpen": "{{who}} beantwortet die Hinweise der Leser zu „{{process}}“. Dann stimmt der Text wieder, und wer etwas meldet, merkt, dass es ankommt.",
-          "rework": "{{who}} überarbeitet „{{process}}“, wie es besprochen ist. Dann passt die Beschreibung wieder zur Arbeit.",
-          "writeInstruction": "{{who}} schreibt eine Anleitung zu „{{process}}“ oder bringt eine vorhandene ein. Dann kann einspringen, wer die Arbeit sonst nicht macht."
+          "handoverAround": "Rund um „{{tool}}“ werden Daten von Hand übertragen.",
+          "handoverFrom_one": "{{data}} wird von Hand aus „{{from}}“ in „{{to}}“ übertragen.",
+          "handoverFrom_other": "{{data}} werden von Hand aus „{{from}}“ in „{{to}}“ übertragen.",
+          "handover_one": "{{data}} wird von Hand in „{{to}}“ übertragen.",
+          "handover_other": "{{data}} werden von Hand in „{{to}}“ übertragen.",
+          "instructionChanged_one": "Die Anleitung „{{document}}“ passt vielleicht nicht mehr: Ein Schritt, den sie beschreibt, hat sich geändert.",
+          "instructionChanged_other": "{{count}} Anleitungen passen vielleicht nicht mehr: Schritte, die sie beschreiben, haben sich geändert.",
+          "localTool_one": "„{{tool}}“ ist ein eigenes Werkzeug der Abteilung „{{owner}}“ und noch nicht geprüft.",
+          "localTool_other": "{{count}} eigene Werkzeuge der Abteilungen sind noch nicht geprüft.",
+          "placeProcess_one": "Zum Abschnitt „{{stage}}“ gehört noch kein Prozess.",
+          "placeProcess_other": "Zu {{count}} Abschnitten gehört noch kein Prozess.",
+          "reportOpenAtDocument": "Leser haben zur Anleitung „{{document}}“ gemeldet, dass etwas nicht stimmt.",
+          "reportOpen_one": "Leser haben zu „{{process}}“ gemeldet, dass etwas nicht stimmt.",
+          "reportOpen_other": "Leser haben an {{count}} Stellen gemeldet, dass etwas nicht stimmt.",
+          "rework_one": "„{{process}}“ muss überarbeitet werden.",
+          "rework_other": "{{count}} Prozesse müssen überarbeitet werden.",
+          "undelivered_one": "In „{{to}}“ wird {{data}} gebraucht, aber keine Schnittstelle bringt die Daten dorthin.",
+          "undelivered_other": "In „{{to}}“ werden {{data}} gebraucht, aber keine Schnittstelle bringt die Daten dorthin.",
+          "writeInstruction_one": "Für „{{process}}“ gibt es keine Anleitung.",
+          "writeInstruction_other": "Für {{count}} Prozesse gibt es keine Anleitung."
         },
         "table": {
-          "complete": "Nichts mehr offen",
+          "complete": "Angaben vollständig",
           "empty": "Noch kein Prozess",
           "process": "Prozess",
           "stage": "Abschnitt",
           "title": "Wo die Prozesse stehen"
         },
         "testCases": "Testfälle ansehen",
-        "three": {
-          "agree": "{{who}} stimmt drei Prozesse ab. Dann beziehen sich alle auf dieselbe Beschreibung.",
-          "approveInstruction": "{{who}} gibt drei Anleitungen frei. Dann kann sich jeder, der vertritt, darauf verlassen.",
-          "describe": "{{who}} beschreibt die Schritte von drei Prozessen. Dann sehen alle, wie die Arbeit läuft und wo sie weitergeht.",
-          "instructionChanged": "{{who}} prüft drei Anleitungen, denn bei jeder hat sich seither ein Schritt geändert. Dann arbeitet niemand nach einem alten Stand.",
-          "nameResponsible": "{{who}} gibt bei drei Prozessen an, wer verantwortlich ist. Dann ist klar, an wen man sich mit Fragen wendet.",
-          "placeProcess": "Zu drei Abschnitten gehört noch kein Prozess. Die IT klärt, wer dort arbeitet, und ordnet die Prozesse zu. Dann ist zu sehen, wer die Arbeit dort macht.",
-          "reportOpen": "{{who}} beantwortet die Hinweise der Leser zu drei Prozessen. Dann stimmen die Texte wieder, und wer etwas meldet, merkt, dass es ankommt.",
-          "rework": "{{who}} überarbeitet drei Prozesse, wie es besprochen ist. Dann passen die Beschreibungen wieder zur Arbeit.",
-          "writeInstruction": "{{who}} schreibt zu drei Prozessen je eine Anleitung oder bringt vorhandene ein. Dann kann einspringen, wer die Arbeit sonst nicht macht."
-        },
         "title": "Was hilft als Nächstes?",
+        "toTable": "In der Tabelle zeigen",
         "unknown": "Wie die Anleitungen stehen, ließ sich nicht laden. Diese Punkte zählen deshalb weder als erfüllt noch als offen.",
         "unknownReports": "Ob Hinweise von Lesern offen sind, ließ sich nicht laden. „Passt noch“ zählt deshalb weder als erfüllt noch als offen.",
-        "whoCan": "Das können die Key-User von {{department}} oder ein Experte.",
-        "whoCanApprove": "Freigeben können die Key-User von {{department}}.",
-        "whoCanIt": "Das kann ein Experte oder ein Admin."
+        "wayTo": "nach",
+        "who": {
+          "it": "die IT",
+          "withIt": "{{departments}}, zusammen mit der IT"
+        },
+        "whoCan": "Wer das lösen kann: {{who}}"
       },
       "noStages": "{{stream}} hat noch keine Abschnitte.",
       "open": "Prozess öffnen",

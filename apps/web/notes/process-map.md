@@ -71,11 +71,12 @@ drawn by diagram-ui's canvas (`process-map-nodes.tsx`, `process-map.ts`).
   the map (`process-list-page.tsx`, „Aktiv“ / „Archiviert (n)“, shown once the area has an
   archived process) to the archived ones, each with „Wiederherstellen“; the map itself never
   draws an archived process (`activeProcesses`).
-- **„Was hilft als Nächstes?“** (#727, `next-steps.tsx`, `next-steps-data.ts`): `valueStreamNextSteps` of `packages/model` with `documentStatesQuery` and `openReportsQuery`. Nothing is worked
-  out before both have answered, or the steps would jump. A failed one is passed as left out: its checks are „nicht bekannt“, and that is said. On a fixed version and in the public demo there are no
-  reports to ask for. The goal is `?goal=` and `?goalSystem=`, which open the panel. Put aside: `c4v.nextSteps.putAside.<user id>`, by ref and value stream, marks of keys and digests, never names; one
-  that is no step any more is dropped. The dialog that names the owner stands in the section, because its step goes when it is saved. Who gets
-  a button follows the rules of the place it leads to (`useMay`). Tests: `test/next-steps.test.tsx`, `e2e/demo-case/next-steps.spec.ts`.
+- **„Was hilft als Nächstes?“** (#727, #826, `next-steps.tsx`, `next-steps-data.ts`, `next-steps-text.ts`): `valueStreamNextSteps` of `packages/model` with `documentStatesQuery` and `openReportsQuery`. Nothing is worked
+  out before both have answered, or the steps would jump. A failed one is passed as left out: its checks are „nicht bekannt“, and that is said. **When it fails after an older answer** (#829) the older one stays and is called so, and what is claimed
+  („Angaben vollständig“, „kein Problem“, forgetting what was put aside) comes from a second result without it (`certain`). On a fixed version and in the public demo there are no
+  reports to ask for. Put aside: `c4v.nextSteps.putAside.<user id>`, by ref and value stream, marks of keys and digests, never names; one that is no step any more is dropped. `?goal=` of a link from 0.6.3 only opens the panel.
+  **The sentences** come from `stepTexts`: a name never behind an article (nobody knows its gender), two titles never the same. The page passes the names marked and sets them apart by weight; `aria-label`s take the plain text with quotation marks. Who gets
+  a button follows the rules of the place it leads to (`useMay`); with several places each is a link. Tests: `test/next-steps.test.tsx`, `e2e/demo-case/next-steps.spec.ts`.
   **The table** „Wo die Prozesse stehen“: met is the tick alone (its word `sr-only`), open a warning chip, and checks with the same `reasons` of the model one cell with `colSpan` and
   `headers` (row and columns). The page never works a reason out itself.
 - **Maturity** (#396, `maturity-panel.tsx`, `maturity.ts`): `valueStreamMaturity` of
