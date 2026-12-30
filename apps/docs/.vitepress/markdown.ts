@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { posix } from "node:path";
 import type { MarkdownRenderer } from "vitepress";
+import { plainCodeLanguages } from "./code-languages.ts";
 import { PAGES } from "./structure.ts";
 
 /** Where the repository's files are on GitHub: the target of a link that leaves the site. */
@@ -241,9 +242,11 @@ export function breakableCode(html: string): string {
  * - `<name>` placeholders in the text stay text, and `{{` is no Vue interpolation: the pages are
  *   written for GitHub, where both are plain text;
  * - inline code may wrap at its separators ({@link breakableCode});
+ * - a code block in a language without colours is plain text ({@link plainCodeLanguages});
  * - `![alt](src "Caption")` alone in a paragraph becomes a `<figure>` with a `<figcaption>`.
  */
 export function configureMarkdown(md: MarkdownRenderer): void {
+  plainCodeLanguages(md);
   for (const rule of ["html_inline", "html_block"] as const) {
     const render = md.renderer.rules[rule];
     if (render === undefined) throw new Error(`markdown-it has no ${rule} rule`);
