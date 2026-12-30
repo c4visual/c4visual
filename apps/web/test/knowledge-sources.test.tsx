@@ -1,5 +1,7 @@
 // „Wissensquellen“ on the page of a system (#660): who sees them, naming one with its two questions, and the decision on a prepared state.
 import type {
+  KnowledgeChange,
+  KnowledgeChangesResponse,
   KnowledgeMaintenance,
   KnowledgeSource,
   KnowledgeStateResponse,
@@ -81,13 +83,28 @@ function server(
     status?: 404 | 409 | 500;
     after?: KnowledgeSource[];
     container?: boolean;
+    /** The pages behind a number of the report; without an answer the request fails. */
+    changes?: (what: KnowledgeChange, after: string | null) => KnowledgeChangesResponse | undefined;
+    /** What a later part of such a list waits for. */
+    slow?: Promise<void>;
+    /** The state in use, as the prepared one is told of it. */
+    live?: string | null;
   } = {},
 ) {
+  const listed: string[] = [];
   let sources = first;
   let { failing } = options;
   const asked: { method: string; url: string; body: unknown }[] = [];
-  const routes = ({ method, url, body }: ApiRequest): Response | undefined => {
+  const routes = async ({ method, url, body }: ApiRequest): Promise<Response | undefined> => {
     if (!url.startsWith("/api/v1/knowledge/sources")) return undefined;
+    if (method === "GET" && url.includes("/state/changes")) {
+      const query = new URL(url, "http://localhost").searchParams;
+      listed.push(url.replace("/api/v1/knowledge/sources", ""));
+      const answer = options.changes?.(query.get("what") as KnowledgeChange, query.get("after"));
+      if (answer === undefined) return apiErrorResponse(400, "bad_request");
+      if (query.has("after")) await options.slow;
+      return json(200, answer);
+    }
     if (method === "GET" && url.includes("?"))
       return json(200, { sources, container: options.container ?? false });
     if (method === "GET" && url.endsWith("/updates"))
@@ -101,7 +118,7 @@ function server(
       const state: KnowledgeStateResponse = {
         ...open,
         pages: 1300,
-        live: STATE,
+        live: options.live === undefined ? STATE : options.live,
         dictionary: null,
         report: {
           added: 120,
@@ -160,7 +177,7 @@ function server(
     }
     return json(method === "POST" && path === "" ? 201 : 200, sources[0]);
   };
-  return { routes, asked };
+  return { routes, asked, listed };
 }
 
 async function open(
@@ -344,7 +361,7 @@ test("a prepared state says what it changes, and is used as it was looked at", a
   const { user } = await open(api);
   const region = await panel();
   await waitFor(() =>
-    expect(region.textContent).toContain("1.300 Seiten: 120 neu, 30 geändert, 20 fallen weg."),
+    expect(region.textContent).toContain("1.300 Seiten: 120 neu, 30 geändert, 20 weggefallen."),
   );
   expect(region.textContent).toContain("vorbereitet von Eva Beispiel");
   expect(region.textContent).toContain("3 Seiten wurden nicht gelesen.");
@@ -367,6 +384,102 @@ test("a prepared state says what it changes, and is used as it was looked at", a
       body: { state: STATE, changedAt: AT, live: STATE },
     },
   ]);
+});
+
+test("each number of a prepared state opens the pages behind it, those that fall away in the state in use", async () => {
+  const page = (digit: string, title: string, above: string | null = null) => ({
+    ...{ key: digit.repeat(32), title, above },
+  });
+  let arrives = () => {};
+  const slow = new Promise<void>((done) => {
+    arrives = done;
+  });
+  const api = server([prepared()], {
+    slow,
+    changes: (what, after) =>
+      what === "added"
+        ? after === null
+          ? { pages: [page("a", "Übersicht", "Einkauf")], next: "200" }
+          : { pages: [page("b", "Mahnen")], next: null }
+        : { pages: [page("c", "Altes Kapitel")], next: null },
+  });
+  const { user } = await open(api);
+  const region = within(await panel());
+  const added = await region.findByRole("button", { name: "120 neu" });
+  expect(added.getAttribute("aria-expanded")).toBe("false");
+  // Nothing is asked for before somebody wants to see it.
+  expect(api.listed).toEqual([]);
+  await user.click(added);
+  const fresh = within(await region.findByRole("region", { name: "Neue Seiten" }));
+  const pages = `/r/main/e/knowledge/${ID}`;
+  const first = await fresh.findByRole("link", { name: "Übersicht" });
+  expect(first.getAttribute("href")).toBe(`${pages}/${"a".repeat(32)}?prepared=true`);
+  expect(fresh.getByRole("listitem").textContent).toBe("Übersicht unter „Einkauf“");
+  const more = fresh.getByRole("button", { name: "Weitere Seiten" });
+  await user.click(more);
+  // The same button while it loads: whoever uses the keyboard does not lose the place.
+  await waitFor(() => expect(more.getAttribute("aria-disabled")).toBe("true"));
+  expect(document.activeElement).toBe(more);
+  arrives();
+  expect(await fresh.findByRole("link", { name: "Mahnen" })).toBeTruthy();
+  expect(fresh.queryByRole("button")).toBeNull();
+
+  // One list at a time.
+  await user.click(region.getByRole("button", { name: "20 weggefallen" }));
+  const gone = within(await region.findByRole("region", { name: "Weggefallene Seiten" }));
+  expect(region.queryByRole("region", { name: "Neue Seiten" })).toBeNull();
+  const old = await gone.findByRole("link", { name: "Altes Kapitel" });
+  expect(old.getAttribute("href")).toBe(`${pages}/${"c".repeat(32)}`);
+  await user.click(region.getByRole("button", { name: "20 weggefallen" }));
+  expect(region.queryByRole("region")).toBeNull();
+});
+
+test("the title of the page above comes from a foreign file and stands there to the letter", async () => {
+  const titles = [
+    "Werte <10 & >5",
+    "<foreign>",
+    "</foreign><b>x",
+    "{{title}} $t(knowledge.add)",
+    "A &amp; B",
+  ];
+  const pages = titles.map((above, at) => ({
+    key: `${at}`.repeat(32),
+    title: `Seite ${at}`,
+    above,
+  }));
+  const api = server([prepared()], { changes: () => ({ pages, next: null }) });
+  const { user } = await open(api);
+  const region = within(await panel());
+  await user.click(await region.findByRole("button", { name: "120 neu" }));
+  const list = within(await region.findByRole("region", { name: "Neue Seiten" }));
+  await list.findByRole("link", { name: "Seite 0" });
+  expect(list.getAllByRole("listitem").map(({ textContent }) => textContent)).toEqual(
+    titles.map((above, at) => `Seite ${at} unter „${above}“`),
+  );
+});
+
+test("the pages behind a number that do not load can be asked for again", async () => {
+  let fails = true;
+  const api = server([prepared()], {
+    changes: () =>
+      fails
+        ? undefined
+        : { pages: [{ key: "a".repeat(32), title: "Buchen", above: null }], next: null },
+  });
+  const { user } = await open(api);
+  const region = within(await panel());
+  await user.click(await region.findByRole("button", { name: "30 geändert" }));
+  const again = await region.findByRole("button", { name: "Erneut versuchen" });
+  fails = false;
+  await user.click(again);
+  expect(await region.findByRole("link", { name: "Buchen" })).toBeTruthy();
+});
+
+test("the first state of a source has nothing to compare with, so its numbers lead nowhere", async () => {
+  await open(server([prepared()], { live: null }));
+  const region = await panel();
+  await waitFor(() => expect(region.textContent).toContain("120 neu, 30 geändert"));
+  expect(within(region).queryByRole("button", { name: "120 neu" })).toBeNull();
 });
 
 test("somebody else's upload can be refused only, and a full install says what helps", async () => {
@@ -485,7 +598,11 @@ test.each([
   await open(server([prepared()]), role, url, who);
   const region = await panel();
   expect(region.textContent).toContain("Hersteller-Wiki");
-  expect(within(region).queryAllByRole("button")).toEqual([]);
+  // The numbers of the report only open a list.
+  const names = within(region)
+    .queryAllByRole("button")
+    .map(({ textContent }) => textContent);
+  expect(names.filter((name) => !/^\d+ (neu|geändert|weggefallen)$/.test(name ?? ""))).toEqual([]);
 });
 
 test("open questions stand out for those who can answer them, and lead into the dialog", async () => {

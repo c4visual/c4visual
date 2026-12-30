@@ -16,6 +16,8 @@
 - **A prepared state** is used with what the person saw (`changedAt`, `live`); after a 409 the list is loaded again and the question goes, since
   it was about something else; the message stands in the card, where it stays. Somebody else's
   upload can be refused, not looked into.
+- **The numbers of its report are buttons** (`knowledge-changes.tsx`, #805) that open the list of the pages behind them; those that fall away lead into the state in use. Plain text while pages come in and in the first state of a source, which has nothing to compare with. The sentence is a `Trans`: `knowledgeReport`
+  of `e2e/support/texts.ts` says how it reads on the page. The table of contents says „Neu“ and „Geändert“ in words (`change` of the server's answer).
 - **The tables of a dictionary** (#666: `dictionary-page.tsx`, `dictionary-data.ts`) are drawn by the route of the source as well, so what is typed into the search stays on the way back from a table; it is sent by `POST` and stands in no address. Only in Expert mode anything is asked for. Never write that a name does not exist: the
   list need not be complete. `described` with more than one `found`: the model's table fits several of the **list**; all are named, and no column is told. While a search runs (`isSearching`) the page says nothing about the new text, and below three letters only whole names were looked for. Half a prepared list (`filling`) is not shown.
 - **Reading it again** (#663: `site-updates.tsx`): the card asks for `knowledgeUpdates` of a wiki in use. Beside a prepared state no button can start anything, but the schedule stays. Why an update was held stands at the prepared state (`HeldUpdate`); under another

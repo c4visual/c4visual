@@ -30,7 +30,15 @@ async function world() {
   let now = new Date("2026-01-10T09:00:00.000Z");
   const w = await knowledgeWorld(startServer, { now: () => now });
   const { id } = await w.source();
-  const report = async () => (await w.call(w.expert, "GET", `${id}/state`)).json.report;
+  /** The numbers of the prepared state; the lists of pages behind them have to be as long (#805). */
+  const report = async () => {
+    const { report: numbers, live } = (await w.call(w.expert, "GET", `${id}/state`)).json;
+    for (const what of live === null ? [] : (["added", "changed", "gone"] as const)) {
+      const list = await w.call(w.expert, "GET", `${id}/state/changes?what=${what}`);
+      expect([what, list.json.pages.length]).toEqual([what, numbers[what]]);
+    }
+    return numbers;
+  };
   /** What stands at the address the article with this title once had. */
   const read = async (title: string, query = "") => {
     const { json } = await w.call(w.expert, "GET", `${id}/pages/${pageKey(at(title))}${query}`);

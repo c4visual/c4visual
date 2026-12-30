@@ -524,10 +524,17 @@ export const KnowledgeTreeQuery = z.strictObject({
 
 export type KnowledgeTreeQuery = z.infer<typeof KnowledgeTreeQuery>;
 
+/** What is different in a prepared state: `gone` are pages of the state in use that it does not have. */
+export const KNOWLEDGE_CHANGES = ["added", "changed", "gone"] as const;
+
+export type KnowledgeChange = (typeof KNOWLEDGE_CHANGES)[number];
+
 export const KnowledgeTreePage = z.object({
   key: KnowledgePageKey,
   title: z.string(),
   children: count,
+  /** In a prepared state, of a page that is new or another one than in use. Never in the first state of a source, where all are new. */
+  change: z.enum(["added", "changed"]).optional(),
 });
 
 export type KnowledgeTreePage = z.infer<typeof KnowledgeTreePage>;
@@ -597,6 +604,27 @@ export const KnowledgeStateResponse = KnowledgeOpenState.extend({
 });
 
 export type KnowledgeStateResponse = z.infer<typeof KnowledgeStateResponse>;
+
+/** One kind of them, in the order of the source; `after` is the `next` of the answer before. */
+export const KnowledgeChangesQuery = z.strictObject({
+  what: z.enum(KNOWLEDGE_CHANGES),
+  after: z
+    .string()
+    .regex(/^\d{1,7}$/, "Expected a place in the list")
+    .optional(),
+});
+
+export type KnowledgeChangesQuery = z.infer<typeof KnowledgeChangesQuery>;
+
+export const KnowledgeChangesResponse = z.object({
+  /** Those of `gone` have their address in the state in use. `above`: the title of the page right above, since many a title stands there more than once. */
+  pages: z
+    .array(z.object({ key: KnowledgePageKey, title: z.string(), above: z.string().nullable() }))
+    .max(KNOWLEDGE_LEVEL_SIZE),
+  next: z.string().nullable(),
+});
+
+export type KnowledgeChangesResponse = z.infer<typeof KnowledgeChangesResponse>;
 
 /** Body of `useKnowledgeState`: what the person saw, so that nobody uses something else than they looked at. */
 export const UseKnowledgeStateRequest = z.strictObject({

@@ -267,6 +267,7 @@ describe("route token scopes (ADR-0024)", () => {
       "interviewSubmission",
       "interviewTurn",
       "keepDraftPictures",
+      "knowledgeChanges",
       "knowledgeContainer",
       "knowledgeFiles",
       "knowledgeIndex",

@@ -7532,6 +7532,18 @@
       "zip": "Another way is a zip file with the pages, if the company may have them."
     },
     "state": {
+      "changes": {
+        "added": "New pages",
+        "below": "below “<foreign>{{title}}</foreign>”",
+        "changed": "Changed pages",
+        "changedText": "Text, title or details of the page differ from the state in use, or a link leads somewhere else.",
+        "gone": "Pages that are gone",
+        "goneText": "The new state no longer has them. The links lead to the pages that are still in use now.",
+        "mark": {
+          "added": "New",
+          "changed": "Changed"
+        }
+      },
       "complete": "New state, prepared {{by}} on {{date}}",
       "filling": "A new state is being prepared, {{by}} since {{date}}",
       "hidden": "Only this person can open it; admins also see any pictures from it. You can refuse it all the same.",
@@ -7544,8 +7556,8 @@
       "refuseText": "What was prepared is deleted.",
       "removed_one": "{{number}} page was removed for good earlier and stays out.",
       "removed_other": "{{number}} pages were removed for good earlier and stay out.",
-      "report_one": "{{pages}} page: {{added}} new, {{changed}} changed, {{gone}} gone.",
-      "report_other": "{{pages}} pages: {{added}} new, {{changed}} changed, {{gone}} gone.",
+      "report_one": "{{pages}} page: <added>{{added}} new</added>, <changed>{{changed}} changed</changed>, <gone>{{gone}} gone</gone>.",
+      "report_other": "{{pages}} pages: <added>{{added}} new</added>, <changed>{{changed}} changed</changed>, <gone>{{gone}} gone</gone>.",
       "samePlace_one": "At one place a page was removed for good earlier, and another text stands there now. Look at the original before you use the state:",
       "samePlace_other": "At {{number}} places a page was removed for good earlier, and another text stands there now. Look at the original before you use the state:",
       "schedule": "by the schedule",

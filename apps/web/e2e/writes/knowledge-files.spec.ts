@@ -7,7 +7,7 @@ import { KnowledgeSourcesResponse } from "@c4visual/api-contract";
 import type { Page } from "@playwright/test";
 import { signIn } from "../support/oidc";
 import { expect, test } from "../support/test";
-import { t } from "../support/texts";
+import { knowledgeReport, t } from "../support/texts";
 import { asAdmin, runId } from "../support/writes";
 
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -146,8 +146,16 @@ test("a new edition replaces the manual: what is new, changed and gone, and a pa
   });
   // The first page and the reasons for a standstill say something else, the scan is gone, and the last chapter is new.
   await expect(card(page)).toContainText(
-    t("knowledge.state.report", { count: 20, pages: "20", added: "1", changed: "2", gone: "1" }),
+    knowledgeReport({ pages: 20, added: 1, changed: 2, gone: 1 }),
   );
+  // Each number leads to its pages (#805), and the table of contents says which they are.
+  await card(page).getByRole("button", { name: "1 neu" }).click();
+  const added = card(page).getByRole("region", { name: t("knowledge.state.changes.added") });
+  await added.getByRole("link", { name: "9 Mobile Geräte" }).click();
+  const contents = page.getByRole("navigation", { name: t("knowledge.page.tree.label") });
+  const mark = t("knowledge.state.changes.mark.added");
+  await expect(contents.getByRole("link", { name: `9 Mobile Geräte ${mark}` })).toBeVisible();
+  await page.goto(ERP);
   const use = t("knowledge.state.use");
   await card(page).getByRole("button", { name: use }).click();
   await page.getByRole("dialog").getByRole("button", { name: use }).click();
