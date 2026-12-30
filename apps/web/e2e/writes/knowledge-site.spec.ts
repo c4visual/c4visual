@@ -4,7 +4,7 @@ import { KnowledgeSource } from "@c4visual/api-contract";
 import type { Page } from "@playwright/test";
 import { signIn } from "../support/oidc";
 import { expect, test } from "../support/test";
-import { plain, t } from "../support/texts";
+import { knowledgeReport, t } from "../support/texts";
 import { runId } from "../support/writes";
 
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -91,11 +91,7 @@ test("an Expert has a wiki read and uses it", async ({ page }) => {
 
     // Three pages; the fourth is forbidden and named as not read.
     const state = page.locator('[data-knowledge-state="complete"]');
-    await expect(state).toContainText(
-      plain(
-        t("knowledge.state.report", { count: 3, pages: "3", added: "3", changed: "0", gone: "0" }),
-      ),
-    );
+    await expect(state).toContainText(knowledgeReport({ pages: 3, added: 3, changed: 0, gone: 0 }));
     await expect(state).toContainText(t("knowledge.state.unread", { count: 1, number: "1" }));
     await use(page);
     await update(page, id, name);
@@ -149,9 +145,7 @@ test("a MediaWiki over its interface: chosen, read and used", async ({ page }) =
     await dialog.getByRole("button", { name: t("knowledge.site.start"), exact: true }).click();
     await expect(dialog).toHaveCount(0);
     await expect(page.locator('[data-knowledge-state="complete"]')).toContainText(
-      plain(
-        t("knowledge.state.report", { count: 2, pages: "2", added: "2", changed: "0", gone: "0" }),
-      ),
+      knowledgeReport({ pages: 2, added: 2, changed: 0, gone: 0 }),
     );
     await use(page);
     await update(page, id, name);

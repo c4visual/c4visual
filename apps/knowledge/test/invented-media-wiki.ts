@@ -128,14 +128,15 @@ export function inventedMediaWiki({
         if (file === undefined) return { ns: 6, title, missing: true };
         const { about, store = "" } = file;
         const from = store === "" ? origin : `https://${store}`;
+        const written = encodeURIComponent(name);
         const value = Object.entries(about ?? {}).map(([key, one]) => [key, { value: one }]);
         return {
           ...{ ns: 6, title, imagerepository: store === "" ? "local" : "shared" },
           imageinfo: [
             {
-              thumburl: file.liesAt ?? `${from}/images/thumb/a/ab/${name}/1280px-${name}`,
-              url: `${from}/images/a/ab/${name}`,
-              descriptionurl: `${from}/wiki/Datei:${name}`,
+              thumburl: file.liesAt ?? `${from}/images/thumb/a/ab/${written}/1280px-${written}`,
+              url: `${from}/images/a/ab/${written}`,
+              descriptionurl: `${from}/wiki/Datei:${written}`,
               extmetadata: about === undefined ? [] : Object.fromEntries(value),
             },
           ],
@@ -146,6 +147,27 @@ export function inventedMediaWiki({
           ? { continue: { gimcontinue: String(at + atOnce), continue: "gimcontinue||" } }
           : {}),
         ...(pages.length === 0 ? {} : { query: { pages } }),
+      });
+    }
+    const titles = asked.get("titles")?.split("|");
+    if (titles !== undefined) {
+      // Too many titles, and an address too long for a server.
+      if (titles.length > 50 || asked.toString().length > 8000) return fails("toomanyvalues");
+      return say({
+        query: {
+          pages: titles.map((asks) => {
+            const name = nameOf(asks.replace(/^File:/, ""));
+            const title = `Datei:${name.replaceAll("_", " ")}`;
+            const file = files.find((one) => one.name === name);
+            if (file === undefined) return { ns: 6, title, missing: true };
+            const value = Object.entries(file.about ?? {}).map(([key, one]) => [
+              key,
+              { value: one },
+            ]);
+            const extmetadata = file.about === undefined ? [] : Object.fromEntries(value);
+            return { ns: 6, title, imageinfo: [{ extmetadata }] };
+          }),
+        },
       });
     }
     // As the real one answers it.
@@ -206,8 +228,9 @@ export function inventedMediaWiki({
   return (url: string): Answer | undefined => {
     const { pathname, searchParams } = new URL(url, origin);
     if (pathname === API) return api(searchParams);
-    const [, name] = /^\/images\/thumb\/a\/ab\/([^/]+)\/\d+px-[^/]+$/.exec(pathname) ?? [];
-    if (name !== undefined) {
+    const [, written] = /^\/images\/thumb\/a\/ab\/([^/]+)\/\d+px-[^/]+$/.exec(pathname) ?? [];
+    if (written !== undefined) {
+      const name = decodeURIComponent(written);
       const { bytes = name } = files.find((one) => one.name === name) ?? {};
       return { headers: { "content-type": "image/png" }, body: bytes };
     }

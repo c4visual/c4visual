@@ -7,7 +7,7 @@ import { KnowledgeSourcesResponse } from "@c4visual/api-contract";
 import type { Page } from "@playwright/test";
 import { signIn } from "../support/oidc";
 import { expect, test } from "../support/test";
-import { plain, t } from "../support/texts";
+import { knowledgeReport, t } from "../support/texts";
 import { asAdmin, runId } from "../support/writes";
 
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -146,9 +146,7 @@ test("a new edition replaces the manual: what is new, changed and gone, and a pa
   });
   // The first page and the reasons for a standstill say something else, the scan is gone, and the last chapter is new.
   await expect(card(page)).toContainText(
-    plain(
-      t("knowledge.state.report", { count: 20, pages: "20", added: "1", changed: "2", gone: "1" }),
-    ),
+    knowledgeReport({ pages: 20, added: 1, changed: 2, gone: 1 }),
   );
   // Each number leads to its pages (#805), and the table of contents says which they are.
   await card(page).getByRole("button", { name: "1 neu" }).click();

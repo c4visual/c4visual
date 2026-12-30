@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -11,6 +10,7 @@ import {
 import { fontLicenseGuard } from "../../web/vite-plugins/font-license-guard.ts";
 import { sameOriginFonts } from "../../web/vite-plugins/same-origin-fonts.ts";
 import { siteFiles, writeManifest } from "./build.ts";
+import { CODE_LANGUAGES } from "./code-languages.ts";
 import { developmentNote } from "./development-note.ts";
 import { configureMarkdown, INTERNAL, REPOSITORY, slugify } from "./markdown.ts";
 import { checkGermanSearch, germanFrameSections, type SearchSection } from "./search.ts";
@@ -60,19 +60,11 @@ function nav(locale: "en" | "de"): DefaultTheme.NavItem[] {
   });
 }
 
-/** The `.c4v` language of the code examples, from the grammar the DSL package generates. */
-const c4v: NonNullable<MarkdownOptions["languages"]>[number] = {
-  ...JSON.parse(
-    readFileSync(file("../../../packages/dsl/src/generated/c4visual.tmLanguage.json"), "utf8"),
-  ),
-  name: "c4v",
-};
-
 const markdown: MarkdownOptions = {
   theme: { light: "github-light", dark: "github-dark-dimmed" },
   anchor: { slugify },
   headers: { slugify },
-  languages: [c4v],
+  languages: CODE_LANGUAGES,
   config: configureMarkdown,
 };
 

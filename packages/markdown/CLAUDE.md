@@ -14,6 +14,7 @@ Two entries, so that a page that only draws a tree does not load the parser (38 
 | `picturesIn(tree)`, `hasContent(line)` | The pictures a tree shows; whether something of a line is to be seen |
 | `cleanForeignText(text)` | A text from outside without what no reader sees |
 | `picturesOf(text)`, `renamePictures(text, named)`, `withoutPictures(text)` | The pictures in a text a reader of files has written, without a parser |
+| `creditsOf(text)` | The licences a reader of a wiki has written behind the pictures; `undefined` when one has none |
 | `numberedHeadings(text)` | The headings of a text in the order the search numbers them (`passagesOf` of the server) |
 
 | Export of `./parse` | Purpose |

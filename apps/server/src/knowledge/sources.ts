@@ -34,7 +34,7 @@ import {
   type LandscapeKey,
   picturesOf,
 } from "@c4visual/model";
-import { and, asc, eq, inArray, isNull, ne, type SQL, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, ne, type SQL, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Principal, Transport } from "../auth/permissions.ts";
 import type { Database } from "../db/client.ts";
@@ -42,6 +42,7 @@ import {
   KNOWLEDGE_OPEN_STATUSES,
   knowledgeGonePages,
   knowledgePages,
+  knowledgeSitePages,
   knowledgeSources,
   knowledgeStateFiles,
   knowledgeStatePages,
@@ -800,21 +801,72 @@ export class KnowledgeSourceService {
       [...text.matchAll(/page:([0-9a-f]{32})/g)].map(([, key]) => key as string),
     );
     const found = await this.addressesOf(state, [...places]);
+    const open = [...places].filter((key) => !found.has(key));
+    if (open.length > 0) {
+      // Of a wiki read page by page: what its reading found behind an address that has no page of its own (`numbers` in `knowledge-jobs/sites.ts`).
+      const leads = await this.db
+        .select({ key: knowledgeSitePages.key, address: knowledgeStatePages.address })
+        .from(knowledgeSitePages)
+        .innerJoin(knowledgeStatePages, eq(knowledgeStatePages.state, knowledgeSitePages.state))
+        .innerJoin(
+          knowledgePages,
+          and(
+            eq(knowledgePages.id, knowledgeStatePages.page),
+            eq(knowledgePages.pageId, knowledgeSitePages.pageId),
+          ),
+        )
+        .where(and(eq(knowledgeSitePages.state, state), inArray(knowledgeSitePages.key, open)))
+        .orderBy(asc(knowledgeSitePages.key), asc(knowledgeStatePages.key));
+      for (const { key, address } of leads) found.set(key, address);
+    }
+    // An article that has moved away has the address of its old place, and a text that has not changed names that one still.
+    const left = open.filter((key) => !found.has(key));
+    if (left.length > 0) {
+      const moved = await this.db
+        .select({ address: knowledgeStatePages.address })
+        .from(knowledgeStatePages)
+        .innerJoin(knowledgePages, eq(knowledgePages.id, knowledgeStatePages.page))
+        .where(
+          and(
+            eq(knowledgeStatePages.state, state),
+            inArray(knowledgeStatePages.address, left),
+            isNotNull(knowledgePages.pageId),
+          ),
+        )
+        .orderBy(asc(knowledgeStatePages.address));
+      for (const { address } of moved) found.set(address, address);
+    }
     return [...found].map(([page, key]) => ({ page, key }));
   }
 
   /** The report with the addresses of the pages it names, for a person to open them. */
   private async addressed({ id, report }: StateRow): Promise<StateRow["report"]> {
-    const places = report.samePlaces ?? [];
-    const found = await this.addressesOf(
-      id,
-      places.map(({ key }) => key),
-    );
-    const samePlaces = places.map((place) => ({
-      ...place,
-      key: found.get(place.key) ?? place.key,
-    }));
-    return { ...report, samePlaces };
+    const { samePlaces = [], picturesGoneFrom = [] } = report;
+    const keys = [...samePlaces, ...picturesGoneFrom].map(({ key }) => key);
+    const rows =
+      keys.length === 0
+        ? []
+        : await this.db
+            .select({
+              ...{ key: knowledgeStatePages.key, address: knowledgeStatePages.address },
+              title: knowledgePages.title,
+            })
+            .from(knowledgeStatePages)
+            .innerJoin(knowledgePages, eq(knowledgePages.id, knowledgeStatePages.page))
+            .where(and(eq(knowledgeStatePages.state, id), inArray(knowledgeStatePages.key, keys)));
+    const pages = new Map(rows.map((row) => [row.key, row]));
+    return {
+      ...report,
+      // Without the title: another page was taken out there once, perhaps for its own.
+      samePlaces: samePlaces.map((place) => ({
+        ...place,
+        key: pages.get(place.key)?.address ?? place.key,
+      })),
+      picturesGoneFrom: picturesGoneFrom.flatMap(({ key, original }) => {
+        const page = pages.get(key);
+        return page === undefined ? [] : [{ key: page.address, original, title: page.title }];
+      }),
+    };
   }
 
   private async above(state: string, below: string | null): Promise<KnowledgePage["above"]> {

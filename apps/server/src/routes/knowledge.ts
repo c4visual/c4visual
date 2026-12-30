@@ -11,7 +11,6 @@ import type { SiteUpdates } from "../knowledge-jobs/site-updates.ts";
 import type { KnowledgeSites } from "../knowledge-jobs/sites.ts";
 import type { CompiledRef, ModelService } from "../model/model-service.ts";
 import type { KnowledgeSearch } from "../search/knowledge-search.ts";
-import type { Meaning } from "../search/meaning.ts";
 import type { PassageIndex } from "../search/passage-index.ts";
 import { addContractRoute } from "./descriptors.ts";
 import { sendPicture } from "./pictures.ts";
@@ -43,7 +42,6 @@ export function registerKnowledgeRoutes(
     readonly search: KnowledgeSearch;
     readonly index: PassageIndex;
     readonly models: () => Pick<ModelService, "getCompiled">;
-    readonly meaning: Meaning;
     readonly updates: SiteUpdates;
     /** Ends a job that still fills a state that is refused or deleted. */
     readonly stopFilling: (state: string) => Promise<void>;
@@ -87,7 +85,7 @@ export function registerKnowledgeRoutes(
       isRead = false;
     }
     const { complete, ...counted } = await deps.index.progress(main);
-    return { ...counted, complete: complete && isRead, meaning: deps.meaning.state };
+    return { ...counted, complete: complete && isRead };
   };
   addContractRoute(app, API.knowledgeIndex, (_input, request) => indexed(request.log));
   addContractRoute(app, API.rebuildKnowledgeIndex, async (_input, request) => {

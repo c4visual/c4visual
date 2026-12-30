@@ -60,6 +60,8 @@ export type KnowledgeOriginal = z.infer<typeof KnowledgeOriginal>;
 
 /** What the original has and the page does not, or has only in a simpler form. New readers add codes. */
 export const KNOWLEDGE_LOST_CODES = [
+  /** The file names the page, and it is not in it. */
+  "page-missing",
   "table-simplified",
   /** A table whose cells were not certain: its lines stand there as they are printed. */
   "table-printed",
@@ -315,6 +317,19 @@ export const KnowledgeReport = z.object({
   samePlace: count.default(0),
   samePlaces: z
     .array(z.object({ key: z.string(), original: KnowledgeOriginal }))
+    .max(KNOWLEDGE_REPORT_EXAMPLES)
+    .default([]),
+  /** Of an update of a MediaWiki: pages that lost pictures the state before had, because its wiki names them as not free or without a licence by now. */
+  picturesGone: count.default(0),
+  /** The first of them. */
+  picturesGoneFrom: z
+    .array(
+      z.object({
+        ...{ key: z.string(), original: KnowledgeOriginal },
+        /** Read when somebody asks, never stored: the page may be taken out for its title. */
+        title: z.string().optional(),
+      }),
+    )
     .max(KNOWLEDGE_REPORT_EXAMPLES)
     .default([]),
 });

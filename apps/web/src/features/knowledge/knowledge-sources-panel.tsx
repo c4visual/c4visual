@@ -48,6 +48,7 @@ import {
   useKnowledgeWrites,
   useSameAge,
 } from "./knowledge-data";
+import { NamedPages } from "./named-pages";
 import { originalText } from "./original";
 import { siteQuery } from "./site-data";
 import { ReadSite, SiteButton, SiteProgress } from "./site-reading";
@@ -354,7 +355,9 @@ function SourceCard(props: {
         !details.ended &&
         unanswered === 0 &&
         maintenance?.open === null && <ReadSite source={source} />}
-      {edits && details.kind === "wiki" && live !== null && <SiteUpdates source={source} />}
+      {edits && details.kind === "wiki" && live !== null && (
+        <SiteUpdates currentRef={currentRef} source={source} />
+      )}
       {failed && (
         <DialogNote role="alert" className="mt-3">
           {t("knowledge.error.changed")}
@@ -429,44 +432,6 @@ function Place(props: {
 
 /** A prepared state as somebody looked at it: another time of change is another one. */
 const seenAs = ({ id, changedAt }: KnowledgeOpenState) => `${id} ${changedAt}`;
-
-/** Where a page was once taken out for good and another text stands now: named before anybody uses the state, because one changed word is enough for that. */
-function SamePlaces(props: {
-  readonly currentRef: string;
-  readonly source: string;
-  readonly count: number;
-  readonly places: KnowledgeStateResponse["report"]["samePlaces"];
-}) {
-  const { t } = useTranslation();
-  const { locale } = useLocale();
-  const { count, places } = props;
-  const number = new Intl.NumberFormat(locale);
-  const more = count - places.length;
-  return (
-    <DialogNote className="mt-2">
-      <p className="m-0">
-        {t("knowledge.state.samePlace", { count, number: number.format(count) })}
-      </p>
-      <ul className="m-0 mt-1 max-h-40 list-disc overflow-y-auto pl-5">
-        {places.map(({ key, original }) => (
-          <li key={key} className="break-words">
-            <Link
-              to="/r/$ref/e/knowledge/$source/$page"
-              params={{ ref: props.currentRef, source: props.source, page: key }}
-              search={{ prepared: true }}
-              className={LINK_LOOK}
-            >
-              {originalText(t, original)}
-            </Link>
-          </li>
-        ))}
-        {more > 0 && (
-          <li>{t("knowledge.place.more", { count: more, number: number.format(more) })}</li>
-        )}
-      </ul>
-    </DialogNote>
-  );
-}
 
 type UsedBasis = Parameters<ReturnType<typeof useKnowledgeWrites>["use"]["mutate"]>[0]["basis"];
 
@@ -600,11 +565,26 @@ function PreparedState(props: {
         <PreparedFiles currentRef={currentRef} source={source.id} open={files} />
       )}
       {state !== undefined && state.report.samePlace > 0 && (
-        <SamePlaces
+        // Named before anybody uses the state: one changed word is enough for a page to come back.
+        <NamedPages
           currentRef={currentRef}
           source={source.id}
+          text="knowledge.state.samePlace"
           count={state.report.samePlace}
-          places={state.report.samePlaces}
+          pages={state.report.samePlaces}
+          more={state.report.samePlace - state.report.samePlaces.length}
+          prepared
+        />
+      )}
+      {state !== undefined && state.report.picturesGone > 0 && (
+        <NamedPages
+          currentRef={currentRef}
+          source={source.id}
+          text="knowledge.updates.picturesGone"
+          count={state.report.picturesGone}
+          pages={state.report.picturesGoneFrom}
+          more={state.report.picturesGone - state.report.picturesGoneFrom.length}
+          prepared
         />
       )}
       {state !== undefined && state.pages > 0 && (done || state.dictionary === null) && (

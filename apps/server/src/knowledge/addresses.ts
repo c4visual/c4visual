@@ -17,10 +17,11 @@ export const newAddress = (
   state: Pick<StateRow, "id" | "base">,
   isWiki: boolean,
   key: string,
-): string =>
-  isWiki || state.base === null
-    ? key
-    : createHash("sha256").update(`${state.id} ${key}`).digest("hex").slice(0, 32);
+): string => (isWiki || state.base === null ? key : freshAddress(state, key));
+
+/** An address nobody ever had. */
+export const freshAddress = ({ id }: Pick<StateRow, "id">, key: string): string =>
+  createHash("sha256").update(`${id} ${key}`).digest("hex").slice(0, 32);
 
 export interface EditionComparison {
   /** By the place of a page: the address it had, for each that was there before and does not have it yet. */
@@ -186,7 +187,7 @@ export async function compareEdition(
 }
 
 /** Gives the pages at these places their address. */
-async function writeAddresses(
+export async function writeAddresses(
   tx: Database,
   state: string,
   addresses: EditionComparison["addresses"],
@@ -210,7 +211,7 @@ async function writeAddresses(
   }
 }
 
-type Counts = Partial<EditionComparison["counts"]>;
+export type Counts = Partial<EditionComparison["counts"]>;
 
 /** The numbers of a state of files when it ends or loses a page afterwards. Its pages get back the address they had with it: that needs every page of a file. */
 export async function countFiles(
@@ -221,28 +222,6 @@ export async function countFiles(
   const { addresses, counts } = await compareEdition(tx, { id, base });
   await writeAddresses(tx, id, addresses);
   return counts;
-}
-
-/**
- * The numbers of a prepared state of a wiki from its pages, as `store` counts them while they come in: for one that lost pages. A page that could not be read
- * stands there as it was, with its day, and is none of them.
- */
-export async function countWiki(
-  tx: Database,
-  { id, base, status }: Pick<StateRow, "id" | "base" | "status">,
-): Promise<Counts> {
-  // When it has ended its pages have their addresses, and by them a page is told, wherever it stands. Until then places are all there is.
-  const one = sql.raw(status === "filling" ? "key" : "address");
-  const { rows } = (await tx.execute(sql`
-    select count(*) filter (where b.key is null)::int as added,
-      count(*) filter (where b.page <> p.page)::int as changed,
-      count(*) filter (where b.page = p.page and b.read_at <> p.read_at)::int as same
-    from knowledge_state_pages p
-    left join knowledge_state_pages b on b.state = ${base}::uuid and b.${one} = p.${one}
-    where p.state = ${id}`)) as unknown as { rows: Counts[] };
-  // What is gone is known when it has ended.
-  if (status === "filling" || base === null) return { ...rows[0] };
-  return { ...rows[0], gone: (await wikiDifferences(tx, { id, base })).gone.length };
 }
 
 /** Which pages a state of a wiki that has ended changes: by their addresses, which such a page keeps. */

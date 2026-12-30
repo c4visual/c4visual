@@ -869,7 +869,10 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     await Promise.all([knowledgeUpkeep.stop(), pictureRecount.stop(), pageChecker.close()]);
   });
   // The search of the knowledge base (#665): its index makes itself, beside the start and never before it.
-  const meaning = new Meaning({ db, log: app.log, isOn: config.searchByMeaning });
+  const meaning = new Meaning({
+    ...{ db, log: app.log, isOn: config.searchByMeaning },
+    isHere: () => knowledgePresence.isHere,
+  });
   const passageIndex = new PassageIndex({
     db,
     models: () => models,
@@ -1224,6 +1227,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   registerKnowledgeContainerRoutes(app, {
     presence: knowledgePresence,
     jobs: knowledgeJobs,
+    meaning,
     version: buildInfo().version,
   });
   registerKnowledgeJobRoutes(app, {
@@ -1451,7 +1455,6 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     stopFilling: (state) => knowledgeJobs.stop(state),
     index: passageIndex,
     models: () => models,
-    meaning,
     search: knowledgeSearch,
     sites: knowledgeSites,
     updates: siteUpdates,
