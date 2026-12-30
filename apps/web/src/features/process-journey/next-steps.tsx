@@ -313,7 +313,7 @@ function Line(props: {
     const [first] = stepTitles({ t: pt, locale, model, mark: markName }, all);
     return (
       <>
-        <Chip tone="warning" className="border border-warning-card-border font-semibold">
+        <Chip tone="warning" className="mr-1.5 border border-warning-card-border font-semibold">
           {t("explore.processMap.nextSteps.line.count", { count: all.length })}
         </Chip>
         {!isOpen && first !== undefined && (
