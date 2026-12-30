@@ -29,12 +29,13 @@ import {
   DictionaryInUse,
   DictionaryUploadDialog,
 } from "./dictionary";
+import { isToBeReplaced, isUsable } from "./file-state";
 import {
   AnswersChange,
   ConfirmedFiles,
   FallingAway,
   FilesDialog,
-  isUsable,
+  FormerFiles,
   PreparedFiles,
   useFilesQuestion,
   VersionStays,
@@ -377,6 +378,11 @@ function SourceCard(props: {
           {t("knowledge.error.changed")}
         </DialogNote>
       )}
+      {maintenance?.open === null && queue.state.unsent.length > 0 && (
+        <DialogNote role="alert" className="mt-3">
+          {t("knowledge.files.unsent", { names: queue.state.unsent.join(", ") })}
+        </DialogNote>
+      )}
       {maintenance !== null && maintenance.open !== null && (
         <PreparedState
           currentRef={currentRef}
@@ -492,6 +498,8 @@ function PreparedState(props: {
   });
   const files = uploaded?.open ?? undefined;
   useSameAge(source.id, open.changedAt, files?.changedAt);
+  const { state: queued } = useFileQueue(source.id, open.id);
+  const toBeReplaced = (files?.files ?? []).filter((file) => isToBeReplaced(file, queued));
   const answersQuestion = useFilesQuestion(state, files);
   /** The answers as they stood when the question was opened: a list that is loaded again may bring others below the hand of whoever reads them. */
   const [askedWith, setAskedWith] = useState<string>();
@@ -633,9 +641,18 @@ function PreparedState(props: {
           </Link>
         </p>
       )}
+      {edits && toBeReplaced.length > 0 && (
+        <p className="m-0 mt-2">
+          {t("knowledge.files.toBeReplaced", {
+            count: toBeReplaced.length,
+            number: number.format(toBeReplaced.length),
+            name: toBeReplaced[0]?.name,
+          })}
+        </p>
+      )}
       {edits && (
         <div className="mt-2 flex flex-wrap gap-2">
-          {isReady && canAsk && isAsked && (
+          {isReady && toBeReplaced.length === 0 && canAsk && isAsked && (
             <Button
               className="min-h-9"
               onClick={() => {
@@ -677,6 +694,7 @@ function PreparedState(props: {
           onConfirm={() => props.onUse(state)}
           onClose={props.onClose}
         >
+          <FormerFiles files={files?.files ?? []} />
           <FallingAway names={files?.fallingAway ?? []} />
           <VersionStays source={source} files={files?.files ?? []} />
           <AnswersChange source={source} answers={state.answers} files={uploaded} />
