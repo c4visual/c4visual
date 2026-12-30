@@ -152,7 +152,8 @@ export function NextStepsSection(props: {
   const [room] = useState(() => Number(readPreference(HEIGHT_PREFERENCE)) || 0);
   const isLoaded = next !== undefined;
   useLayoutEffect(() => {
-    const height = isOpen && isLoaded ? body.current?.offsetHeight : undefined;
+    // To the fraction of a pixel, which `offsetHeight` rounds away.
+    const height = isOpen && isLoaded ? body.current?.getBoundingClientRect().height : undefined;
     if (height !== undefined && height > 0) writePreference(HEIGHT_PREFERENCE, String(height));
   }, [isOpen, isLoaded]);
 
