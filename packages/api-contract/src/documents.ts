@@ -341,6 +341,12 @@ export const AffectedDocumentReasonSchema = z.discriminatedUnion("reason", [
   z.object({ reason: z.literal("element"), target: AnyElementKey, name: z.string() }),
 ]);
 
+/** Beside a state, each only where it holds, as in `DocumentStatesResponse`: it is a guess for now; the only approval came with the demo company. */
+const stateMarks = {
+  unsure: z.literal(true).optional(),
+  demo: z.literal(true).optional(),
+};
+
 export const AffectedDocumentSchema = z.object({
   /** Its key in the newer version; the former one once it is removed. */
   document: DocumentKeySchema,
@@ -362,8 +368,7 @@ export const AffectedDocumentSchema = z.object({
   reasons: z.array(AffectedDocumentReasonSchema),
   /** `null` for a document that was removed: those come last. */
   state: AffectedDocumentState.nullable(),
-  /** The state is a guess for now, as in `DocumentStatesResponse`. */
-  unsure: z.literal(true).optional(),
+  ...stateMarks,
   /** The open proposal that changes it, for `waiting`; `null` on the list of the proposal itself. */
   proposal: ProposalNumber.nullable(),
 });
@@ -381,7 +386,12 @@ export const AffectedProcessSchema = z.object({
   /** `review_status` as the model holds it. */
   reviewStatus: z.string().nullable(),
   testCases: z.array(
-    z.object({ document: DocumentKeySchema, name: z.string(), state: AffectedDocumentState }),
+    z.object({
+      document: DocumentKeySchema,
+      name: z.string(),
+      state: AffectedDocumentState,
+      ...stateMarks,
+    }),
   ),
 });
 

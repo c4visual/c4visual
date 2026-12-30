@@ -1,6 +1,10 @@
 // Right after a repository was adopted nothing is recorded about its texts. The list of documents looks up a few of them, says of all others that it does not know yet, and is right once
 // the sweep was there (#823).
-import type { DocumentStatesResponse } from "@c4visual/api-contract";
+import {
+  AffectedDocumentsResponse,
+  type DocumentStatesResponse,
+  WaitingResponse,
+} from "@c4visual/api-contract";
 import { expect, test, vi } from "vitest";
 import {
   ADOPTER,
@@ -25,7 +29,7 @@ const lager = (system: string) => `department lager "Lager" {
 ${numbers
   .map(
     (at) => `  process p${at} "Prozess ${at}" { step s "Schritt" { role r  system ${system} } }
-  document a${at} "Anleitung ${at}" { kind work_instruction  file "a${at}.md"  describes p${at} step "s" }`,
+  document a${at} "Anleitung ${at}" { kind ${at % 2 === 0 ? "test_case" : "work_instruction"}  file "a${at}.md"  describes p${at} step "s" }`,
   )
   .join("\n")}
 }
@@ -118,8 +122,38 @@ test("the documents a change touches say of how many the state is a guess", asyn
   const { status, body } = await call(s, s.expert, "GET", url);
   expect(status, JSON.stringify(body)).toBe(200);
   expect(body.unsure).toBeGreaterThan(0);
+  // A test case stands beside its process as well, and says the same there.
+  const marked = ({ documents, processes }: AffectedDocumentsResponse) => {
+    const tests = processes.flatMap(({ testCases }) => testCases);
+    const unsure = new Set(documents.flatMap(({ document, unsure }) => (unsure ? [document] : [])));
+    expect(tests.map(({ document, unsure }) => [document, unsure])).toEqual(
+      tests.map(({ document }) => [document, unsure.has(document) ? true : undefined]),
+    );
+    return tests.filter(({ unsure }) => unsure).length;
+  };
+  expect(marked(AffectedDocumentsResponse.parse(body))).toBeGreaterThan(0);
   await s.app.documentApprovals.sweep();
-  expect((await call(s, s.expert, "GET", url)).body.unsure).toBeUndefined();
+  const then = (await call(s, s.expert, "GET", url)).body;
+  expect(then.unsure).toBeUndefined();
+  expect(marked(AffectedDocumentsResponse.parse(then))).toBe(0);
+});
+
+test("„Zu erledigen“ is not complete while a state is a guess, and counts right by itself afterwards", async () => {
+  const { s } = await adopted();
+  const waiting = async () => {
+    const url = `${refUrl("main")}/waiting?for=experts`;
+    const { status, body } = await call(s, s.expert, "GET", url);
+    expect(status, JSON.stringify(body)).toBe(200);
+    const { complete, unconfirmed } = WaitingResponse.parse(body);
+    return { complete, changed: unconfirmed.changed };
+  };
+  /** The first answer that is complete; one before it never says more than is known. */
+  const first = await waiting();
+  expect(first.complete).toBe(false);
+  expect(first.changed).toBeLessThan(TEXTS);
+  // Nobody sweeps here: that somebody asks is enough.
+  await expect.poll(waiting, { timeout: 15_000, interval: 200 }).toMatchObject({ complete: true });
+  expect(await waiting()).toEqual({ complete: true, changed: TEXTS });
 });
 
 test("a normal save leaves nothing to look up", async () => {

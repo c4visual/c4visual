@@ -17,7 +17,11 @@ function world() {
   let now = 0;
   const records = new Map<string, number>();
   const looked: string[] = [];
-  const state = { fails: new Set<string>(), hold: undefined as Promise<void> | undefined };
+  const state = {
+    fails: new Set<string>(),
+    unsure: new Set<string>(),
+    hold: undefined as Promise<void> | undefined,
+  };
   const errors: string[] = [];
   const texts = new VersionTexts({
     approvals: {
@@ -26,7 +30,8 @@ function world() {
         looked.push(ref);
         await state.hold;
         if (state.fails.has(ref)) throw new Error("queue_timeout");
-        return { compiled, texts: [text(ref)] };
+        const unsure = state.unsure.has(ref) ? { unsure: true as const } : {};
+        return { compiled, texts: [{ ...text(ref), ...unsure }] };
       },
     },
     log: { error: (_, message) => errors.push(message) },
@@ -77,6 +82,23 @@ describe("the texts of the open versions", () => {
     w.state.fails.clear();
     w.advance(MINUTE);
     expect(await read()).toMatchObject({ current: true, texts: [{ name: "main" }] });
+  });
+
+  test("while a state is only a guess the version is open, and it is looked at again soon, also when nothing was stored", async () => {
+    const w = world();
+    w.state.unsure.add("main");
+    const read = async () => (await w.texts.read(versions("main"), "main")).get("main");
+    // The texts are told all the same.
+    expect(await read()).toMatchObject({ current: false, texts: [{ name: "main" }] });
+    expect(await read()).toMatchObject({ current: false });
+    expect(w.looked).toHaveLength(1);
+    w.stored("main-1");
+    expect(await read()).toMatchObject({ current: false });
+    expect(w.looked).toHaveLength(2);
+    w.state.unsure.clear();
+    w.advance(MINUTE / 6);
+    expect(await read()).toMatchObject({ current: true });
+    expect(w.looked).toHaveLength(3);
   });
 
   test("one that fails again and again is left out, so nobody waits for it for ever", async () => {
