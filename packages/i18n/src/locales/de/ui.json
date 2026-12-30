@@ -7174,7 +7174,6 @@
       "stayHelp": "Sie werden so übernommen, wie sie sind, und müssen nicht noch einmal gesendet werden. Ohne Haken fallen sie weg. Eine neue Datei mit demselben Namen ersetzt die alte.",
       "stayReplaced": "wird durch die neue Datei ersetzt",
       "stayRestricted": "Im PDF steht: Kopieren nicht erlaubt. Bleibt die Datei, bestätigen Sie, dass eine Lizenz oder ein Vertrag das Kopieren trotzdem erlaubt.",
-      "stayShow": "Anzeigen",
       "stuck": "Es ließ sich nicht laden, wie weit die Dateien sind. Deshalb wird gerade nichts übertragen. Diese Seite hat Ihre Dateien noch: Bitte schließen Sie sie nicht.",
       "tables_one": "{{number}} Tabelle",
       "tables_other": "{{number}} Tabellen",

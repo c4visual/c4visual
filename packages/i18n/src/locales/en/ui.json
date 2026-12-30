@@ -7174,7 +7174,6 @@
       "stayHelp": "They are taken over as they are and need not be sent again. Without a tick they fall away. A new file of the same name replaces the old one.",
       "stayReplaced": "is replaced by the new file",
       "stayRestricted": "The PDF says: copying not allowed. If the file stays, you confirm that a licence or a contract allows copying all the same.",
-      "stayShow": "Show",
       "stuck": "How far the files are could not be loaded, so nothing is being sent right now. This page still has your files: please do not close it.",
       "tables_one": "{{number}} table",
       "tables_other": "{{number}} tables",

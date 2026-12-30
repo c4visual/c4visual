@@ -208,16 +208,13 @@ export function FilesDialog(props: {
               {t("knowledge.files.withPictures")}
             </label>
             {inUse.length > MANY ? (
-              <details className="group text-[13px]" data-knowledge-stay="">
+              <details className="text-[13px]" data-knowledge-stay="">
                 <summary className="min-h-6 cursor-pointer">
                   {t("knowledge.files.stayCount", {
                     count: inUse.length,
                     stay: number.format(stay.length),
                     all: number.format(inUse.length),
-                  })}{" "}
-                  <span className="text-accent underline group-open:hidden">
-                    {t("knowledge.files.stayShow")}
-                  </span>
+                  })}
                 </summary>
                 <div className="mt-2">{staying}</div>
               </details>
