@@ -3,7 +3,7 @@
  * change. Before that the server remembers which texts came from the AI; nothing is saved by itself.
  */
 import { ROUTES } from "@c4visual/api-contract";
-import { type DocumentKey, type OrgKey, type Process, takenByDocuments } from "@c4visual/model";
+import { type DocumentKey, type Process, takenByDocuments } from "@c4visual/model";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
