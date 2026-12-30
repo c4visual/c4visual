@@ -1,8 +1,16 @@
 // Reading a knowledge source in the app (#666, ADR-0053 §7): its tree, one page, what every page says about itself, and taking one out for good.
-import type { KnowledgePage, KnowledgeSource, KnowledgeTreePage } from "@c4visual/api-contract";
+import type {
+  KnowledgeFile,
+  KnowledgeFilesResponse,
+  KnowledgePage,
+  KnowledgeSiteResponse,
+  KnowledgeSource,
+  KnowledgeTreePage,
+} from "@c4visual/api-contract";
 import { type CompileResult, compile } from "@c4visual/engine";
 import { screen, waitFor, within } from "@testing-library/react";
 import { beforeAll, expect, test } from "vitest";
+import { knowledgeSourceQuery } from "../src/features/knowledge/knowledge-data";
 import {
   type ApiRequest,
   apiErrorResponse,
@@ -87,10 +95,14 @@ const row = (digit: string, children = 0): KnowledgeTreePage => ({
 function server(options: {
   readonly source?: KnowledgeSource | undefined;
   readonly pages?: readonly KnowledgePage[];
+  /** What a prepared state is told from: its files, or the site it comes from. */
+  readonly files?: () => KnowledgeFilesResponse;
+  readonly site?: () => KnowledgeSiteResponse;
   readonly levels?: Readonly<Record<string, readonly (readonly KnowledgeTreePage[])[]>>;
 }) {
   let pages = options.pages ?? [page("a")];
-  const one = "source" in options ? options.source : source();
+  const given = "source" in options ? options.source : source();
+  const now = { source: given };
   const levels = options.levels ?? { top: [[row("a")]] };
   const asked: string[] = [];
   /** While set, the tree waits for it: a slow answer after a page is gone. */
@@ -102,7 +114,10 @@ function server(options: {
     const { pathname, searchParams } = new URL(url, "http://localhost");
     const path = pathname.replace(API, "");
     if (failing.delete(`${method} ${path}`)) return apiErrorResponse(400, "bad_request");
-    if (path === "") return one === undefined ? apiErrorResponse(404, "not_found") : json(200, one);
+    if (path === "")
+      return now.source === undefined ? apiErrorResponse(404, "not_found") : json(200, now.source);
+    if (path === "/files" && options.files !== undefined) return json(200, options.files());
+    if (path === "/site" && options.site !== undefined) return json(200, options.site());
     if (path === "/pages") {
       await slow.tree;
       const parts = levels[searchParams.get("parent")?.[0] ?? "top"] ?? [[]];
@@ -119,7 +134,7 @@ function server(options: {
   const take = (digit: string) => {
     pages = pages.filter((some) => some.key !== key(digit));
   };
-  return { routes, asked, failing, slow, take };
+  return { routes, asked, failing, slow, take, now };
 }
 
 async function open(
@@ -560,14 +575,90 @@ test("the demo company shows no source of the install and asks for none", async 
   expect(api.asked).toEqual([]);
 });
 
-test.each([
-  ["stopped", "Unvollständig: Das Lesen kam nicht bis zum Ende."],
-  ["filling", "Dieser Stand wird gerade noch vorbereitet"],
-] as const)("a prepared state that is %s says so", async (status, text) => {
+test.each([["stopped", "Unvollständig: Das Lesen kam nicht bis zum Ende."]] as const)(
+  "a prepared state that is %s says so",
+  async (status, text) => {
+    const prepared = preparedFor(true);
+    const maintenance = prepared?.open ? { ...prepared, open: { ...prepared.open, status } } : null;
+    await open(server({ source: source({ maintenance }) }), `${at("a")}?prepared=true`);
+    expect(about().textContent).toContain(text);
+  },
+);
+
+const GROWING = "Dieser Stand wird gerade noch vorbereitet";
+const READY = "Dieser Stand ist fertig vorbereitet und noch nicht in Verwendung.";
+const PREPARED = "Dieser Stand ist nur vorbereitet";
+const filling = (kind: "files" | "wiki", status: "filling" | "complete" = "filling") => {
   const prepared = preparedFor(true);
   const maintenance = prepared?.open ? { ...prepared, open: { ...prepared.open, status } } : null;
-  await open(server({ source: source({ maintenance }) }), `${at("a")}?prepared=true`);
-  expect(about().textContent).toContain(text);
+  return source({ kind, maintenance });
+};
+const siteAt = (status: "reading" | "paused"): KnowledgeSiteResponse => ({
+  ...{ hosts: ["wiki.example.com:443"], container: true, mostPages: 1000 },
+  progress: {
+    ...{ start: "https://wiki.example.com/", pictures: false, status, byPerson: false },
+    ...{ closed: null, left: 3, pause: 1, startedAt: AT },
+  },
+});
+const NONE = { added: 0, changed: 0, same: 0, gone: 0 };
+const filesOf = (...statuses: KnowledgeFile["status"][]): KnowledgeFilesResponse => ({
+  open: {
+    ...{ state: STATE, changedAt: AT, live: null, fallingAway: [] },
+    answers: { basis: "contract", text: "Vertrag", ai: false, rightsHolder: "Beispiel AG" },
+    files: statuses.map((status, index) => ({
+      ...{ id: ID.replace(/.$/, String(index)), name: `${index}.pdf`, bytes: 1, title: "Handbuch" },
+      ...{ version: null, edition: null, status, reason: null, pictures: true, restricted: false },
+      ...{ copyConfirmed: false, pages: 1, textless: 0, tables: 0, pictureCount: 0, lost: [] },
+      page: null,
+    })),
+    counts: statuses.includes("reading") ? null : NONE,
+  },
+  ...{ inUse: [], confirmed: null, limits: { files: 200, bytes: 1 } },
+});
+
+test.each([
+  ["a file is being read", ["read", "reading"], [GROWING, PREPARED]],
+  ["every file is read", ["read", "failed"], [READY]],
+  ["a file is not sent yet", ["read", "waiting"], [PREPARED]],
+  ["no file could be read", ["failed"], [PREPARED]],
+] as const)("the prepared pages of files, while %s", async (_, statuses, says) => {
+  await open(
+    server({ source: filling("files"), files: () => filesOf(...statuses) }),
+    `${at("a")}?prepared=true`,
+  );
+  await waitFor(() =>
+    expect(
+      [GROWING, READY, PREPARED].filter((text) => document.body.textContent.includes(text)),
+    ).toEqual(says),
+  );
+});
+
+test("the prepared pages of a wiki say that they are ready once the last one is there, without a reload", async () => {
+  const api = server({ source: filling("wiki"), site: () => siteAt("reading") });
+  const { queryClient } = await open(api, `${at("a")}?prepared=true`);
+  await waitFor(() => expect(about().textContent).toContain(GROWING));
+  expect(document.body.textContent).not.toContain(READY);
+  // It asks again by itself while pages come in.
+  const asksAgain = (one: KnowledgeSource) =>
+    (knowledgeSourceQuery(ID).refetchInterval as (query: unknown) => unknown)({
+      state: { data: one },
+    });
+  expect(asksAgain(filling("wiki"))).toBe(3000);
+  api.now.source = filling("wiki", "complete");
+  await queryClient.refetchQueries({ queryKey: ["knowledge-sources", "one"] });
+  await waitFor(() => expect(document.body.textContent).toContain(READY));
+  expect(document.body.textContent).not.toContain(GROWING);
+  expect(asksAgain(filling("wiki", "complete"))).toBe(false);
+  // Files wait for a person, for hours.
+  expect(asksAgain(filling("files"))).toBe(false);
+});
+
+test("a site that was stopped brings no pages: nobody is told to wait, but that some are missing", async () => {
+  const api = server({ source: filling("wiki"), site: () => siteAt("paused") });
+  await open(api, `${at("a")}?prepared=true`);
+  await waitFor(() => expect(about().textContent).toContain("Unvollständig: Das Lesen kam nicht"));
+  expect(document.body.textContent).toContain(PREPARED);
+  expect(document.body.textContent).not.toContain(GROWING);
 });
 
 test("a source without pages says so and shows no tree", async () => {
@@ -621,7 +712,7 @@ test("a prepared state is marked, asks for its own pages, and its links stay in 
     }),
   });
   await open(api, `${at("a")}?prepared=true`, { session: session({ role: "expert" }) });
-  expect(screen.getByText(/^Dieser Stand ist nur vorbereitet/)).toBeDefined();
+  expect(screen.getByText(/^Dieser Stand ist fertig vorbereitet/)).toBeDefined();
   expect(api.asked).toContain(`GET /pages/${key("a")}?prepared=true`);
   expect(api.asked).toContain("GET /pages?prepared=true");
   // Of the prepared state, not of the one in use.
