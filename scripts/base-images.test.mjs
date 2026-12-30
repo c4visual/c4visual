@@ -15,8 +15,8 @@
 //   images, the CI runner) use the same majors, and Node's major is .node-version's;
 // - .github/workflows/images.yml rebuilds the image weekly without the layer cache and scans it and
 //   compose.yaml's PostgreSQL with Trivy, on the runners the repository variable CI_RUNNER picks
-//   (ADR-0020, update 2026-12-01: the self-hosted ones or ubuntu-latest), and starts the image on
-//   GitHub's native arm64 runner;
+//   (ADR-0020, update 2026-12-01: the self-hosted ones or ubuntu-latest), starts the image on
+//   GitHub's native arm64 runner, and upgrades from the releases that ci.yml upgrades from;
 // - every workflow pins its actions by commit SHA, and the release workflow its QEMU and BuildKit
 //   images by version and digest: Dependabot's github-actions entry keeps the SHAs current, the
 //   two images are bumped by hand. No Dockerfile names a frontend image (`# syntax=`): the
@@ -340,9 +340,12 @@ test("the Images run starts the image on a native arm64 runner, on the public re
   expect(run("Build the image, start compose.yaml and check it")).toBe(
     `test "$(docker version --format '{{.Server.Arch}}')" = arm64\nnode scripts/docker-smoke.mjs --keep-image`,
   );
-  expect(run("Upgrade an install of the newest release")).toBe(
-    "node scripts/docker-smoke.mjs --upgrade-from previous --no-build",
-  );
+  // From the same releases as on x86-64 (#835).
+  const upgrade = "Upgrade an install of each tested release";
+  expect(run(upgrade)).toBe("node scripts/docker-smoke.mjs --upgrade-from tested --no-build");
+  const step = (workflow) =>
+    workflow.split(`- name: ${upgrade}\n`)[1]?.match(/^ +run: (.+)$/m)?.[1];
+  expect(step(read(".github/workflows/ci.yml"))).toBe(run(upgrade));
   // The release's gate names the jobs (scripts/release.mjs).
   const names = [...images.matchAll(/^ {2}[a-z0-9]+:\n {4}name: (.+)$/gm)].map((match) => match[1]);
   expect(REQUIRED_IMAGES).toEqual(names);
