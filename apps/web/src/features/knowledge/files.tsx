@@ -15,6 +15,7 @@ import { Link } from "@tanstack/react-router";
 import { Fragment, useEffect, useId, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import {
+  DialogAnswer,
   DialogNote,
   DialogSection,
   LONG_DIALOG,
@@ -251,7 +252,9 @@ export function FilesDialog(props: {
             onChange={setAnswers}
           />
           <DialogNote>{t("knowledge.files.look")}</DialogNote>
-          {open.isError && (
+        </div>
+        {open.isError && (
+          <DialogAnswer>
             <DialogNote role="alert">
               {t(
                 open.error instanceof ApiRequestError && open.error.code === "knowledge_state_open"
@@ -259,8 +262,8 @@ export function FilesDialog(props: {
                   : "knowledge.files.error.other",
               )}
             </DialogNote>
-          )}
-        </div>
+          </DialogAnswer>
+        )}
         <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
           <Button onClick={props.onClose} disabled={busy}>
             {t("knowledge.cancel")}
@@ -797,31 +800,35 @@ function CorrectDialog(props: {
             />
           </Field>
           {isInUse && <DialogNote>{t("knowledge.files.atOnce")}</DialogNote>}
-          {isReplaced ? (
-            <DialogNote role="alert">{t("knowledge.files.error.replaced")}</DialogNote>
-          ) : isChanged ? (
-            <DialogNote role="alert">
-              <p className="m-0">{t("knowledge.files.error.changed")}</p>
-              <p className="m-0 my-1 break-words">
-                {t("knowledge.files.named", { title: file.title })}
-                <Named file={file} />
-              </p>
-              <p className="m-0">{t("knowledge.files.error.replaces")}</p>
-            </DialogNote>
-          ) : (
-            change.isError && (
-              <DialogNote role="alert">
-                {t(
-                  code === "knowledge_texts_full"
-                    ? "knowledge.files.error.full"
-                    : isInUse
-                      ? "knowledge.files.error.other"
-                      : "knowledge.files.error.change",
-                )}
-              </DialogNote>
-            )
-          )}
         </div>
+        {(isReplaced || isChanged || change.isError) && (
+          <DialogAnswer>
+            {isReplaced ? (
+              <DialogNote role="alert">{t("knowledge.files.error.replaced")}</DialogNote>
+            ) : isChanged ? (
+              <DialogNote role="alert">
+                <p className="m-0">{t("knowledge.files.error.changed")}</p>
+                <p className="m-0 my-1 break-words">
+                  {t("knowledge.files.named", { title: file.title })}
+                  <Named file={file} />
+                </p>
+                <p className="m-0">{t("knowledge.files.error.replaces")}</p>
+              </DialogNote>
+            ) : (
+              change.isError && (
+                <DialogNote role="alert">
+                  {t(
+                    code === "knowledge_texts_full"
+                      ? "knowledge.files.error.full"
+                      : isInUse
+                        ? "knowledge.files.error.other"
+                        : "knowledge.files.error.change",
+                  )}
+                </DialogNote>
+              )
+            )}
+          </DialogAnswer>
+        )}
         <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
           <Button onClick={onClose} disabled={busy}>
             {t("knowledge.cancel")}

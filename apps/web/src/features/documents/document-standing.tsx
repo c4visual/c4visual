@@ -20,7 +20,7 @@ import { useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { useLocale } from "../../i18n/use-locale";
-import { ApiRequestError, callApi } from "../../lib/api";
+import { ApiRequestError, callApi, isOutcomeUnknown } from "../../lib/api";
 import { shortCommit } from "../../lib/refs";
 import { cn } from "../../lib/utils";
 import { showsEditEntries } from "../../preferences/audience";
@@ -232,7 +232,13 @@ export function StandingNote(props: {
       {/* Said also once the button is gone, since the text may not be confirmable any more. */}
       <p role="status" className={cn("text-danger-text", !click.isError && "sr-only")}>
         {click.isError
-          ? t(isOutdated(click.error) ? "documents.standing.outdated" : "documents.standing.failed")
+          ? t(
+              isOutcomeUnknown(click.error)
+                ? "shell.unknown.page"
+                : isOutdated(click.error)
+                  ? "documents.standing.outdated"
+                  : "documents.standing.failed",
+            )
           : click.isSuccess
             ? t("documents.standing.done")
             : ""}

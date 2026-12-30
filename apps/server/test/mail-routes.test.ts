@@ -2,6 +2,7 @@ import {
   AuditEventsResponse,
   MailStatusResponse,
   MyMailResponse,
+  REPEAT_HEADER,
   ROUTES,
   Session,
   TestMailResponse,
@@ -134,6 +135,21 @@ describe("Administration · E-Mail routes", () => {
       address: ADDRESS,
       interviewConsent: false,
     });
+  });
+
+  test("the test mail goes out once for one click, however often the browser sends it (#979)", async () => {
+    const { server, admin, sent } = await serverWith(CONFIG);
+    const send = () =>
+      server.app.inject({
+        method: "POST",
+        url: TEST,
+        headers: { cookie: admin.cookie, [REPEAT_HEADER]: "00000000-0000-4000-8000-000000000001" },
+      });
+    const both = await Promise.all([send(), send()]);
+    expect(both.map((answer) => answer.json())).toEqual(
+      both.map(() => ({ sent: true, error: null })),
+    );
+    expect(sent).toHaveLength(1);
   });
 
   test("on: host, sender and link base, never the login; the test mail goes to the caller and is audited", async () => {

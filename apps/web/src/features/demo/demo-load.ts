@@ -10,7 +10,7 @@ import {
   roleAllows,
   type UserRole,
 } from "@c4visual/api-contract";
-import { ApiRequestError } from "../../lib/api";
+import { ApiRequestError, isOutcomeUnknown } from "../../lib/api";
 
 /**
  * True when the empty landscape offers the demo load: an admin (`loadDemo`'s route role) while the
@@ -31,6 +31,7 @@ export type DemoProblemKey =
   | "explore.demo.errors.mirrorConfigured"
   | "explore.demo.errors.forbidden"
   | "explore.demo.errors.picturesFull"
+  | "shell.unknown.page"
   | "explore.demo.errors.failed";
 
 /**
@@ -43,6 +44,7 @@ export type DemoProblemKey =
  */
 export function demoProblem(error: unknown): DemoProblemKey {
   if (!(error instanceof ApiRequestError)) return "explore.demo.errors.failed";
+  if (isOutcomeUnknown(error)) return "shell.unknown.page";
   if (error.code === "forbidden") return "explore.demo.errors.forbidden";
   if (error.code === "picture_store_full") return "explore.demo.errors.picturesFull";
   if (error.code === "conflict") {
@@ -64,5 +66,5 @@ export function demoProblem(error: unknown): DemoProblemKey {
  */
 export function demoMayHaveWritten(error: unknown): boolean {
   const key = demoProblem(error);
-  return key === "explore.demo.errors.failed";
+  return key === "explore.demo.errors.failed" || key === "shell.unknown.page";
 }

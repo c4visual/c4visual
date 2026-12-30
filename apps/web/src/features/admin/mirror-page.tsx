@@ -9,7 +9,7 @@ import { type ReactNode, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { useLocale } from "../../i18n/use-locale";
-import { ApiRequestError } from "../../lib/api";
+import { ApiRequestError, isOutcomeUnknown } from "../../lib/api";
 import { isForbidden } from "../../lib/auth";
 import { docsUrl } from "../../lib/help";
 import { shortCommit } from "../../lib/refs";
@@ -86,7 +86,9 @@ export function MirrorPage() {
           {t(
             sync.error instanceof ApiRequestError && sync.error.code === "conflict"
               ? "admin.mirror.syncOff"
-              : "admin.mirror.syncError",
+              : isOutcomeUnknown(sync.error)
+                ? "shell.unknown.page"
+                : "admin.mirror.syncError",
           )}
         </p>
       )}

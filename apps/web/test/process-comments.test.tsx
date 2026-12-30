@@ -11,7 +11,7 @@ import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { sessionQuery } from "../src/lib/api";
 import { compiledExample, EXAMPLE_COMMIT, EXAMPLE_FILES } from "./example";
-import { type ApiRequest, json, renderApp, session } from "./helpers";
+import { type ApiRequest, apiErrorResponse, json, renderApp, session } from "./helpers";
 import { queriesSettled, viewsSettled } from "./settle";
 
 const bpmn = vi.hoisted(() => ({
@@ -741,6 +741,27 @@ describe("a comment's thread (#425)", () => {
     expect((within(item).getByLabelText("Ihre Antwort") as HTMLTextAreaElement).value).toBe(
       "Bleibt stehen",
     );
+  });
+
+  test("nobody knows whether a reply came in: it says so and keeps the text (#961)", async () => {
+    const stored = [comment("1")];
+    let sent = 0;
+    const { panel, user } = await thread(stored, (request) => {
+      if (request.url.startsWith("/api/v1/requests/")) return apiErrorResponse(404, "not_found");
+      if (request.method !== "POST" || !request.url.endsWith("/replies")) return undefined;
+      sent++;
+      return new Response("<h1>504</h1>", { status: 504 });
+    });
+    const item = await openReply(panel, user);
+    await user.paste("Bleibt stehen");
+    await user.click(within(item).getByRole("button", { name: "Antwort senden" }));
+    expect((await within(item).findByRole("alert")).textContent).toBe(
+      "Ob der Kommentar angekommen ist, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. Ihr Text bleibt stehen. Sehen Sie nach, ob er bei den Kommentaren steht, bevor Sie ihn noch einmal senden.",
+    );
+    expect(within(item).getByLabelText<HTMLTextAreaElement>("Ihre Antwort").value).toBe(
+      "Bleibt stehen",
+    );
+    expect(sent).toBe(1);
   });
 
   test("a reply being sent stays one, also when the status changes or another reply goes (#438)", async () => {

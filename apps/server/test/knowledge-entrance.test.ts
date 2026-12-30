@@ -1,3 +1,4 @@
+import { REPEAT_HEADER } from "@c4visual/api-contract";
 // The one entrance for content from outside (ADR-0053 §2): batches, refusals, limits, using and refusing a state.
 import { eq } from "drizzle-orm";
 import { expect, test } from "vitest";
@@ -426,4 +427,23 @@ test("only what was looked at is used", async () => {
     expect((await w.call(w.expert, "POST", `${id}/state/use`, other)).status).toBe(409);
   expect((await w.call(w.viewer, "POST", `${id}/state/use`, seen)).status).toBe(403);
   expect((await w.call(w.expert, "POST", `${id}/state/use`, seen)).status).toBe(200);
+});
+
+test("used twice at once, as a browser sends it when the connection breaks: once, and both are told so (#979)", async () => {
+  const w = await knowledgeWorld(startServer);
+  const { id } = await w.source();
+  const state = await w.prepare(id, [batch([page("a")])]);
+  const { json } = await w.call(w.expert, "GET", `${id}/state`);
+  const seen = { state, changedAt: json.changedAt, live: null };
+  const click = { [REPEAT_HEADER]: "00000000-0000-4000-8000-000000000001" };
+  const use = () => w.call(w.expert, "POST", `${id}/state/use`, seen, click);
+  const both = await Promise.all([use(), use()]);
+  expect(both.map(({ status }) => status)).toEqual([200, 200]);
+  expect(both[1]?.json).toEqual(both[0]?.json);
+  // Refusing answers without a body, and is told again as well.
+  const next = await w.prepare(id, [batch([page("a"), page("b")])]);
+  const again = { [REPEAT_HEADER]: "00000000-0000-4000-8000-000000000002" };
+  const refuse = () => w.call(w.expert, "POST", `${id}/state/refuse`, { state: next }, again);
+  const refused = await Promise.all([refuse(), refuse()]);
+  expect(refused.map(({ status }) => status)).toEqual([204, 204]);
 });

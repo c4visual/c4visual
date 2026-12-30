@@ -20,8 +20,10 @@ also holds the MCP draft tools' schemas (ADR-0022). It depends only on zod (4.x)
 - Token, role-mapping, role-assignment, audit and admin-token routes are session-only: a token
   never lists, creates or revokes tokens or touches access settings (403 `session_required`).
 - **`once: true`** (#939) marks a save that must not come in twice when its answer gets lost: the web app names it in the
-  `REPEAT_HEADER` and asks `requestOutcome` how it ended; the server runs an id once (`src/repeats.ts`). Not for a
-  `public` or `grantAware` route, nor for one that answers no plain body.
+  `REPEAT_HEADER` and asks `requestOutcome` how it ended; the server runs an id once and keeps its answer in memory
+  for some minutes (`src/repeats.ts`). **Never** for `createReaderReport` (it would tie a person to a report, ADR-0052), nor for
+  a route whose answer is a secret (`createApiToken`, `createLocalAccount`, `resetLocalAccountPassword`), nor for a
+  `public` one. A route that saves with a `POST` is `once`, or stands with its reason in `test/routes.test.ts`.
 - **The ref is in the path** (`/api/v1/refs/:ref/…`, URL-encoded: `scenario%2Ferp-2027`) and
   every per-ref answer carries its `commit`, so responses cache per commit. `:ref` is a `RefName`
   or a full `CommitId`.

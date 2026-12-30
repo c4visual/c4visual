@@ -6,6 +6,7 @@ import type { DictionaryReport, DictionarySummary, KnowledgeSource } from "@c4vi
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  DialogAnswer,
   DialogNote,
   DialogSection,
   LONG_DIALOG,
@@ -88,12 +89,14 @@ export function DictionaryUploadDialog(props: {
             onChange={setAnswers}
           />
           {busy && <DialogNote role="status">{t("knowledge.dictionary.sending")}</DialogNote>}
-          {upload.isError && (
+        </div>
+        {upload.isError && (
+          <DialogAnswer>
             <DialogNote role="alert">
               <UploadProblem error={upload.error} />
             </DialogNote>
-          )}
-        </div>
+          </DialogAnswer>
+        )}
         <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
           <Button onClick={props.onClose} disabled={busy}>
             {t("knowledge.cancel")}

@@ -20,7 +20,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
-import { DialogNote, DialogSection } from "../../components/dialog-parts";
+import { DialogAnswer, DialogNote, DialogSection } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
@@ -525,13 +525,12 @@ function ImportFlow(props: {
           </div>
         )}
       </div>
-      {/* Beside the scrolled rows, not at their end: nobody would see it under a long list. */}
       {problem !== null && (
-        <div className="px-[18px] pt-1 pb-3">
+        <DialogAnswer>
           <DialogNote className="leading-normal" role="alert">
             {t(problem.key, problem.params)}
           </DialogNote>
-        </div>
+        </DialogAnswer>
       )}
       <div className="flex flex-wrap items-center justify-end gap-2 border-border border-t px-[18px] py-3">
         {step.kind === "select" && (

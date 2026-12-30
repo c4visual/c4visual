@@ -533,7 +533,11 @@ function problem(
  * `HEAD_MISSING_KEY`, with no reload: reloading or saving again cannot bring the head back, an
  * admin must restore the backup. Anything unexpected is `failed`.
  */
-export function saveProblem(error: unknown, ref: string): SaveProblem {
+export function saveProblem(
+  error: unknown,
+  ref: string,
+  save: "commit" | "propose" = "commit",
+): SaveProblem {
   if (!(error instanceof ApiRequestError)) return problem("editor.save.errors.failed");
   switch (error.code) {
     case "ref_changed":
@@ -591,6 +595,10 @@ export function saveProblem(error: unknown, ref: string): SaveProblem {
     }
     case "network_error":
       return problem("editor.save.errors.network");
+    case "outcome_unknown":
+      return save === "commit"
+        ? problem("editor.save.errors.commitUnknown", { ref })
+        : problem("shell.unknown.proposal");
     default:
       return problem("editor.save.errors.failed");
   }

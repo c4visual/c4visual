@@ -16,7 +16,7 @@ import type { EditPreview } from "@c4visual/api-contract";
 import type { CompanyModel, ElementKey } from "@c4visual/model";
 import { useId, useMemo, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
-import { DialogSection } from "../../components/dialog-parts";
+import { DialogAnswer, DialogSection } from "../../components/dialog-parts";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
 import { useSession } from "../../lib/api";
@@ -324,12 +324,14 @@ export function PromoteDialog(props: {
                   disabled={submit.submitting}
                 />
               )}
-              {problem !== undefined && (
+            </div>
+            {problem !== undefined && (
+              <DialogAnswer>
                 <ReviewProblem retry={problem.retry === true ? retry : undefined}>
                   {editProblemText(problem, textOptions, preview)}
                 </ReviewProblem>
-              )}
-            </div>
+              </DialogAnswer>
+            )}
             <ReviewFooter
               blockers={blockers}
               modes={modes}

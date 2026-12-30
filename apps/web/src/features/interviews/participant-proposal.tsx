@@ -7,7 +7,7 @@ import { PageHeader } from "../../components/shell/page-header";
 import { Avatar } from "../../components/ui/avatar";
 import { Button } from "../../components/ui/button";
 import { useLocale } from "../../i18n/use-locale";
-import { callApi, useSession } from "../../lib/api";
+import { callApi, isOutcomeUnknown, useSession } from "../../lib/api";
 import { isForbidden } from "../../lib/auth";
 import { formatDateTime } from "../account/api-tokens";
 import { CommentContent } from "../proposals/comment-content";
@@ -188,7 +188,11 @@ export function InterviewProposalPage({ id }: { readonly id: string }) {
             />
             {reply.isError && (
               <p role="alert" className="text-[13px] text-error-text">
-                {t("interview.participant.replyFailed")}
+                {t(
+                  isOutcomeUnknown(reply.error)
+                    ? "shell.unknown.comment"
+                    : "interview.participant.replyFailed",
+                )}
               </p>
             )}
             <div className="flex justify-end">

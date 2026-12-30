@@ -82,6 +82,7 @@ export type MappingProblem =
   | { readonly kind: "department" }
   | { readonly kind: "conflict" }
   | { readonly kind: "forbidden" }
+  | { readonly kind: "unknown" }
   | { readonly kind: "failed" };
 
 const BadRequestDetails = z.object({
@@ -105,6 +106,8 @@ export function mappingProblem(error: unknown): MappingProblem {
       if (fields.has("department")) return { kind: "department" };
       return { kind: "failed" };
     }
+    case "outcome_unknown":
+      return { kind: "unknown" };
     default:
       return { kind: "failed" };
   }

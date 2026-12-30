@@ -763,7 +763,8 @@ describe("presenting", () => {
     await press("Anleitung");
     await act(async () => answer(new Error("offline")));
     await press("Kommentar");
-    expect(inPopover().getByRole("alert")).toBeTruthy();
+    // The page first asks the server whether it came in.
+    expect(await inPopover().findByRole("alert")).toBeTruthy();
     expect(field().value).toBe("Gilt überall");
     // The second one succeeds after the popover was closed and opened again: sent once, and gone.
     await user.click(submit());

@@ -14,6 +14,7 @@ import type { TFunction } from "i18next";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  DialogAnswer,
   DialogNote,
   DialogSection,
   LONG_DIALOG,
@@ -22,7 +23,7 @@ import {
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
-import { ApiRequestError } from "../../lib/api";
+import { ApiRequestError, isOutcomeUnknown } from "../../lib/api";
 import { cn } from "../../lib/utils";
 import { FieldError, fieldClass, LABEL } from "../edit/fields";
 import { articlesOf, type ByInterface, MediaWikiChoices, usualChoice } from "./media-wiki-choice";
@@ -158,8 +159,12 @@ export function SiteDialog(props: {
               />
             )}
           </div>
-          {start.isError && <DialogNote role="alert">{t(problemOf(start.error))}</DialogNote>}
         </div>
+        {start.isError && (
+          <DialogAnswer>
+            <DialogNote role="alert">{t(problemOf(start.error))}</DialogNote>
+          </DialogAnswer>
+        )}
         <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
           <Button onClick={props.onClose} disabled={start.isPending}>
             {t("knowledge.cancel")}
@@ -190,6 +195,7 @@ export function SiteDialog(props: {
 
 /** What went wrong here and not at the site. */
 export function problemOf(error: Error | null) {
+  if (isOutcomeUnknown(error)) return "shell.unknown.page" as const;
   const code = error instanceof ApiRequestError ? error.code : undefined;
   switch (code) {
     case "knowledge_site_busy":

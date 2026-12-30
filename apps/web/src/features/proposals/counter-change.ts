@@ -61,6 +61,7 @@ export type CounterChangeProblem =
         | "notOnTarget"
         | "forbidden"
         | "tooLarge"
+        | "unknown"
         | "failed";
     };
 
@@ -95,6 +96,8 @@ export function counterChangeProblem(error: unknown): CounterChangeProblem {
       return { kind: "note", key: "forbidden" };
     case "payload_too_large":
       return { kind: "note", key: "tooLarge" };
+    case "outcome_unknown":
+      return { kind: "note", key: "unknown" };
     default:
       return { kind: "note", key: "failed" };
   }

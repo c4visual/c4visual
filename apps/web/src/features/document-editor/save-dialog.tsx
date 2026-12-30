@@ -8,7 +8,7 @@ import type { DocumentKey, EditOperation, OrgKey } from "@c4visual/model";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { DialogNote, DialogSection } from "../../components/dialog-parts";
+import { DialogAnswer, DialogNote, DialogSection } from "../../components/dialog-parts";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
 import { ApiRequestError } from "../../lib/api";
@@ -327,26 +327,30 @@ export function SaveDocumentDialog(props: {
                   disabled={busy}
                 />
               )}
-              {typeof unsent === "string" ? (
-                <DialogNote role="alert">{t(`documents.write.save.${unsent}`)}</DialogNote>
-              ) : (
-                problem !== undefined && (
-                  <ReviewProblem
-                    retry={
-                      problem.retry !== true
-                        ? undefined
-                        : unsent === undefined && unread !== undefined
-                          ? () => void unread.refetch()
-                          : alone || unsent !== undefined || submit.problem !== undefined
-                            ? () => void send(sending)
-                            : retry
-                    }
-                  >
-                    {editProblemText(problem, textOptions, preview)}
-                  </ReviewProblem>
-                )
-              )}
             </div>
+            {(unsent !== undefined || problem !== undefined) && (
+              <DialogAnswer>
+                {typeof unsent === "string" ? (
+                  <DialogNote role="alert">{t(`documents.write.save.${unsent}`)}</DialogNote>
+                ) : (
+                  problem !== undefined && (
+                    <ReviewProblem
+                      retry={
+                        problem.retry !== true
+                          ? undefined
+                          : unsent === undefined && unread !== undefined
+                            ? () => void unread.refetch()
+                            : alone || unsent !== undefined || submit.problem !== undefined
+                              ? () => void send(sending)
+                              : retry
+                      }
+                    >
+                      {editProblemText(problem, textOptions, preview)}
+                    </ReviewProblem>
+                  )
+                )}
+              </DialogAnswer>
+            )}
             <ReviewFooter
               blockers={
                 alone

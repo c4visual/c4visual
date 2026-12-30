@@ -85,7 +85,7 @@ function MappingForm(props: {
       ? undefined
       : server.kind === "conflict"
         ? t("admin.add.conflict")
-        : t("admin.errors.failed");
+        : t(server.kind === "unknown" ? "shell.unknown.list" : "admin.errors.failed");
 
   // An edit answers a refused request: the server's verdict no longer applies.
   const edited = () => {

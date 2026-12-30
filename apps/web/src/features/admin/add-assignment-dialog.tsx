@@ -89,7 +89,7 @@ function AssignmentForm(props: {
         ? t("admin.assign.conflict")
         : server.kind === "personGone"
           ? t("admin.assign.personGone")
-          : t("admin.errors.failed");
+          : t(server.kind === "unknown" ? "shell.unknown.list" : "admin.errors.failed");
   const users = sortUsers(props.users, locale);
   const chosen = users.find((user) => user.id === userId);
 

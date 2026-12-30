@@ -29,6 +29,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { PlusIcon } from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { DialogAnswer } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
@@ -487,22 +488,26 @@ function NewProcessBody(
             names={names}
           />
         )}
-        {placement.note !== undefined &&
-          (placement.note.key === "edit.errors.compileErrors" ? (
-            <ErrorNote
-              text={editProblemText(placement.note, options, names)}
-              errors={placement.note.introduced ?? []}
-              options={options}
-              names={names}
-            />
-          ) : (
-            <ProblemNote
-              text={editProblemText(placement.note, options, names)}
-              onRetry={placement.note.retry === true ? retry : undefined}
-            />
-          ))}
-        {placement.invalidNote === true && <ProblemNote text={t("edit.errors.badRequest")} />}
       </div>
+      {(placement.note !== undefined || placement.invalidNote === true) && (
+        <DialogAnswer>
+          {placement.note !== undefined &&
+            (placement.note.key === "edit.errors.compileErrors" ? (
+              <ErrorNote
+                text={editProblemText(placement.note, options, names)}
+                errors={placement.note.introduced ?? []}
+                options={options}
+                names={names}
+              />
+            ) : (
+              <ProblemNote
+                text={editProblemText(placement.note, options, names)}
+                onRetry={placement.note.retry === true ? retry : undefined}
+              />
+            ))}
+          {placement.invalidNote === true && <ProblemNote text={t("edit.errors.badRequest")} />}
+        </DialogAnswer>
+      )}
       <Footer
         mode={mode}
         modes={modes}

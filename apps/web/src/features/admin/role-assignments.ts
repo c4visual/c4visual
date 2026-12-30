@@ -83,6 +83,7 @@ export type AssignmentProblem =
   | { readonly kind: "department" }
   | { readonly kind: "conflict" }
   | { readonly kind: "personGone" }
+  | { readonly kind: "unknown" }
   | { readonly kind: "failed" };
 
 const BadRequestDetails = z.object({
@@ -106,6 +107,8 @@ export function assignmentProblem(error: unknown): AssignmentProblem {
       if (fields.has("department")) return { kind: "department" };
       return { kind: "failed" };
     }
+    case "outcome_unknown":
+      return { kind: "unknown" };
     default:
       return { kind: "failed" };
   }

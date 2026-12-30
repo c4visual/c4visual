@@ -167,7 +167,7 @@ test("a commit whose answer was lost is there already: it is not sent again", as
     Object.assign(state, { commit: SECOND, text: "Neu\n" });
     return lost(state);
   });
-  await expect(save()).rejects.toMatchObject({ code: "network_error" });
+  await expect(save()).rejects.toMatchObject({ code: "outcome_unknown" });
   await expect(save()).resolves.toMatchObject({ kind: "commit", commit: { commit: SECOND } });
   expect(sent).toHaveLength(1);
 });
@@ -189,7 +189,7 @@ test.each<[TextChange["kind"], string, unknown]>([
       },
       () => json(201, answer),
     );
-    await expect(save({ kind })).rejects.toMatchObject({ code: "network_error" });
+    await expect(save({ kind })).rejects.toMatchObject({ code: "outcome_unknown" });
     await save({ kind });
     expect(sent.map((request) => request.url)).toEqual([url, url]);
     expect(sent[1]).toEqual(sent[0]);

@@ -63,10 +63,11 @@ export class RequestMemory {
       }
       if (known.ended === undefined) return (await known.running) as T;
       if (known.ended.problem !== undefined) throw known.ended.problem;
-      if (known.ended.outcome.body === undefined) {
+      const { outcome } = known.ended;
+      if (outcome.body === undefined && outcome.status !== 204) {
         throw new ApiProblem("conflict", "This request was answered already");
       }
-      return known.ended.outcome.body as T;
+      return outcome.body as T;
     }
     // More saves at once than are remembered: this one runs as a request without an id does.
     if (!this.makeRoom(key.userId)) return work();
@@ -168,7 +169,10 @@ async function endOrTime(running: Promise<unknown>, waitMs: number): Promise<voi
   clearTimeout(timer);
 }
 
-/** What the caller may do now, as one text to compare. */
+/**
+ * What the caller may do now, as one text to compare. Without the grants of an invitation (ADR-0021): only `grantAware`
+ * routes load them, and what the memory answers is the person's own text.
+ */
 export function rightsOf(request: FastifyRequest): string {
   const { role, departments, scopes, tokenId } = requireAuth(request);
   return JSON.stringify([role, departments, scopes, tokenId]);

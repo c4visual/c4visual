@@ -11,7 +11,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { DialogNote, DialogSection } from "../../components/dialog-parts";
+import { DialogAnswer, DialogNote, DialogSection } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
@@ -244,7 +244,8 @@ function UploadFlow({
       void queryClient.invalidateQueries({ queryKey: PROPOSALS_QUERY_KEY });
       setStep({ kind: "proposed", proposal, appended: mode.kind === "proposal" });
     } catch (error) {
-      setProblem(uploadProblem(error, currentRef, { interviewProposal }));
+      const save = mode.kind === "proposal" ? "commit" : "propose";
+      setProblem(uploadProblem(error, currentRef, { interviewProposal, save }));
     }
   };
 
@@ -307,8 +308,8 @@ function UploadFlow({
         {step.kind === "proposed" && (
           <ProposedNote step={step} mode={mode} currentRef={currentRef} />
         )}
-        {problemNote}
       </div>
+      {problemNote !== null && <DialogAnswer>{problemNote}</DialogAnswer>}
       <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
         {step.kind === "select" && (
           <>

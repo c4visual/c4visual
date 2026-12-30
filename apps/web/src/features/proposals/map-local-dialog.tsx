@@ -16,7 +16,7 @@
 import type { EditFailureReason, ElementKey } from "@c4visual/model";
 import { type ReactNode, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { DialogNote, DialogSection } from "../../components/dialog-parts";
+import { DialogAnswer, DialogNote, DialogSection } from "../../components/dialog-parts";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
 import { useSession } from "../../lib/api";
@@ -277,13 +277,15 @@ export function MapDialog(props: {
                   disabled={submit.submitting}
                 />
               )}
-              {problem !== undefined && (
+              <DialogNote>{t("proposals.local.map.note")}</DialogNote>
+            </div>
+            {problem !== undefined && (
+              <DialogAnswer>
                 <ReviewProblem retry={problem.retry === true ? retry : undefined}>
                   {problemText(problem, textOptions, currentRef, preview)}
                 </ReviewProblem>
-              )}
-              <DialogNote>{t("proposals.local.map.note")}</DialogNote>
-            </div>
+              </DialogAnswer>
+            )}
             <ReviewFooter
               blockers={blockers}
               modes={modes}

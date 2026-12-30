@@ -13,6 +13,7 @@ import { type CompanyModel, type ElementKey, elementsOfKind } from "@c4visual/mo
 import { type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  DialogAnswer,
   DialogNote,
   DialogSection,
   LONG_DIALOG,
@@ -22,7 +23,7 @@ import {
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useContentLocale, useLocale } from "../../i18n/use-locale";
-import { ApiRequestError } from "../../lib/api";
+import { ApiRequestError, isOutcomeUnknown } from "../../lib/api";
 import { cn } from "../../lib/utils";
 import { FieldError, fieldClass } from "../edit/fields";
 import { factsOf, useKnowledgeWrites } from "./knowledge-data";
@@ -310,16 +311,20 @@ export function SourceDialog(props: {
             busy={busy}
             onChange={setAnswers}
           />
-          {save.isError && (
+        </div>
+        {save.isError && (
+          <DialogAnswer>
             <DialogNote role="alert">
               {t(
-                save.error instanceof ApiRequestError && save.error.code === "not_found"
-                  ? "knowledge.error.gone"
-                  : "knowledge.error.save",
+                isOutcomeUnknown(save.error)
+                  ? "shell.unknown.list"
+                  : save.error instanceof ApiRequestError && save.error.code === "not_found"
+                    ? "knowledge.error.gone"
+                    : "knowledge.error.save",
               )}
             </DialogNote>
-          )}
-        </div>
+          </DialogAnswer>
+        )}
         <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
           <Button onClick={props.onClose} disabled={busy}>
             {t("knowledge.cancel")}

@@ -19,7 +19,8 @@ export const RequestOutcome = z.discriminatedUnion("state", [
   z.object({
     state: z.literal("ended"),
     status: z.number().int().min(200).max(599),
-    body: z.unknown(),
+    /** Left out by a save that answers without one (204), or whose answer was too large to keep. */
+    body: z.unknown().optional(),
   }),
 ]);
 
