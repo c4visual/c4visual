@@ -56,6 +56,8 @@ who answered on what basis a copy is kept.
 - **A correction keeps to the limit of all texts,** by what it adds once `dropPages` has let go of the old rows: the pages of a file that stays are needed twice until the state is used. Over it `knowledge_texts_full` takes the whole change back.
 - **A row that says `reading` without a job** (a stop between the two) is shown as `needed-again` and tidied by whatever is done next (`tidyLeftBehind`).
 - **`knowledge_confirmations`** says who used which files on what answers, one row for each use, for as long as the source is there.
+- **What holds, is shown and is written down is one thing** (#943): `holdingAnswers` (`entrance.ts`), the newer of what was said for the files and for the source since. `GET …/state` names it (`answers`, also of a dictionary), `use` gets back what the person saw and refuses with `knowledge_answers_changed`
+  when others hold by then, or when the page says none, as one of 0.6.5 does. The holder of the rights has no time of its own: a change at the source goes into the open state's answers (`nameHolder`). A wiki brings no answers.
 - **What names a page** (`placeOf`): `<file>#<number>` for a page, slide or chapter, `<file>/<path>` for a page or folder of a zip, so a name of a file has no `/` and does not end with `#12`. Only the second is a name that
   holds in the next edition (`isNamed`, `addresses.ts`). `original` says page, slide or path; a chapter has only its file.
 - **A file that stays** (`keep`) is carried over inside the transaction that opens the state, as `stays` of a batch (`entrance.carry`): the same page rows, with their address, pictures and day. Its row is `read` without a `total`, which no reader gave: that is

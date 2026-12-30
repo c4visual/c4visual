@@ -12,6 +12,7 @@ import {
   type KnowledgeFileAnswers,
   type KnowledgeFilesAnswers,
   type KnowledgeHold,
+  type KnowledgeHoldingAnswers,
   type KnowledgeLost,
   type KnowledgeOpenState,
   type KnowledgePageInput,
@@ -184,6 +185,30 @@ function answersOf(state: StateRow, source: SourceRow): Partial<SourceRow> {
       : { ai: answers.ai, aiBy: preparedBy, aiByName: preparedByName, aiAt: createdAt }),
   };
 }
+
+/**
+ * The answers that hold for the files of a state once it is in use: {@link answersOf} in the words of the question. The page shows them, `use` compares them with what the person
+ * saw, and the confirmation says them, so that all three are one. `null` for a state that brings none.
+ */
+export function holdingAnswers(state: StateRow, source: SourceRow): KnowledgeHoldingAnswers | null {
+  if (state.answers === null) return null;
+  const { basis, basisText, ai } = { ...source, ...answersOf(state, source) };
+  return {
+    ...state.answers,
+    ...(basis === null || basisText === null ? {} : { basis, text: basisText }),
+    ai,
+  };
+}
+
+/** Whether `seen` says what `holding` says. A page of 0.6.5 says nothing, and what it showed may be old: that is no yes. */
+const sawThese = (
+  seen: KnowledgeHoldingAnswers | undefined,
+  { basis, text, ai, rightsHolder }: KnowledgeHoldingAnswers,
+): boolean =>
+  seen?.basis === basis &&
+  seen.text === text &&
+  seen.ai === ai &&
+  seen.rightsHolder === rightsHolder;
 
 const notFound = () => new ApiProblem("not_found", "No such knowledge source or state");
 const changed = () =>
@@ -809,7 +834,8 @@ export class KnowledgeEntrance {
    * „Neuen Stand verwenden“: from this moment the source shows this state and nothing of the one before. A stopped one may be used too, and
    * the source says then that it is incomplete.
    *
-   * @throws ApiProblem `not_found`, also for a state this person may not look into; `knowledge_state_changed`
+   * @throws ApiProblem `not_found`, also for a state this person may not look into; `knowledge_state_changed`; `knowledge_answers_changed` when other
+   * answers would hold than the person saw (#943)
    */
   async use(
     principal: Principal,
@@ -834,6 +860,12 @@ export class KnowledgeEntrance {
         state.base !== source.liveState
       )
         throw changed();
+      const holding = holdingAnswers(state, source);
+      if (holding !== null && !sawThese(seen.answers, holding))
+        throw new ApiProblem(
+          "knowledge_answers_changed",
+          "Other answers hold for these files than the ones that were looked at",
+        );
       // The basis was named for the licence the site had then. Not `held_for`: that may not be written yet.
       if (seen.basis === undefined && (await holdsOf(tx, source, state))?.includes("licence"))
         throw new ApiProblem(
@@ -852,13 +884,13 @@ export class KnowledgeEntrance {
       };
       requireAnswers({ ...source, ...answered });
       const shownNoMore = files === undefined ? [] : await this.complete(tx, state);
-      if (files !== undefined && state.answers !== null && "rightsHolder" in state.answers)
+      if (files !== undefined && holding?.rightsHolder !== undefined)
         await tx.insert(knowledgeConfirmations).values({
           source: sourceId,
           by: principal.userId,
           byName: await nameOf(tx, principal.userId),
           at: this.now(),
-          answers: state.answers,
+          answers: { ...holding, rightsHolder: holding.rightsHolder },
           files,
         });
       await this.putInUse(tx, source, state.id, answered);
