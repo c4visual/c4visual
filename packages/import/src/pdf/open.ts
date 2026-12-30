@@ -1,5 +1,6 @@
 import { getDocumentProxy, getResolvedPDFJS } from "unpdf";
 import type { Annotation } from "./drawing";
+import { withMissingPages } from "./repair";
 
 /**
  * Why a PDF file is not read at all. `restricted`: it opens without a password and says that its text must not be copied; whoever has the right to do
@@ -22,6 +23,12 @@ export class PdfRefused extends Error {
 export const PDF_PICTURE_MAX_PIXELS = 50_000_000;
 
 export type PdfDocument = Awaited<ReturnType<typeof getDocumentProxy>>;
+
+/** An opened file with the numbers of the pages that it names and that are not in it. */
+export interface OpenedPdf {
+  readonly pdf: PdfDocument;
+  readonly missing: ReadonlySet<number>;
+}
 
 /** The mark stands within the first bytes: some programs write a line of their own before it. */
 function isPdf(file: Uint8Array): boolean {
@@ -70,6 +77,54 @@ export async function openPdf(
     if (pdf.numPages > options.pages) throw new PdfRefused("too-many-pages");
     if (pdf.numPages < 1) throw new PdfRefused("damaged");
     return pdf;
+  } catch (error) {
+    await pdf.loadingTask.destroy();
+    throw error;
+  }
+}
+
+/** Which object each page is; `null`: pdf.js names none, because it stands in the list of pages itself or was made up; `undefined`: it cannot be opened. */
+async function objectsOf(pdf: PdfDocument): Promise<(number | null | undefined)[]> {
+  const objects: (number | null | undefined)[] = [];
+  for (let number = 1; number <= pdf.numPages; number++)
+    objects.push(
+      await pdf.getPage(number).then(
+        ({ ref }) => ref?.num ?? null,
+        () => undefined,
+      ),
+    );
+  return objects;
+}
+
+/**
+ * Opens a PDF file with all of its pages: one that is missing costs itself and not the others. pdf.js says nothing about the pages behind the first missing one, so
+ * a file in which the missing ones cannot be told is refused.
+ *
+ * @throws PdfRefused
+ */
+export async function openWhole(
+  file: Uint8Array,
+  options: Parameters<typeof openPdf>[1],
+): Promise<OpenedPdf> {
+  let pdf = await openPdf(file, options);
+  try {
+    const first = await objectsOf(pdf);
+    if (!first.some((object) => object === undefined || object === null))
+      return { pdf, missing: new Set() };
+    const repaired = withMissingPages(await pdf.getData());
+    if (repaired === undefined) {
+      if (first.includes(undefined)) throw new PdfRefused("damaged");
+      return { pdf, missing: new Set() };
+    }
+    await pdf.loadingTask.destroy();
+    pdf = await openPdf(repaired.file, options);
+    const objects = await objectsOf(pdf);
+    const missing = objects.flatMap((object, index) =>
+      typeof object === "number" && repaired.missing.has(object) ? [index + 1] : [],
+    );
+    if (objects.includes(undefined) || missing.length === pdf.numPages)
+      throw new PdfRefused("damaged");
+    return { pdf, missing: new Set(missing) };
   } catch (error) {
     await pdf.loadingTask.destroy();
     throw error;

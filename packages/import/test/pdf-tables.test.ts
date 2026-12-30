@@ -349,3 +349,48 @@ test("a word with a hyphen of its own below another one is no end of it", async 
   );
   expect(text).toContain("Arbeitssicherheits- und");
 });
+
+test("rows of long texts in two equal columns stay rows when their texts stand in the middle or at the bottom", async () => {
+  const text = "Der Terminal zeigt den Auftrag an der";
+  const cell = (count: number) => Array.from({ length: count }, () => text);
+  // Half of the free place above a text, or all of it, and so many lines on the left and on the right of each row.
+  const cases = [
+    { part: 0.5, rows: ["7 5", "5 7", "7 6"] },
+    { part: 1, rows: ["8 6", "5 4", "7 7"] },
+  ].map(({ part, rows }) => ({ part, rows: rows.map((row) => row.split(" ").map(Number)) }));
+  for (const { part, rows } of cases) {
+    let [top, draw] = [280, ""];
+    for (const [row, counts] of rows.entries()) {
+      const high = 10 * Math.max(...counts);
+      for (const [side, count] of counts.entries())
+        for (const [at, one] of cell(count).entries()) {
+          const own =
+            at === 0 ? `${side === 0 ? "Fehler" : "Abhilfe"} ${row} ${one.slice(12)}` : one;
+          const words = at === count - 1 ? `${own.slice(0, -1)}.` : own;
+          draw += line(words, 10 + 160 * side, top - part * (high - 10 * count) - 10 * at, 8);
+        }
+      top -= high;
+    }
+    const page = (await read([{ draw, box: "0 0 320 300" }])).pages[0];
+    expect(page?.lost).toEqual({ "layout-doubtful": 1, "table-printed": 1 });
+  }
+});
+
+test("two cells no further apart than two words stay two where the file writes a sign for each space", async () => {
+  const prose =
+    line("Dieser Satz geht von einem Rand zum anderen und hat Zeichen.", 10, 190, 6) +
+    line("Der zweite Satz ist genauso lang und hat sie an jeder Stelle.", 10, 182, 6);
+  // "Druck zu" is about 32 points wide in Helvetica 8, so that 2 points are left.
+  const cells = (y: number, one: string, x: number, other: string) =>
+    line(one, 20, y, 8) + line(other, x, y, 8);
+  const rows = prose + cells(150, "Druck zu", 54.6, "hoch 5 bar") + cells(138, "Zug", 54.6, "aus");
+  expect((await only(rows)).text).toContain("Druck zu  hoch 5 bar\nZug       aus");
+  // Alone nobody can say that it is a row.
+  const alone = await only(prose + cells(150, "Druck zu", 54.6, "hoch 5 bar"));
+  expect(alone.lost).toEqual({ "layout-doubtful": 1 });
+  // A program that leaves the signs out here and there proves nothing with a gap.
+  const loose = await only(
+    `${line("Dieser Satz geht von einem", 10, 190, 6)}${line("Rand zum anderen und hat wenige.", 86, 190, 6)}${cells(150, "Druck zu", 54.6, "hoch 5 bar")}`,
+  );
+  expect(loose.lost).toEqual({});
+});

@@ -1,0 +1,200 @@
+import { deflateSync } from "node:zlib";
+import { expect, test } from "vitest";
+import { PdfRefused } from "../src/pdf/index";
+import { isInside, shapeOf } from "../src/pdf/shape";
+import { line, pdfFile } from "./pdf-fixtures";
+import { gaps, readAll } from "./pdf-reading";
+
+// Pages the file names and does not have, and sheets and tables that no page shows as a whole.
+
+const page = (number: number) => ({ draw: line(`Seite ${number}`) });
+const FILE = Buffer.from(pdfFile([1, 2, 3, 4].map(page))).toString("latin1");
+const KIDS = "/Kids [5 0 R 7 0 R 9 0 R 11 0 R]";
+
+/** What came out of each page; `null`: the file does not have it. */
+const pagesOf = async (file: string) =>
+  (await readAll(new Uint8Array(Buffer.from(file, "latin1")))).pages.map(
+    ({ number, text, lost }) => {
+      if (lost["page-missing"] === undefined) return `${number} ${text}`;
+      expect({ text, lost }).toEqual({ text: "", lost: { "page-missing": 1 } });
+      return null;
+    },
+  );
+
+/** The same pages with their objects packed into a stream, as Word writes them. */
+function packed(kids: string): string {
+  const objects = new Map([
+    [1, "<< /Type /Catalog /Pages 2 0 R >>"],
+    [2, `<< /Type /Pages /Count 3 /Kids [${kids}] >>`],
+    [3, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"],
+    ...[5, 7, 9].map(
+      (number) =>
+        [
+          number,
+          `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents ${number + 1} 0 R /Resources << /Font << /F1 3 0 R >> >> >>`,
+        ] as const,
+    ),
+  ]);
+  let file = "%PDF-1.7\n";
+  const places = new Map<number, number>();
+  const add = (number: number, entries: string, data: string) => {
+    places.set(number, file.length);
+    file += `${number} 0 obj\n<< ${entries} /Length ${data.length} >>\nstream\n${data}\nendstream\nendobj\n`;
+  };
+  for (const at of [1, 2, 3]) add(4 + 2 * at, "", line(`Seite ${at}`));
+  let [head, body] = ["", ""];
+  for (const [number, text] of objects) {
+    head += `${number} ${body.length} `;
+    body += `${text}\n`;
+  }
+  const zip = (data: Buffer) => deflateSync(data).toString("latin1");
+  add(
+    11,
+    `/Type /ObjStm /N ${objects.size} /First ${head.length} /Filter /FlateDecode`,
+    zip(Buffer.from(head + body, "latin1")),
+  );
+  const order = [...objects.keys()];
+  const rows = Array.from({ length: 13 }, (_, number) => {
+    const place = number === 12 ? file.length : (places.get(number) ?? 0);
+    if (order.includes(number)) return [2, 0, 0, 11, order.indexOf(number)];
+    return place === 0 ? [0, 0, 0, 0, 0] : [1, place >> 16, (place >> 8) & 255, place & 255, 0];
+  });
+  const start = file.length;
+  add(
+    12,
+    "/Type /XRef /Size 13 /W [1 3 1] /Root 1 0 R /Filter /FlateDecode",
+    zip(Buffer.from(rows.flat())),
+  );
+  return `${file}startxref\n${start}\n%%EOF\n`;
+}
+
+test.each([
+  [
+    "one in the middle",
+    "/Kids [5 0 R 77 0 R 9 0 R 11 0 R]",
+    ["1 Seite 1", null, "3 Seite 3", "4 Seite 4"],
+  ],
+  [
+    "the first one",
+    "/Kids [77 0 R 7 0 R 9 0 R 11 0 R]",
+    [null, "2 Seite 2", "3 Seite 3", "4 Seite 4"],
+  ],
+  [
+    "the last one",
+    "/Kids [5 0 R 7 0 R 9 0 R 77 0 R]",
+    ["1 Seite 1", "2 Seite 2", "3 Seite 3", null],
+  ],
+  ["two of them", "/Kids [5 0 R 77 0 R 78 1 R 11 0 R]", ["1 Seite 1", null, null, "4 Seite 4"]],
+])(
+  "a page that is not in the file is named, and the others are read: %s",
+  async (_, kids, pages) => {
+    expect(await pagesOf(FILE.replace(KIDS, kids))).toEqual(pages);
+    // Also when the file's own list of its objects is broken.
+    const broken = FILE.replace(KIDS, kids).replace(/startxref\n\d+/, "startxref\n12");
+    expect(await pagesOf(broken)).toEqual(pages);
+  },
+);
+
+test("a page that is something else is as missing, one in a packed file, too", async () => {
+  const other = FILE.replace(/9 0 obj\n<<.*?>> >>\nendobj/s, "9 0 obj\n42\nendobj");
+  expect(await pagesOf(other)).toEqual(["1 Seite 1", "2 Seite 2", null, "4 Seite 4"]);
+  expect(await pagesOf(packed("5 0 R 7 0 R 9 0 R"))).toEqual([
+    "1 Seite 1",
+    "2 Seite 2",
+    "3 Seite 3",
+  ]);
+  expect(await pagesOf(packed("5 0 R 77 0 R 9 0 R"))).toEqual(["1 Seite 1", null, "3 Seite 3"]);
+});
+
+test("a file with none of its pages is refused, one whose pages cannot be told apart as well", async () => {
+  const none = FILE.replace(KIDS, "/Kids [75 0 R 76 0 R 77 0 R 78 0 R]");
+  await expect(pagesOf(none)).rejects.toThrow(PdfRefused);
+  // The list leads back to itself: nobody can say how many pages stand behind the broken one.
+  const circle = FILE.replace(KIDS, "/Kids [5 0 R 77 0 R 2 0 R 11 0 R]");
+  await expect(pagesOf(circle)).rejects.toThrow(PdfRefused);
+});
+
+/** Texts turned by a quarter: they run from the lower edge to the upper one. */
+const turned = (text: string, x: number, y: number) =>
+  `BT /F1 8 Tf 0 1 -1 0 ${x} ${y} Tm (${text}) Tj ET\n`;
+
+test("a table turned by a quarter is read like one that is not", async () => {
+  const rows = [
+    ["Code", "Ort", "Wert"],
+    ["E1", "Halle", "5 bar"],
+    ["E2", "Lager", "7 bar"],
+  ];
+  const texts = rows.flatMap((row, at) =>
+    row.map((text, column) => turned(text, 32 + 20 * at, 16 + 60 * column)),
+  );
+  const lines = [
+    ...[20, 40, 60, 80].map((x) => `${x} 12 m ${x} 192 l S `),
+    ...[12, 72, 132, 192].map((y) => `20 ${y} m 80 ${y} l S `),
+  ].join("");
+  const straight = line("Ein Satz daneben", 100, 100, 8);
+  const { pages } = await readAll(
+    pdfFile([{ draw: texts.join("") + lines + straight }, { draw: texts.join("") + straight }]),
+  );
+  expect(pages[0]?.text).toContain("| E1 | Halle | 5 bar |\n| E2 | Lager | 7 bar |");
+  expect(pages[0]?.text).toContain("Ein Satz daneben");
+  expect(gaps(pages[1]?.text ?? "")).toContain(
+    "Code … Ort … Wert\nE1 … Halle … 5 bar\nE2 … Lager … 7 bar",
+  );
+});
+
+test("turned heads above the values of a table are marked, a note in the margin is not", async () => {
+  const values = [100, 80, 60]
+    .flatMap((y) => [20, 60, 100].map((x) => line("x", x, y, 8)))
+    .join("");
+  const heads = ["Druck", "Strom", "Zug"]
+    .map((text, at) => turned(text, 26 + 40 * at, 118))
+    .join("");
+  const below = line("Die Pruefungen stehen in Spalten", 20, 160, 8) + line("Ende", 20, 20, 8);
+  const { pages } = await readAll(
+    pdfFile([{ draw: values + heads + below }, { draw: values + turned("Stand 2024", 190, 60) }]),
+  );
+  expect(pages.map(({ lost }) => lost["layout-doubtful"])).toEqual([1, undefined]);
+});
+
+test("a sheet that goes on beside the page before is marked there, one that goes on below is not", async () => {
+  const heights = [180, 166, 140, 126, 112];
+  const sheet = (...columns: readonly (readonly [number, string])[]) => ({
+    draw: heights
+      .flatMap((y, row) => columns.map(([x, name]) => line(`${name}${row}`, x, y, 8)))
+      .join(""),
+  });
+  const { pages } = await readAll(
+    pdfFile([
+      sheet([20, "Teil"], [90, "Ort"], [150, "Halle"]),
+      sheet([20, "Teil"], [90, "Ort"], [150, "Halle"]),
+      sheet([20, "Menge"], [60, "Preis"]),
+    ]),
+  );
+  expect(pages.map(({ lost }) => lost["layout-doubtful"])).toEqual([undefined, undefined, 1]);
+});
+
+test("a shape of many corners is as wide at each height as its edges say", () => {
+  // A star whose corners go in and out, with a hole of another one in it.
+  const ring = (count: number, size: number, isBack: boolean) =>
+    Array.from({ length: count }, (_, at) => {
+      const angle = ((isBack ? -at : at) / count) * 2 * Math.PI;
+      const far = size * (at % 2 === 0 ? 1 : 0.6);
+      return [at === 0 ? 0 : 1, 100 + far * Math.cos(angle), 100 + far * Math.sin(angle)];
+    }).flat();
+  const data = [...ring(700, 90, false), 4, ...ring(300, 30, true), 4];
+  const shape = shapeOf(data, [1, 0, 0, 1, 0, 0], false);
+  const { edges } = shape as NonNullable<typeof shape>;
+  const isIn = (x: number, y: number) => {
+    let depth = 0;
+    for (let at = 0; at < edges.length; at += 4) {
+      const [x0 = 0, y0 = 0, x1 = 0, y1 = 0] = edges.subarray(at, at + 4);
+      if (y0 <= y !== y1 <= y && x0 + ((y - y0) / (y1 - y0)) * (x1 - x0) < x)
+        depth += y0 < y1 ? 1 : -1;
+    }
+    return depth !== 0;
+  };
+  const places = Array.from({ length: 4000 }, (_, at) => [(at * 37) % 201, (at * 0.7919) % 201]);
+  const seen = places.map(([x = 0, y = 0]) => isInside(shape as NonNullable<typeof shape>, x, y));
+  expect(seen).toEqual(places.map(([x = 0, y = 0]) => isIn(x, y)));
+  expect(new Set(seen).size).toBe(2);
+});

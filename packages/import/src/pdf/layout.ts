@@ -430,6 +430,62 @@ const holesIn = ({ steps, heights, usual }: Side, other: Side): number =>
     return step > 2.4 * usual && other.heights.some(isBetween);
   }).length;
 
+/** Rows from which on cells beside each other are told from paragraphs: two may stand so by chance. */
+const ROWS = 3;
+/** The most places where something begins on both sides at once: more are lines and no cells. */
+const CUTS_MAX = 60;
+
+/** So many lines of the left side, and of the right one, stand above a cut. */
+type Cut = readonly [number, number];
+
+/**
+ * Whether two sides hold the cells of rows whose texts stand in the middle or at the bottom: both can be cut at the same heights, so that for all the parts
+ * beside each other the middles are level, or the last lines. Above the first row and below the last one other text may stand.
+ */
+function areCells(left: Side, right: Side): boolean {
+  const cutsOf = ({ heights, begins }: Side) =>
+    heights.flatMap((y, at) => (at > 0 && begins.includes(y) ? [at] : []));
+  const [lefts, rights] = [cutsOf(left), cutsOf(right)];
+  if (Math.max(lefts.length, rights.length) > CUTS_MAX) return false;
+  const [own, beside] = [left.heights, right.heights];
+  const y = (heights: readonly number[], at: number) => heights[at] as number;
+  // Where a line can be drawn from edge to edge, with something new below it on both sides.
+  const cuts = lefts.flatMap((a) =>
+    rights.flatMap((b): Cut[] => {
+      const lower = Math.max(y(own, a), y(beside, b));
+      return Math.min(y(own, a - 1), y(beside, b - 1)) > lower ? [[a, b]] : [];
+    }),
+  );
+  if (cuts.length < ROWS - 1) return false;
+  // The first row begins at the top of one side at least, and the last one ends with one.
+  const tops = [...lefts.map((a): Cut => [a, 0]), ...[0, ...rights].map((b): Cut => [0, b])];
+  const ends = [
+    ...lefts.map((a): Cut => [a, beside.length]),
+    ...[...rights, beside.length].map((b): Cut => [own.length, b]),
+  ];
+  return [
+    (first: number, last: number) => (first + last) / 2,
+    (_: number, last: number) => last,
+  ].some((placeOf) => {
+    const isRow = ([a, b]: Cut, [c, d]: Cut) =>
+      c > a &&
+      d > b &&
+      Math.abs(placeOf(y(own, a), y(own, c - 1)) - placeOf(y(beside, b), y(beside, d - 1))) < 1.5;
+    /** How many rows end at each cut, one below the other. */
+    const rows: number[] = [];
+    for (const [at, cut] of cuts.entries()) {
+      const above = cuts
+        .slice(0, at)
+        .map((other, one) => (isRow(other, cut) ? (rows[one] ?? 0) : 0));
+      const most = Math.max(0, ...above);
+      rows.push(most > 0 ? most + 1 : tops.some((top) => isRow(top, cut)) ? 1 : 0);
+    }
+    return cuts.some(
+      (cut, at) => (rows[at] ?? 0) >= ROWS - 1 && ends.some((end) => isRow(cut, end)),
+    );
+  });
+}
+
 /**
  * Whether two sides that look like columns are read one after the other. Only running text is: most lines fill their column, none begins with a bullet or a
  * number, both sides are equally wide, and nothing speaks for rows. A list of faults and what to do about them looks nearly the same, and there a remedy
@@ -460,6 +516,7 @@ function areRunningText(runs: readonly Run[], middle: number): boolean {
   const areEntries = 3.5 * (some.length + 1) >= Math.max(left.heights.length, right.heights.length);
   return (
     holesIn(left, right) + holesIn(right, left) === 0 &&
+    !areCells(left, right) &&
     !(common >= 2 && common >= 0.4 * some.length) &&
     !(areEntries && some.length + 1 >= 0.6 * (others.length + 1))
   );
@@ -561,14 +618,17 @@ function flow(runs: readonly Run[], { sizes }: Place): PdfBlock[] {
   let begin = 0;
   let beginX = 0;
   let beginSize = 0;
+  /** Two texts of that text may be cells beside each other. */
+  let doubt: Pick<PdfBlock, "isDoubtful"> = {};
   /** The lines of the printed block just written, to go on with it. */
   let loose: (readonly Run[])[] = [];
   let before: readonly Run[] = [];
   /** Where the line before stands; `undefined` after a heading or a table. */
   let last: number | undefined;
   const flush = () => {
-    if (text !== "") blocks.push({ ...(itemOf(text) ?? { kind: "paragraph", text }), y: begin });
-    text = "";
+    if (text !== "")
+      blocks.push({ ...(itemOf(text) ?? { kind: "paragraph", text }), y: begin, ...doubt });
+    [text, doubt] = ["", {}];
   };
   for (let at = 0; at < lines.length; at++) {
     const line = lines[at] as Run[];
@@ -648,8 +708,15 @@ function flow(runs: readonly Run[], { sizes }: Place): PdfBlock[] {
         last !== undefined &&
         last - y < 1.6 * size
       )
-        blocks[blocks.length - 1] = { ...above, text: joinLines(above.text, whole) };
-      else blocks.push({ kind: "heading", level, text: whole, y });
+        blocks[blocks.length - 1] = {
+          ...{ ...above, text: joinLines(above.text, whole) },
+          ...(line.some(isParted) ? { isDoubtful: true } : {}),
+        };
+      else
+        blocks.push({
+          ...{ kind: "heading", level, text: whole, y },
+          ...(line.some(isParted) ? { isDoubtful: true } : {}),
+        });
       last = y;
       continue;
     }
@@ -680,6 +747,7 @@ function flow(runs: readonly Run[], { sizes }: Place): PdfBlock[] {
       flush();
     if (text === "") [begin, beginX, beginSize] = [y, line[0]?.x ?? 0, size];
     text = joinLines(text, whole);
+    if (line.some(isParted)) doubt = { isDoubtful: true };
     last = y;
   }
   flush();
@@ -725,6 +793,12 @@ function isCells(lines: readonly (readonly Run[])[], at: number): boolean {
     Math.max(...gaps) - Math.min(...gaps) < 0.1 * run.size;
   return !isStretched && run.text.length <= 60;
 }
+
+/** Whether a gap without a sign parts a run in a file that has a sign for every space; the mark of an entry and the number of a heading stand apart, too. */
+const isParted = (run: Run): boolean =>
+  run.exact &&
+  atomsOf(run).length > 1 &&
+  !(run.gaps.length === 1 && /^(?:\W|\d[\d.]*[.)]?|\p{L}[.)])$/u.test(atomsOf(run)[0]?.text ?? ""));
 
 /** Whether a file that writes signs for its spaces has none in a whole line, only gaps. */
 const hasOnlyCells = (line: readonly Run[]): boolean =>

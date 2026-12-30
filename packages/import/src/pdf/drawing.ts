@@ -40,6 +40,8 @@ export interface TextPiece {
   readonly bold: boolean;
   /** Not from left to right: a note in the margin, a stamp across the page. */
   readonly turned: boolean;
+  /** Of a turned one: where its line begins and ends. */
+  readonly along?: readonly [from: readonly [number, number], to: readonly [number, number]];
   /**
    * What the file's tags call this text by; `"artifact"`: they say it is no part of the content (a running header, a page number);
    * `null`: they do not know it.
@@ -1945,7 +1947,11 @@ function joined(letters: readonly Letter[]): TextPiece[] {
       last.text += text;
       last.x = Math.min(last.x, x);
       last.end = Math.max(last.end, end);
-    } else pieces.push({ text, x, end, y, size, bold, turned, mark, look });
+      if (last.along !== undefined) last.along = [last.along[0], letter.to];
+    } else {
+      const along = turned ? { along: [letter.from, letter.to] as const } : {};
+      pieces.push({ text, x, end, y, size, bold, turned, mark, look, ...along });
+    }
     before = letter;
   }
   return pieces.filter((piece) => piece.text.trim() !== "");
