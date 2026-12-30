@@ -558,6 +558,7 @@ export {
   KnowledgeEndReason,
   KnowledgeFileAnswers,
   KnowledgeFilePlace,
+  KnowledgeHoldingAnswers,
   KnowledgeLost,
   KnowledgeMaintenance,
   KnowledgeOpenState,

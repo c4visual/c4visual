@@ -10,12 +10,12 @@ import { callApi } from "../../lib/api";
 export const KNOWLEDGE_BUSY_POLL_MS = 2_000;
 export const KNOWLEDGE_IDLE_POLL_MS = 15_000;
 
-/** No polling without a container: only a restart of the server changes that. */
+/** Often as well while the server waits for the container after its start. Also without one: whoever sets it up has this page open. */
 export function knowledgePollInterval(
   status: KnowledgeContainerResponse | undefined,
 ): number | false {
-  if (status === undefined || status.state === "off") return false;
-  return status.jobs.length > 0 ? KNOWLEDGE_BUSY_POLL_MS : KNOWLEDGE_IDLE_POLL_MS;
+  if (status === undefined) return false;
+  return status.awaited || status.jobs.length > 0 ? KNOWLEDGE_BUSY_POLL_MS : KNOWLEDGE_IDLE_POLL_MS;
 }
 
 const STATE_LABELS = {
@@ -26,9 +26,14 @@ const STATE_LABELS = {
   version: "admin.knowledge.state.version",
 } as const satisfies Record<KnowledgeContainerState, string>;
 
-/** The state in a few words. Not heard of for a while, it is not called connected; that is no fault yet, since it may restart. */
-export const knowledgeStateLabel = ({ state, quiet }: KnowledgeContainerResponse) =>
-  quiet ? "admin.knowledge.state.quiet" : STATE_LABELS[state];
+/**
+ * The state in a few words. Not heard of for a while, it is not called connected; that is no fault yet, since it may restart. When it was the
+ * server that did, nothing is known yet.
+ */
+export function knowledgeStateLabel({ state, quiet, awaited }: KnowledgeContainerResponse) {
+  if (awaited) return "admin.knowledge.state.awaited";
+  return quiet ? "admin.knowledge.state.quiet" : STATE_LABELS[state];
+}
 
 /** The knowledge container and its jobs (`knowledgeContainer`, admins only). */
 export const knowledgeContainerQuery = queryOptions({

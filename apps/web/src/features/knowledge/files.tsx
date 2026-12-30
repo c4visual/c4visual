@@ -8,11 +8,12 @@ import type {
   KnowledgeFileReason,
   KnowledgeFilesResponse,
   KnowledgeSource,
+  KnowledgeStateResponse,
 } from "@c4visual/api-contract";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Fragment, useEffect, useId, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import {
   DialogNote,
   DialogSection,
@@ -851,20 +852,75 @@ export function VersionStays(props: {
 export const isUsable = ({ status }: Pick<KnowledgeFile, "status">): boolean =>
   status === "read" || status === "no-text" || status === "kept";
 
-/** What the person confirms once more with „Neuen Stand verwenden“: for which files, and what they said about them. */
+/**
+ * What the person confirms once more with „Neuen Stand verwenden“: for which files, and the answers that hold for them from then on. Those of `state` are sent along, so ask with no
+ * others.
+ */
 export function useFilesQuestion(
+  state: Pick<KnowledgeStateResponse, "answers"> | undefined,
   open: KnowledgeFilesResponse["open"] | undefined,
 ): string | undefined {
   const { t } = useTranslation();
   const { locale } = useLocale();
+  if (state?.answers == null) return undefined;
+  const { basis, text, ai, rightsHolder } = state.answers;
+  const answers = {
+    ...{ basis: t(`knowledge.basis.${basis}`), text },
+    ai: t(ai ? "knowledge.ai.yes" : "knowledge.ai.no"),
+  };
+  if (rightsHolder === undefined) return t("knowledge.dictionary.useText", answers);
   if (open == null) return undefined;
   const count = open.files.filter(isUsable).length;
-  const { basis, text, ai, rightsHolder } = open.answers;
   return t("knowledge.files.useText", {
     ...{ count, number: new Intl.NumberFormat(locale).format(count) },
-    ...{ basis: t(`knowledge.basis.${basis}`), text, holder: rightsHolder },
-    ai: t(ai ? "knowledge.ai.yes" : "knowledge.ai.no"),
+    ...{ ...answers, holder: rightsHolder },
   });
+}
+
+type Holding = NonNullable<KnowledgeStateResponse["answers"]>;
+
+/** Which answers are others by now. The basis and its text are one: a text alone does not say what it is about. */
+export function changedAnswers(before: Holding, now: Holding): ("ai" | "basis" | "rightsHolder")[] {
+  return [
+    ...(before.ai !== now.ai ? (["ai"] as const) : []),
+    ...(before.basis !== now.basis || before.text !== now.text ? (["basis"] as const) : []),
+    ...(before.rightsHolder !== now.rightsHolder ? (["rightsHolder"] as const) : []),
+  ];
+}
+
+/** Which answer somebody has changed since the person saw it, from what to what: in the question „Nein“ and „Ja“ stand in the same place and are read over. */
+export function ChangedAnswers(props: { readonly before: Holding; readonly now: Holding }) {
+  const { t } = useTranslation();
+  const { before, now } = props;
+  const changed = changedAnswers(before, now);
+  const said = (what: (typeof changed)[number], of: Holding) =>
+    what === "ai"
+      ? t(of.ai ? "knowledge.ai.yes" : "knowledge.ai.no")
+      : what === "basis"
+        ? `${t(`knowledge.basis.${of.basis}`)} (${of.text})`
+        : (of.rightsHolder ?? "");
+  return (
+    <div data-knowledge-answers-changed="">
+      {changed.map((what) => (
+        <p key={what} className="m-0 break-words">
+          <Trans
+            i18nKey="knowledge.state.answerChanged"
+            values={{
+              what: t(`knowledge.field.${what}`),
+              ...{ before: said(what, before), now: said(what, now) },
+            }}
+            components={{ b: <strong /> }}
+            // What somebody typed may have a „<“ in it.
+            tOptions={{ interpolation: { escapeValue: true } }}
+            shouldUnescape
+          />
+        </p>
+      ))}
+      <p className="m-0">
+        {t(changed.length === 0 ? "knowledge.state.answersBack" : "knowledge.state.notUsedYet")}
+      </p>
+    </div>
+  );
 }
 
 /**
@@ -873,15 +929,17 @@ export function useFilesQuestion(
  */
 export function AnswersChange(props: {
   readonly source: KnowledgeSource;
+  readonly answers: KnowledgeStateResponse["answers"];
   readonly files: KnowledgeFilesResponse | undefined;
 }) {
   const { t } = useTranslation();
   const { open, confirmed } = props.files ?? {};
-  const details = props.source.details;
+  const { answers, source } = props;
+  const { details } = source;
   if (open == null || confirmed == null || !open.files.some(({ status }) => status === "kept"))
     return null;
+  if (answers === null) return null;
   // Somebody may have changed an answer of the source since, and a „Nein“ on AI holds for it at once.
-  const { answers } = open;
   const was = confirmed.answers;
   const now = details?.maintenance?.basis ?? was;
   const { basis, text } = was.basis !== answers.basis || was.text !== answers.text ? was : now;
@@ -889,7 +947,7 @@ export function AnswersChange(props: {
     was.rightsHolder !== answers.rightsHolder
       ? was.rightsHolder
       : (details?.rightsHolder ?? was.rightsHolder);
-  const ai = was.ai !== answers.ai ? was.ai : props.source.ai;
+  const ai = was.ai !== answers.ai ? was.ai : source.ai;
   const isSame =
     basis === answers.basis &&
     text === answers.text &&

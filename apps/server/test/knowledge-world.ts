@@ -186,6 +186,7 @@ export async function knowledgeWorld(
       state: json.id,
       changedAt: json.changedAt,
       live: json.live,
+      ...(json.answers === null ? {} : { answers: json.answers }),
     });
   };
   /** The address of the page with this reference, in the state in use or the prepared one. */

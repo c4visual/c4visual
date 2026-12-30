@@ -169,12 +169,15 @@ async function putInUse(
 ): Promise<void> {
   // As in a login session: an API token may load the demo, but it sees no prepared state.
   const reader = { principal: { ...principal, tokenId: null } };
-  const { changedAt, live, pages: stored, report } = await sources.openState(reader, id);
+  const { changedAt, live, pages: stored, report, answers } = await sources.openState(reader, id);
   // A page that is checked too slowly is left out or stays without its text, and this one would not be the demo's then.
   const unread = Object.values(report.unread).reduce((sum, count) => sum + count, 0);
   if (stored !== expected || unread > 0)
     throw new Error(`${stored} of ${expected} pages and tables, ${unread} unread`);
-  await entrance.use(principal, DEMO_TRANSPORT, id, { state, changedAt, live });
+  await entrance.use(principal, DEMO_TRANSPORT, id, {
+    ...{ state, changedAt, live },
+    ...(answers === null ? {} : { answers }),
+  });
 }
 
 /** As if a person had sent them and the container had read them, so that a new edition finds them in use. */

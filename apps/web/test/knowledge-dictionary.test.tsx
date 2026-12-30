@@ -130,6 +130,7 @@ async function open(
           pages: 1237,
           live: STATE,
           dictionary: REPORT,
+          answers: { basis: "own-database", text: "Auszug vom Juli", ai: true },
           report: {
             added: 0,
             changed: 0,
@@ -188,6 +189,21 @@ test("a system takes one dictionary, with its own basis; a module takes none", a
   const module = await open([], { url: "/r/main/e/element%3Aerp.pps" });
   await module.user.click(screen.getByRole("button", { name: "Wissensquelle anlegen" }));
   expect(await kinds()).toEqual(["Dateien", "Wiki"]);
+});
+
+test("before a list is used the question says which answers hold with it (#943)", async () => {
+  const { user, region, asked } = await open([dictionary({ open: OPEN })]);
+  await user.click(await within(region).findByRole("button", { name: "Neuen Stand verwenden" }));
+  const dialog = await screen.findByRole("dialog");
+  expect(dialog.textContent).toContain(
+    "Mit der Liste gelten: Auszug aus unserer eigenen Datenbank (Auszug vom Juli). Auszüge an eine KI: Ja.",
+  );
+  await user.click(within(dialog).getByRole("button", { name: "Neuen Stand verwenden" }));
+  await waitFor(() =>
+    expect(asked[0]?.body).toMatchObject({
+      answers: { basis: "own-database", text: "Auszug vom Juli", ai: true },
+    }),
+  );
 });
 
 /** Opens the dialog and chooses a file of five bytes. */

@@ -1,11 +1,6 @@
-import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
+import { and, asc, eq, isNotNull } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
-import {
-  knowledgePages,
-  knowledgeSitePages,
-  knowledgeSites,
-  knowledgeStatePages,
-} from "../db/schema.ts";
+import { knowledgePages, knowledgeSitePages, knowledgeStatePages } from "../db/schema.ts";
 import {
   type Counts,
   compareWiki,
@@ -14,11 +9,12 @@ import {
   writeAddresses,
 } from "./addresses.ts";
 import type { StateRow } from "./rows.ts";
+import { articlesOf } from "./wikis.ts";
 
 // Articles of a MediaWiki that were moved (#836). An article keeps its number for good, whatever its title and so its web address become: by it a moved one is told from one that is
 // gone and another that is new, and keeps the address people have linked to.
 
-const articlesOf = (tx: Database, state: string) =>
+const pagesOf = (tx: Database, state: string) =>
   tx
     .select({
       ...{ key: knowledgeStatePages.key, address: knowledgeStatePages.address },
@@ -29,16 +25,12 @@ const articlesOf = (tx: Database, state: string) =>
     .where(eq(knowledgeStatePages.state, state))
     .orderBy(asc(knowledgeStatePages.key));
 
-type Article = Awaited<ReturnType<typeof articlesOf>>[number];
+type Article = Awaited<ReturnType<typeof pagesOf>>[number];
 
 /** Whether both states were read from the same wiki: numbers mean nothing in another one, and one host may have several. */
 async function isSameWiki(tx: Database, a: string, b: string): Promise<boolean> {
-  const rows = await tx
-    .select({ mediaWiki: knowledgeSites.mediaWiki })
-    .from(knowledgeSites)
-    .where(inArray(knowledgeSites.state, [a, b]));
-  const [one, other] = rows.map(({ mediaWiki }) => mediaWiki?.articles ?? null);
-  return one != null && one === other;
+  const articles = await articlesOf(tx, [a, b]);
+  return articles(a) !== null && articles(a) === articles(b);
 }
 
 /** Whether the numbers are still those of before: a wiki that was built anew has the same titles and gives each of them another number. */
@@ -62,7 +54,7 @@ export async function movedArticles(
   { id, base }: { readonly id: string; readonly base: string },
 ): Promise<EditionComparison["addresses"] | undefined> {
   if (!(await isSameWiki(tx, id, base))) return undefined;
-  const [old, now] = [await articlesOf(tx, base), await articlesOf(tx, id)];
+  const [old, now] = [await pagesOf(tx, base), await pagesOf(tx, id)];
   const before = new Map(old.map((one) => [one.key, one]));
   if (!hasSameNumbers(now, before)) return undefined;
   const numbered = Map.groupBy(

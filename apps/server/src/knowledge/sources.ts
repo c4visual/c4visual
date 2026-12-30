@@ -57,13 +57,14 @@ import type { RecordAudit } from "../write/audit.ts";
 import { compareEdition, compareWiki, type Differences } from "./addresses.ts";
 import { differencesOf, matchState } from "./dictionary-match.ts";
 import { findTables } from "./dictionary-search.ts";
-import { openStateOf, seesState } from "./entrance.ts";
+import { holdingAnswers, openStateOf, seesState } from "./entrance.ts";
 import { copyRemoved, removedFrom, takeOut } from "./removed.ts";
 import {
   lockRoot,
   lockSource,
   lockStates,
   nameOf,
+  openState,
   rootOf,
   type SourceRow,
   type StateRow,
@@ -171,8 +172,25 @@ export class KnowledgeSourceService {
         if ((await tx.$count(knowledgeStates, states)) > 0)
           throw new ApiProblem("conflict", "A source with content keeps its kind");
       }
+      const { rightsHolder } = facts;
+      if (source !== undefined && rightsHolder !== null && rightsHolder !== source.rightsHolder)
+        await this.nameHolder(tx, id, rightsHolder);
       return facts;
     });
+  }
+
+  /**
+   * The newer name of who holds the rights goes into the answers of files that wait: they have no time of their own for it, as the other two answers have, and would put the older
+   * one back when they come into use.
+   */
+  private async nameHolder(tx: Database, id: string, rightsHolder: string): Promise<void> {
+    await lockStates(tx, { source: id });
+    const state = await openState(tx, id);
+    if (state?.answers == null || !("rightsHolder" in state.answers)) return;
+    await tx
+      .update(knowledgeStates)
+      .set({ answers: { ...state.answers, rightsHolder } })
+      .where(eq(knowledgeStates.id, state.id));
   }
 
   setBasis(
@@ -484,6 +502,7 @@ export class KnowledgeSourceService {
       },
       dictionary: state.dictionary,
       live: source.liveState,
+      answers: holdingAnswers(state, source),
     };
   }
 
