@@ -674,3 +674,199 @@ describe("pictures over the interface", () => {
     expect(allowed).toMatchObject({ pictureHosts: [] });
   });
 });
+
+describe("the licences of pictures that are there already (#822)", () => {
+  const FREE = { LicenseShortName: "CC BY 4.0" };
+  const NAMES = ["A.png", "B_&_C_(2).png", "D.png"];
+  const articleOf = (at: number, files: readonly string[]) => ({
+    ...{ id: at + 1, title: at === 0 ? "Hauptseite" : `Seite ${at}`, files },
+    html: `<p>${LONG}</p>${files.map((name) => `<p>${shows(encodeURIComponent(name))}</p>`).join("")}`,
+  });
+  const ARTICLES_NOW = NAMES.map((name, at) => articleOf(at, [name]));
+  type Wiki = Partial<Parameters<typeof inventedMediaWiki>[0]>;
+
+  /** Reads the wiki, then once more as an update does, when its articles are the same and `later` holds. */
+  const update = async (before: Wiki, later: Wiki, instead?: Instead, coversPictures = false) => {
+    const covered = (looked: MediaWikiLooked): MediaWikiRun => ({
+      ...(runOf(looked) as Extract<MediaWikiRun, { way: "interface" }>),
+      coveredBy: coversPictures && looked.way === "interface" ? looked.licence : null,
+    });
+    const first = await wikiWorld(undefined, { articles: ARTICLES_NOW, ...before });
+    const mediaWiki = covered(lookedOf(await first.look(HOME)));
+    first.batches.length = 0;
+    await first.read({ start: HOME, mediaWiki, pictures: true });
+    const w = await wikiWorld(instead, { articles: ARTICLES_NOW, ...before, ...later });
+    for (const { reference, text } of first.pagesRead()) w.inUse.set(reference, text);
+    await w.read({ start: HOME, mediaWiki, pictures: true });
+    return {
+      ...{ w, first },
+      stays: w.batches.flatMap(({ stays = [] }) => stays).length,
+      asked: (what: string) => w.asked.map(({ url }) => url).filter((url) => url.includes(what)),
+    };
+  };
+  const files = (about: (name: string) => InventedFile["about"]) =>
+    NAMES.map((name) => ({ name, about: about(name) }) as InventedFile);
+
+  test("are asked for with one question for all, and no article is read when they are the same", async () => {
+    const { stays, asked, w } = await update({ files: files(() => FREE) }, {});
+    expect(stays).toBe(3);
+    expect(w.pagesRead()).toEqual([]);
+    expect(asked("titles=")).toHaveLength(1);
+    expect(asked("action=parse")).toEqual([]);
+    expect(w.pictures).toEqual([]);
+  });
+
+  test("one that has changed is shown; only its article is read again", async () => {
+    const { stays, w } = await update(
+      { files: files(() => FREE) },
+      { files: files((name) => (name === "D.png" ? { LicenseShortName: "CC BY-SA 4.0" } : FREE)) },
+    );
+    expect(stays).toBe(2);
+    expect(w.pagesRead().map(({ title }) => title)).toEqual(["Seite 2"]);
+    expect(w.pagesRead()[0]?.text).toContain("[CC BY-SA 4.0]");
+  });
+
+  test("a picture that is not free any more goes, and the server hears which", async () => {
+    const { w } = await update(
+      { files: files(() => FREE) },
+      { files: files((name) => (name === "A.png" ? { ...FREE, NonFree: "true" } : FREE)) },
+    );
+    const [batch] = w.batches.filter(({ pages }) => pages.length > 0);
+    expect(batch?.pages).toHaveLength(1);
+    expect(batch?.pages[0]).toMatchObject({
+      barred: [`${HOST}/wiki/Datei:A.png`],
+      page: { title: "Hauptseite", lost: [{ code: "picture-not-free", count: 1 }] },
+    });
+    expect(batch?.pages[0]?.page.text).not.toContain("picture:");
+  });
+
+  test("one whose file the wiki has deleted is read again as well", async () => {
+    const { stays, w } = await update(
+      { files: files(() => FREE) },
+      { files: files(() => FREE).slice(1) },
+    );
+    expect(stays).toBe(2);
+    expect(w.pagesRead().map(({ title }) => title)).toEqual(["Hauptseite"]);
+  });
+
+  test("a licence of the wiki that covers them counts as long as it is the same", async () => {
+    const wiki = { files: files(() => undefined) };
+    expect((await update(wiki, {}, undefined, true)).stays).toBe(3);
+    const other = await update(
+      wiki,
+      { licence: { url: "", text: "Alle Rechte" } },
+      undefined,
+      true,
+    );
+    expect(other.stays).toBe(0);
+    expect(other.w.pagesRead().every(({ text }) => !text.includes("picture:"))).toBe(true);
+  });
+
+  test("words with signs of Markdown in them are the same licence, too", async () => {
+    const odd = "CC_BY* [4.0] <F&E> `x` \\ #1 | ~z~ &amp;amp; © GFDL";
+    const { stays } = await update({ files: files(() => ({ LicenseShortName: odd })) }, {});
+    expect(stays).toBe(3);
+  });
+
+  test("when the interface does not say it, they stay as they are, and nobody asks for ever", async () => {
+    const { stays, asked, w } = await update({ files: files(() => FREE) }, {}, (path) =>
+      path.includes("titles=") ? { status: 500 } : undefined,
+    );
+    expect(stays).toBe(3);
+    expect(w.pagesRead()).toEqual([]);
+    expect(asked("titles=")).toHaveLength(1);
+  });
+
+  describe("a passing hiccup takes nothing from an article that is read again only for a licence", () => {
+    const both = [articleOf(0, ["A.png", "D.png"]), articleOf(1, ["D.png"])];
+    const now = (a: InventedFile["about"]) => ({
+      articles: both,
+      files: [
+        { name: "A.png", about: a },
+        { name: "D.png", about: FREE },
+      ],
+    });
+    const before = now(FREE);
+    const other = now({ LicenseShortName: "CC0" });
+    const isAway = (what: string) => (path: string) =>
+      path.includes(what) ? { status: 500 } : undefined;
+
+    test.each([
+      ["a picture that may stay does not come", isAway("/D.png/")],
+      ["the pictures of the article cannot be asked for", isAway("generator=images")],
+      ["the article itself does not come", isAway("action=parse")],
+    ])("%s: the text in use stays, and the next update asks again", async (_, instead) => {
+      const { stays, w } = await update(before, other, instead);
+      expect(w.pagesRead()).toEqual([]);
+      expect(w.batches.flatMap(({ unread }) => unread)).toEqual([]);
+      expect(stays).toBe(2);
+    });
+
+    test("what has to go goes all the same, and the article is read once more the next time", async () => {
+      const { w } = await update(before, now({ NonFree: "1" }), isAway("/D.png/"));
+      const [page] = w.pagesRead();
+      expect(page?.text).not.toContain("picture:");
+      expect(page).toMatchObject({ pageId: 1 });
+      expect(page).not.toHaveProperty("revision");
+    });
+  });
+
+  test("a wiki that never answers the question ends no update: twice, and nobody asks any more", async () => {
+    const articles = Array.from({ length: 180 }, (_, at) => articleOf(at, [`F${at}.png`]));
+    const all = {
+      articles,
+      files: articles.map((_, at) => ({ name: `F${at}.png`, about: FREE })),
+    };
+    const { stays, asked, w } = await update(all, {}, (path) =>
+      path.includes("titles=") ? { status: 403 } : undefined,
+    );
+    expect(w.batches.at(-1)?.closed).toBeUndefined();
+    expect(stays).toBe(180);
+    expect(asked("titles=")).toHaveLength(2);
+  });
+
+  test("when no file of a store on another host is there, it is the store that is away", async () => {
+    const store = "bilder.example.com";
+    const files = ["A.png", "D.png"].map((name) => ({ name, about: FREE, store }));
+    const articles = files.map(({ name }, at) => ({
+      ...articleOf(at, [name]),
+      html: `<p>${LONG}</p><p>${shows(name, store)}</p>`,
+    }));
+    expect((await update({ articles, files }, { files: [] })).stays).toBe(2);
+    // One of them is there: then the other one was deleted.
+    expect((await update({ articles, files }, { files: files.slice(1) })).stays).toBe(1);
+  });
+
+  test("names with brackets fit into one address, too", async () => {
+    const names = Array.from({ length: 47 }, (_, at) => `Halter_(links)_(${at}).png`);
+    const all = {
+      articles: [articleOf(0, names)],
+      files: names.map((name) => ({ name, about: FREE })),
+    };
+    const { asked } = await update(all, {});
+    expect(asked("titles=").length).toBeGreaterThan(1);
+    expect(Math.max(...asked("titles=").map((path) => path.length))).toBeLessThan(2000);
+  });
+
+  test("many files with long names go in several questions, none too long for a server", async () => {
+    const names = Array.from({ length: 120 }, (_, at) => `${"Prüfmaß_".repeat(12)}${at}.png`);
+    const articles = [articleOf(0, names.slice(0, 60)), articleOf(1, names.slice(60))];
+    const all = { articles, files: names.map((name) => ({ name, about: FREE })) };
+    const { stays, asked } = await update(all, {});
+    expect(stays).toBe(2);
+    expect(asked("titles=").length).toBeGreaterThan(2);
+    expect(Math.max(...asked("titles=").map((path) => path.length))).toBeLessThan(2000);
+  });
+
+  test("with the longest pauses the server still hears of it in time", async () => {
+    const names = Array.from({ length: 400 }, (_, at) => `F${at}.png`);
+    const all = {
+      articles: [articleOf(0, names.slice(0, 200)), articleOf(1, names.slice(200))],
+      files: names.map((name) => ({ name, about: FREE })),
+    };
+    const { w } = await update(all, {}, (path) =>
+      path === "/robots.txt" ? { body: "User-agent: *\nCrawl-delay: 120" } : undefined,
+    );
+    expect(w.silence()).toBeLessThan(7);
+  });
+});
