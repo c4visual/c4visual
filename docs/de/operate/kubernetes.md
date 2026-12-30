@@ -311,7 +311,7 @@ Sicherung und Wiederherstellung unten, OIDC und der Push-Spiegel auf Kubernetes.
   kubectl apply -f backup-pod.yaml
   kubectl --namespace c4visual wait --for=condition=Ready pod/c4visual-backup
   kubectl --namespace c4visual exec c4visual-backup -- git -C /data/repo bundle create - --all > c4visual-repo.bundle
-  kubectl --namespace c4visual exec statefulset/c4visual-postgres -- pg_dump -U c4visual -d c4visual -Fc > c4visual-db.dump
+  kubectl --namespace c4visual exec statefulset/c4visual-postgres -- pg_dump -U c4visual -d c4visual -Fc --compress=zstd:1 > c4visual-db.dump
   kubectl --namespace c4visual delete pod c4visual-backup
   kubectl --namespace c4visual scale deployment/c4visual --replicas 1
   ```

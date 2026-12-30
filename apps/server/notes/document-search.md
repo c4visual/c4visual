@@ -44,6 +44,11 @@ digits or signs are taken as typed, a single digit only where it stands alone (�
 („Stelle“ and „Bestellung“, `levelInName`) is no hit in the name and counts less than the exact word in a text. Then by how rare a word is, how well and how often the text has it, headings
 and the name. When no document has every word, those with most of them, and the answer says so (`everyWord`).
 
+**An abbreviation** (two or three capitals among words with small letters, #812) is there where the text has it in capitals, also as a part („MES-Terminal“, „EDIFACT“, „LKWs“, „PC01“), or for itself in any
+letters (`mes.example.com`), never inside „Messekontakte“. There it has level 1, which is no hit and still says how much the word is worth: else a document that has only the common words of the search would come up instead.
+The capitals decide, not the length: short German words begin many others („Öl“ and „Ölwechsel“, „Gas“ and „Gasflasche“), and a rule for all short words lost these. Alone, or in a search all in capitals, an abbreviation
+counts like any word: it may be a beginning. So „mes störgrund fehlt“ still finds „Messekontakte“.
+
 **What the page shows already** (`without`, #624) is ranked with the others and only then left out, before the cut at
 `limit` and out of `total`: so a word in many names still shows the texts that have it, and the order stays the same.
 

@@ -10,7 +10,10 @@ import type {
 import { type CompileResult, compile } from "@c4visual/engine";
 import { screen, waitFor, within } from "@testing-library/react";
 import { beforeAll, expect, test } from "vitest";
-import { knowledgeSourceQuery } from "../src/features/knowledge/knowledge-data";
+import {
+  knowledgeFilesQuery,
+  knowledgeSourceQuery,
+} from "../src/features/knowledge/knowledge-data";
 import {
   type ApiRequest,
   apiErrorResponse,
@@ -598,6 +601,61 @@ test("the prepared pages of a wiki say that they are ready once the last one is 
   expect(asksAgain(filling("wiki", "complete"))).toBe(false);
   // Files wait for a person, for hours.
   expect(asksAgain(filling("files"))).toBe(false);
+});
+
+test("while files are still to be sent the page asks on, also between two of them: another tab may send them", () => {
+  const asksAgain = (...statuses: KnowledgeFile["status"][]) =>
+    (knowledgeFilesQuery(ID).refetchInterval as (query: unknown) => unknown)({
+      state: { data: filesOf(...statuses) },
+    });
+  expect(asksAgain("read", "reading", "waiting")).toBe(3000);
+  // Nobody may send them for hours.
+  expect(asksAgain("read", "waiting")).toBe(10_000);
+  expect(asksAgain("read", "failed", "left-out")).toBe(false);
+});
+
+/** Opens a prepared state whose page a has pages below it, then brings one more of those. */
+async function growing(api: ReturnType<typeof server>) {
+  const app = await open(api, `${at("a")}?prepared=true`);
+  await within(tree()).findByRole("link", { name: "Page b" });
+  expect(within(tree()).queryByRole("link", { name: "Page c" })).toBeNull();
+  const levels = () => api.asked.filter((one) => one.startsWith("GET /pages?")).length;
+  return { ...app, levels };
+}
+const LEVELS = { top: [[row("a", 1)]], a: [[row("b")]] };
+
+test("when the reading of a site ends, the open levels of the tree get what came later, and stay open", async () => {
+  const levels: { top: KnowledgeTreePage[][]; a: KnowledgeTreePage[][] } = structuredClone(LEVELS);
+  const pages = [page("a", { children: 1 }), page("b")];
+  const site = () => siteAt("reading");
+  const api = server({ source: filling("wiki"), site, pages, levels });
+  const { queryClient, levels: asked } = await growing(api);
+  levels.a = [[row("b"), row("c")]];
+  const before = asked();
+  // Not with every page that comes in: a level may have thousands.
+  await queryClient.refetchQueries({ queryKey: ["knowledge-sources", "one"] });
+  expect(asked()).toBe(before);
+  api.now.source = filling("wiki", "complete");
+  await queryClient.refetchQueries({ queryKey: ["knowledge-sources", "one"] });
+  await within(tree()).findByRole("link", { name: "Page c" });
+  expect(within(tree()).getByRole("link", { name: "Page b" })).toBeDefined();
+});
+
+test("a file that was read meanwhile brings its pages into the open tree, though nobody saw it being read", async () => {
+  const levels: { top: KnowledgeTreePage[][]; a: KnowledgeTreePage[][] } = structuredClone(LEVELS);
+  const pages = [page("a", { children: 1 }), page("b")];
+  let files = filesOf("read", "waiting");
+  const api = server({ source: filling("files"), files: () => files, pages, levels });
+  const { queryClient, levels: asked } = await growing(api);
+  const before = asked();
+  await queryClient.refetchQueries({ queryKey: ["knowledge-sources", "files"] });
+  expect(asked()).toBe(before);
+  levels.top = [[row("a", 1), row("c")]];
+  files = filesOf("read", "read");
+  if (files.open !== null) files.open.changedAt = "2026-11-03T08:05:00.000Z";
+  await queryClient.refetchQueries({ queryKey: ["knowledge-sources", "files"] });
+  await within(tree()).findByRole("link", { name: "Page c" });
+  expect(within(tree()).getByRole("link", { name: "Page b" })).toBeDefined();
 });
 
 test("a site that was stopped brings no pages: nobody is told to wait, but that some are missing", async () => {

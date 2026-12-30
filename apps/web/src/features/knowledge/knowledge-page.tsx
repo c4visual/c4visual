@@ -45,6 +45,7 @@ import {
   knowledgePageQuery,
   knowledgeSourceQuery,
   useFreshTree,
+  useGrownTree,
   useKnowledgeRights,
   useKnowledgeWrites,
 } from "./knowledge-data";
@@ -432,19 +433,31 @@ function usePreparedProgress(
   const ofSite = isFilling && details?.kind === "wiki";
   const files = useQuery({ ...knowledgeFilesQuery(id), enabled: ofFiles }).data?.open;
   const site = useQuery({ ...siteQuery(id), enabled: ofSite }).data;
-  if (open?.status === "complete") return "ready";
-  if (ofSite)
-    return site?.progress == null
-      ? undefined
-      : site.progress.status === "reading"
-        ? "growing"
-        : "halted";
-  if (!ofFiles || files == null) return undefined;
-  // Not counted while a file is being read.
-  if (files.counts === null) return "growing";
-  return files.files.some(isUsable) && !files.files.some(({ status }) => status === "waiting")
-    ? "ready"
-    : undefined;
+  const progress = progressOf();
+  const isKnown = open != null && (ofFiles ? files != null : !ofSite || site !== undefined);
+  const isGrowing = progress === "growing";
+  useGrownTree(
+    id,
+    isKnown && !isGrowing ? `${open.id} ${open.status} ${files?.changedAt ?? ""}` : undefined,
+    isGrowing,
+  );
+  return progress;
+
+  function progressOf(): PreparedProgress | undefined {
+    if (open?.status === "complete") return "ready";
+    if (ofSite)
+      return site?.progress == null
+        ? undefined
+        : site.progress.status === "reading"
+          ? "growing"
+          : "halted";
+    if (!ofFiles || files == null) return undefined;
+    // Not counted while a file is being read.
+    if (files.counts === null) return "growing";
+    return files.files.some(isUsable) && !files.files.some(({ status }) => status === "waiting")
+      ? "ready"
+      : undefined;
+  }
 }
 
 /**

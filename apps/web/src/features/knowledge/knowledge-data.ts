@@ -18,7 +18,7 @@ import {
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query";
-import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 import { ApiRequestError, callApi, useSession } from "../../lib/api";
 import { showsEditEntries } from "../../preferences/audience";
 import { useAudience } from "../../preferences/audience-provider";
@@ -28,6 +28,8 @@ import { FileQueue, type FileQueueApi, NO_QUEUE } from "./file-queue";
 export const KNOWLEDGE_KEY = ["knowledge-sources"] as const;
 
 const FILLING_MS = 3000;
+/** While files are still to be sent, which may take a person hours: another tab may send them. */
+const WAITING_MS = 10_000;
 
 /** Every version shows what is stored today; the ref only tells the demo company, which has none. */
 export const knowledgeSourcesQuery = (ref: string, element: ElementKey) =>
@@ -43,15 +45,16 @@ export const knowledgeSourcesQuery = (ref: string, element: ElementKey) =>
 const isGrowing = ({ details }: KnowledgeSource) =>
   details?.kind !== "files" && details?.maintenance?.open?.status === "filling";
 
-/** The files of a prepared state. While one is read its numbers grow. */
+/** The files of a prepared state. While one is read its numbers grow, and between two of them the next one is on its way. */
 export const knowledgeFilesQuery = (id: string) =>
   queryOptions({
     queryKey: [...KNOWLEDGE_KEY, "files", id],
     queryFn: ({ signal }) => callApi(ROUTES.knowledgeFiles, { params: { id }, signal }),
-    refetchInterval: ({ state }) =>
-      state.data?.open?.files.some(({ status }) => status === "reading") === true
-        ? FILLING_MS
-        : false,
+    refetchInterval: ({ state }) => {
+      const files = state.data?.open?.files ?? [];
+      if (files.some(({ status }) => status === "reading")) return FILLING_MS;
+      return files.some(({ status }) => status === "waiting") ? WAITING_MS : false;
+    },
   });
 
 export const knowledgeStateQuery = (id: string, state: string) =>
@@ -322,6 +325,23 @@ export function useFreshTree(source: string, isStale: boolean) {
   useEffect(() => {
     if (isStale) void client.invalidateQueries({ queryKey: [...KNOWLEDGE_KEY, "level", source] });
   }, [client, source, isStale]);
+}
+
+/**
+ * Loads the open levels of a prepared state's tree again when more has come in (#860). `settled` names what is there, and is `undefined` while it still grows or is
+ * not known: a level may have thousands of pages, so not with each that comes in.
+ */
+export function useGrownTree(source: string, settled: string | undefined, isGrowing: boolean) {
+  const client = useQueryClient();
+  /** What the levels on the screen are from; `null`: from the middle of a reading. */
+  const shown = useRef<string | null>(undefined);
+  useEffect(() => {
+    if (isGrowing) shown.current = null;
+    if (settled === undefined || settled === shown.current) return;
+    const isOld = shown.current !== undefined;
+    shown.current = settled;
+    if (isOld) void client.invalidateQueries({ queryKey: [...KNOWLEDGE_KEY, "level", source] });
+  }, [client, source, settled, isGrowing]);
 }
 
 /** Each loads the lists again, also after a refusal: somebody else may have been faster. */
