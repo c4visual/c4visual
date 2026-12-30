@@ -1449,6 +1449,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     entrance,
     stopFilling: (state) => knowledgeJobs.stop(state),
     index: passageIndex,
+    models: () => models,
     meaning,
     search: knowledgeSearch,
     sites: knowledgeSites,

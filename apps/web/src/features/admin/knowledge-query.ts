@@ -1,8 +1,4 @@
-import {
-  type KnowledgeContainerResponse,
-  type KnowledgeIndexResponse,
-  ROUTES,
-} from "@c4visual/api-contract";
+import { type KnowledgeContainerResponse, ROUTES } from "@c4visual/api-contract";
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 import { callApi } from "../../lib/api";
 
@@ -38,12 +34,7 @@ export function useStartKnowledgeSelfTest() {
 export const knowledgeIndexQuery = queryOptions({
   queryKey: ["admin", "knowledge-index"],
   queryFn: ({ signal }) => callApi(ROUTES.knowledgeIndex, { signal }),
-  refetchInterval: (query) => knowledgeIndexPollInterval(query.state.data),
 });
-
-/** Only while it is being made: then its number grows. */
-export const knowledgeIndexPollInterval = (index: KnowledgeIndexResponse | undefined) =>
-  index?.complete === false && KNOWLEDGE_IDLE_POLL_MS;
 
 export function useRebuildKnowledgeIndex() {
   const client = useQueryClient();

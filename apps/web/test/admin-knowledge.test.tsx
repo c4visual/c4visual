@@ -1,6 +1,6 @@
 import type { KnowledgeContainerResponse, KnowledgeJobStatus } from "@c4visual/api-contract";
-import { screen, within } from "@testing-library/react";
-import { describe, expect, test } from "vitest";
+import { act, screen, within } from "@testing-library/react";
+import { describe, expect, onTestFinished, test, vi } from "vitest";
 import { formatDateTime } from "../src/features/account/api-tokens";
 import {
   KNOWLEDGE_BUSY_POLL_MS,
@@ -50,6 +50,7 @@ async function openPage(
     readonly locale?: "de" | "en";
     readonly role?: "admin" | "expert";
     readonly start?: () => Response;
+    readonly index?: () => unknown;
   } = {},
 ) {
   const requests: ApiRequest[] = [];
@@ -59,7 +60,10 @@ async function openPage(
     ...(options.locale ? { locale: options.locale } : {}),
     routes: (request) => {
       if (request.url === INDEX)
-        return json(200, { passages: 12340, complete: true, meaning: "on", vectors: 9000 });
+        return json(
+          200,
+          options.index?.() ?? { passages: 12340, complete: true, meaning: "on", vectors: 9000 },
+        );
       if (request.url === `${INDEX}/rebuild`)
         return json(200, { passages: 0, complete: false, meaning: "no-container", vectors: 0 });
       if (request.url !== STATUS && request.url !== SELF_TEST) return undefined;
@@ -109,6 +113,27 @@ describe("Administration · Wissens-Container", () => {
       ).toBeTruthy();
     },
   );
+
+  test("the index is asked for again while the page is open, also when it was complete", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    onTestFinished(() => void vi.useRealTimers());
+    const answers = [
+      { passages: 0, complete: true, meaning: "on", vectors: 0 },
+      { passages: 0, complete: false, meaning: "on", vectors: 0 },
+      { passages: 267, complete: true, meaning: "on", vectors: 12 },
+      { passages: 267, complete: true, meaning: "on", vectors: 267 },
+    ];
+    await openPage(OFF, { index: () => (answers.length > 1 ? answers.shift() : answers[0]) });
+    for (const text of [
+      "0 Abschnitte sind nach Wörtern durchsuchbar.",
+      /^Der Index wird gerade erstellt: 0/,
+      /12 von 267 Abschnitten/,
+      /267 von 267 Abschnitten/,
+    ]) {
+      expect(await screen.findByText(text)).toBeTruthy();
+      await act(() => vi.advanceTimersByTimeAsync(KNOWLEDGE_IDLE_POLL_MS));
+    }
+  });
 
   test("not set up: says that nothing is missing and how to switch it on", async () => {
     await openPage(OFF);
