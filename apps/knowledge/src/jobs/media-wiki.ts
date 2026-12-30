@@ -29,6 +29,7 @@ import {
   readList,
   type Step,
   toInput,
+  type Without,
   withoutPlace,
 } from "./step";
 
@@ -184,17 +185,17 @@ export async function readMediaWiki(
   let unsaid = 0;
   /** Whether a store on another host has answered for any file: when none is there, it is the store that is away and not the files. */
   let hasStore = false;
-  /** The articles that are read again only because of a licence: the files they show in the state in use, and those of them that may not stay. */
+  /** The articles that are read again only because of a licence: the files they show in the state in use that may stay, and those that may not. */
   const relicensed = new Map<
     string,
-    { readonly files: ReadonlySet<string>; readonly out: ReadonlySet<string> }
+    { readonly files: ReadonlySet<string>; readonly out: Without }
   >();
 
   const staysOf = async (kept: SiteNext["kept"]) => {
     const all = kept.map(({ address, credits }) => ({
       address,
       credits: credits.map((credit) => ({
-        ...{ text: credit.text, name: nameOfFilePage(credit.address) },
+        ...{ ...credit, name: nameOfFilePage(credit.address) },
         isElsewhere: new URL(credit.address).host !== new URL(start).host,
       })),
     }));
@@ -214,42 +215,43 @@ export async function readMediaWiki(
     );
     const stays = new Set<string>();
     for (const { address, credits } of all) {
-      const out = new Set<string>();
+      const files = new Set<string>();
+      const out: Without[number][] = [];
       let isSame = true;
-      for (const { name, text, isElsewhere } of credits) {
+      for (const { name, text, address: file, isElsewhere } of credits) {
         if (name === undefined) isSame = false;
+        else files.add(name);
         if (name === undefined || !rights.has(name)) continue;
         const now = rights.get(name);
         if (now === undefined && isElsewhere && !hasStore) continue;
         const licence = now?.licence ?? licenceOfWiki(covering);
-        if (now?.isFree !== true || licence === null) out.add(name);
-        if (out.has(name) || licence !== text) isSame = false;
+        const isOut = now?.isFree !== true || licence === null;
+        if (isOut) files.delete(name);
+        // One that is gone may have another name by now: only the article says so.
+        if (isOut && now !== undefined)
+          out.push({ address: file, code: now.isFree ? "picture-no-licence" : "picture-not-free" });
+        if (isOut || licence !== text) isSame = false;
       }
       if (isSame) stays.add(address);
-      else
-        relicensed.set(address, {
-          files: new Set(credits.flatMap(({ name }) => name ?? [])),
-          out,
-        });
+      else relicensed.set(address, { files, out });
     }
     return stays;
   };
 
   /**
    * An article that is read again only because of a licence must not lose anything else: it has not changed, so nobody would read it again. When a picture that may stay did not come
-   * this time, or the article itself, the text in use stays; when another one has to go, the article comes without the number of its revision, and the next update reads it once more.
+   * this time, or the article itself, the text in use stays, but without those the wiki does not allow any more (#902). It keeps the number of its revision, so the next update asks for the
+   * licences of the others again.
    */
   const checked = (listed: string, answer: Answered): Answered => {
     const known = relicensed.get(listed);
     if (known === undefined || typeof answer === "string") return answer;
-    if ("leftOut" in answer) return "stays";
-    const shown = new Set(
-      (creditsOf(answer.text) ?? []).map(({ address }) => nameOfFilePage(address)),
-    );
-    if ([...known.files].every((name) => known.out.has(name) || shown.has(name))) return answer;
-    if (known.out.size === 0) return "stays";
-    const { revision: _, ...rest } = answer;
-    return rest;
+    if ("text" in answer) {
+      const credits = creditsOf(answer.text) ?? [];
+      const shown = new Set(credits.map(({ address }) => nameOfFilePage(address)));
+      if ([...known.files].every((name) => shown.has(name))) return answer;
+    }
+    return known.out.length === 0 ? "stays" : { without: known.out };
   };
 
   const readArticle = async (listed: string, pageId: number | undefined): Promise<Answered> => {

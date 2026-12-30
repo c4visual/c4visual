@@ -19,6 +19,8 @@ const BATCH_BYTES = 3 * 1024 * 1024;
 
 export type Unread = KnowledgeUnread["code"];
 type Found = SiteBatch["pages"][number];
+/** Pictures that may not stay in the text in use, each with the reason. */
+export type Without = NonNullable<SiteBatch["without"]>["files"];
 export type ListedArticle = NonNullable<SiteBatch["articles"]>[number];
 
 export type LostPicture =
@@ -121,6 +123,21 @@ export class Step {
   async stay(listed: string): Promise<void> {
     this.#stays.push(listed);
     await this.#sendWhenDue();
+  }
+
+  /** An article whose text stays as it is there, but for these pictures. */
+  async stayWithout(listed: string, files: Without): Promise<void> {
+    await this.send();
+    this.#barred.delete(listed);
+    this.#sentAt = this.#now();
+    const nothing = { pages: [], unread: [], found: [] };
+    try {
+      const without = { listed, files: files.slice(0, SITE_BATCH_LIMITS.without) };
+      await this.#context.batch({ ...nothing, without });
+    } catch (error) {
+      if (!(error instanceof Refused) || error.refusal !== "batch") throw error;
+      await this.#context.batch({ ...nothing, unread: [{ listed, code: "unreadable" }] });
+    }
   }
 
   /** Says with the page that comes for `listed` which files its licence keeps out. */
@@ -250,7 +267,9 @@ export type Answered =
   | { readonly leftOut: Unread; readonly again?: true }
   | "no-article"
   /** The state in use has it, and it stays as it is there. */
-  | "stays";
+  | "stays"
+  /** The same, but for these pictures. */
+  | { readonly without: Without };
 
 /** Goes through the list of the server to its end. A page that did not work today is held back until the site has answered again. */
 export async function readList(
@@ -282,6 +301,10 @@ export async function readList(
         continue;
       }
       const answer = await read(listed, pageId);
+      if (typeof answer !== "string" && "without" in answer) {
+        await step.stayWithout(listed, answer.without);
+        continue;
+      }
       if (typeof answer !== "string" && "leftOut" in answer && "again" in answer) {
         again.set(listed, answer.leftOut);
         continue;

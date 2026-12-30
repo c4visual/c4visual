@@ -686,7 +686,13 @@ describe("the licences of pictures that are there already (#822)", () => {
   type Wiki = Partial<Parameters<typeof inventedMediaWiki>[0]>;
 
   /** Reads the wiki, then once more as an update does, when its articles are the same and `later` holds. */
-  const update = async (before: Wiki, later: Wiki, instead?: Instead, coversPictures = false) => {
+  const update = async (
+    before: Wiki,
+    later: Wiki,
+    instead?: Instead,
+    coversPictures = false,
+    refused: (batch: SiteBatch) => boolean = () => false,
+  ) => {
     const covered = (looked: MediaWikiLooked): MediaWikiRun => ({
       ...(runOf(looked) as Extract<MediaWikiRun, { way: "interface" }>),
       coveredBy: coversPictures && looked.way === "interface" ? looked.licence : null,
@@ -697,6 +703,7 @@ describe("the licences of pictures that are there already (#822)", () => {
     await first.read({ start: HOME, mediaWiki, pictures: true });
     const w = await wikiWorld(instead, { articles: ARTICLES_NOW, ...before, ...later });
     for (const { reference, text } of first.pagesRead()) w.inUse.set(reference, text);
+    w.refuseWhen(refused);
     await w.read({ start: HOME, mediaWiki, pictures: true });
     return {
       ...{ w, first },
@@ -802,12 +809,47 @@ describe("the licences of pictures that are there already (#822)", () => {
       expect(stays).toBe(2);
     });
 
-    test("what has to go goes all the same, and the article is read once more the next time", async () => {
-      const { w } = await update(before, now({ NonFree: "1" }), isAway("/D.png/"));
-      const [page] = w.pagesRead();
-      expect(page?.text).not.toContain("picture:");
-      expect(page).toMatchObject({ pageId: 1 });
-      expect(page).not.toHaveProperty("revision");
+    test.each([
+      ["a picture that may stay does not come", isAway("/D.png/")],
+      ["the pictures of the article cannot be asked for", isAway("generator=images")],
+      ["the article itself does not come", isAway("action=parse")],
+    ])(
+      "%s: what is not free any more goes all the same, and nothing else (#902)",
+      async (_, instead) => {
+        const { stays, w } = await update(before, now({ NonFree: "1" }), instead);
+        expect(stays).toBe(1);
+        expect(w.pagesRead()).toEqual([]);
+        expect(w.batches.flatMap(({ without }) => without ?? [])).toEqual([
+          {
+            listed: `${HOST}/wiki/Hauptseite`,
+            files: [{ address: `${HOST}/wiki/Datei:A.png`, code: "picture-not-free" }],
+          },
+        ]);
+      },
+    );
+
+    test("one without a licence goes with its reason; one the wiki has deleted stays until the article says more", async () => {
+      const none = await update(before, now({}), isAway("action=parse"));
+      expect(none.w.batches.flatMap(({ without }) => without?.files ?? [])).toEqual([
+        { address: `${HOST}/wiki/Datei:A.png`, code: "picture-no-licence" },
+      ]);
+      const deleted = { articles: both, files: [{ name: "D.png", about: FREE }] };
+      const gone = await update(before, deleted, isAway("action=parse"));
+      expect(gone.stays).toBe(2);
+      expect(gone.w.batches.every(({ without }) => without === undefined)).toBe(true);
+    });
+
+    test("when the server does not take that, the article counts as not read and the run goes on", async () => {
+      const { w } = await update(
+        before,
+        now({ NonFree: "1" }),
+        isAway("action=parse"),
+        false,
+        (one) => one.without !== undefined,
+      );
+      expect(w.batches.flatMap(({ unread }) => unread)).toEqual([
+        { listed: `${HOST}/wiki/Hauptseite`, code: "unreadable" },
+      ]);
     });
   });
 

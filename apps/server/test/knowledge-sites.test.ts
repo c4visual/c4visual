@@ -5,6 +5,7 @@ import { and, eq } from "drizzle-orm";
 import { describe, expect, test } from "vitest";
 import {
   knowledgeJobs,
+  knowledgePages,
   knowledgeSitePages,
   knowledgeSites,
   knowledgeStatePages,
@@ -700,6 +701,65 @@ describe("a MediaWiki over its interface", () => {
       expect(await update.batch({ ...NOTHING, stays: addresses })).toBe("stored");
       expect(await update.end()).toBe("ended");
       expect((await w.state()).report).toMatchObject({ same: 2, removed: 1 });
+    });
+
+    test("an article that could not be read keeps its text and its other pictures, without the one that is not free any more (#902)", async () => {
+      const { w, update, page, red, blue } = await updateOf();
+      const [one, other] = [at("Bestellung"), at("Rechnung")];
+      const out = [{ address: file("A_%281%29.png"), code: "picture-not-free" }];
+      // Only for what was given out as unchanged.
+      const foreign = { listed: at("Hauptseite"), files: out };
+      expect(await update.batch({ ...NOTHING, without: foreign })).toBe("batch");
+      expect(await update.batch({ ...NOTHING, without: { listed: one, files: out } })).toBe(
+        "stored",
+      );
+      expect(await update.batch({ ...NOTHING, stays: [other] })).toBe("stored");
+      expect(await update.end()).toBe("ended");
+      const original = { kind: "web", url: one };
+      expect((await w.state()).report).toMatchObject({
+        ...{ same: 2, changed: 1, gone: 0, unread: {}, lost: { "picture-not-free": 1 } },
+        ...{ picturesGone: 1, picturesGoneFrom: [{ key: pageKey(one), original }] },
+      });
+      const before = await w.addressOf(w.id, one);
+      expect((await w.use(w.id)).status).toBe(200);
+      expect(await w.addressOf(w.id, one)).toBe(before);
+      const [row] = await w.server.db
+        .select()
+        .from(knowledgePages)
+        .innerJoin(knowledgeStatePages, eq(knowledgeStatePages.page, knowledgePages.id))
+        .innerJoin(knowledgeStates, eq(knowledgeStates.id, knowledgeStatePages.state))
+        .where(and(eq(knowledgeStates.status, "live"), eq(knowledgePages.reference, one)));
+      const { text, pictures, revision, lost, title, pageId } = row?.knowledge_pages ?? {};
+      expect(text).toBe(`[Maske](${file("A_%281%29.png")})\n\n${shows(blue, "B.png")}`);
+      expect({ pictures, revision, title, pageId, lost }).toEqual({
+        ...{ pictures: [blue], revision: "20", title: "Bestellung", pageId: 2 },
+        lost: [{ code: "picture-not-free", count: 1 }],
+      });
+      expect(page(2).page.text).toContain(red);
+
+      // The next update asks for the licence of the picture that is left, and for no other.
+      w.later(60_000);
+      const next = await begin(w, true);
+      const named: Named[] = [
+        ["Hauptseite", 1, 10],
+        ["Bestellung", 2, 20],
+        ["Rechnung", 3, 30],
+      ];
+      await next.batch({ ...NOTHING, articles: named.map((all) => listed(...all)) });
+      await next.batch({ ...NOTHING, isListed: true });
+      expect((await next.nextRaw()).json.kept[0]).toEqual({
+        address: one,
+        credits: [{ text: "CC BY 4.0", address: file("B.png") }],
+      });
+      // One whose text shows no such picture stays as it is, and so does one an Expert has taken out meanwhile.
+      const key = await w.addressOf(w.id, other);
+      expect((await w.call(w.expert, "DELETE", `${w.id}/pages/${key}`)).status).toBe(204);
+      expect(await next.batch({ ...NOTHING, without: { listed: one, files: out } })).toBe("stored");
+      expect(await next.batch({ ...NOTHING, without: { listed: other, files: out } })).toBe(
+        "stored",
+      );
+      expect(await next.end()).toBe("ended");
+      expect((await w.state()).report).toMatchObject({ same: 2, removed: 1, picturesGone: 0 });
     });
 
     test("what its licence keeps out by now is counted with its page, for the update and once it is in use", async () => {

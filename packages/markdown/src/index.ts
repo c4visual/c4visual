@@ -7,6 +7,7 @@ export { numberedHeadings } from "./headings";
 export {
   creditsOf,
   type PictureCredit,
+  picturesAsLinks,
   picturesOf,
   renamePictures,
   withoutPictures,

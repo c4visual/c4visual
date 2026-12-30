@@ -39,5 +39,47 @@ export function creditsOf(text: string): PictureCredit[] | undefined {
   return [...credits.values()];
 }
 
+/**
+ * The text with a link in the place of each picture whose credit names one of `addresses`, as {@link creditsOf} tells them: the words of the picture, or the name of its file, lead to that
+ * page. Something stays in each place because an entry of a list, a quote or a line without anything in it would be read as something else.
+ */
+export function picturesAsLinks(text: string, addresses: ReadonlySet<string>): string {
+  const parts: string[] = [];
+  let from = 0;
+  for (const picture of text.matchAll(PICTURE)) {
+    const end = picture.index + picture[0].length;
+    CREDIT.lastIndex = end;
+    const [credit = "", , written = ""] = CREDIT.exec(text) ?? [];
+    const address = written.replaceAll("&amp;", "&");
+    if (!addresses.has(address)) continue;
+    // Around the picture there may be a link of its own, which leads elsewhere.
+    const isInLink = credit.startsWith("](") && text[picture.index - 1] === "[";
+    const before = text.slice(from, isInLink ? picture.index - 1 : picture.index);
+    // A "!" right before a link would make a picture of it.
+    const isMark = /(?<!\\)(?:\\\\)*!$/.test(before.slice(-200));
+    parts.push(isMark ? `${before.slice(0, -1)}\\!` : before);
+    const words = unescaped(picture[1] ?? "").trim() || nameIn(address);
+    parts.push(`[${words.replace(/[\\`*_[\]<>&|~]/g, "\\$&")}](${written})`);
+    from = end + credit.length;
+  }
+  return parts.join("") + text.slice(from);
+}
+
+/** What the end of an address calls the file: `Maske 1.png` in `…/wiki/Datei:Maske_1.png` and in `…?title=Datei:Maske_1.png`. */
+function nameIn(address: string): string {
+  const last = address.slice(Math.max(address.lastIndexOf("/"), address.lastIndexOf("=")) + 1);
+  let name = last;
+  try {
+    name = decodeURIComponent(last);
+  } catch {
+    // Then as it is written.
+  }
+  const plain = name
+    .slice(name.indexOf(":") + 1)
+    .replace(/[_\s\p{C}]+/gu, " ")
+    .trim();
+  return [...plain].slice(0, 60).join("") || "…";
+}
+
 /** Words as they were before a reader wrote them as Markdown. */
 const unescaped = (words: string) => words.replace(/\\([!-/:-@[-`{-~])/g, "$1");

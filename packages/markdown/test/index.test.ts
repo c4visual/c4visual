@@ -11,6 +11,7 @@ test("the package exports exactly the documented runtime API", () => {
     "creditsOf",
     "hasContent",
     "numberedHeadings",
+    "picturesAsLinks",
     "picturesIn",
     "picturesOf",
     "renamePictures",

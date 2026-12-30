@@ -87,7 +87,9 @@ export async function world(
       // The answer of a look has no list.
       if (!Array.isArray(one.pages)) return;
       for (const { listed } of [...one.pages, ...one.unread]) list.set(listed, true);
-      for (const listed of [...(one.skipped ?? []), ...(one.stays ?? [])]) list.set(listed, true);
+      const others = [...(one.skipped ?? []), ...(one.stays ?? [])];
+      if (one.without !== undefined) others.push(one.without.listed);
+      for (const listed of others) list.set(listed, true);
       for (const { address, pageId } of one.articles ?? []) {
         if (!list.has(address)) list.set(address, false);
         pageIds.set(address, pageId);
