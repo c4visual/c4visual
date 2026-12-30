@@ -30,6 +30,8 @@ export interface QueueState {
   readonly problems: ReadonlyMap<string, FileProblem>;
   /** The server did not answer for long: nothing goes on before a person says so ({@link FileQueue.goOn}). */
   readonly stuck: boolean;
+  /** The prepared state the files were chosen for: they never go into another one. */
+  readonly prepared: string | undefined;
 }
 
 const TRIES = 3;
@@ -52,6 +54,7 @@ export const NO_QUEUE: QueueState = {
   wait: null,
   problems: new Map(),
   stuck: false,
+  prepared: undefined,
 };
 
 export class FileQueue {
@@ -63,8 +66,6 @@ export class FileQueue {
   private readonly entries = new Map<string, Entry>();
   private running = false;
   private stopped = false;
-  /** The prepared state the files are for. */
-  private prepared: string | undefined;
   state: QueueState = NO_QUEUE;
 
   constructor(
@@ -79,8 +80,15 @@ export class FileQueue {
     this.pause = pause;
   }
 
-  /** Files somebody chose. One of the same name takes the place of the one before. */
-  add(files: Iterable<{ readonly name: string } & Blob>): void {
+  /**
+   * Files somebody chose for the prepared state that was on the screen. One of the same name takes the place of the one before, and those for another state go:
+   * there is one at a time.
+   */
+  add(files: Iterable<{ readonly name: string } & Blob>, prepared: string): void {
+    if (this.state.prepared !== prepared) {
+      this.entries.clear();
+      this.set({ ...NO_QUEUE, prepared });
+    }
     const problems = new Map(this.state.problems);
     for (const file of files) {
       this.entries.set(file.name, { file, tries: 0 });
@@ -102,6 +110,12 @@ export class FileQueue {
     void this.run();
   }
 
+  /** What went wrong with a file says nothing any more once it is left out. */
+  leaveOut(name: string): void {
+    const problems = new Map(this.state.problems);
+    if (problems.delete(name)) this.set({ problems });
+  }
+
   /** Goes on after the server did not answer for long. */
   goOn(): void {
     void this.run();
@@ -113,11 +127,10 @@ export class FileQueue {
     this.letGo();
   }
 
-  /** The files are nobody's any more. */
+  /** The files are nobody's any more. For which state they were stays known, so that the page can say why it asks for them again. */
   private letGo(): void {
     this.entries.clear();
-    this.prepared = undefined;
-    this.set({ ...NO_QUEUE });
+    this.set({ ...NO_QUEUE, prepared: this.state.prepared });
   }
 
   private set(next: Partial<QueueState>): void {
@@ -131,13 +144,14 @@ export class FileQueue {
     if (this.state.stuck) this.set({ stuck: false });
     try {
       while (!this.stopped) {
+        const { prepared } = this.state;
         const list = await this.list();
         if (list === undefined || this.stopped) return;
+        // Files for another state were chosen meanwhile, which this answer may not know yet.
+        if (this.state.prepared !== prepared) continue;
         const { open } = list;
         // Used or refused elsewhere, perhaps while nobody answered: files of the same name in another state are not these.
-        if (open === null || (this.prepared !== undefined && open.state !== this.prepared))
-          return this.letGo();
-        this.prepared = open.state;
+        if (open === null || open.state !== prepared) return this.letGo();
         if (open.files.some(({ status }) => status === "reading")) {
           await this.pause(QUEUE_PAUSE.reading);
           continue;
@@ -148,6 +162,7 @@ export class FileQueue {
       }
     } finally {
       this.running = false;
+      if (this.state.wait !== null) this.set({ wait: null });
     }
   }
 
@@ -181,14 +196,14 @@ export class FileQueue {
 
   private async send({ id, name, pictures, copyConfirmed }: KnowledgeFile): Promise<void> {
     const entry = this.entries.get(name) as Entry;
-    if (entry.tries === TRIES) return this.fail(name, "lost");
+    if (entry.tries === TRIES) return this.fail(name, entry, "lost");
     const choice = entry.again ?? { pictures, copyConfirmed };
     let place: string;
     try {
       place = await this.api.place(this.source, id, { ...choice, bytes: entry.file.size });
     } catch (error) {
       const wait = waitOf(error);
-      if (wait === undefined) return this.fail(name, problemOf(error));
+      if (wait === undefined) return this.fail(name, entry, problemOf(error));
       this.set({ wait });
       return this.pause(QUEUE_PAUSE[wait]);
     }
@@ -197,12 +212,14 @@ export class FileQueue {
     try {
       if (!(await this.api.isLost(place, entry.file))) entry.again = undefined;
     } catch (error) {
-      this.fail(name, problemOf(error));
+      this.fail(name, entry, problemOf(error));
     }
     this.set({ sending: null });
   }
 
-  private fail(name: string, problem: FileProblem): void {
+  private fail(name: string, entry: Entry, problem: FileProblem): void {
+    // Another file has its place by now.
+    if (this.entries.get(name) !== entry) return;
     this.set({ problems: new Map(this.state.problems).set(name, problem) });
   }
 }
