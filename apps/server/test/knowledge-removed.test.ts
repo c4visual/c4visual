@@ -314,6 +314,92 @@ test("one changed word does not bring a page back unnoticed: its place is named 
   expect(await report()).toMatchObject({ removed: 1, same: 2, samePlace: 0 });
 });
 
+test("the numbers of a prepared state are those of the pages it still has: files", async () => {
+  const w = await knowledgeWorld(startServer);
+  const { id } = await w.source("Handbuch", "element:erp", "files");
+  const manual = (texts: readonly string[]) =>
+    batch(
+      texts.map((text, at) =>
+        page(`a.pdf#${at + 1}`, {
+          ...{ title: text, text, position: at },
+          original: { kind: "file", file: "a.pdf", page: at + 1 },
+        }),
+      ),
+    );
+  const report = async () => (await w.call(w.expert, "GET", `${id}/state`)).json.report;
+  const out = async (at: number) => {
+    const address = await w.addressOf(id, `a.pdf#${at}`, true);
+    const answer = await w.call(w.expert, "DELETE", `${id}/pages/${address}?prepared=true`);
+    expect(answer.status).toBe(204);
+  };
+  // The first state has nothing to be compared with.
+  await w.prepare(id, [manual(["eins", "zwei", "drei", "vier", "fünf"])]);
+  await out(5);
+  expect(await report()).toMatchObject({ added: 4, changed: 0, same: 0, gone: 0, removed: 1 });
+  await w.use(id);
+
+  const now = manual(["neu", "eins", "zwei", "drei", "vier"]);
+  const [, , , fourth] = now.pages;
+  if (fourth === undefined) throw new Error("no page");
+  await w.prepare(id, [
+    { ...now, pages: now.pages.with(3, { ...fourth, text: "drei, geändert" }) },
+  ]);
+  expect(await report()).toMatchObject({ added: 1, changed: 1, same: 3, gone: 0, removed: 0 });
+  // The new one; then the changed one, whose old edition falls away with it; then one that is in use, too, and goes there as well.
+  await out(1);
+  expect(await report()).toMatchObject({ added: 0, changed: 1, same: 3, gone: 0, removed: 1 });
+  await out(4);
+  expect(await report()).toMatchObject({ added: 0, changed: 0, same: 3, gone: 1, removed: 2 });
+  await out(2);
+  expect(await report()).toMatchObject({ added: 0, changed: 0, same: 2, gone: 1, removed: 3 });
+});
+
+test("the numbers of a prepared state are those of the pages it still has: a wiki", async () => {
+  const w = await knowledgeWorld(startServer);
+  const { id } = await w.source();
+  const report = async () => (await w.call(w.expert, "GET", `${id}/state`)).json.report;
+  await w.prepare(id, [batch(["a", "b", "c", "d", "e"].map((name) => page(name)))]);
+  await w.use(id);
+  await w.prepare(id, [
+    batch([page("a"), page("b", { text: "neu" }), page("c", { text: "auch neu" }), page("n")], {
+      unread: [{ reference: "d", code: "unreadable" }],
+    }),
+  ]);
+  const before = { added: 1, changed: 2, same: 1, gone: 1, unread: { unreadable: 1 } };
+  expect(await report()).toMatchObject({ ...before, removed: 0 });
+  const out = (reference: string, query = "?prepared=true") =>
+    w.call(w.expert, "DELETE", `${id}/pages/${pageKey(reference)}${query}`);
+  await out("n");
+  expect(await report()).toMatchObject({ ...before, added: 0, removed: 1 });
+  await out("b");
+  expect(await report()).toMatchObject({ added: 0, changed: 1, same: 1, gone: 1, removed: 2 });
+  await out("a");
+  expect(await report()).toMatchObject({ added: 0, changed: 1, same: 0, gone: 1, removed: 3 });
+  // Not read this time, so it stands there as it was: it counts as that and not as the same.
+  await out("d");
+  expect(await report()).toMatchObject({ added: 0, changed: 1, same: 0, gone: 1, removed: 4 });
+  // Out of the one in use, where it is the only one that falls away.
+  await out("e", "");
+  expect(await report()).toMatchObject({ added: 0, changed: 1, same: 0, gone: 0, removed: 4 });
+});
+
+test("a page that leaves the state in use as well is a new one in the prepared state from then on", async () => {
+  const w = await knowledgeWorld(startServer);
+  const { id } = await w.source();
+  const report = async () => (await w.call(w.expert, "GET", `${id}/state`)).json.report;
+  await w.prepare(id, [
+    batch([page("x", { text: "gleich" }), page("k", { text: "gleich" }), page("z")]),
+  ]);
+  await w.use(id);
+  await w.prepare(id, [batch([page("k", { text: "neu" }), page("z")])]);
+  expect(await report()).toMatchObject({ added: 0, changed: 1, same: 1, gone: 1 });
+  // Its text takes the other one out of the state in use, too.
+  await w.call(w.expert, "DELETE", `${id}/pages/${pageKey("x")}`);
+  expect(await report()).toMatchObject({ added: 1, changed: 0, same: 1, gone: 0 });
+  await w.call(w.expert, "DELETE", `${id}/pages/${pageKey("k")}?prepared=true`);
+  expect(await report()).toMatchObject({ added: 0, changed: 0, same: 1, gone: 0 });
+});
+
 test("what somebody uploaded, only that person takes apart", async () => {
   const w = await knowledgeWorld(startServer);
   const { id } = await w.source("Handbuch", "element:erp", "files");
