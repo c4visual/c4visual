@@ -72,24 +72,26 @@ function open(
     ref?: string;
     search?: string;
     audience?: UserPreferences["audience"];
-    states?: "fails" | { state: string; changed?: boolean; unsure?: true };
+    states?: "fails" | "never" | { state: string; changed?: boolean; unsure?: true };
     reports?: readonly object[] | "fails";
     workspace?: { result: CompileResult; files: ReadonlyMap<string, string>; commit: string };
   } = {},
 ) {
   const { role = "expert", ref = "main", search = "" } = options;
   const asked: ApiRequest[] = [];
-  const routes = (request: ApiRequest): Response | undefined => {
+  const routes = (request: ApiRequest): Response | Promise<Response | undefined> | undefined => {
     asked.push(request);
     // Read anew each time, so that a test can change the answer.
     const { states = { state: "taken-over" } } = options;
     if (request.url.endsWith("/documents/states"))
-      return states === "fails"
-        ? apiErrorResponse(404, "ref_not_found")
-        : json(200, {
-            commit: "2".repeat(40),
-            documents: [{ document: DOCUMENT, changed: false, ...states }],
-          });
+      return states === "never"
+        ? new Promise(() => undefined)
+        : states === "fails"
+          ? apiErrorResponse(404, "ref_not_found")
+          : json(200, {
+              commit: "2".repeat(40),
+              documents: [{ document: DOCUMENT, changed: false, ...states }],
+            });
     if (request.url.endsWith("/reader-reports/open") && options.reports === "fails")
       return apiErrorResponse(404, "ref_not_found");
     if (request.url.endsWith("/reader-reports/open"))
@@ -107,7 +109,7 @@ function open(
     routes,
   });
 }
-/** The line below the map; opened, unless it was left open or the address opens it. */
+/** The line above the map; opened, unless it was left open or the address opens it. */
 async function section(app: Awaited<ReturnType<typeof open>>) {
   const element = await shown(() => document.querySelector<HTMLElement>("[data-next-steps]"));
   if (element.dataset.nextSteps === "closed")
@@ -121,7 +123,7 @@ const stepsIn = (element: HTMLElement) =>
     one.dataset.nextStepOf,
   ]);
 
-describe("the line below the map (#928)", () => {
+describe("the line above the map (#928)", () => {
   const TITLE = { name: "Was hilft als Nächstes?" } as const;
   const line = async () =>
     shown(() => {
@@ -136,12 +138,24 @@ describe("the line below the map (#928)", () => {
     expect(button.getAttribute("aria-expanded")).toBe("false");
     const says = document.getElementById(button.getAttribute("aria-describedby") ?? "");
     expect(says?.textContent).toBe(
-      "3 ProblemeZuerst: Kundenauftrag wird von Hand in ERP übertragen.",
+      "3 Probleme Zuerst: Kundenauftrag wird von Hand in ERP übertragen.",
     );
     expect(stepsIn(element)).toEqual([]);
     expect(document.querySelector("[data-maturity-badge]")?.getAttribute("aria-expanded")).toBe(
       "false",
     );
+  });
+
+  test("stands above the map, and is there while the instructions are still looked up", async () => {
+    const app = await open();
+    const frame = await shown(() => document.querySelector("[data-process-map]"));
+    expect(frame.firstElementChild?.hasAttribute("data-next-steps")).toBe(true);
+    app.unmount();
+    // Never answered: the line is there and says so, and the map does not wait for it.
+    await open({ states: "never" });
+    const waiting = await shown(() => document.querySelector("[data-next-steps-line]"));
+    expect(waiting.textContent).toBe("Es wird nachgesehen, wie die Anleitungen stehen …");
+    expect(await shown(() => document.querySelector("[data-maturity-badge]"))).toBeTruthy();
   });
 
   test("opens with one click, stays so on the next visit, and closes again", async () => {

@@ -108,7 +108,7 @@ department that owns this step links it to that process, also when it is not the
 
 ## See what helps next
 
-Below the map stands the line **What helps next?** It says how many problems are known and names the first one, also while the map is closed. A click opens the rest, and this browser remembers whether you left it open.
+Above the map stands the line **What helps next?** It says how many problems are known and names the first one, also while the map is hidden. A click opens the rest, and this browser remembers whether you left it open.
 
 It names at most three real problems of the value stream at once: what happens, in which
 process and step, what would help and who can solve it. Where data is carried over by hand, it also shows the way: system, data, system.

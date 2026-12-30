@@ -44,6 +44,42 @@ const open = async (page: Page) => {
   return section;
 };
 
+test("the line stands above the map, and the map does not move when its answer comes", async ({
+  page,
+}) => {
+  await signIn(page, "expert", `${PAGE}aftermarket`, t("shell.signIn.oidc.generic"));
+  const line = page.locator("[data-next-steps-line]");
+  const map = page.locator("[data-process-map]");
+  // Where what stands below the line begins, in the card.
+  const below = () =>
+    map.evaluate((card) => {
+      const next = card.querySelector("[data-next-steps]")?.nextElementSibling as HTMLElement;
+      return next.getBoundingClientRect().top - card.getBoundingClientRect().top;
+    });
+  for (const width of [1440, 768, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    let answer = () => {};
+    const held = new Promise<void>((done) => {
+      answer = done;
+    });
+    await page.route(/\/documents\/states$/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto(`${PAGE}aftermarket`);
+    await expect(line).toHaveText(text("loading"));
+    // The map is there without it.
+    if (width >= 1024)
+      await expect(map.getByRole("button", { name: /Austauschantriebe/ })).toBeVisible();
+    const before = await below();
+    answer();
+    await expect(line).toContainText(t("explore.processMap.nextSteps.line.count", { count: 3 }));
+    expect(await below(), `${width}`).toBe(before);
+    expect(before).toBeLessThan(120);
+    await page.unroute(/\/documents\/states$/);
+  }
+});
+
 test("the Aftermarket-Auftrag: typed by hand twice, and no instruction for the remote service", async ({
   page,
 }) => {

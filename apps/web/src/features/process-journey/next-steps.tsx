@@ -1,5 +1,5 @@
 /**
- * „Was hilft als Nächstes?“ (#727, #826), a line that is always there below the process map (#928) and unfolds: at most three real problems by fixed rules (`valueStreamNextSteps`), one line
+ * „Was hilft als Nächstes?“ (#727, #826), a line that is always there above the process map (#928) and unfolds: at most three real problems by fixed rules (`valueStreamNextSteps`), one line
  * about entries that are missing, and a table with six checks per process. It has no grade and no share, and changes nothing of the score beside it. A
  * step leads to the very place. Management mode has neither buttons to act nor putting aside, and so has a version that is fixed.
  */
@@ -59,6 +59,7 @@ import {
   placeNames,
   type StepText,
   stepTexts,
+  stepTitles,
 } from "./next-steps-text";
 import { mayReviewStatus } from "./review-status";
 
@@ -151,18 +152,19 @@ export function NextStepsSection(props: {
   return (
     <section
       aria-labelledby={titleId}
-      className="border-border border-t"
+      className="border-border border-b"
       data-next-steps={isOpen ? "open" : "closed"}
     >
-      {/* The whole line can be clicked; the button is its title, and what the line says describes it. */}
-      <div className="relative flex min-h-12 items-start gap-x-2.5 px-[18px] py-3 hover:bg-surface-subtle">
+      {/* The whole line can be clicked; the button is its title, and what the line says describes it. It is as high while it loads as with its answer, on a
+          phone two lines below the title, or the map would jump on every visit; what does not fit stands in what it opens. */}
+      <div className="relative flex items-start gap-x-2.5 px-[18px] py-3 hover:bg-surface-subtle">
         {isOpen ? (
-          <ChevronDownIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-text-3" />
+          <ChevronDownIcon aria-hidden="true" className="mt-1 size-4 shrink-0 text-text-3" />
         ) : (
-          <ChevronRightIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-text-3" />
+          <ChevronRightIcon aria-hidden="true" className="mt-1 size-4 shrink-0 text-text-3" />
         )}
-        <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h3 id={titleId} className="m-0 font-semibold text-[15px]">
+        <div className="flex min-w-0 flex-1 flex-col gap-x-3 gap-y-1 md:flex-row md:items-center">
+          <h3 id={titleId} className="m-0 shrink-0 font-semibold text-[15px] leading-6">
             <button
               type="button"
               ref={heading}
@@ -177,7 +179,10 @@ export function NextStepsSection(props: {
           </h3>
           <span
             id={lineId}
-            className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1 text-[14px] text-text-2"
+            className={cn(
+              "min-w-0 text-[14px] text-text-2 leading-6 md:line-clamp-1 md:h-6",
+              isOpen ? "h-6" : "line-clamp-2 h-12",
+            )}
             data-next-steps-line=""
           >
             <Line model={model} next={next} certain={certain} isOpen={isOpen} missing={missing} />
@@ -305,18 +310,19 @@ function Line(props: {
   );
   if (all.length > 0) {
     // Among the others, so that the title is the one that stands in the list.
-    const [first] = stepTexts({ t: pt, locale, model, mark: markName }, all);
+    const [first] = stepTitles({ t: pt, locale, model, mark: markName }, all);
     return (
       <>
         <Chip tone="warning" className="border border-warning-card-border font-semibold">
           {t("explore.processMap.nextSteps.line.count", { count: all.length })}
         </Chip>
         {!isOpen && first !== undefined && (
-          <span className="min-w-0">
-            <Named text={t("explore.processMap.nextSteps.line.first", { title: first.title })} />
-          </span>
+          <>
+            {" "}
+            <Named text={t("explore.processMap.nextSteps.line.first", { title: first })} />
+          </>
         )}
-        {!isOpen && unsure}
+        {!isOpen && unsure && <> {unsure}</>}
       </>
     );
   }

@@ -330,7 +330,7 @@ export function ProcessMapSection(props: {
         onClose={() => setMaturityOpen(false)}
       />
     );
-  // Below the map, also while that is closed: whoever does not know it finds it (#928).
+  // Above the map, which can be taller than any screen, and also while that is closed: whoever does not know it finds it (#928).
   const nextSteps =
     stream === undefined ? null : (
       <NextStepsSection
@@ -413,6 +413,7 @@ export function ProcessMapSection(props: {
     <ColourProfileProvider colours={colourProfile.colours}>
       {props.header({ subtitle: countLine, actions })}
       <MapFrame>
+        {nextSteps}
         {!open ? (
           <p className="m-0 px-[18px] py-3.5 text-[13px] text-text-3">
             {t("explore.processMap.closed")}
@@ -502,7 +503,6 @@ export function ProcessMapSection(props: {
             {panel}
           </div>
         )}
-        {nextSteps}
       </MapFrame>
     </ColourProfileProvider>
   );

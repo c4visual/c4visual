@@ -90,7 +90,7 @@ verlieren.
 
 ## Erst einen Prozess zu Ende bringen
 
-Beginnen Sie mit einem Wertstrom, und öffnen Sie die Zeile **Was hilft als Nächstes?** unter seiner Karte: Sie nennt höchstens drei Probleme, was helfen
+Beginnen Sie mit einem Wertstrom, und öffnen Sie die Zeile **Was hilft als Nächstes?** über seiner Karte: Sie nennt höchstens drei Probleme, was helfen
 würde und wer sie lösen kann ([Sehen, was als Nächstes hilft](../use/process-map.md#sehen-was-als-nächstes-hilft)). Bringen Sie erst einen Prozess so weit, dass man sich darauf verlassen kann, bevor Sie mit allen anfangen.
 
 ## Die Prozesse entlang der Wertströme durchgehen

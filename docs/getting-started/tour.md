@@ -103,7 +103,7 @@ Sign in as `management`.
    Kalkulation, click Angebot konfigurieren und kalkulieren: its predecessor and its follow-up are
    marked, and the details below the map name them. The badge **Maturity 8.6 / 10** above the map
    shows with a click how completely the value stream is described; in **Key user** and **Expert**
-   mode also what costs it points. The line **What helps next?** below the map names what costs time, and who can solve it. Switch **Value
+   mode also what costs it points. The line **What helps next?** at the top names what costs time, and who can solve it. Switch **Value
    stream** in the map's corner to the Aftermarket-Auftrag, the business with spare parts and
    service. In **Key user** mode a card carries **1 hint**: a hand-off the data flows suggest but
    nobody has written down ([Read the process map](../use/process-map.md)).

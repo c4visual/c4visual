@@ -104,7 +104,7 @@ Melden Sie sich als `management` an.
    Zeile Angebotswesen und Kalkulation auf Angebot konfigurieren und kalkulieren: Sein Vorgänger und
    sein Nachfolger werden markiert, und die Angaben unter der Karte nennen sie. Das Abzeichen
    **Reifegrad 8,6 / 10** über der Karte zeigt mit einem Klick, wie
-   vollständig der Wertstrom beschrieben ist; in den Modi **Key-User** und **Expert** auch, was ihn Punkte kostet. Die Zeile **Was hilft als Nächstes?** unter der Karte nennt, was Zeit kostet und wer es lösen kann. Wechseln Sie mit **Wertstrom** in der Ecke der Karte zum
+   vollständig der Wertstrom beschrieben ist; in den Modi **Key-User** und **Expert** auch, was ihn Punkte kostet. Die Zeile **Was hilft als Nächstes?** ganz oben nennt, was Zeit kostet und wer es lösen kann. Wechseln Sie mit **Wertstrom** in der Ecke der Karte zum
    Aftermarket-Auftrag, dem Geschäft mit Ersatzteilen und Service. Im Modus **Key-User** trägt eine
    Karte **1 Hinweis**: eine Übergabe, die die Datenflüsse nahelegen, die aber niemand eingetragen
    hat ([Die Prozesslandkarte lesen](../use/process-map.md)).

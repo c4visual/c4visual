@@ -114,7 +114,7 @@ Antworten lässt den Hinweis verschwinden.
 
 ## Sehen, was als Nächstes hilft
 
-Unter der Karte steht die Zeile **Was hilft als Nächstes?** Sie sagt, wie viele Probleme bekannt sind, und nennt das erste, auch wenn die Karte ausgeblendet ist. Ein Klick klappt den Rest auf, und dieser Browser merkt sich, ob Sie sie offen gelassen haben.
+Über der Karte steht die Zeile **Was hilft als Nächstes?** Sie sagt, wie viele Probleme bekannt sind, und nennt das erste, auch wenn die Karte ausgeblendet ist. Ein Klick klappt den Rest auf, und dieser Browser merkt sich, ob Sie sie offen gelassen haben.
 
 Sie nennt höchstens drei wirkliche Probleme des Wertstroms auf einmal: was passiert,
 in welchem Prozess und Schritt, was helfen würde und wer es lösen kann. Wo Daten von Hand übertragen werden, steht auch der Weg da: System, Daten, System.
