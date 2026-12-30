@@ -502,6 +502,8 @@ export interface McpDocumentStanding {
   readonly state: McpDocumentState;
   /** Something the document describes has changed since. */
   readonly changed: boolean;
+  /** The approval came with the demo company: no person gave it. */
+  readonly demo?: true;
 }
 
 /**
@@ -513,6 +515,8 @@ export interface McpDocumentRecord {
   readonly state?: McpDocumentState;
   /** When the text was approved or taken over, ISO 8601. */
   readonly at?: string;
+  /** As in {@link McpDocumentStanding}. */
+  readonly demo?: true;
   /** When somebody said last that the text still holds, after that. */
   readonly confirmedAt?: string;
   /** The commit the text came with, and its date. */

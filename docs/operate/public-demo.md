@@ -36,7 +36,7 @@ With `C4V_PUBLIC_DEMO=true` the server does not start, and says why, when:
 |---|---|
 | A repository that is not the demo company: another branch, tag or other ref, a changed or added file, a commit beyond the demo's or a history that differs from it | Nothing but the demo may be public. The repository is compared with the demo company of the running version, ref by ref, commit by commit and file by file |
 | An empty repository, without `C4V_PUBLIC_DEMO_ADMIN_LOGIN=true` | Nobody could load the demo company |
-| A database that holds change proposals, comments on processes, reports of readers, confirmations of documents, AI value stream reports, or knowledge sources or pictures of documents other than the demo company's own | None of this comes from the demo company, so it belongs to another install, and visitors could read it. [Start over](#upgrades) with both volumes empty: with an empty database alone the documents would have no pictures |
+| A database that holds change proposals, comments on processes, reports of readers, AI value stream reports, or knowledge sources, pictures or confirmations of documents other than the demo company's own | None of this comes from the demo company, so it belongs to another install, and visitors could read it. [Start over](#upgrades) with both volumes empty: with an empty database alone the documents would have no pictures |
 | Any `C4V_OIDC_*` variable | Nobody signs in through an identity provider in a public demo |
 | Any `C4V_MIRROR_*` variable | A demo is not mirrored to a git host |
 | `ANTHROPIC_API_KEY` or `ANTHROPIC_API_KEY_FILE` | The interview AI costs money per call |
@@ -150,6 +150,9 @@ public demo holds nothing worth keeping, so upgrade it by starting over:
 docker compose down -v      # removes the repository and the database
 docker compose up -d        # with C4V_PUBLIC_DEMO_ADMIN_LOGIN=true, then steps 2 and 3 above
 ```
+
+Going back needs the same: a demo loaded with 0.6.4 or later does not start with 0.6.3, because the demo company has brought four
+approvals since then.
 
 A restart ends the visitors' sessions; their open pages get new ones by themselves.
 

@@ -11,6 +11,9 @@ In each of them the demo company brings its documents along: work instructions, 
 text and pictures. For three systems it also has [knowledge sources](customization.md#knowledge-sources), all invented: for the ERP the wiki of the vendor and the list of all tables, for the MES a manual as PDF, for the CRM training slides. Loading it puts
 pictures, pages and tables into the database, without the knowledge container. The read-only demo beside real data has no knowledge sources.
 
+Four of the instructions are approved, so that you see both: **Approved by Einkauf (Beispielunternehmen)**. No person stands behind these approvals. Only a demo company
+loaded with 0.6.4 or later has them, and never the read-only demo beside real data.
+
 ## A dedicated seeded demo from a checkout
 
 This provides the named demonstration accounts, prepared proposals and interview for the full

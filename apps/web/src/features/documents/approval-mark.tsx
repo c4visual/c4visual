@@ -10,7 +10,10 @@ import { useCompiled } from "../views/compiled";
 import { findElement, nameOf, usePlainT } from "../views/text";
 import { Chip } from "../views/ui/panel";
 
-type State = Pick<DocumentStatesResponse["documents"][number], "state" | "changed" | "unsure">;
+type State = Pick<
+  DocumentStatesResponse["documents"][number],
+  "state" | "changed" | "unsure" | "demo"
+>;
 
 /** Whether every process it describes is archived: nobody works by it any more. */
 const isArchived = (model: CompanyModel, { describes }: ModelDocument) =>
@@ -47,7 +50,8 @@ export function AppliesChip() {
 }
 
 /**
- * In a list: the mark of a text that applies, and which department has approved it. Never a person: the document's own page names them. A text is approved only by
+ * In a list: the mark of a text that applies, and which department has approved it. An approval that came with the demo company says so (`demo`): nobody gave it.
+ * Never a person: the document's own page names them. A text is approved only by
  * the word of the department that owns it, for one of the catalog by an Expert's (ADR-0049 §7), so the model tells whose it was. Every other document has no line
  * here: that nobody has approved it yet is for those who can, on its page and in „Zu erledigen“, and would make it look worse than a vendor's page beside it.
  */
@@ -68,7 +72,7 @@ export function ApprovalMark(props: {
       <span className="min-w-0 break-words text-[13px] text-text-muted">
         {document.department === undefined
           ? pt("documents.approval.byIt")
-          : pt("documents.approval.byDepartment", {
+          : pt(`documents.approval.${state.demo === true ? "byDemo" : "byDepartment"}`, {
               department: nameOf(model, document.department),
             })}
       </span>

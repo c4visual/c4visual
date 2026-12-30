@@ -2424,6 +2424,7 @@
       "approved": "Approved by {{person}} on {{date}}",
       "approvedOwn": "The text and its approval are by the same person.",
       "approvedUnnamed": "Approved on {{date}}",
+      "byDemo": "Approved by {{department}} (Beispielunternehmen)",
       "byDepartment": "Approved by {{department}}",
       "byIt": "Approved by IT",
       "git": "(through git)",

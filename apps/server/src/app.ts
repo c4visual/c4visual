@@ -63,6 +63,7 @@ import { ProcessCommentService } from "./comments/service.ts";
 import type { Config } from "./config.ts";
 import type { Database } from "./db/client.ts";
 import { isDatabaseUnavailableError } from "./db/errors.ts";
+import { readDemoTexts } from "./demo/demo-approvals.ts";
 import { readDemoKnowledge } from "./demo/demo-knowledge.ts";
 import { readDemoPictures } from "./demo/demo-pictures.ts";
 import {
@@ -1507,6 +1508,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     mirrorConfigured: config.mirror.url !== null,
     demoDir: config.demoDir,
     knowledge: { sources: knowledgeSourceService, entrance, files: uploadedFiles },
+    records: approvals.records,
     publicDemoCommits,
     recordAudit,
     quickStartLogins: config.quickStartLogins,
@@ -1696,6 +1698,8 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
         db,
         await readDemoPictures(config.demoDir),
         await readDemoKnowledge(config.demoDir),
+        await readDemoTexts(config.demoDir),
+        content.kind === "demo" ? content.commits : new Set(),
       );
       publicDemoCommits?.update(content);
       publicDemo.setVisitor(await upsertPublicDemoVisitor(db));

@@ -3,7 +3,7 @@
 // and of the server's own table, the request limits, the local admin's flag, the branding answer
 // and the app shell's robots meta.
 
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { appendFile, cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -18,7 +18,7 @@ import {
 import { processGitRunner } from "@c4visual/workspace";
 import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, onTestFinished, test, vi } from "vitest";
 import {
   PUBLIC_DEMO_PROVIDER,
   RateLimit,
@@ -41,6 +41,7 @@ import {
   sessions,
   users,
 } from "../src/db/schema.ts";
+import { readDemoApprovals } from "../src/demo/demo-approvals.ts";
 import { readDemoLayer } from "../src/demo/demo-layer.ts";
 import { readDemoPictures } from "../src/demo/demo-pictures.ts";
 import {
@@ -52,7 +53,13 @@ import { DocumentApprovals } from "../src/documents/approvals.ts";
 import { ROUTES as SERVER_ROUTES } from "../src/routes/descriptors.ts";
 import { NOINDEX_META, withNoindex } from "../src/web/spa.ts";
 import type { AuditEvent } from "../src/write/audit.ts";
-import { companyTexts, companyUpload, DEMO_DIR, companyFiles as example } from "./demo-company.ts";
+import {
+  COMPANY_DIR,
+  companyTexts,
+  companyUpload,
+  DEMO_DIR,
+  companyFiles as example,
+} from "./demo-company.ts";
 import { refsMovedOutside, type SeedEntry, useSeededRepository, writeCommits } from "./git-seed.ts";
 import { ADMIN, login, sessionFor, type TestServerOptions, useTestServer } from "./helpers.ts";
 import { EXAMPLE_UPLOAD_TIMEOUT } from "./model-fixtures.ts";
@@ -425,6 +432,47 @@ describe("start-up", () => {
     await expect(server.app.ready()).rejects.toThrow(
       "the database holds confirmations of documents",
     );
+  });
+
+  test("starts with the approvals a demo company brings, also when this image approves others, and with nobody's word (#853)", async () => {
+    const { shared } = demo();
+    const commit = (await shared.workspace.resolve("main")) as string;
+    const own = (await readDemoApprovals(DEMO_DIR)).map((one) => ({
+      ...{ ...one, commit, state: "approved" as const, personId: null, at: new Date(), facts: [] },
+    }));
+    const start = async (rows: readonly (typeof own)[number][], demoDir = DEMO_DIR) => {
+      const config = {
+        publicDemo: VISITORS_ONLY,
+        localAdmin: null,
+        repoPath: shared.repoPath,
+        demoDir,
+      };
+      const server = await startServer({ config, deps: { workspace: shared.workspace } });
+      await server.db.insert(documentConfirmations).values([...rows]);
+      return server.app.ready();
+    };
+    const refusal = "the database holds confirmations of documents";
+    await expect(start(own)).resolves.toBeDefined();
+    // The image after an upgrade: the same company, and a list that approves none of the four any more.
+    const folder = await mkdtemp(join(tmpdir(), "c4v-demo-"));
+    onTestFinished(() => rm(folder, { recursive: true, force: true }));
+    const next = join(folder, "demo-company-layer");
+    await cp(DEMO_DIR, next, { recursive: true });
+    await cp(COMPANY_DIR, join(folder, "demo-company"), { recursive: true });
+    await writeFile(join(next, "approvals.json"), "[]\n");
+    await expect(start(own, next)).resolves.toBeDefined();
+    const [first, ...rest] = own;
+    if (first === undefined) throw new Error("no approval");
+    // A person's, whose account is gone; and one for a text that somebody has changed.
+    await expect(start([...own, { ...first, personName: "Kai Keyuser" }])).rejects.toThrow(refusal);
+    await expect(start([...rest, { ...first, content: "0".repeat(64) }])).rejects.toThrow(refusal);
+    // Another text in the image is another demo company: the repository says so first, as ever, and the way is to start over.
+    const text = join(
+      folder,
+      "demo-company/departments/einkauf/anleitungen/bestellung-freigeben.md",
+    );
+    await appendFile(text, "\nNeu.\n");
+    await expect(start(own, next)).rejects.toThrow("differs from the demo company of this version");
   });
 
   test("refuses a database that holds another install's pictures (#557)", async () => {

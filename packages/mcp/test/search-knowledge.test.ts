@@ -212,6 +212,18 @@ test("documents, tables and pages stand in this order, each with its trust, its 
   expect(text).not.toContain(CLOSED);
 });
 
+test("an approval that came with the demo company says so, any other does not", async () => {
+  const of = async (demo: { demo?: true }) => {
+    const { search } = await world(EVERYTHING, {
+      documentStates: async () =>
+        new Map([[guide.document, { state: "approved", changed: false, ...demo }]]),
+    });
+    return (await search()).json.documents[0];
+  };
+  expect(await of({ demo: true })).toMatchObject({ state: "approved", demo: true });
+  expect(await of({})).not.toHaveProperty("demo");
+});
+
 test("only a document is ever called approved, and one without records says so", async () => {
   const elsewhere = { document: "document:woanders" as DocumentKey, passage: null };
   const { search } = await world({ ...EVERYTHING, documents: layer(guide, elsewhere) });

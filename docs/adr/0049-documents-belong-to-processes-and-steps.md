@@ -23,6 +23,8 @@
   ([below](#update-2026-12-27-approved-for-this-state-of-the-step))
 - **Updated:** 2026-12-27, with an API token over REST a text is only taken over
   ([below](#update-2026-12-27-an-api-token-gives-nobodys-word))
+- **Updated:** 2026-12-30, the demo company brings four approvals that no person gave
+  ([below](#update-2026-12-30-the-demo-company-brings-approvals-of-its-own))
 - **Updated:** 2026-12-29, the one form in which the editor writes a text
   ([below](#update-2026-12-29-the-editor-writes-one-form))
 
@@ -221,7 +223,8 @@ document bestellung_anlegen "Bestellung im ERP anlegen" {
   approved for today's step on `main` and for the new step in a scenario. Of several that count,
   „Freigegeben“ goes before „Übernommen“; among equals the latest counts.
 - **A text without a record** gets one from its commit: after a crash between commit and record, in an
-  adopted or restored repository, and for the demo company. It always reads „Übernommen“, also for a system
+  adopted or restored repository, and for the demo company beside real data
+  ([ADR-0035](0035-read-only-demo-refs.md)). It always reads „Übernommen“, also for a system
   guide, because git does not say which role the person had. It carries a name only where the commit's
   author is a person of this install. Only a commit that `main`, a scenario, a snapshot or a demo ref
   contains gets one, never one that only a proposal holds.
@@ -356,6 +359,22 @@ author's formatting in every edit. A text does not, once it is saved in the app'
 writes that tree back in one form. The first save of a hand-formatted text can therefore
 change lines nobody touched. A text that would not say the same in that form, or that cannot be drawn, is edited as Markdown and
 saved as it is. Before, this ADR said nothing about the form.
+
+## Update 2026-12-30 (the demo company brings approvals of its own)
+
+Update 2026-12-30 (release 0.6.4, #853). Section 7 says that only a person's word approves a text. **The demo company is the one
+exception, decided by the owner on this day.** Whoever loads it is an admin and no KeyUser, so every instruction of a department
+read „Übernommen“, and nobody who looked at the demo saw what an approved one looks like.
+
+- **What:** „Beispielunternehmen laden“ onto an empty repository also stores four confirmations for texts of the demo company, listed in
+  `examples/demo-company-layer/approvals.json`. The other texts stay taken over, so both can be seen.
+- **In whose name:** the department's, marked: „Freigegeben von Einkauf (Beispielunternehmen)“. No person, no account and no right comes
+  with it. Where a list or an AI client names no person, the mark stands there too.
+- **Where it ends:** only this load writes them. A repository that holds anything refuses the load, so no text of a company can get
+  such an approval; neither does the demo beside real data. An upgrade writes none, so a demo company loaded before stays as it is.
+- **The audit log** has the load, with the admin who asked for it, and no entry that somebody confirmed a text, because nobody did.
+- **Whose word counts otherwise does not change,** nor who may approve
+  ([ADR-0051](0051-departments-approve-their-own-documents.md)). A person who confirms or changes such a text is recorded as everywhere.
 
 ## Consequences
 

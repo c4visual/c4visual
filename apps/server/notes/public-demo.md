@@ -52,7 +52,7 @@ details *following invariant 8*.
   `requireNoForeignAppData(db)`: any row in `proposals`, `element_comments`,
   `element_comment_replies`, `value_stream_reports`, `value_stream_report_drafts`, `reader_reports`, `document_confirmations` (a
   confirmation changes nothing in git and names a person) or `pictures` refuses the
-  start too (#420, #557, #572), but for the pictures of the image's own demo layer, told by their hashes (#565). The visitor reads them and their authors from PostgreSQL, the load creates
+  start too (#420, #557, #572), but for the pictures of the image's own demo layer, told by their hashes (#565), and the approvals that came with a demo company (`holdsOnlyDemoApprovals`, #853). The visitor reads them and their authors from PostgreSQL, the load creates
   no other, and the reconcile
   that follows keeps closed rows of another install's database (only the repository replaced).
 - **Reads by commit id.** `ModelService` runs with `verifiedCommits` in the mode (app.ts, a

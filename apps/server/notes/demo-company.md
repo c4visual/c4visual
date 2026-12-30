@@ -29,6 +29,9 @@ from the demo layer `examples/demo-company-layer` on `examples/demo-company` ([i
   without the folder has none. Pinned in `test/demo-pictures.test.ts`, `test/demo.test.ts` and `test/demo-refs.test.ts`.
 - **Its knowledge sources (#668):** `demo/demo-knowledge.ts` brings `knowledge/*.json` in after the refs, in the route, through `KnowledgeSourceService` and the entrance: the systems have to be on `main`, and a load runs only once, so a source
   that fails is taken away again and logged and never fails the load. `holdsOnlyDemoKnowledge` compares the database with the files for the public demo. `demo/*` refs get none. Pinned in `test/demo-knowledge.test.ts` and `test/demo.test.ts`.
+- **Its approvals (#853):** `demo/demo-approvals.ts` stores a confirmation for each text of the layer's `approvals.json` after the refs, on the load's own head of `main`, with the department's name and no person
+  (`documents/demo-word.ts`; a flag `demo` goes to lists and AI clients, which name no person). No audit entry of a confirmation: nobody gave one. One that fails is logged. `holdsOnlyDemoApprovals` lets a public demo start with them, told by what they carry and not by the list, which another release may change. `demo/*` refs get none. Pinned in
+  `test/demo-approvals.test.ts`, `test/demo.test.ts`, `test/demo-refs.test.ts` and `test/public-demo.test.ts`.
 - **Every step checked before the first write** (`checkDemoSteps`): the steps are played
   in memory on the empty repository the load found. The chain (a commit onto a ref that exists
   by then, `main` may be empty; a snapshot's or scenario's source with a commit by then; no

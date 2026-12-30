@@ -1257,6 +1257,8 @@ Zu jedem Dokument gehört sein Stand in der gelesenen Version:
 | `no-text` | Seine Datei fehlt oder ist nicht lesbar (`list_diagnostics` sagt, welche) |
 | `unknown` | Hier nicht bekannt: Ein lokaler Ordner oder Klon kennt weder Freigaben noch Hinweise |
 
+`demo` steht bei einer Freigabe, die mit dem Beispielunternehmen kam: Kein Mensch hat sie gegeben.
+
 `changed` sagt, dass etwas, das das Dokument beschreibt, nicht mehr so ist wie bei der Freigabe des Textes, und `get_document` sagt, was:
 zum Beispiel das System des Schritts vorher und jetzt. Die Werkzeuge verlangen vom Client, Ihnen zuerst, noch vor jedem Rat, zu sagen, wenn ein Text nicht
 freigegeben ist, wenn sich sein Schritt geändert hat und wenn Hinweise von Lesern offen sind. Ob er es tut, liegt am Client: Fragen Sie ihn danach.

@@ -11,6 +11,7 @@ import type { McpCompiled, McpDocumentHit } from "../context";
 import { type McpMessage, McpToolError, renderMcpMessage } from "../errors";
 import {
   appPage,
+  demoApproval,
   documentKind,
   documentState,
   standingOutput,
@@ -78,6 +79,7 @@ export const SearchKnowledgeOutputSchema = z.strictObject({
         changed: out.flag.describe(
           "Something it describes has changed since (get_document: what).",
         ),
+        demo: demoApproval,
         below,
         passage: passageOf("The passage that was found"),
         weak,

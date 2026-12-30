@@ -2424,6 +2424,7 @@
       "approved": "Freigegeben von {{person}} am {{date}}",
       "approvedOwn": "Text und Freigabe sind von derselben Person.",
       "approvedUnnamed": "Freigegeben am {{date}}",
+      "byDemo": "Freigegeben von {{department}} (Beispielunternehmen)",
       "byDepartment": "Freigegeben von {{department}}",
       "byIt": "Freigegeben von der IT",
       "git": "(per git)",

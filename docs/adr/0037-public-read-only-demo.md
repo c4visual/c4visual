@@ -57,7 +57,8 @@ the checks.
   start when PostgreSQL holds any change proposal, comment on a process or its reply (ADR-0044)
   or AI value stream report or draft (ADR-0045) (`requireNoForeignAppData`, #420), and since 0.6.0 any
   picture of a document (ADR-0049, #557) that is not one of the image's demo layer, told by its hash (#565), and since 0.6.1 any
-  report of a reader (ADR-0052, #572) and any confirmation of a document (ADR-0049, #571), which names a person. A
+  report of a reader (ADR-0052, #572) and any confirmation of a document (ADR-0049, #571), which names a person, but the demo
+  company's own four ([update](#update-2026-12-30--the-demo-companys-own-approvals)). A
   visitor reads them and their authors from there (ADR-0023), the demo's load creates no other, a public
   demo has no AI key, and a database of an earlier install under a fresh repository would
   otherwise show them.
@@ -152,6 +153,19 @@ calls `GET` routes only** (`visitorMayCall`, by method and path). It changes not
 and under the same conditions: it only reads what the visitor may read anyway, keeps and logs nothing of what was asked for, counts
 toward the visitor's requests, and runs one at a time, with a queue for each address. The first update called its route the one named
 exception; there are two now.
+
+## Update 2026-12-30 — the demo company's own approvals
+
+Since 0.6.4 the demo company brings four approvals that no person gave
+([ADR-0049](0049-documents-belong-to-processes-and-steps.md#update-2026-12-30-the-demo-company-brings-approvals-of-its-own), #853). The
+start check tells them by what they carry: no person, the name with „(Beispielunternehmen)“, for a text of the demo company and on one
+of its commits. It does not compare them with the list of the running image, so a later release may approve other texts and an upgraded
+demo still starts. Whatever a person confirmed still stops the start, also once their account is gone, because their name stays. A
+database without any, from a demo company loaded before, starts as it did. A release that changes a text of the demo company needs a
+new start with empty volumes as before, because the repository then differs.
+
+**The cost:** a release before 0.6.4 refuses every confirmation. A public demo loaded with 0.6.4 therefore does not start with 0.6.3; it
+has to be started over with empty volumes. Every other install can go back.
 
 ## Alternatives considered
 

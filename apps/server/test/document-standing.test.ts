@@ -1,6 +1,6 @@
 // Whether a text is still approved for its step as it is now (#571), over REST on real git repositories: the mark, what
 // clears it, and who may say „Gilt weiterhin“. Rare histories: document-standing-cases.test.ts.
-import { DocumentVersionsResponse } from "@c4visual/api-contract";
+import { DocumentStatesResponse, DocumentVersionsResponse } from "@c4visual/api-contract";
 import { eq } from "drizzle-orm";
 import { describe, expect, test, vi } from "vitest";
 import {
@@ -9,6 +9,7 @@ import {
   documentConfirmations,
   documentFactRows,
 } from "../src/db/schema.ts";
+import { demoWordOf } from "../src/documents/demo-word.ts";
 import {
   BASE,
   call,
@@ -205,6 +206,50 @@ describe("„Gilt weiterhin“", () => {
       "Bestellen: system Neues ERP -> none",
       "Bestellen: manual none -> yes",
     ]);
+  });
+
+  test("an approval that came with the demo company is told as such until the department has confirmed the text itself (#853)", async () => {
+    const s = await start();
+    const { commit: head, basis } = await textAt(s);
+    const content = (await s.db.select().from(documentApprovals)).find(
+      ({ document }) => document === DOCUMENT,
+    )?.content as string;
+    await s.server.app.documentApprovals.records.confirm(
+      {
+        ...{
+          document: DOCUMENT,
+          content,
+          commit: head,
+          state: "approved" as const,
+          at: new Date(),
+        },
+        ...{ personId: null, personName: demoWordOf("Einkauf") },
+        facts: basis.map(({ target, step, parts }) => ({
+          ...{ target, ...(step === undefined ? {} : { step }) },
+          parts: parts.map(({ changed: _, ...part }) => part),
+        })) as never,
+      },
+      async () => {},
+    );
+    const listed = async () => {
+      const url = `${refUrl("main")}/documents/states`;
+      const { body } = await call(s, { cookie: s.expert.cookie }, "GET", url);
+      const { documents } = DocumentStatesResponse.parse(body);
+      return documents.find(({ document }) => document === DOCUMENT);
+    };
+    expect(await listed()).toEqual({
+      document: DOCUMENT,
+      state: "approved",
+      changed: false,
+      demo: true,
+    });
+    await commit(s, "main", { [EINKAUF]: einkauf({ order: "system neu" }) });
+    expect(await listed()).toMatchObject({ changed: true, demo: true });
+    expect(await confirm(s)).toMatchObject({
+      approval: { person: "Einkauf (Beispielunternehmen)" },
+      confirmation: { person: "Kai Keyuser" },
+    });
+    expect(await listed()).toEqual({ document: DOCUMENT, state: "approved", changed: false });
   });
 
   test("an Expert confirms the guides of the catalog, and for a department without a KeyUser", async () => {

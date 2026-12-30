@@ -2,16 +2,16 @@ import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { DiagnosticsResponse, RefsResponse } from "@c4visual/api-contract";
+import { DiagnosticsResponse, DocumentStatesResponse, RefsResponse } from "@c4visual/api-contract";
 import type { GitWorkspace } from "@c4visual/workspace";
 import type { FastifyInstance } from "fastify";
 import { describe, expect, onTestFinished, test } from "vitest";
 import { createApiToken } from "../src/auth/api-tokens.ts";
 import { MIRROR_OFF } from "../src/config.ts";
-import { pictures } from "../src/db/schema.ts";
+import { documentConfirmations, pictures, users } from "../src/db/schema.ts";
 import { DemoManifest, parsePatch, readDemoLayer } from "../src/demo/demo-layer.ts";
 import { readDemoPictures } from "../src/demo/demo-pictures.ts";
-import type { RefUpdateEvent } from "../src/write/audit.ts";
+import type { AuditEvent, RefUpdateEvent } from "../src/write/audit.ts";
 import {
   companyTexts,
   companyUpload,
@@ -172,10 +172,17 @@ describe("POST /api/v1/admin/demo on an empty repository", () => {
     timeout: EXAMPLE_UPLOAD_TIMEOUT,
   }, async () => {
     const events: RefUpdateEvent[] = [];
+    const confirmed: AuditEvent[] = [];
     const { app, server, repository } = await serverOn(empty, {
-      deps: { recordAudit: async (e) => void (e.type === "ref-update" && events.push(e)) },
+      deps: {
+        recordAudit: async (event) => {
+          if (event.type === "ref-update") events.push(event);
+          if (event.type === "document-confirmation") confirmed.push(event);
+        },
+      },
     });
     const cookie = await login(app);
+    const accounts = (await server.db.select({ id: users.id }).from(users)).length;
     expect(await refsOf(app, cookie)).toEqual({ refs: [] });
 
     // Two at once: the second waits for the first, then finds the repository loaded.
@@ -308,11 +315,60 @@ describe("POST /api/v1/admin/demo on an empty repository", () => {
     const { dictionaries } = await ask("search_tables", { text: "lieferant_bank" });
     expect(dictionaries[0].tables[0]).toMatchObject({ name: "LIEFERANT_BANK", match: "table" });
 
+    // Four of its texts are approved by their department, recognisable as the demo's, and the others are open (#853).
+    const get = async (url: string) =>
+      (
+        await app.inject({ method: "GET", url: `/api/v1/refs/main/${url}`, headers: { cookie } })
+      ).json();
+    const { documents } = DocumentStatesResponse.parse(await get("documents/states"));
+    const approved = documents.filter(({ state }) => state === "approved");
+    expect(approved.map(({ document, changed, demo }) => [document, changed, demo]).sort()).toEqual(
+      [
+        ["document:auftragsabwicklung.kundenauftrag_anlegen", false, true],
+        ["document:einkauf.bestellung_freigeben", false, true],
+        // By the admin who loaded it, as every guide of the catalog an Expert brings in.
+        ["document:erp_fehlermeldungen", false, undefined],
+        ["document:logistik.lieferung_annehmen", false, true],
+        ["document:qualitaet.endpruefung_am_pruefstand", false, true],
+      ],
+    );
+    expect(documents.filter(({ state }) => state === "taken-over").length).toBeGreaterThan(3);
+    expect(documents.filter(({ demo, state }) => demo === true && state !== "approved")).toEqual(
+      [],
+    );
+    const key = "document:einkauf.bestellung_freigeben";
+    const byDemo = { state: "approved", person: "Einkauf (Beispielunternehmen)" };
+    expect((await get(`documents/${key}`)).approval).toMatchObject(byDemo);
+    expect((await get(`documents/${key}/versions`)).versions[0].approval).toMatchObject(byDemo);
+    // An AI client learns it, too, at the document, at its step and in a search.
+    expect(await ask("get_document", { document: key })).toMatchObject({
+      state: "approved",
+      demo: true,
+    });
+    const guide = await ask("get_document", { document: "erp_fehlermeldungen" });
+    expect(guide).toMatchObject({ state: "approved" });
+    expect(guide).not.toHaveProperty("demo");
+    const journey = await ask("get_process_journey", { process: "p2p" });
+    const ofStep = journey.documents.map((one: { document: string; demo?: true }) => [
+      one.document,
+      one.demo,
+    ]);
+    expect(ofStep).toContainEqual([key, true]);
+    expect(ofStep).toContainEqual(["document:einkauf.bestellung_anlegen", undefined]);
+    // Nobody confirmed anything, so nobody is said to have, and nobody got an account or a right.
+    const said = await server.db.select().from(documentConfirmations);
+    expect(said.map(({ personId, commit }) => [personId, commit])).toEqual(
+      Array.from({ length: 4 }, () => [null, main.commit]),
+    );
+    expect(confirmed).toEqual([]);
+    expect(await server.db.select({ id: users.id }).from(users)).toHaveLength(accounts + 1);
+
     // Once loaded, never again.
     const again = await loadDemo(app, { cookie });
     expect(again.statusCode).toBe(409);
     expect(again.json()).toMatchObject({ code: "conflict", details: { reason: "not-empty" } });
     expect(events).toHaveLength(5);
+    expect(await server.db.select().from(documentConfirmations)).toHaveLength(4);
   });
 
   test("a scenario may start from a snapshot the load took: it starts at the snapshot's commit", async () => {
@@ -351,7 +407,7 @@ describe("POST /api/v1/admin/demo is refused", () => {
     ["only an archive ref", archiveOnly],
   ])("when the repository has %s: 409 not-empty, nothing written", async (_, seeded) => {
     const events: RefUpdateEvent[] = [];
-    const { app, repository } = await serverOn(seeded, {
+    const { app, server, repository } = await serverOn(seeded, {
       deps: { recordAudit: async (e) => void (e.type === "ref-update" && events.push(e)) },
     });
     const before = await repository.listBranches();
@@ -360,6 +416,7 @@ describe("POST /api/v1/admin/demo is refused", () => {
     expect(response.json()).toMatchObject({ code: "conflict", details: { reason: "not-empty" } });
     expect(await repository.listBranches()).toEqual(before);
     expect(events).toEqual([]);
+    expect(await server.db.select().from(documentConfirmations)).toEqual([]);
   });
 
   test.each([
@@ -626,6 +683,57 @@ describe("POST /api/v1/admin/demo is refused", () => {
       details: { ref: "main", expected: null, actual: imported },
     });
     expect(await workspace.resolve("main")).toBe(imported);
+  });
+
+  test("when another write moves main after the load's last step, the approvals stand on the load's own commit", async () => {
+    const added = (path: string, lines: readonly string[]) => [
+      ...["--- /dev/null", `+++ b/${path}`, `@@ -0,0 +1,${lines.length} @@`],
+      ...lines.map((line) => `+${line}`),
+    ];
+    const file = "departments/einkauf/bestellen.md";
+    const approval = { document: "document:einkauf.bestellen", file, department: "Einkauf" };
+    const dir = await layer(
+      [{ kind: "commit", ref: "main", patch: "add.patch", message: "Demo" }],
+      {
+        "add.patch": [
+          ...added("departments/einkauf/einkauf.c4v", [
+            'department einkauf "Einkauf" {',
+            '  document bestellen "Bestellen" {',
+            "    kind work_instruction",
+            '    file "bestellen.md"',
+            "  }",
+            "}",
+          ]),
+          ...added(file, ["Maske oeffnen."]),
+          "",
+        ].join("\n"),
+        "approvals.json": JSON.stringify([approval]),
+      },
+    );
+    let repository: GitWorkspace | undefined;
+    let own: string | null = null;
+    const server = await serverOn(empty, {
+      config: { demoDir: dir },
+      deps: {
+        recordAudit: async (event) => {
+          if (event.type !== "ref-update" || own !== null || event.new === null) return;
+          own = event.new;
+          await repository?.commit({
+            ...{ ref: "main", expectedParent: own, message: "Andere" },
+            changes: { upsert: new Map([["catalog/crm.c4v", 'system crm "CRM" {\n}\n']]) },
+            author: { name: "Andere", email: "andere@example.com", date: new Date(0) },
+          });
+        },
+      },
+    });
+    repository = server.repository;
+    const response = await loadDemo(server.app, { cookie: await login(server.app) });
+    expect(response.statusCode, response.body).toBe(201);
+    expect(await repository.resolve("main")).not.toBe(own);
+    const stored = await server.server.db.select().from(documentConfirmations);
+    expect(stored.map(({ commit, personName }) => [commit, personName])).toEqual([
+      [own, "Einkauf (Beispielunternehmen)"],
+    ]);
   });
 
   test("when another write moves main after the first commit: 409 ref_changed, nothing laid over it", async () => {

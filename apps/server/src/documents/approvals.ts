@@ -18,6 +18,7 @@ import type { Schedule } from "../schedule.ts";
 import type { RecordAudit, RefUpdateEvent } from "../write/audit.ts";
 import { type ApprovalLog, ApprovalSweep } from "./approval-sweep.ts";
 import { CommitRecords, fromCommit, isoDate, isSharedRef, placeOf } from "./commit-records.ts";
+import { isDemoOnly } from "./demo-word.ts";
 import { cameFromElsewhere, documentChanges, isUnreadable } from "./document-walk.ts";
 import { Histories } from "./histories.ts";
 import { type RefHistory, settleAll } from "./history.ts";
@@ -445,6 +446,7 @@ export class DocumentApprovals {
         document: document.key,
         state,
         changed: (standing?.changes.length ?? 0) > 0,
+        ...(standing !== undefined && isDemoOnly(standing) ? { demo: true as const } : {}),
         ...(unsure === true ? { unsure } : {}),
       }),
     );

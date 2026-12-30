@@ -1145,6 +1145,8 @@ Each document comes with its state in the version that was read:
 | `no-text` | Its file is missing or cannot be read (`list_diagnostics` says which) |
 | `unknown` | Not known here: a local folder or clone has neither approvals nor reports |
 
+`demo` stands beside an approval that came with the demo company: no person gave it.
+
 `changed` says that something the document describes is no longer what it was when the text was approved, and `get_document` says
 what: the system of the step before and now, for example. The tools ask the client to tell you first, before any advice, when a text is not approved, when its
 step has changed and when reports of readers are open. Whether it does is up to the client, so ask it.

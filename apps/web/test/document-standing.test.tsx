@@ -233,6 +233,13 @@ test("an approved text says beside its title that it applies, for its step as it
   expect(document.querySelector("[data-print-head]")?.textContent).not.toContain("Gilt in Ihrem");
 });
 
+test("an approval that came with the demo company says so on the page and on the printed sheet", async () => {
+  await open({ approval: approval({ person: "Einkauf (Beispielunternehmen)" }) });
+  const line = "Freigegeben von Einkauf (Beispielunternehmen) am 12.12.2026";
+  await waitFor(() => expect(document.querySelector("[data-approval]")?.textContent).toBe(line));
+  expect(document.querySelector("[data-print-head]")?.textContent).toContain(line);
+});
+
 test.each([
   ["taken over", { approval: approval({ state: "taken-over" }) }],
   ["approved for another step", { standing: { changes: SYSTEM } }],

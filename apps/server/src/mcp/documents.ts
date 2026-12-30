@@ -2,6 +2,7 @@ import { takesReports } from "@c4visual/api-contract";
 import type { McpContext, McpDocumentRecord, McpDocumentStanding } from "@c4visual/mcp";
 import type { DocumentKey } from "@c4visual/model";
 import type { DocumentApprovals } from "../documents/approvals.ts";
+import { isDemoOnly } from "../documents/demo-word.ts";
 import type { ReaderReportService } from "../reader-reports/service.ts";
 
 // What the MCP tools learn about documents beside their text (ADR-0013 update 2026-12-28): what the pages of the app show, from the same
@@ -47,8 +48,10 @@ export function mcpDocuments({
       const states = await approvals.statesAt(ref, commit);
       return new Map<DocumentKey, McpDocumentStanding>(
         // One that is still looked up is left out: it reads `unknown`, never a guess.
-        states.flatMap(({ document, state, changed, unsure }) =>
-          unsure === true ? [] : [[document, { state, changed }]],
+        states.flatMap(({ document, state, changed, unsure, demo }) =>
+          unsure === true
+            ? []
+            : [[document, { state, changed, ...(demo === undefined ? {} : { demo }) }]],
         ),
       );
     },
@@ -67,6 +70,7 @@ export function mcpDocuments({
         // Without an approval only a proposal holds the text (`DocumentTextResponse.approval`).
         ...(hasText ? { state: approval?.state ?? "proposed" } : {}),
         ...(approval === null ? {} : { at: approval.at }),
+        ...(standing !== undefined && isDemoOnly(standing) ? { demo: true as const } : {}),
         ...(confirmation === null ? {} : { confirmedAt: confirmation.at }),
         ...(version === undefined ? {} : { version: { commit: version.commit, at: version.at } }),
         changes: (standing?.changes ?? []).map(({ target, step, gone, parts }) => ({

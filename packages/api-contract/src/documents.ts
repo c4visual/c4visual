@@ -299,6 +299,8 @@ export const DocumentStatesResponse = z.object({
        * the page of the document may know better (#823). It is being looked up; asked again a little later, the answer has it.
        */
       unsure: z.literal(true).optional(),
+      /** The approval came with the demo company: no person gave it (ADR-0049, update 2026-12-30), and whoever names its department says so. */
+      demo: z.literal(true).optional(),
     }),
   ),
 });
