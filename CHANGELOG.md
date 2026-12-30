@@ -87,6 +87,7 @@ existing files.
 
 - **A revision by the AI shows which rules with a number it changed.** A changed limit could go unnoticed in a long draft. The panel „Draft by the AI“ now shows each sentence of the present text with a number, an amount or a limit that is missing or worded differently, as it was and as it is. Fixed rules find them, not the AI. A rule without a number, such as „always in pairs“, they cannot find (#837).
 - Right after an existing repository was adopted, „Instructions“ could show many texts without the mark that their step has changed, although the page of the document knew better. The list now says of each such text that it is still being looked up, and completes itself (#823).
+- The window that corrects a draft of the interview leads to the first field that is missing or refused. Until now it was only marked, and whoever had scrolled down saw nothing happen (#899).
 
 **Knowledge about systems: files and wikis**
 
@@ -97,6 +98,7 @@ existing files.
 - An article of a MediaWiki that was moved to another title keeps its address in C4visual. In a wiki that is read page by page, a link over a redirect leads to its page from the next reading on (#836).
 - Files chosen again for an unfinished upload can no longer go into another upload that the same person has begun in a second tab (#827). After a file was refused, the page says what helps and no longer asks to stay open (#833).
 - Long dialogs such as „Add a knowledge source“, „Bring in files“, „New process“ and „Upload files“ have one scroll bar instead of two, and their buttons stay in sight, also on a phone (#808). „Add a knowledge source“ says what comes after saving and marks what is required (#809).
+- „Read pages from the internet“ has one scroll bar with a large wiki, too. More than ten areas or translations are one line that says what is chosen, and opens (#898).
 - A page of a source that is opened from a hit shows at once whose text it is, and keeps showing it while you read (#802).
 
 **Search**
