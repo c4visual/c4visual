@@ -60,7 +60,7 @@ export type KnowledgeOriginal = z.infer<typeof KnowledgeOriginal>;
 
 /** What the original has and the page does not, or has only in a simpler form. New readers add codes. */
 export const KNOWLEDGE_LOST_CODES = [
-  /** The file names the page, and it is not in it. */
+  /** The file names the page, and it or its content is not in it. */
   "page-missing",
   "table-simplified",
   /** A table whose cells were not certain: its lines stand there as they are printed. */
