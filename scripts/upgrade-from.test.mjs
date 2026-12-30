@@ -111,13 +111,19 @@ test("a release is published when the registry has its image, and only MANIFEST_
     return { urls, fetcher };
   };
   const out = registry(200, {});
-  expect(await isPublished("0.4.5", out.fetcher)).toBe(true);
+  expect(await isPublished("0.4.5", out)).toBe(true);
   expect(out.urls).toEqual([
     "https://ghcr.io/token?service=ghcr.io&scope=repository:c4visual/c4visual:pull",
     "https://ghcr.io/v2/c4visual/c4visual/manifests/0.4.5",
   ]);
   const unknown = { errors: [{ code: "MANIFEST_UNKNOWN", message: "manifest unknown" }] };
-  expect(await isPublished("0.5.0", registry(404, unknown).fetcher)).toBe(false);
+  expect(await isPublished("0.5.0", registry(404, unknown))).toBe(false);
+  const knowledge = registry(200, {});
+  await isPublished("0.6.3", { ...knowledge, suffix: "-knowledge" });
+  expect(knowledge.urls).toEqual([
+    "https://ghcr.io/token?service=ghcr.io&scope=repository:c4visual/c4visual-knowledge:pull",
+    "https://ghcr.io/v2/c4visual/c4visual-knowledge/manifests/0.6.3",
+  ]);
   const other = { errors: [{ code: "NAME_UNKNOWN", message: "repository name not known" }] };
   for (const { fetcher } of [
     registry(404, other),
@@ -126,7 +132,7 @@ test("a release is published when the registry has its image, and only MANIFEST_
     registry(503, {}),
     registry(200, {}, 403),
   ]) {
-    await expect(isPublished("0.5.0", fetcher)).rejects.toThrow(/HTTP \d+/);
+    await expect(isPublished("0.5.0", { fetcher })).rejects.toThrow(/HTTP \d+/);
   }
 });
 

@@ -248,3 +248,93 @@ test("in a wiki the web address names the page: another text changes nothing abo
   await w.use(id);
   expect([await w.addressOf(id, "a"), await w.addressOf(id, "c")]).toEqual(["a", "c"].map(pageKey));
 });
+
+/** The pages of a zip as its reader hands them out: `path: [title, text]`. */
+const zip = (files: Readonly<Record<string, readonly [string, string]>>) =>
+  batch(
+    Object.entries(files).map(([path, [title, text]], position) =>
+      page(`hilfe.zip/${path}`, {
+        ...{ title, text, position },
+        original: { kind: "file", file: "hilfe.zip", path },
+      }),
+    ),
+  );
+const inZip = (path: string) => `hilfe.zip/${path}`;
+
+test("an address stays with the path and the title of a page in a zip, and links follow it", async () => {
+  const { w, id, read } = await world();
+  const start = ["Start", linkTo(inZip("a.html"))] as const;
+  await w.prepare(id, [
+    zip({ "start.html": start, "a.html": ["Buchen", "alt"], "b.html": ["Prüfen", "b"] }),
+  ]);
+  await w.use(id);
+  const [from, a, b] = await Promise.all(
+    ["start.html", "a.html", "b.html"].map((path) => w.addressOf(id, inZip(path))),
+  );
+  // The old text of the one stands in the other one now.
+  await w.prepare(id, [
+    zip({ "start.html": start, "a.html": ["Buchen", "neu"], "b.html": ["Prüfen", "alt"] }),
+  ]);
+  await w.use(id);
+  expect(await read(a as string)).toMatchObject({ title: "Buchen", text: "neu" });
+  expect(await read(b as string)).toMatchObject({ title: "Prüfen", text: "alt" });
+  expect((await read(from as string)).links).toEqual([{ page: pageKey(inZip("a.html")), key: a }]);
+});
+
+test("files of a zip that are only called after their number go along with their text", async () => {
+  const { w, id, read } = await world();
+  // As its reader names a page without a title: after its file, without the ending.
+  const files = (texts: readonly string[]) =>
+    zip(Object.fromEntries(texts.map((text, at) => [`k/${at + 1}.html`, [`${at + 1}`, text]])));
+  await w.prepare(id, [files(["Buchen", "Prüfen"])]);
+  await w.use(id);
+  const first = await w.addressOf(id, inZip("k/1.html"));
+  await w.prepare(id, [files(["Vorwort", "Buchen", "Prüfen"])]);
+  await w.use(id);
+  expect((await read(first)).text).toBe("Buchen");
+});
+
+test("a title that only repeats the name of the file says nothing its path does not say", async () => {
+  const { w, id, read } = await world();
+  await w.prepare(id, [zip({ "alt.html": ["alt", "eins"], "neu.html": ["neu", "zwei"] })]);
+  await w.use(id);
+  const old = await w.addressOf(id, inZip("alt.html"));
+  await w.prepare(id, [zip({ "alt.html": ["alt", "drei"], "neu.html": ["neu", "eins"] })]);
+  await w.use(id);
+  expect((await read(old)).text).toBe("eins");
+});
+
+test("a link that leads elsewhere now makes its page a changed one, and one that leads nowhere any more", async () => {
+  const { w, id, report } = await world();
+  const files = (target: string, rest: readonly string[] = ["a.html", "b.html"]) =>
+    zip({
+      "start.html": ["Start", linkTo(inZip(target))],
+      ...Object.fromEntries(rest.map((path) => [path, [`Über ${path}`, `Text ${path}`]])),
+    });
+  await w.prepare(id, [files("a.html")]);
+  await w.use(id);
+  await w.prepare(id, [files("b.html")]);
+  expect(await report()).toMatchObject({ same: 2, changed: 1, added: 0, gone: 0 });
+  await w.use(id);
+  // The reader names a page that is not there by an address no page has.
+  await w.prepare(id, [files("fort.html", ["a.html", "b.html"])]);
+  expect(await report()).toMatchObject({ same: 2, changed: 1, added: 0, gone: 0 });
+  await w.use(id);
+  await w.prepare(id, [files("auch-fort.html")]);
+  expect(await report()).toMatchObject({ same: 3, changed: 0, added: 0, gone: 0 });
+});
+
+test("a link that is written as before may lead to another page: its file is another one now", async () => {
+  const { w, id, report } = await world();
+  const files = (chapters: readonly string[]) =>
+    zip({
+      "start.html": ["Start", linkTo(inZip("01.html"))],
+      ...Object.fromEntries(
+        chapters.map((title, at) => [`0${at + 1}.html`, [title, `Text ${title}`]]),
+      ),
+    });
+  await w.prepare(id, [files(["Buchen", "Prüfen"])]);
+  await w.use(id);
+  await w.prepare(id, [files(["Vorwort", "Buchen", "Prüfen"])]);
+  expect(await report()).toMatchObject({ same: 2, changed: 1, added: 1, gone: 0 });
+});
