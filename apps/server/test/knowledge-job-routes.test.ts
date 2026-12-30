@@ -6,6 +6,7 @@ import {
   KNOWLEDGE_JOBS_PATHS,
   KNOWLEDGE_JOBS_PREFIX,
   KNOWLEDGE_LEASE_HEADER,
+  KNOWLEDGE_TIMES,
   KNOWLEDGE_VERSION_HEADER,
   KnowledgeContainerResponse,
   KnowledgeJobOffer,
@@ -427,6 +428,23 @@ describe("the page for admins", () => {
     expect(await said()).toEqual(["unreachable", false, "no-container"]);
     await asks();
     expect(await said()).toEqual(["connected", false, "on"]);
+  });
+
+  test("one that only renews its job, because the work takes long, stays connected", async () => {
+    let now = Date.parse("2026-12-28T08:00:00Z");
+    const server = await withContainer({ deps: { now: () => new Date(now) } });
+    const { offer, lease, page } = await heldSelfTest(server);
+    // Five minutes, less than a job may take for one step.
+    for (let minute = 0; minute < 5; minute++) {
+      for (let quarter = 0; quarter < 4; quarter++) {
+        now += KNOWLEDGE_TIMES.renew;
+        const renewed = await ask(server, at(KNOWLEDGE_JOBS_PATHS.renew, offer.id), {}, lease);
+        expect(renewed.statusCode).toBeLessThan(300);
+      }
+      // Even when one renewal gets lost on the way.
+      now += KNOWLEDGE_TIMES.renew;
+      expect(await page()).toMatchObject({ state: "connected", quiet: false, meaning: "on" });
+    }
   });
 
   test("says since when the container is gone, also after a restart of the server", async () => {
