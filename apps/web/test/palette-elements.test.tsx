@@ -433,12 +433,12 @@ describe("palette group Elemente", () => {
         .map((option) => option.querySelector("b")?.textContent);
     const selected = () => dialog.querySelector('[cmdk-item][aria-selected="true"] b')?.textContent;
 
-    // The IT department's description "pflegt den Katalog": after the view "Katalog".
+    // The IT department's description "pflegt den Katalog": after the page "Katalog".
     await user.keyboard("Katalog");
     await waitFor(() => expect(names()).toContain("IT"));
     expect(names()[0]).toBe("Katalog");
     expect(selected()).toBe("Katalog");
-    expect(groupHeadings(dialog)[0]).toBe("Ansichten");
+    expect(groupHeadings(dialog)[0]).toBe("Seite");
     // Below it only the codes whose name has the word ("Bericht außerhalb des IT-Katalogs").
     expect(groupHeadings(dialog).slice(-2)).toEqual(["Weitere Elemente", "Befunde"]);
 

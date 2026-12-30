@@ -16,7 +16,7 @@ import {
   SunIcon,
   UsersIcon,
 } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import {
   DiagnosticAliasItems,
@@ -52,9 +52,11 @@ import {
   KPIS_ENTRY_ID,
   MASTER_DATA_ENTRY_ID,
   MASTER_DATA_TABS,
+  type NavEntry,
   navEntriesFor,
 } from "./navigation";
 import { useNavigationCollapse } from "./navigation-collapse";
+import { NamedPagesGroup, PageCommandItem, type PalettePage } from "./page-command";
 
 /**
  * Keeps the first entry highlighted after each change of the search, until somebody moves the highlight with a key
@@ -67,6 +69,8 @@ function FirstEntryHighlighted() {
   const own = useRef(false);
   const search = useCommandState((state) => state.search);
   const count = useCommandState((state) => state.filtered.count);
+  // A new set each time cmdk filters: an entry that takes another place (`NamedPagesGroup`) leaves the count as it was.
+  const groups = useCommandState((state) => state.filtered.groups);
   const value = useCommandState((state) => state.value);
   useEffect(() => {
     const palette = mark.current?.closest("[cmdk-root]");
@@ -94,15 +98,15 @@ function FirstEntryHighlighted() {
     own.current = true;
     palette?.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true }));
     own.current = false;
-  }, [search, count, value]);
+  }, [search, count, groups, value]);
   return <span ref={mark} hidden />;
 }
 
 const THEME_ICONS = { light: SunIcon, dark: MoonIcon, system: MonitorIcon } as const;
 
 /**
- * Ctrl+K command palette: once the search has text, jump to an element of the model at the
- * current ref ("Elemente": every kind, technical parts in Expert mode; also by a
+ * Ctrl+K command palette: once the search has text, open the page of exactly that name ("Seite",
+ * first), jump to an element of the model at the current ref ("Elemente": every kind, technical parts in Expert mode; also by a
  * description, vendor, category, tag or property value: "Weitere Elemente"), to a document by a
  * word of its text ("In Anleitungen", last, asked of the server) or to
  * the diagnostics filtered by Medienbrüche or shadow IT (after "Diagnosen") or by any code, found by its
@@ -137,6 +141,112 @@ export function CommandPalette({ currentRef }: { readonly currentRef: string }) 
     action();
   };
 
+  const viewPage = (view: NavEntry): PalettePage => ({
+    value: `view:${view.id}`,
+    title: t(view.title),
+    names: [t(view.label)],
+    hint: t(view.hint),
+    icon: view.icon,
+    onSelect: run(() => {
+      void navigate({ to: view.to, params: { ref: currentRef } });
+    }),
+  });
+  // The tables of "Architektur" follow its entry („Datenquellen“ in Expert mode), the tab
+  // "Berichte" the entry "Kennzahlen", the tab "Bewegungsdaten" the entry "Stammdaten" in
+  // the modes that show it.
+  const tabsOf = (view: NavEntry): PalettePage[] => {
+    const tabs =
+      view.id === ARCHITECTURE_ENTRY_ID
+        ? ARCHITECTURE_TABLES.filter(
+            (tab) =>
+              (tab.audiences as readonly string[]).includes(audience) &&
+              (!("roles" in tab) ||
+                (tab.roles as readonly string[]).includes(session?.role ?? "")) &&
+              (!("area" in tab) || areas.isOn(tab.area)),
+          )
+        : view.id === KPIS_ENTRY_ID
+          ? KPI_TABS
+          : view.id === MASTER_DATA_ENTRY_ID
+            ? MASTER_DATA_TABS.filter((tab) =>
+                (tab.audiences as readonly string[]).includes(audience),
+              )
+            : [];
+    return tabs.map((tab) => ({
+      value: `view:${tab.id}`,
+      title: t(tab.title),
+      names: [],
+      keywords: [t(view.label)],
+      hint: t(tab.hint),
+      icon: tab.icon,
+      onSelect: run(() => {
+        void navigate({
+          to: tab.to,
+          params: { ref: currentRef },
+          ...("search" in tab ? { search: tab.search } : {}),
+        });
+      }),
+    }));
+  };
+  const views = navEntriesFor(audience, areas).map((view) => ({
+    id: view.id,
+    pages: [viewPage(view), ...tabsOf(view)],
+  }));
+  const accountPages: PalettePage[] = visitor
+    ? []
+    : [
+        {
+          value: "account:api-tokens",
+          title: t("shell.palette.apiTokens"),
+          names: [t("account.apiTokens.title")],
+          hint: t("shell.palette.apiTokensHint"),
+          icon: KeyRoundIcon,
+          onSelect: run(() => {
+            void navigate({ to: "/account/api-tokens" });
+          }),
+        },
+        ...(session?.mail === true
+          ? [
+              {
+                value: "account:notifications",
+                title: t("shell.palette.notifications"),
+                names: [t("account.notifications.title")],
+                hint: t("shell.palette.notificationsHint"),
+                icon: BellIcon,
+                onSelect: run(() => {
+                  void navigate({ to: "/account/notifications" });
+                }),
+              },
+            ]
+          : []),
+        // A local account only (ADR-0038): anyone else's password is not the app's.
+        ...(session?.localAccount === true
+          ? [
+              {
+                value: "account:password",
+                title: t("shell.palette.password"),
+                names: [t("account.password.title")],
+                hint: t("shell.palette.passwordHint"),
+                icon: LockKeyholeIcon,
+                onSelect: run(() => {
+                  void navigate({ to: "/account/password" });
+                }),
+              },
+            ]
+          : []),
+      ];
+  const adminPages: PalettePage[] = admin
+    ? ADMIN_PAGES.map((page) => ({
+        value: `admin:${page.id}`,
+        title: t(page.title),
+        names: [t(page.tab)],
+        hint: t(page.hint),
+        icon: page.icon,
+        onSelect: run(() => {
+          void navigate({ to: page.to });
+        }),
+      }))
+    : [];
+
   return (
     <CommandDialog
       open={open}
@@ -153,6 +263,9 @@ export function CommandPalette({ currentRef }: { readonly currentRef: string }) 
       />
       <FirstEntryHighlighted />
       <CommandList label={t("shell.palette.results")}>
+        <NamedPagesGroup
+          pages={[...views.flatMap(({ pages }) => pages), ...accountPages, ...adminPages]}
+        />
         <ElementCommandGroup currentRef={currentRef} part="names" run={run} />
         {openFile !== undefined && (
           <CommandGroup heading={t("editor.palette.group")}>
@@ -170,74 +283,17 @@ export function CommandPalette({ currentRef }: { readonly currentRef: string }) 
           </CommandGroup>
         )}
         <CommandGroup heading={t("shell.palette.views")}>
-          {navEntriesFor(audience, areas).flatMap((view) => {
-            const Icon = view.icon;
-            const entry = (
-              <CommandItem
-                key={view.id}
-                value={`view:${view.id}`}
-                keywords={[t(view.title), t(view.label), t(view.hint)]}
-                onSelect={run(() => {
-                  void navigate({ to: view.to, params: { ref: currentRef } });
-                })}
-              >
-                <Icon aria-hidden="true" className="size-4" strokeWidth={1.8} />
-                <b>{t(view.title)}</b>
-                <CommandItemHint>{t(view.hint)}</CommandItemHint>
-              </CommandItem>
-            );
-            // The diagnostic search aliases follow "Diagnosen" while the search has text.
-            if (view.id === DIAGNOSTICS_ENTRY_ID) {
-              return [
-                entry,
-                <DiagnosticAliasItems key="diagnostic-aliases" currentRef={currentRef} run={run} />,
-              ];
-            }
-            // The tables of "Architektur" follow its entry („Datenquellen“ in Expert mode), the tab
-            // "Berichte" the entry "Kennzahlen", the tab "Bewegungsdaten" the entry "Stammdaten" in
-            // the modes that show it.
-            const tabs =
-              view.id === ARCHITECTURE_ENTRY_ID
-                ? ARCHITECTURE_TABLES.filter(
-                    (tab) =>
-                      (tab.audiences as readonly string[]).includes(audience) &&
-                      (!("roles" in tab) ||
-                        (tab.roles as readonly string[]).includes(session?.role ?? "")) &&
-                      (!("area" in tab) || areas.isOn(tab.area)),
-                  )
-                : view.id === KPIS_ENTRY_ID
-                  ? KPI_TABS
-                  : view.id === MASTER_DATA_ENTRY_ID
-                    ? MASTER_DATA_TABS.filter((tab) =>
-                        (tab.audiences as readonly string[]).includes(audience),
-                      )
-                    : undefined;
-            if (tabs === undefined) return [entry];
-            return [
-              entry,
-              ...tabs.map((table) => {
-                const TableIcon = table.icon;
-                return (
-                  <CommandItem
-                    key={table.id}
-                    value={`view:${table.id}`}
-                    keywords={[t(table.title), t(view.label), t(table.hint)]}
-                    onSelect={run(() => {
-                      void navigate({
-                        to: table.to,
-                        params: { ref: currentRef },
-                        ...("search" in table ? { search: table.search } : {}),
-                      });
-                    })}
-                  >
-                    <TableIcon aria-hidden="true" className="size-4" strokeWidth={1.8} />
-                    <b>{t(table.title)}</b>
-                    <CommandItemHint>{t(table.hint)}</CommandItemHint>
-                  </CommandItem>
-                );
-              }),
-            ];
-          })}
+          {views.map(({ id, pages }) => (
+            <Fragment key={id}>
+              {pages.map((page) => (
+                <PageCommandItem key={page.value} page={page} />
+              ))}
+              {/* The diagnostic search aliases follow "Diagnosen" while the search has text. */}
+              {id === DIAGNOSTICS_ENTRY_ID && (
+                <DiagnosticAliasItems currentRef={currentRef} run={run} />
+              )}
+            </Fragment>
+          ))}
         </CommandGroup>
         <UploadCommandGroup run={run} />
         <CommandGroup heading={t("shell.help.label")}>
@@ -255,67 +311,18 @@ export function CommandPalette({ currentRef }: { readonly currentRef: string }) 
             </CommandItemHint>
           </CommandItem>
         </CommandGroup>
-        {!visitor && (
+        {accountPages.length > 0 && (
           <CommandGroup heading={t("shell.palette.account")}>
-            <CommandItem
-              value="account:api-tokens"
-              keywords={[t("shell.palette.apiTokens"), t("shell.palette.apiTokensHint")]}
-              onSelect={run(() => {
-                void navigate({ to: "/account/api-tokens" });
-              })}
-            >
-              <KeyRoundIcon aria-hidden="true" className="size-4" strokeWidth={1.8} />
-              <b>{t("shell.palette.apiTokens")}</b>
-              <CommandItemHint>{t("shell.palette.apiTokensHint")}</CommandItemHint>
-            </CommandItem>
-            {session?.mail === true && (
-              <CommandItem
-                value="account:notifications"
-                keywords={[t("shell.palette.notifications"), t("shell.palette.notificationsHint")]}
-                onSelect={run(() => {
-                  void navigate({ to: "/account/notifications" });
-                })}
-              >
-                <BellIcon aria-hidden="true" className="size-4" strokeWidth={1.8} />
-                <b>{t("shell.palette.notifications")}</b>
-                <CommandItemHint>{t("shell.palette.notificationsHint")}</CommandItemHint>
-              </CommandItem>
-            )}
-            {/* A local account only (ADR-0038): anyone else's password is not the app's. */}
-            {session?.localAccount === true && (
-              <CommandItem
-                value="account:password"
-                keywords={[t("shell.palette.password"), t("shell.palette.passwordHint")]}
-                onSelect={run(() => {
-                  void navigate({ to: "/account/password" });
-                })}
-              >
-                <LockKeyholeIcon aria-hidden="true" className="size-4" strokeWidth={1.8} />
-                <b>{t("shell.palette.password")}</b>
-                <CommandItemHint>{t("shell.palette.passwordHint")}</CommandItemHint>
-              </CommandItem>
-            )}
+            {accountPages.map((page) => (
+              <PageCommandItem key={page.value} page={page} />
+            ))}
           </CommandGroup>
         )}
-        {admin && (
+        {adminPages.length > 0 && (
           <CommandGroup heading={t("shell.palette.administration")}>
-            {ADMIN_PAGES.map((page) => {
-              const Icon = page.icon;
-              return (
-                <CommandItem
-                  key={page.id}
-                  value={`admin:${page.id}`}
-                  keywords={[t(page.title), t(page.tab), t(page.hint)]}
-                  onSelect={run(() => {
-                    void navigate({ to: page.to });
-                  })}
-                >
-                  <Icon aria-hidden="true" className="size-4" strokeWidth={1.8} />
-                  <b>{t(page.title)}</b>
-                  <CommandItemHint>{t(page.hint)}</CommandItemHint>
-                </CommandItem>
-              );
-            })}
+            {adminPages.map((page) => (
+              <PageCommandItem key={page.value} page={page} />
+            ))}
           </CommandGroup>
         )}
         {navigation.available && (
