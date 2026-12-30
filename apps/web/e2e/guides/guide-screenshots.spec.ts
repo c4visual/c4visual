@@ -283,15 +283,17 @@ for (const locale of LOCALES) {
     test(`process map: what helps next (${locale})`, async ({ page }) => {
       await showMode(page, "keyuser");
       await page.goto("/r/main/process?stream=aftermarket");
-      await page.locator("[data-maturity-badge]").click();
       const section = page.locator("[data-next-steps]");
+      await section
+        .getByRole("button", { name: tr("explore.processMap.nextSteps.title"), exact: true })
+        .click();
       await expect(section.locator("[data-next-step]")).toHaveCount(3);
       await section
         .getByText(tr("explore.processMap.nextSteps.table.title"), { exact: true })
         .click();
       await page
-        .locator("[data-maturity-panel]")
-        .evaluate((panel) => panel.scrollIntoView({ block: "start" }));
+        .locator("[data-next-steps]")
+        .evaluate((line) => line.scrollIntoView({ block: "start" }));
       await shoot(page, "process-map-next-steps", locale);
     });
 

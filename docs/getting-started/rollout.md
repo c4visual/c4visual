@@ -84,7 +84,7 @@ scenarios without losing that baseline.
 
 ## Bring one process to the end first
 
-Start with one value stream and open the maturity badge above its map: **What helps next?** names at most three problems, what would help and who can solve them
+Start with one value stream and open the line **What helps next?** below its map: it names at most three problems, what would help and who can solve them
 ([See what helps next](../use/process-map.md#see-what-helps-next)). Bring one process to the point where people can rely on it before you begin with all of them.
 
 ## Walk the processes along the value streams

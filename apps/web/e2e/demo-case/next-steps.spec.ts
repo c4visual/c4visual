@@ -36,8 +36,12 @@ const BY_HAND = [
   "handover process:o2c",
 ];
 const open = async (page: Page) => {
-  await page.locator("[data-maturity-badge]").click();
-  return page.getByRole("region", { name: text("title") });
+  const section = page.getByRole("region", { name: text("title") });
+  // Always there, with the first problem; left open, it is open on the next visit.
+  await expect(section.locator("[data-next-steps-line]")).toContainText(/\d/);
+  if ((await section.getAttribute("data-next-steps")) === "closed")
+    await section.getByRole("button", { name: text("title") }).click();
+  return section;
 };
 
 test("the Aftermarket-Auftrag: typed by hand twice, and no instruction for the remote service", async ({
@@ -104,7 +108,7 @@ test("the Maschinenauftrag: three of seven, the others unfold, and one is put as
     await page.setViewportSize({ width, height: 844 });
     await expect(section.locator("[data-next-step]")).toHaveCount(3);
     const widest = await section
-      .locator("h4, li, li button, li a, [data-way], [data-way] > *, details")
+      .locator("h3, li, li button, li a, [data-way], [data-way] > *, details")
       .evaluateAll((all) => Math.max(...all.map((one) => one.getBoundingClientRect().right)));
     expect(widest).toBeLessThanOrEqual(width);
     // The table scrolls instead of breaking a stage's name: every one stands on one line.
@@ -124,7 +128,7 @@ test("the Maschinenauftrag: three of seven, the others unfold, and one is put as
     .click();
   const after = [...BY_HAND.slice(1), "handover process:fertigung_planen"];
   await expect.poll(() => steps(page)).toEqual(after);
-  await expect(section.getByRole("heading", { name: text("title") })).toBeFocused();
+  await expect(section.getByRole("button", { name: text("title") })).toBeFocused();
   await page.reload();
   await open(page);
   await expect.poll(() => steps(page)).toEqual(after);
