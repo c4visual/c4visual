@@ -3,6 +3,7 @@ import {
   DictionaryBatch,
   KNOWLEDGE_BATCH_BYTES,
   KNOWLEDGE_BATCH_LIMITS,
+  KNOWLEDGE_FAILED_THIS_TIME,
   KNOWLEDGE_REPORT_EXAMPLES,
   type KnowledgeAction,
   KnowledgeBatch,
@@ -109,13 +110,8 @@ export interface Ending {
   ) => ReadonlyMap<string, string | null>;
 }
 
-/** What failed this time only: a page of a wiki keeps the text it has. Whatever else was not read is gone. */
-const FAILED_THIS_TIME: ReadonlySet<KnowledgeUnread["code"]> = new Set([
-  "too-large",
-  "too-slow",
-  "unreadable",
-  "limit",
-]);
+/** Pages of a batch that could not be read this time, by their reference: their text is the one in use, with less in it, and its day is that of before. */
+export type OldTexts = ReadonlyMap<string, KnowledgeUnread["code"]>;
 
 type LostCode = KnowledgeLost["code"];
 export type PictureAnswer =
@@ -366,6 +362,7 @@ export class KnowledgeEntrance {
     input: unknown,
     within?: Within,
     ending?: Ending | "stays-open",
+    oldTexts: OldTexts = new Map(),
   ): Promise<BatchAnswer> {
     const parsed = KnowledgeBatch.safeParse(input);
     if (!parsed.success) return { refused: { code: "schema" } };
@@ -404,7 +401,7 @@ export class KnowledgeEntrance {
     }
     try {
       const status = await this.db.transaction(async (tx) => {
-        const answer = await this.store(tx, stateId, number, batch, pages, slow);
+        const answer = await this.store(tx, stateId, number, batch, pages, slow, oldTexts);
         if (answer.isNew) await within?.(tx);
         return answer.status;
       });
@@ -482,6 +479,7 @@ export class KnowledgeEntrance {
     batch: KnowledgeBatch,
     pages: readonly { input: KnowledgePageInput; pictures: readonly string[]; index: number }[],
     slow: readonly KnowledgeUnread[],
+    oldTexts: OldTexts = new Map(),
   ): Promise<{ readonly status: StateRow["status"]; readonly isNew: boolean }> {
     // The source, its system, the state: in this order, as everybody. The source keeps its element until the batch is stored.
     const [source] = await tx
@@ -602,7 +600,13 @@ export class KnowledgeEntrance {
       key: string;
       input: Pick<KnowledgePageInput, "reference" | "parent" | "position">;
       row: ReturnType<typeof pageRow>;
+      readAt?: Date | undefined;
     }[] = [];
+    const countUnread = (reference: string, code: KnowledgeUnread["code"]) => {
+      report.unread = { ...report.unread, [code]: (report.unread[code] ?? 0) + 1 };
+      if (report.unreadExamples.length < KNOWLEDGE_REPORT_EXAMPLES)
+        report.unreadExamples = [...report.unreadExamples, { reference, code }];
+    };
     for (const { input, pictures: shown, index } of pages) {
       if (removed.has(input, isWiki)) {
         report.removed++;
@@ -631,7 +635,9 @@ export class KnowledgeEntrance {
       else report.changed++;
       if (removed.hadAt(input.reference))
         Object.assign(report, withPlaces(report, [{ key, original: input.original }]));
-      fresh.push({ key, input, row });
+      const failed = oldTexts.get(input.reference);
+      if (failed !== undefined) countUnread(input.reference, failed);
+      fresh.push({ key, input, row, readAt: failed === undefined ? undefined : old?.readAt });
     }
     for (const { reference, place } of batch.stays) {
       const key = pageKey(reference);
@@ -660,9 +666,7 @@ export class KnowledgeEntrance {
         report.removed++;
         continue;
       }
-      report.unread = { ...report.unread, [code]: (report.unread[code] ?? 0) + 1 };
-      if (report.unreadExamples.length < KNOWLEDGE_REPORT_EXAMPLES)
-        report.unreadExamples = [...report.unreadExamples, { reference, code }];
+      countUnread(reference, code);
       if (!isWiki) {
         // Never the text of an older edition under the name of the new one.
         if (known === undefined) continue;
@@ -676,7 +680,7 @@ export class KnowledgeEntrance {
         });
         continue;
       }
-      const old = FAILED_THIS_TIME.has(code) ? inUse.get(key) : undefined;
+      const old = KNOWLEDGE_FAILED_THIS_TIME.has(code) ? inUse.get(key) : undefined;
       if (old === undefined) continue;
       // The day stays that of its text.
       bytes += old.bytes;
@@ -692,8 +696,8 @@ export class KnowledgeEntrance {
         .values(fresh.map(({ row }) => row))
         .returning({ id: knowledgePages.id, reference: knowledgePages.reference });
       const ids = new Map(made.map(({ id, reference }) => [reference, id]));
-      for (const { key, input } of fresh)
-        put(key, ids.get(input.reference) as number, placeOf(input), now);
+      for (const { key, input, readAt = now } of fresh)
+        put(key, ids.get(input.reference) as number, placeOf(input), readAt);
     }
     if (places.length > 0) await tx.insert(knowledgeStatePages).values(places);
     const pictureBytes = state.pictureBytes + (await bringPictures(tx, stateId, [...brought]));

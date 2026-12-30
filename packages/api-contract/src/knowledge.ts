@@ -183,6 +183,10 @@ export const KNOWLEDGE_UNREAD_CODES = [
   "limit",
 ] as const;
 
+/** What failed this time only: a page of a wiki keeps the text it has. Whatever else was not read is gone. */
+export const KNOWLEDGE_FAILED_THIS_TIME: ReadonlySet<(typeof KNOWLEDGE_UNREAD_CODES)[number]> =
+  new Set(["too-large", "too-slow", "unreadable", "limit"]);
+
 export const KnowledgeUnread = z.strictObject({
   reference: KnowledgeReference,
   code: z.enum(KNOWLEDGE_UNREAD_CODES),

@@ -520,6 +520,7 @@ describe("a MediaWiki over its interface", () => {
       addresses: [at("Hauptseite"), at("Bestellung")],
       pageIds: [1, 2],
       kept: [],
+      before: [],
     });
     // Stopped in the middle of the list, it begins the list again.
     await w.site("POST", "/pause");
@@ -641,7 +642,7 @@ describe("a MediaWiki over its interface", () => {
       `![Maske](picture:${hash})\\\n[${licence}](${file(name).replaceAll("(", "%28").replaceAll(")", "%29")})`;
 
     /** Two articles with pictures and one without are in use; an update is told the same list. */
-    const updateOf = async () => {
+    const updateOf = async (later?: readonly Named[]) => {
       const w = await siteWorld();
       const first = await begin(w);
       const named: Named[] = [
@@ -670,7 +671,8 @@ describe("a MediaWiki over its interface", () => {
       // An update is another day: what it found unchanged is told by that.
       w.later(60_000);
       const update = await begin(w, true);
-      await update.batch({ ...NOTHING, articles });
+      const now = later?.map((one) => listed(...one)) ?? articles;
+      await update.batch({ ...NOTHING, articles: now });
       await update.batch({ ...NOTHING, isListed: true });
       return { w, update, page, red, blue };
     };
@@ -777,6 +779,54 @@ describe("a MediaWiki over its interface", () => {
       await w.use(w.id);
       // Without a picture there is nothing left to ask for; the one that was taken out is only on the list of the wiki.
       expect(await (await again()).next()).toEqual([other]);
+    });
+
+    test("one that has changed and was not read keeps its old text and day, counts as not read, and loses the same pictures (#911)", async () => {
+      const { w, update, blue } = await updateOf([
+        ["Hauptseite", 1, 11],
+        ["Bestellung", 2, 21],
+        ["Rechnung", 3, 31],
+      ]);
+      const [one, other] = [at("Bestellung"), at("Rechnung")];
+      const { kept, before } = (await update.nextRaw()).json;
+      expect(kept).toEqual([]);
+      const a = { text: "CC BY 4.0", address: file("A_%281%29.png") };
+      expect(before).toEqual(
+        expect.arrayContaining([
+          { address: one, credits: [a, { ...a, address: file("B.png") }] },
+          { address: other, credits: [a] },
+        ]),
+      );
+      const out = [{ address: a.address, code: "picture-not-free" }];
+      const without = { listed: one, files: out, unread: "unreadable" };
+      expect(await update.batch({ ...NOTHING, without })).toBe("stored");
+      // One the wiki does not have any more goes, whatever else is said of it.
+      const gone = { listed: other, files: out, unread: "not-found" };
+      expect(await update.batch({ ...NOTHING, without: gone })).toBe("stored");
+      expect(await update.batch({ ...NOTHING, pages: [article("Hauptseite", 1, 11)] })).toBe(
+        "stored",
+      );
+      expect(await update.end()).toBe("ended");
+      const state = await w.state();
+      expect(state.report).toMatchObject({
+        ...{ unread: { unreadable: 1, "not-found": 1 }, same: 0, changed: 2, gone: 1 },
+        ...{ picturesGone: 1, lost: { "picture-not-free": 1 } },
+        unreadExamples: [{ reference: one }, { reference: other }],
+      });
+      const rows = await w.server.db
+        .select()
+        .from(knowledgeStatePages)
+        .innerJoin(knowledgePages, eq(knowledgePages.id, knowledgeStatePages.page))
+        .where(eq(knowledgePages.reference, one));
+      expect(rows).toHaveLength(2);
+      const [old, cut] = rows.sort((x, y) => x.knowledge_pages.id - y.knowledge_pages.id);
+      expect(cut?.knowledge_pages).toMatchObject({
+        ...{ text: shows(blue, "B.png"), pictures: [blue], revision: "20" },
+      });
+      expect(cut?.knowledge_state_pages).toMatchObject({
+        readAt: old?.knowledge_state_pages.readAt,
+        address: old?.knowledge_state_pages.address,
+      });
     });
 
     test("what its licence keeps out by now is counted with its page, for the update and once it is in use", async () => {

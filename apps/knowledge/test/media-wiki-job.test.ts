@@ -692,6 +692,7 @@ describe("the licences of pictures that are there already (#822)", () => {
     instead?: Instead,
     coversPictures = false,
     refused: (batch: SiteBatch) => boolean = () => false,
+    changed: readonly string[] = [],
   ) => {
     const covered = (looked: MediaWikiLooked): MediaWikiRun => ({
       ...(runOf(looked) as Extract<MediaWikiRun, { way: "interface" }>),
@@ -704,6 +705,7 @@ describe("the licences of pictures that are there already (#822)", () => {
     const w = await wikiWorld(instead, { articles: ARTICLES_NOW, ...before, ...later });
     for (const { reference, text } of first.pagesRead()) w.inUse.set(reference, text);
     w.refuseWhen(refused);
+    for (const title of changed) w.changed.add(`${HOST}/wiki/${title}`);
     await w.read({ start: HOME, mediaWiki, pictures: true });
     return {
       ...{ w, first },
@@ -850,6 +852,80 @@ describe("the licences of pictures that are there already (#822)", () => {
       expect(w.batches.flatMap(({ unread }) => unread)).toEqual([
         { listed: `${HOST}/wiki/Hauptseite`, code: "unreadable" },
       ]);
+    });
+  });
+
+  describe("an article that has changed and cannot be read (#911)", () => {
+    const free = { files: files(() => FREE) };
+    const barred = {
+      files: files((name) => (name === "D.png" ? FREE : { ...FREE, NonFree: "1" })),
+    };
+    const isAway = (path: string) => /action=parse.*pageid=[12]\b/.test(path);
+    /** All three have changed; the first two fail as `instead` says. */
+    const changed = async (instead: Instead, later: Wiki = barred) => {
+      const all = ["Hauptseite", "Seite_1", "Seite_2"];
+      const { asked, w } = await update(free, later, instead, false, undefined, all);
+      return {
+        asked: asked("titles=").length,
+        without: w.batches.flatMap(({ without }) => without ?? []),
+        unread: w.batches.flatMap(({ unread }) => unread),
+        read: w.pagesRead().map(({ title }) => title),
+        closed: w.batches.at(-1)?.closed,
+      };
+    };
+    const [one, two] = ["Hauptseite", "Seite_1"].map((title) => `${HOST}/wiki/${title}`);
+
+    test("keeps its old text without what is not free any more, asked for all of them with one question", async () => {
+      const files = [{ code: "picture-not-free" }];
+      expect(await changed((path) => (isAway(path) ? { status: 500 } : undefined))).toMatchObject({
+        ...{ asked: 1, unread: [], read: ["Seite 2"], closed: undefined },
+        without: [
+          { listed: one, unread: "unreadable", files },
+          { listed: two, unread: "unreadable", files },
+        ],
+      });
+    });
+
+    test("stays whole when all is free, and when the wiki does not say it", async () => {
+      const unread = [{ listed: one }, { listed: two }];
+      const free = { files: files(() => FREE) };
+      expect(
+        await changed((path) => (isAway(path) ? { status: 500 } : undefined), free),
+      ).toMatchObject({ asked: 1, without: [], unread });
+      expect(
+        await changed((path) =>
+          isAway(path) || path.includes("titles=") ? { status: 500 } : undefined,
+        ),
+      ).toMatchObject({ asked: 1, without: [], unread, closed: undefined });
+    });
+
+    test("ends no update as the last ones of a list, when their pictures cannot be asked for either", async () => {
+      const answer = await changed((path) =>
+        /action=parse.*pageid=[23]\b/.test(path) || path.includes("titles=")
+          ? { status: 500 }
+          : undefined,
+      );
+      expect(answer).toMatchObject({ without: [], unread: { length: 2 }, closed: undefined });
+    });
+
+    test("is not asked about when it was read, or when the wiki does not have it any more", async () => {
+      expect(await changed(() => undefined)).toMatchObject({
+        asked: 0,
+        unread: [],
+        read: { length: 3 },
+      });
+      const gone = await changed((path) =>
+        isAway(path)
+          ? {
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ error: { code: "nosuchpageid", info: "…" } }),
+            }
+          : undefined,
+      );
+      expect(gone).toMatchObject({
+        ...{ asked: 0, without: [] },
+        unread: [{ code: "not-found" }, { code: "not-found" }],
+      });
     });
   });
 

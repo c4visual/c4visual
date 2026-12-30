@@ -1,6 +1,7 @@
 import {
   isPageOfReading,
   KNOWLEDGE_BATCH_LIMITS,
+  KNOWLEDGE_FAILED_THIS_TIME,
   KNOWLEDGE_REPORT_EXAMPLES,
   type KnowledgeHost,
   type KnowledgeReport,
@@ -40,6 +41,7 @@ import { ApiProblem } from "../errors.ts";
 import {
   type Ending,
   type KnowledgeEntrance,
+  type OldTexts,
   type PictureAnswer,
   type Preparer,
   pageKey,
@@ -133,20 +135,14 @@ export const siteJob = (
       .where(waiting(stateOf(job)))
       .orderBy(asc(knowledgeSitePages.place))
       .limit(SITE_BATCH_LIMITS.next);
+    const addresses = rows.map(({ address }) => address);
+    const kept = withCredits(await keptAt(db, stateOf(job), addresses));
+    const { mediaWiki } = SiteJobParameters.parse(job.parameters);
+    const others = addresses.filter((one) => !kept.some(({ address }) => address === one));
     return SiteNext.parse({
-      addresses: rows.map(({ address }) => address),
-      pageIds: rows.flatMap(({ pageId }) => pageId ?? []),
-      kept: (
-        await keptAt(
-          db,
-          stateOf(job),
-          rows.map(({ address }) => address),
-        )
-      ).flatMap(({ address, text }) => {
-        // Without them all nobody can tell whether they are the same: then it is read again.
-        const credits = creditsOf(text) ?? [];
-        return credits.length === 0 ? [] : [{ address, credits }];
-      }),
+      ...{ addresses, pageIds: rows.flatMap(({ pageId }) => pageId ?? []), kept },
+      before:
+        mediaWiki?.way === "interface" ? withCredits(await inUseAt(db, stateOf(job), others)) : [],
     });
   },
 
@@ -178,8 +174,8 @@ export const siteJob = (
       .innerJoin(knowledgeStates, eq(knowledgeStates.id, knowledgeSites.state))
       .where(eq(knowledgeSites.state, id));
     if (run === undefined) return "ended";
-    const batch = await withTextInUse(db, id, run.base, parsed.data);
-    const step = await stepOf(db, id, run, batch);
+    const { batch, own, oldTexts } = await withTextInUse(db, id, run.base, parsed.data);
+    const step = await stepOf(db, id, run, batch, own);
     if (step === undefined) return "refused";
     const gone = await picturesGone(db, run.base, batch.pages);
     // Told again after a stop at the very end: the list that is whole stays the one that counts.
@@ -226,7 +222,9 @@ export const siteJob = (
       if (parameters.hasRead !== before.hasRead || parameters.hasList !== before.hasList)
         await tx.update(knowledgeJobs).set({ parameters }).where(eq(knowledgeJobs.id, job.id));
     };
-    const answer = await entrance.addBatch(id, number, step.batch, within, endingOf(id, run));
+    const answer = await entrance.addBatch(
+      ...[id, number, step.batch, within, endingOf(id, run), oldTexts],
+    );
     if ("stored" in answer) return answer.status === "filling" ? "stored" : "ended";
     const { code } = answer.refused;
     return code.startsWith("limit-") || code === "slow-pages" || code === "closed"
@@ -294,6 +292,7 @@ async function stepOf(
   state: string,
   { start, mediaWiki, isListed, base }: Run,
   { pages, unread, found, articles = [], stays = [], skipped = [] }: SiteBatch,
+  own?: string,
 ) {
   // A wiki read over its interface has a list of its own, and any other site has none.
   const byInterface = mediaWiki?.way === "interface" ? mediaWiki : undefined;
@@ -325,7 +324,11 @@ async function stepOf(
   for (const { listed: address, page } of pages) {
     const { reference, original, parent, pageId } = page;
     // The number of an article is that of the list, or somebody could name one that was taken out for good.
-    if (byInterface !== undefined && pageId !== rows.get(pageKey(address))?.pageId)
+    if (
+      byInterface !== undefined &&
+      address !== own &&
+      pageId !== rows.get(pageKey(address))?.pageId
+    )
       return undefined;
     if (mediaWiki === null && pageId !== undefined) return undefined;
     if (original.kind !== "web" || original.url !== reference || parent !== null) return undefined;
@@ -451,6 +454,30 @@ async function keptAt(db: Database, state: string, addresses: readonly string[])
     .orderBy(asc(kept.place));
 }
 
+/** The articles at `addresses` that the state in use has with pictures, whatever their revision, and their text there. */
+async function inUseAt(db: Database, state: string, addresses: readonly string[]) {
+  if (addresses.length === 0) return [];
+  return db
+    .select({ address: knowledgePages.reference, text: knowledgePages.text })
+    .from(knowledgeStates)
+    .innerJoin(knowledgeStatePages, eq(knowledgeStatePages.state, knowledgeStates.base))
+    .innerJoin(knowledgePages, eq(knowledgePages.id, knowledgeStatePages.page))
+    .where(
+      and(
+        ...[eq(knowledgeStates.id, state), sql`cardinality(${knowledgePages.pictures}) > 0`],
+        inArray(knowledgeStatePages.key, addresses.map(pageKey)),
+      ),
+    )
+    .orderBy(asc(knowledgeStatePages.key));
+}
+
+/** Without the licences of all its pictures nobody can tell whether they are the same: then an article is left out here. */
+const withCredits = (articles: readonly { readonly address: string; readonly text: string }[]) =>
+  articles.flatMap(({ address, text }) => {
+    const credits = creditsOf(text) ?? [];
+    return credits.length === 0 ? [] : [{ address, credits }];
+  });
+
 /** Only what was given out as such may stay. One that an Expert has taken out for good since is left to the entrance, which counts it. */
 async function mayStay(
   db: Database,
@@ -467,29 +494,37 @@ async function mayStay(
 }
 
 /**
- * What a batch says `without` pictures, as the page it means: the text in use as its reader would write it without them, or as one that stays when there is nothing to take out. Whether the
- * article was given out as unchanged is asked where every other one that stays is ({@link mayStay}).
+ * What a batch says `without` pictures, as the page it means: the text in use as its reader would write it without them. With nothing to take out it is one that stays, or one that was
+ * not read. Whether an article was given out as unchanged is asked where every other one that stays is ({@link mayStay}). `own`: the page is the server's, and not what the container says.
  */
 async function withTextInUse(
   db: Database,
   state: string,
   base: string | null,
   { without, ...batch }: SiteBatch,
-): Promise<SiteBatch> {
-  if (without === undefined) return batch;
-  const { listed, files } = without;
-  const [kept] = base === null ? [] : await keptAt(db, state, [listed]);
-  const barred = files.map(({ address }) => address);
-  const text = withoutPicturesOf(kept?.text ?? "", new Set(barred));
-  if (base === null || kept === undefined || text === kept.text)
-    return { ...batch, stays: [...(batch.stays ?? []), listed] };
+): Promise<{ readonly batch: SiteBatch; readonly own?: string; readonly oldTexts?: OldTexts }> {
+  if (without === undefined) return { batch };
+  const { listed, files, unread } = without;
+  const asItIs = {
+    batch:
+      unread === undefined
+        ? { ...batch, stays: [...(batch.stays ?? []), listed] }
+        : { ...batch, unread: [...batch.unread, { listed, code: unread }] },
+  };
+  // One that the wiki does not have any more, or does not allow, does not stay at all.
+  if (base === null || (unread !== undefined && !KNOWLEDGE_FAILED_THIS_TIME.has(unread)))
+    return asItIs;
+  if (unread === undefined && (await keptAt(db, state, [listed])).length === 0) return asItIs;
   const [old] = await db
     .select()
     .from(knowledgePages)
     .innerJoin(knowledgeStatePages, eq(knowledgeStatePages.page, knowledgePages.id))
     .where(and(eq(knowledgeStatePages.state, base), eq(knowledgeStatePages.key, pageKey(listed))));
-  if (old === undefined) throw new Error("the text in use has no page");
+  if (old === undefined) return asItIs;
   const { reference, pageId, title, original, version, date, revision, lost } = old.knowledge_pages;
+  const barred = files.map(({ address }) => address);
+  const text = withoutPicturesOf(old.knowledge_pages.text, new Set(barred));
+  if (text === old.knowledge_pages.text) return asItIs;
   const counts = new Map(lost.map(({ code, count }) => [code, count]));
   for (const { code } of files) counts.set(code, (counts.get(code) ?? 0) + 1);
   const page = {
@@ -500,7 +535,11 @@ async function withTextInUse(
     ...(revision === null ? {} : { revision }),
     lost: [...counts].map(([code, count]) => ({ code, count })),
   };
-  return { ...batch, pages: [...batch.pages, { listed, page, barred }] };
+  return {
+    batch: { ...batch, pages: [...batch.pages, { listed, page, barred }] },
+    own: listed,
+    ...(unread === undefined ? {} : { oldTexts: new Map([[reference, unread]]) }),
+  };
 }
 
 /** An address in one form: the text in use has brackets as `%28`, and the wiki may name them as they are. */

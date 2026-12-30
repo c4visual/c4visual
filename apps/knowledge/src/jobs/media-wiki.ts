@@ -4,7 +4,6 @@ import {
   type MediaWikiRun,
   type SiteJobParameters,
   type SiteLicence,
-  type SiteNext,
 } from "@c4visual/api-contract";
 import { creditsOf } from "@c4visual/markdown";
 import type { PictureCredit, SitePage } from "../reading/html-page";
@@ -25,6 +24,7 @@ import type { Pictures } from "./pictures";
 import type { SiteTools } from "./site";
 import {
   type Answered,
+  type Kept,
   type LostPicture,
   readList,
   type Step,
@@ -191,8 +191,9 @@ export async function readMediaWiki(
     { readonly files: ReadonlySet<string>; readonly out: Without }
   >();
 
-  const staysOf = async (kept: SiteNext["kept"]) => {
-    const all = kept.map(({ address, credits }) => ({
+  /** Asks for the licences of the pictures these articles show in the state in use, all with one question, and says what follows for each: whether its text may stay as it is, and which of its pictures may and may not. */
+  const lookUp = async (articles: Kept) => {
+    const all = articles.map(({ address, credits }) => ({
       address,
       credits: credits.map((credit) => ({
         ...{ ...credit, name: nameOfFilePage(credit.address) },
@@ -213,8 +214,7 @@ export async function readMediaWiki(
       ({ name, isElsewhere }) =>
         isElsewhere && name !== undefined && rights.get(name) !== undefined,
     );
-    const stays = new Set<string>();
-    for (const { address, credits } of all) {
+    return all.map(({ address, credits }) => {
       const files = new Set<string>();
       const out: Without[number][] = [];
       let isSame = true;
@@ -232,10 +232,28 @@ export async function readMediaWiki(
           out.push({ address: file, code: now.isFree ? "picture-no-licence" : "picture-not-free" });
         if (isOut || licence !== text) isSame = false;
       }
+      return { address, isSame, files, out };
+    });
+  };
+
+  const staysOf = async (kept: Kept) => {
+    const stays = new Set<string>();
+    for (const { address, isSame, files, out } of await lookUp(kept))
       if (isSame) stays.add(address);
       else relicensed.set(address, { files, out });
-    }
     return stays;
+  };
+
+  /** Of articles that have changed and could not be read: their old text stays, but not with a picture the wiki does not allow any more (#911). */
+  const outOf = async (unread: Kept) => {
+    try {
+      const all = await lookUp(unread);
+      return new Map(all.flatMap(({ address, out }) => (out.length === 0 ? [] : [[address, out]])));
+    } catch (error) {
+      // Behind articles that did not come this question may be the one too many. No answer is no reason to end an update that has come this far; if the site is closed, the next page says so.
+      if (!(error instanceof SiteClosed)) throw error;
+      return new Map<string, Without>();
+    }
   };
 
   /**
@@ -303,6 +321,7 @@ export async function readMediaWiki(
     step,
     async (listed, pageId) => checked(listed, await readArticle(listed, pageId)),
     staysOf,
+    outOf,
   );
 }
 

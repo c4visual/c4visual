@@ -476,6 +476,7 @@ test("the package exports exactly the documented runtime API", () => {
     "KNOWLEDGE_CHANGES",
     "KNOWLEDGE_CONTAINER_STATES",
     "KNOWLEDGE_END_REASONS",
+    "KNOWLEDGE_FAILED_THIS_TIME",
     "KNOWLEDGE_FAILURES",
     "KNOWLEDGE_FETCH_FAILURES",
     "KNOWLEDGE_FILES_MAX",

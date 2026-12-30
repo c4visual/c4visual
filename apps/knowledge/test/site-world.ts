@@ -53,6 +53,8 @@ export async function world(
   const pageIds = new Map<string, number>();
   /** The texts of articles that have not changed since the state in use, by their address. */
   const inUse = new Map<string, string>();
+  /** Those of them that have another revision by now. */
+  const changed = new Set<string>();
   const pictures: Buffer[] = [];
   const told: number[] = [];
   let refuse: (batch: SiteBatch) => boolean = () => false;
@@ -63,12 +65,14 @@ export async function world(
     nextStep: async (): Promise<SiteNext> => {
       const open = [...list].filter(([, isDone]) => !isDone).slice(0, 50);
       const addresses = open.map(([address]) => address);
-      const kept = addresses.flatMap((address) => {
+      const shown = addresses.flatMap((address) => {
         const credits = creditsOf(inUse.get(address) ?? "") ?? [];
         return credits.length === 0 ? [] : [{ address, credits }];
       });
       return {
-        ...{ addresses, kept },
+        addresses,
+        kept: shown.filter(({ address }) => !changed.has(address)),
+        before: shown.filter(({ address }) => changed.has(address)),
         pageIds: addresses.flatMap((address) => pageIds.get(address) ?? []),
       };
     },
@@ -112,7 +116,7 @@ export async function world(
     ...tools,
   };
   return {
-    ...{ ...site, batches, list, pictures, inUse },
+    ...{ ...site, batches, list, pictures, inUse, changed },
     /** The longest time in minutes in which the server heard nothing. */
     silence: () => {
       const at = [0, ...told, clock];

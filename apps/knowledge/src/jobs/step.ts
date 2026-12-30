@@ -1,4 +1,5 @@
 import {
+  KNOWLEDGE_FAILED_THIS_TIME,
   KnowledgePageInput,
   type KnowledgeUnread,
   SITE_BATCH_LIMITS,
@@ -32,6 +33,9 @@ export type LostPicture =
   | "picture-refused"
   | "picture-no-licence"
   | "picture-not-free";
+
+/** Articles of the state in use, with the licences their pictures stand under there. */
+export type Kept = SiteNext["kept"];
 
 export type Outcome = KnowledgePageInput | { readonly leftOut: Unread };
 
@@ -125,18 +129,19 @@ export class Step {
     await this.#sendWhenDue();
   }
 
-  /** An article whose text stays as it is there, but for these pictures. */
-  async stayWithout(listed: string, files: Without): Promise<void> {
+  /** An article whose text stays as it is there, but for these pictures. `unread`: it has changed, and could not be read. */
+  async stayWithout(listed: string, files: Without, unread?: Unread): Promise<void> {
     await this.send();
     this.#barred.delete(listed);
     this.#sentAt = this.#now();
     const nothing = { pages: [], unread: [], found: [] };
     try {
-      const without = { listed, files: files.slice(0, SITE_BATCH_LIMITS.without) };
+      const some = files.slice(0, SITE_BATCH_LIMITS.without);
+      const without = { listed, files: some, ...(unread === undefined ? {} : { unread }) };
       await this.#context.batch({ ...nothing, without });
     } catch (error) {
       if (!(error instanceof Refused) || error.refusal !== "batch") throw error;
-      await this.#context.batch({ ...nothing, unread: [{ listed, code: "unreadable" }] });
+      await this.#context.batch({ ...nothing, unread: [{ listed, code: unread ?? "unreadable" }] });
     }
   }
 
@@ -277,24 +282,44 @@ export async function readList(
   step: Step,
   read: (listed: string, pageId: number | undefined) => Promise<Answered>,
   /** Which of the articles that have not changed stay without being read. */
-  staysOf: (kept: SiteNext["kept"]) => Promise<ReadonlySet<string>> = async () => new Set(),
+  staysOf: (kept: Kept) => Promise<ReadonlySet<string>> = async () => new Set(),
+  /** Which pictures of the text in use of articles that could not be read may not stay with it. */
+  outOf: (unread: Kept) => Promise<ReadonlyMap<string, Without>> = async () => new Map(),
 ): Promise<void> {
   /** Should the site close, they stay on the list for the next run. */
   const again = new Map<string, Unread>();
+  /** Those of the articles that were not read whose old text stays with its pictures. They are asked about together. */
+  let unread = new Map<string, Unread>();
+  let before = new Map<string, Kept[number]>();
+  const leaveOut = async (listed: string, code: Unread) => {
+    if (before.has(listed) && KNOWLEDGE_FAILED_THIS_TIME.has(code)) unread.set(listed, code);
+    else await step.leaveOut(listed, code);
+  };
+  const settle = async (isOpen: boolean) => {
+    const all = unread;
+    unread = new Map();
+    let out: ReadonlyMap<string, Without> = new Map();
+    try {
+      if (isOpen && all.size > 0)
+        out = await outOf([...all.keys()].flatMap((listed) => before.get(listed) ?? []));
+    } finally {
+      // Also when the site closes now: they have had their turn, and the next run goes on behind them.
+      for (const [listed, code] of all) {
+        const files = out.get(listed);
+        if (files === undefined) await step.leaveOut(listed, code);
+        else await step.stayWithout(listed, files, code);
+      }
+    }
+  };
   /** The site has answered since: it is these pages, not the site. */
   const giveUp = async () => {
-    for (const [listed, code] of again) await step.leaveOut(listed, code);
+    for (const [listed, code] of again) await leaveOut(listed, code);
     again.clear();
   };
-  for (;;) {
-    const { addresses, pageIds, kept } = SiteNext.parse(await context.nextStep());
-    if (addresses.length === 0) return;
-    const fresh = addresses.flatMap((address, at) =>
-      again.has(address) ? [] : [[address, pageIds[at]] as const],
-    );
-    // Only they are left, and they are not asked for a third time.
-    if (fresh.length === 0) await giveUp();
-    const stays = await staysOf(kept.filter(({ address }) => !again.has(address)));
+  const readAll = async (
+    fresh: readonly (readonly [string, number | undefined])[],
+    stays: ReadonlySet<string>,
+  ) => {
     for (const [listed, pageId] of fresh) {
       if (stays.has(listed)) {
         await step.stay(listed);
@@ -315,8 +340,27 @@ export async function readList(
       }
       await giveUp();
       if (answer === "no-article") await step.skip(listed);
+      else if ("leftOut" in answer) await leaveOut(listed, answer.leftOut);
       else await step.add(listed, answer);
     }
+  };
+  for (;;) {
+    const next = SiteNext.parse(await context.nextStep());
+    const { addresses, pageIds, kept } = next;
+    if (addresses.length === 0) return;
+    before = new Map(next.before.map((one) => [one.address, one]));
+    const fresh = addresses.flatMap((address, at) =>
+      again.has(address) ? [] : [[address, pageIds[at]] as const],
+    );
+    // Only they are left, and they are not asked for a third time.
+    if (fresh.length === 0) await giveUp();
+    try {
+      await readAll(fresh, await staysOf(kept.filter(({ address }) => !again.has(address))));
+    } catch (error) {
+      await settle(false);
+      throw error;
+    }
+    await settle(true);
     await step.send();
   }
 }
