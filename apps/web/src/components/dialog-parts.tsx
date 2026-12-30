@@ -39,10 +39,10 @@ export function DialogSection(props: {
 
 /**
  * What a dialog answers to its buttons, between its scrolled body and them. Never at the end of the body: under a long
- * list nobody would see it.
+ * list nobody would see it. A long one scrolls by itself and leaves the body its room.
  */
 export function DialogAnswer(props: { readonly children: ReactNode }) {
-  return <div className="px-[18px] pt-1 pb-3">{props.children}</div>;
+  return <div className="max-h-[40vh] shrink-0 overflow-y-auto px-[18px] pt-1 pb-3">{props.children}</div>;
 }
 
 /** A neutral inner note (`surface-subtle`): what it says is no finding. */

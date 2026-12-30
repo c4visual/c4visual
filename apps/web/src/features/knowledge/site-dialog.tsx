@@ -14,6 +14,7 @@ import type { TFunction } from "i18next";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  DialogAnswer,
   DialogNote,
   DialogSection,
   LONG_DIALOG,
@@ -158,8 +159,12 @@ export function SiteDialog(props: {
               />
             )}
           </div>
-          {start.isError && <DialogNote role="alert">{t(problemOf(start.error))}</DialogNote>}
         </div>
+        {start.isError && (
+          <DialogAnswer>
+            <DialogNote role="alert">{t(problemOf(start.error))}</DialogNote>
+          </DialogAnswer>
+        )}
         <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
           <Button onClick={props.onClose} disabled={start.isPending}>
             {t("knowledge.cancel")}
