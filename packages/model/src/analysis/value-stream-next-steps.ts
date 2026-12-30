@@ -5,7 +5,6 @@ import {
   type LandscapeKey,
   type OrgKey,
   type ProcessKey,
-  type RoleKey,
   type StageKey,
   type ValueStreamKey,
 } from "../keys";
@@ -20,13 +19,14 @@ import type { ModelDocument } from "../types/document";
 import type { Process } from "../types/process";
 import { documentFacts } from "./document-facts";
 import { documentsByElement } from "./documents";
-import { type ProcessRuleContext, processJourney, sequenceOf, stepPerformer } from "./journey";
+import type { ProcessRuleContext } from "./journey";
 import { type ProcessHandOffs, processHandOffs, valueStreamsInOrder } from "./process-handoffs";
-import { systemOf } from "./system-of";
+import { type DataWay, type WorkProblem, workProblems } from "./value-stream-problems";
 import { instructionWarningsOf, processesWithoutInstruction } from "./work-instructions";
 
-// What helps a value stream next (#727): where each of its processes stands, in six checks, and at most three steps, chosen by fixed rules. Beside the
-// maturity score, which it neither reads nor changes. Pure and deterministic: the same input gives the same steps; no clock, no text for people.
+// What helps a value stream next (#727, #826): at most three real problems, chosen by fixed rules, and where each of its processes stands, in six checks. An entry
+// that is missing is no problem; how many are is said beside them. It neither reads nor changes the maturity score. Pure and deterministic: the same input gives
+// the same steps; no clock, no text for people.
 
 /** The checks of a process, in the order in which it gets there. */
 export const NEXT_STEP_CHECKS = [
@@ -48,16 +48,18 @@ export type NextStepCheckState = "met" | "open" | "notApplicable" | "unknown";
  */
 export type NextStepReason = "elsewhere" | "noInstruction" | "notChecked" | "ownStatusWords";
 
-/** The rules in their order: first what was right and is no longer, then what is open, then a stage nobody works on. */
+/**
+ * The rules in their order: what was right and is no longer; data handed over by hand; local tools that wait for a review, and data nothing brings to
+ * where it is needed; a missing instruction; a stage nobody works on.
+ */
 export const NEXT_STEP_RULES = [
   "instructionChanged",
   "reportOpen",
   "rework",
-  "describe",
-  "nameResponsible",
-  "agree",
+  "handover",
+  "localTool",
+  "undelivered",
   "writeInstruction",
-  "approveInstruction",
   "placeProcess",
 ] as const;
 export type NextStepRule = (typeof NEXT_STEP_RULES)[number];
@@ -70,21 +72,12 @@ export interface DocumentStanding {
   readonly changed: boolean;
 }
 
-/** What it is about just now; it changes only the order within a rule. */
-export type NextStepGoal =
-  | { readonly goal: "general" }
-  /** Processes with a step in this system or its modules come first. */
-  | { readonly goal: "system"; readonly system: LandscapeKey }
-  /** Processes with a step that a role of one person performs come first. */
-  | { readonly goal: "people" };
-
 export interface NextStepsInput extends ProcessRuleContext {
   /** By document; left out: they could not be loaded. A document that is not in it has no text that can be read. */
   readonly documents?: ReadonlyMap<DocumentKey, DocumentStanding>;
   /** Open reports of readers by element, a step's under its process, each as a text that changes with them; left out: not known. */
   readonly reports?: ReadonlyMap<ElementKey, string>;
-  readonly goal?: NextStepGoal;
-  /** The marks ({@link NextStep.mark}) of steps somebody has put aside. */
+  /** The marks ({@link NextStep.marks}) of steps somebody has put aside. */
   readonly putAside?: ReadonlySet<string>;
 }
 
@@ -97,24 +90,47 @@ export interface ProcessStanding {
   readonly reasons: Readonly<Partial<Record<NextStepCheck, NextStepReason>>>;
   /** No check is open and none is unknown. */
   readonly complete: boolean;
-  /** Why the goal lets it come first: the role of one person, or the system. */
-  readonly goal?: RoleKey | LandscapeKey;
 }
 
-export interface NextStep {
-  readonly rule: NextStepRule;
+/** One place a step is about. */
+export interface NextStepPlace {
   /** Missing for a stage without a process. */
   readonly process?: ProcessKey;
   readonly stage: StageKey;
+  /** The step of the process where it shows, by its id. */
+  readonly step?: string;
   /** The instruction it is about. */
   readonly document?: DocumentKey;
-  /** The instruction waits in a proposal already. */
-  readonly proposed?: true;
-  /** Whose step it is; missing: IT's. */
+  /** The local tool that waits for its review. */
+  readonly tool?: LandscapeKey;
+  /** Whose it is; missing: IT's alone. */
   readonly department?: OrgKey;
-  readonly goal?: RoleKey | LandscapeKey;
-  /** What the step rests on. It changes when that does, so that a step that was put aside comes back. Holds keys and a digest, no names. */
-  readonly mark: string;
+}
+
+/** One thing to do. What has the same cause, or is the same for several places, is one step. */
+export interface NextStep {
+  readonly rule: NextStepRule;
+  /** At least one, in the order of the flow. */
+  readonly places: readonly NextStepPlace[];
+  /** `handover` and `undelivered`: which data goes from where to where. */
+  readonly ways: readonly DataWay[];
+  /** `handover`: the local tool the data goes into or comes out of. */
+  readonly tool?: LandscapeKey;
+  /**
+   * What the step rests on, one per finding. A mark changes when that does, so that a step that was put aside comes back, and one that has got more to it
+   * comes back with what is new. Holds keys and a digest, no names.
+   */
+  readonly marks: readonly string[];
+}
+
+/** What is not entered yet, and at how many processes. */
+export interface MissingEntries {
+  readonly described: number;
+  readonly responsible: number;
+  /** Without those that are to be reworked: that is a step. */
+  readonly agreed: number;
+  /** Those whose instruction is here and not approved. */
+  readonly instructionApproved: number;
 }
 
 export interface NextSteps {
@@ -124,12 +140,13 @@ export interface NextSteps {
   readonly emptyStages: readonly StageKey[];
   /** At most {@link MAX_NEXT_STEPS}. */
   readonly steps: readonly NextStep[];
+  /** How many more there are that are neither shown nor put aside. */
+  readonly more: number;
+  readonly missing: MissingEntries;
   /** How many steps are put aside just now. */
   readonly putAside: number;
   /** The marks of all steps there are, also of those that are not shown: any other one is settled. */
   readonly marks: readonly string[];
-  /** For the goal `people`: roles on the stream that do not say how many they are. */
-  readonly rolesWithoutCount: readonly RoleKey[];
   /** What nobody could load: the standing of the instructions, the reports, or both. */
   readonly unknown: boolean;
 }
@@ -146,9 +163,7 @@ export function valueStreamNextSteps(
   if (stream === undefined) return undefined;
   const handOffs = processHandOffs(model);
   const documents = documentsByElement(model);
-  const goal = input.goal ?? { goal: "general" };
   const without = new Set(processesWithoutInstruction(model).map(({ process }) => process));
-  const withoutCount = new Set<RoleKey>();
   const facts: Facts[] = [];
   const emptyStages: StageKey[] = [];
   for (const { key: stage } of stream.stages) {
@@ -157,58 +172,97 @@ export function valueStreamNextSteps(
     );
     if (placed.length === 0) emptyStages.push(stage);
     for (const process of inFlow(placed, handOffs)) {
-      for (const role of rolesOf(model, process, input))
-        if (goal.goal === "people" && countOf(model, role) === undefined) withoutCount.add(role);
       const hasInstruction = !without.has(process.key);
-      facts.push(factsOf(model, process, { stage, hasInstruction }, documents, input, goal));
+      facts.push(factsOf(model, process, { stage, hasInstruction }, documents, input));
     }
   }
 
-  const all = [
-    ...facts.flatMap((one, place) => {
-      const step = stepOf(model, one, input);
-      return step === undefined ? [] : [{ step, place, open: one.open.length }];
-    }),
-    ...emptyStages.map((stage, at) => ({
-      step: { rule: "placeProcess", stage, mark: `placeProcess ${stage}` } as NextStep,
-      place: facts.length + at,
-      open: 0,
-    })),
-  ].sort(
-    (a, b) =>
-      groupOf(a.step) - groupOf(b.step) ||
-      Number(b.step.goal !== undefined) - Number(a.step.goal !== undefined) ||
-      a.open - b.open ||
-      a.place - b.place,
-  );
+  const findings = [
+    ...facts.flatMap((one) => brokenOf(model, one, input) ?? []),
+    ...workProblems(
+      model,
+      facts.map(({ process }) => process),
+      input,
+    ).map((problem) => problemOf(problem, facts)),
+    ...facts
+      .filter(({ standing }) => standing.checks.instruction === "open")
+      .map((one) => findingAt("writeInstruction", one)),
+    ...emptyStages.map(
+      (stage): Finding => ({
+        ...{ rule: "placeProcess", cause: "", place: { stage } },
+        mark: `placeProcess ${stage}`,
+      }),
+    ),
+  ];
   // One text may be the instruction of several processes: seeing to it once is enough.
   const marks = new Set<string>();
-  const each = all.filter(
-    ({ step: { mark } }) => !marks.has(mark) && marks.add(mark) !== undefined,
-  );
-  const shown = each.filter(({ step }) => input.putAside?.has(step.mark) !== true);
+  const once = findings.filter(({ mark }) => !marks.has(mark) && marks.add(mark) !== undefined);
+  const isAside = ({ mark }: Finding) => input.putAside?.has(mark) === true;
+  const steps = stepsOf(once.filter((finding) => !isAside(finding)));
+  const missing = (check: NextStepCheck) =>
+    facts.filter(
+      ({ standing: { checks, reasons }, status }) =>
+        checks[check] === "open" &&
+        reasons[check] === undefined &&
+        !(check === "agreed" && status === "rework"),
+    ).length;
   return {
     processes: facts.map(({ standing }) => standing),
     emptyStages,
-    steps: shown.slice(0, MAX_NEXT_STEPS).map(({ step }) => step),
-    putAside: each.length - shown.length,
+    steps: steps.slice(0, MAX_NEXT_STEPS),
+    more: Math.max(0, steps.length - MAX_NEXT_STEPS),
+    missing: {
+      described: missing("described"),
+      responsible: missing("responsible"),
+      agreed: missing("agreed"),
+      instructionApproved: missing("instructionApproved"),
+    },
+    putAside: stepsOf(once.filter(isAside)).length,
     marks: [...marks],
-    rolesWithoutCount: [...withoutCount].sort(compareElementKeys),
     unknown: facts.some(({ standing }) => Object.values(standing.checks).includes("unknown")),
   };
 }
 
-/** What was right comes before what is open, and that before an empty stage. */
-function groupOf({ rule }: NextStep): number {
-  if (rule === "placeProcess") return 2;
-  return rule === "instructionChanged" || rule === "reportOpen" || rule === "rework" ? 0 : 1;
+/** One thing that was found, at one place. */
+interface Finding {
+  readonly rule: NextStepRule;
+  /** Those of one rule with the same cause are one step. */
+  readonly cause: string;
+  readonly place: NextStepPlace;
+  readonly way?: DataWay;
+  readonly tool?: LandscapeKey;
+  readonly mark: string;
 }
+
+/** By rule; within one, the cause that comes first in the flow. */
+function stepsOf(findings: readonly Finding[]): NextStep[] {
+  const steps = new Map<string, Finding[]>();
+  for (const rule of NEXT_STEP_RULES)
+    for (const finding of findings)
+      if (finding.rule === rule) {
+        const key = `${rule} ${finding.cause}`;
+        steps.set(key, [...(steps.get(key) ?? []), finding]);
+      }
+  return [...steps.values()].map((all) => {
+    const [{ rule, tool }] = all as [Finding];
+    return {
+      ...{ rule, places: distinct(all.map(({ place }) => place)) },
+      ways: distinct(all.flatMap(({ way }) => way ?? [])),
+      ...(tool === undefined ? {} : { tool }),
+      marks: all.map(({ mark }) => mark),
+    };
+  });
+}
+
+/** Built the same way, equal ones have the same text. */
+const distinct = <T>(all: readonly T[]): T[] => [
+  ...new Map(all.map((one) => [JSON.stringify(one), one])).values(),
+];
 
 /** What one process shows, and what its step needs of it. */
 interface Facts {
   readonly process: Process;
   readonly standing: ProcessStanding;
-  readonly open: readonly NextStepCheck[];
   /** Its instructions whose text is here, by key. */
   readonly texts: readonly Text[];
   /** What readers have reported: at the process or at one of its instructions. */
@@ -227,7 +281,6 @@ function factsOf(
   { stage, hasInstruction }: { readonly stage: StageKey; readonly hasInstruction: boolean },
   documents: ReturnType<typeof documentsByElement>,
   input: NextStepsInput,
-  goal: NextStepGoal,
 ): Facts {
   // Those `processesWithoutInstruction` counts: of the process, of its steps, and of a process one of its steps calls.
   const described = [process.key, ...process.steps.flatMap(({ calls }) => calls ?? [])];
@@ -254,14 +307,11 @@ function factsOf(
     reported.length > 0,
     input,
   );
-  const open = NEXT_STEP_CHECKS.filter((check) => checks[check] === "open");
-  const first = goalOf(model, process, input, goal);
   return {
-    ...{ process, open, texts, reported, status: processReviewStatus(model, process) },
+    ...{ process, texts, reported, status: processReviewStatus(model, process) },
     standing: {
       ...{ process: process.key, department: process.department, stage, checks, reasons },
-      complete: open.length === 0 && !Object.values(checks).includes("unknown"),
-      ...(first === undefined ? {} : { goal: first }),
+      complete: !Object.values(checks).some((state) => state === "open" || state === "unknown"),
     },
   };
 }
@@ -339,64 +389,63 @@ function checksOf(
   };
 }
 
-/** The one step of a process: what is wrong again, else its first open check. */
-function stepOf(
+/** About the process as a whole; it changes when the process does. */
+const findingAt = (rule: NextStepRule, { process, standing, status }: Facts): Finding => ({
+  ...{ rule, cause: "" },
+  place: { process: process.key, stage: standing.stage, department: process.department },
+  mark: `${rule} ${process.key} ${digest([status, processOwner(process), contentOf(process)])}`,
+});
+
+/** What was right at a process and is no longer: the first of it, for the rest mostly goes with it. */
+function brokenOf(
   model: CompanyModel,
-  { process, standing, open, texts, reported, status }: Facts,
+  facts: Facts,
   { stepSequences = {} }: NextStepsInput,
-): NextStep | undefined {
-  const about = {
-    ...{ process: process.key, stage: standing.stage },
-    ...(standing.goal === undefined ? {} : { goal: standing.goal }),
-  };
-  const step = (rule: NextStepRule, more: Partial<NextStep> = {}): NextStep => ({
-    ...{ rule, department: process.department, ...about },
-    mark: `${rule} ${process.key} ${digest([status, processOwner(process), contentOf(process)])}`,
-    ...more,
+): Finding | undefined {
+  const { standing, texts, reported, status } = facts;
+  const { place } = findingAt("rework", facts);
+  const ofDocument = (document: ModelDocument | undefined): NextStepPlace => ({
+    ...place,
+    ...(document === undefined ? {} : { document: document.key }),
+    ...(document?.department === undefined ? {} : { department: document.department }),
   });
-  const ofText = (rule: NextStepRule, { document, standing: now }: Text) =>
-    step(rule, {
-      document: document.key,
-      ...(document.department === undefined ? {} : { department: document.department }),
-      ...(now?.state === "proposed" ? { proposed: true as const } : {}),
-      // Of the text, not of the process: it is one thing to do, however many processes it serves.
-      mark: `${rule} ${document.key} ${digest([
-        document.content,
-        now?.state,
-        rule === "instructionChanged" ? documentFacts(model, stepSequences, document) : undefined,
-      ])}`,
-    });
   const changed = texts.find(({ standing: now }) => now?.changed === true);
-  if (standing.checks.stillRight === "open" && changed !== undefined)
-    return ofText("instructionChanged", changed);
+  if (standing.checks.stillRight === "open" && changed !== undefined) {
+    const { document } = changed;
+    const rests = documentFacts(model, stepSequences, document);
+    return {
+      ...{ rule: "instructionChanged", cause: "", place: ofDocument(document) },
+      // Of the text, not of the process: it is one thing to do, however many processes it serves.
+      mark: `instructionChanged ${document.key} ${digest([document.content, changed.standing?.state, rests])}`,
+    };
+  }
   const [report] = reported;
-  if (standing.checks.stillRight === "open" && report !== undefined) {
-    const document = report.at.startsWith("document:")
-      ? model.elements[report.at as DocumentKey]
-      : undefined;
-    return step("reportOpen", {
-      ...(document === undefined ? {} : { document: document.key }),
-      ...(document?.department === undefined ? {} : { department: document.department }),
+  if (standing.checks.stillRight === "open" && report !== undefined)
+    return {
+      ...{ rule: "reportOpen", cause: "" },
+      place: ofDocument(
+        report.at.startsWith("document:") ? model.elements[report.at as DocumentKey] : undefined,
+      ),
       mark: `reportOpen ${report.at} ${report.mark}`,
-    });
-  }
-  if (status === "rework" && standing.checks.agreed === "open") return step("rework");
-  switch (open.find((check) => check !== "stillRight")) {
-    case "described":
-      return step("describe");
-    case "responsible":
-      return step("nameResponsible");
-    case "agreed":
-      return step("agree");
-    case "instruction":
-      return step("writeInstruction");
-    case "instructionApproved": {
-      const text = texts.find(({ standing: now }) => now !== undefined && now.state !== "approved");
-      return text === undefined ? undefined : ofText("approveInstruction", text);
-    }
-    default:
-      return undefined;
-  }
+    };
+  if (status === "rework" && standing.checks.agreed === "open") return findingAt("rework", facts);
+  return undefined;
+}
+
+function problemOf(problem: WorkProblem, all: readonly Facts[]): Finding {
+  const { rule, cause, process, step, way, tool, basis } = problem;
+  const stage = all.find((one) => one.process === process)?.standing.stage as StageKey;
+  const about = [process.key, step, way?.from, way?.data, way?.to, tool].filter(Boolean).join(" ");
+  return {
+    ...{ rule, cause },
+    place: {
+      ...{ process: process.key, stage, step, department: process.department },
+      ...(rule === "localTool" && tool !== undefined ? { tool } : {}),
+    },
+    ...(way === undefined ? {} : { way }),
+    ...(rule === "handover" && tool !== undefined ? { tool } : {}),
+    mark: `${rule} ${about} ${digest(basis)}`,
+  };
 }
 
 /** What a person would call another process: its name, its drawing and what its steps are. */
@@ -439,37 +488,4 @@ function inFlow(
     sorted.push(next);
   }
   return sorted;
-}
-
-/** Why the goal lets the process come first. */
-function goalOf(
-  model: CompanyModel,
-  process: Process,
-  input: NextStepsInput,
-  goal: NextStepGoal,
-): RoleKey | LandscapeKey | undefined {
-  if (goal.goal === "system") {
-    const { steps } = processJourney(model, process, sequenceOf(input, process.key));
-    const system = systemOf(model, goal.system);
-    return steps.some((step) => step.system === system) ? system : undefined;
-  }
-  if (goal.goal === "people")
-    return rolesOf(model, process, input).find((role) => countOf(model, role) === 1);
-  return undefined;
-}
-
-const countOf = (model: CompanyModel, role: RoleKey) => model.elements[role]?.count;
-
-/** The roles that perform its steps, also those only drawn in a lane; by key. */
-function rolesOf(model: CompanyModel, process: Process, input: NextStepsInput): RoleKey[] {
-  const sequence = sequenceOf(input, process.key);
-  const steps = new Map(process.steps.map((step) => [step.id, step]));
-  const ids = new Set([...steps.keys(), ...Object.keys(sequence?.lanes ?? {})]);
-  const roles = new Set<RoleKey>();
-  for (const id of ids) {
-    const performer = stepPerformer(process, id, steps.get(id), sequence);
-    if (performer?.startsWith("role:") && model.elements[performer] !== undefined)
-      roles.add(performer as RoleKey);
-  }
-  return [...roles].sort(compareElementKeys);
 }

@@ -5373,6 +5373,67 @@
         "loading": "Looking up how the instructions stand …",
         "nowAside": "Put aside: {{name}}",
         "nowShown": "The steps you had put aside are back.",
+        "problem": {
+          "help": {
+            "handover": "An interface between the two systems would save this work by hand.",
+            "handoverAround": "“{{tool}}” is a tool of the department “{{owner}}” and has not been reviewed yet. If the work is done in a shared system, nothing has to be carried over.",
+            "handoverTool": "“{{tool}}” is a tool of the department “{{owner}}” and has not been reviewed yet. If the work is done in “{{other}}” right away, nothing has to be carried over.",
+            "instructionChanged": "Check and adapt it, so that nobody works by an old version.",
+            "localTool": "Settle whether it stays or whether a shared system takes over the task.",
+            "placeProcess": "Find out who works there, and place the process.",
+            "reportOpen": "Answer the reports and correct the text, so that everybody can rely on it again.",
+            "rework": "Adapt the description to the work, as discussed.",
+            "undelivered": "An interface would deliver it.",
+            "undeliveredFrom": "An interface from “{{from}}” would deliver it.",
+            "writeInstruction": "With an instruction, somebody who does not usually do the work can step in."
+          },
+          "missing": {
+            "alone": "Some entries are still missing: {{list}}.",
+            "beside": "Some entries are missing as well: {{list}}.",
+            "first": {
+              "agreed_one": "{{count}} process not approved yet",
+              "agreed_other": "{{count}} processes not approved yet",
+              "described_one": "{{count}} process without steps",
+              "described_other": "{{count}} processes without steps",
+              "instructionApproved_one": "{{count}} process with an instruction that is not approved",
+              "instructionApproved_other": "{{count}} processes with an instruction that is not approved",
+              "responsible_one": "{{count}} process without a responsible person",
+              "responsible_other": "{{count}} processes without a responsible person"
+            },
+            "then": {
+              "agreed": "{{count}} not approved yet",
+              "instructionApproved": "{{count}} with an instruction that is not approved",
+              "responsible": "{{count}} without a responsible person"
+            }
+          },
+          "moreProblems_one": "{{count}} more problem is known after these. It moves up as soon as one here is settled or put aside.",
+          "moreProblems_other": "{{count}} more problems are known after these. They move up as soon as one here is settled or put aside.",
+          "noProblem": "No problem is known on this value stream just now.",
+          "step": {
+            "handoverAround": "Data is carried over by hand around “{{tool}}”.",
+            "handover_one": "{{data}} is carried over by hand from “{{from}}” to “{{to}}”.",
+            "handover_other": "{{data}} are carried over by hand from “{{from}}” to “{{to}}”.",
+            "instructionChanged_one": "The instruction “{{document}}” may no longer be right: a step it describes has changed.",
+            "instructionChanged_other": "{{count}} instructions may no longer be right: steps they describe have changed.",
+            "localTool_one": "“{{tool}}” is a tool of the department “{{owner}}” and has not been reviewed yet.",
+            "localTool_other": "{{count}} tools of the departments' own have not been reviewed yet.",
+            "placeProcess_one": "No process belongs to the stage “{{stage}}” yet.",
+            "placeProcess_other": "No process belongs to {{count}} of the stages yet.",
+            "reportOpen_one": "Readers have reported that something is wrong with “{{process}}”.",
+            "reportOpen_other": "Readers have reported that something is wrong with {{count}} processes.",
+            "rework_one": "“{{process}}” needs rework.",
+            "rework_other": "{{count}} processes need rework.",
+            "undelivered_one": "{{data}} is needed in “{{to}}”, but no interface brings the data there.",
+            "undelivered_other": "{{data}} are needed in “{{to}}”, but no interface brings the data there.",
+            "writeInstruction_one": "There is no instruction for “{{process}}”.",
+            "writeInstruction_other": "There is no instruction for {{count}} processes."
+          },
+          "wayBy": "by hand",
+          "who": {
+            "it": "IT",
+            "withIt": "{{departments}}, together with IT"
+          }
+        },
         "putAside": "Put aside",
         "putAsideNamed": "Put aside: {{name}}",
         "reason": {

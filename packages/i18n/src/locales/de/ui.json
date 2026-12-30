@@ -5373,6 +5373,67 @@
         "loading": "Es wird nachgesehen, wie die Anleitungen stehen …",
         "nowAside": "Zurückgestellt: {{name}}",
         "nowShown": "Die zurückgestellten Schritte sind wieder da.",
+        "problem": {
+          "help": {
+            "handover": "Eine Schnittstelle zwischen den beiden Systemen würde diese Handarbeit ersparen.",
+            "handoverAround": "„{{tool}}“ ist ein eigenes Werkzeug der Abteilung „{{owner}}“ und noch nicht geprüft. Läuft die Arbeit in einem gemeinsamen System, entfällt das Übertragen.",
+            "handoverTool": "„{{tool}}“ ist ein eigenes Werkzeug der Abteilung „{{owner}}“ und noch nicht geprüft. Wird gleich in „{{other}}“ gearbeitet, entfällt das Übertragen.",
+            "instructionChanged": "Prüfen und anpassen, damit niemand nach einem alten Stand arbeitet.",
+            "localTool": "Klären, ob es bleibt oder ob ein gemeinsames System die Aufgabe übernimmt.",
+            "placeProcess": "Klären, wer dort arbeitet, und den Prozess zuordnen.",
+            "reportOpen": "Die Hinweise beantworten und den Text berichtigen, damit sich alle wieder darauf verlassen können.",
+            "rework": "Die Beschreibung an die Arbeit anpassen, wie es besprochen ist.",
+            "undelivered": "Eine Schnittstelle würde sie liefern.",
+            "undeliveredFrom": "Eine Schnittstelle aus „{{from}}“ würde sie liefern.",
+            "writeInstruction": "Mit einer Anleitung kann einspringen, wer die Arbeit sonst nicht macht."
+          },
+          "missing": {
+            "alone": "Es fehlen noch Angaben: {{list}}.",
+            "beside": "Außerdem fehlen Angaben: {{list}}.",
+            "first": {
+              "agreed_one": "{{count}} Prozess noch nicht abgestimmt",
+              "agreed_other": "{{count}} Prozesse noch nicht abgestimmt",
+              "described_one": "{{count}} Prozess ohne Schritte",
+              "described_other": "{{count}} Prozesse ohne Schritte",
+              "instructionApproved_one": "{{count}} Prozess mit einer Anleitung, die nicht freigegeben ist",
+              "instructionApproved_other": "{{count}} Prozesse mit einer Anleitung, die nicht freigegeben ist",
+              "responsible_one": "{{count}} Prozess ohne Verantwortliche",
+              "responsible_other": "{{count}} Prozesse ohne Verantwortliche"
+            },
+            "then": {
+              "agreed": "{{count}} noch nicht abgestimmt",
+              "instructionApproved": "{{count}} mit einer Anleitung, die nicht freigegeben ist",
+              "responsible": "{{count}} ohne Verantwortliche"
+            }
+          },
+          "moreProblems_one": "Danach ist noch {{count}} weiteres Problem bekannt. Es rückt nach, sobald hier eines erledigt oder zurückgestellt ist.",
+          "moreProblems_other": "Danach sind noch {{count}} weitere Probleme bekannt. Sie rücken nach, sobald hier eines erledigt oder zurückgestellt ist.",
+          "noProblem": "Auf diesem Wertstrom ist gerade kein Problem bekannt.",
+          "step": {
+            "handoverAround": "Rund um „{{tool}}“ werden Daten von Hand übertragen.",
+            "handover_one": "{{data}} wird von Hand aus „{{from}}“ in „{{to}}“ übertragen.",
+            "handover_other": "{{data}} werden von Hand aus „{{from}}“ in „{{to}}“ übertragen.",
+            "instructionChanged_one": "Die Anleitung „{{document}}“ passt vielleicht nicht mehr: Ein Schritt, den sie beschreibt, hat sich geändert.",
+            "instructionChanged_other": "{{count}} Anleitungen passen vielleicht nicht mehr: Schritte, die sie beschreiben, haben sich geändert.",
+            "localTool_one": "„{{tool}}“ ist ein eigenes Werkzeug der Abteilung „{{owner}}“ und noch nicht geprüft.",
+            "localTool_other": "{{count}} eigene Werkzeuge der Abteilungen sind noch nicht geprüft.",
+            "placeProcess_one": "Zum Abschnitt „{{stage}}“ gehört noch kein Prozess.",
+            "placeProcess_other": "Zu {{count}} Abschnitten gehört noch kein Prozess.",
+            "reportOpen_one": "Leser haben zu „{{process}}“ gemeldet, dass etwas nicht stimmt.",
+            "reportOpen_other": "Leser haben zu {{count}} Prozessen gemeldet, dass etwas nicht stimmt.",
+            "rework_one": "„{{process}}“ muss überarbeitet werden.",
+            "rework_other": "{{count}} Prozesse müssen überarbeitet werden.",
+            "undelivered_one": "In „{{to}}“ wird {{data}} gebraucht, aber keine Schnittstelle bringt die Daten dorthin.",
+            "undelivered_other": "In „{{to}}“ werden {{data}} gebraucht, aber keine Schnittstelle bringt die Daten dorthin.",
+            "writeInstruction_one": "Für „{{process}}“ gibt es keine Anleitung.",
+            "writeInstruction_other": "Für {{count}} Prozesse gibt es keine Anleitung."
+          },
+          "wayBy": "von Hand",
+          "who": {
+            "it": "die IT",
+            "withIt": "{{departments}}, zusammen mit der IT"
+          }
+        },
         "putAside": "Zurückstellen",
         "putAsideNamed": "Zurückstellen: {{name}}",
         "reason": {

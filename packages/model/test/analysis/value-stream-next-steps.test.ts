@@ -1,4 +1,4 @@
-// What helps a value stream next (#727): the six checks, each rule, their order, and each goal.
+// What helps a value stream next (#727, #826): the six checks, each rule, their order, what is one step, and what is only missing.
 import { describe, expect, test } from "vitest";
 import {
   type DocumentStanding,
@@ -8,7 +8,18 @@ import {
 import { processesWithoutInstruction } from "../../src/analysis/work-instructions";
 import type { DocumentKey, ElementKey } from "../../src/keys";
 import type { CompanyModel, ModelElement } from "../../src/model";
-import { document, model, module, process, role, system } from "../builders";
+import { pr003 } from "../../src/rules/pr/pr-003";
+import {
+  document,
+  group,
+  iface,
+  masterData,
+  model,
+  module,
+  process,
+  system,
+  transactionData,
+} from "../builders";
 import { O2C, proc, withStream } from "../rules/vs/fixture";
 
 /** Everything a person states about a process. */
@@ -40,9 +51,12 @@ function next(built: CompanyModel, input: NextStepsInput = {}) {
   if (found === undefined) throw new Error("no stream");
   return found;
 }
-/** `[rule, process or stage]` of each step, without the ids' namespaces. */
+/** `[rule, processes or stages]` of each step, without the ids' namespaces. */
 const steps = (built: CompanyModel, input: NextStepsInput = {}) =>
-  next(built, input).steps.map((one) => [one.rule, (one.process ?? one.stage).split(":")[1]]);
+  next(built, input).steps.map(({ rule, places }) => [
+    rule,
+    ...places.map((one) => (one.process ?? one.stage).split(":")[1]),
+  ]);
 /** The stages without a process are left out of what is compared. */
 const FULL = [at("angebot", "z1"), at("versand", "z2")] as const;
 const FULL_DOCUMENTS = [instruction("z1"), instruction("z2")] as const;
@@ -62,61 +76,60 @@ test("a value stream the model does not have", () => {
   expect(valueStreamNextSteps(withStream(), "valueStream:x")).toBeUndefined();
 });
 
-test("without a process there is a step per stage, in their order", () => {
+test("without a process there is one step for all stages, in their order", () => {
   const found = next(withStream());
   expect(found.processes).toEqual([]);
-  expect(found.emptyStages).toEqual([
-    "stage:o2c.angebot",
-    "stage:o2c.auftrag",
-    "stage:o2c.versand",
-  ]);
-  expect(found.steps.map(({ rule, stage, department }) => [rule, stage, department])).toEqual([
-    ["placeProcess", "stage:o2c.angebot", undefined],
-    ["placeProcess", "stage:o2c.auftrag", undefined],
-    ["placeProcess", "stage:o2c.versand", undefined],
+  const stages = ["stage:o2c.angebot", "stage:o2c.auftrag", "stage:o2c.versand"];
+  expect(found.emptyStages).toEqual(stages);
+  expect(found.steps).toEqual([
+    {
+      rule: "placeProcess",
+      places: stages.map((stage) => ({ stage })),
+      ways: [],
+      marks: stages.map((stage) => `placeProcess ${stage}`),
+    },
   ]);
 });
 
-test("the checks in their order; a process gets its first open one", () => {
+test("an entry that is missing is counted and never a step", () => {
   const PLACE = { department: "vertrieb", stages: ["o2c.auftrag"] };
-  const bare = process("a", PLACE);
-  const drawn = process("a", { ...PLACE, bpmnFile: "a.bpmn" });
-  for (const [element, checks, rule] of [
-    [bare, "ooooo/", "describe"],
-    [drawn, "+oooo/", "nameResponsible"],
-    [
-      at("auftrag", "a", { properties: { review_status: "approved" } }),
-      "+o+oo/",
-      "nameResponsible",
-    ],
+  const NONE = { described: 0, responsible: 0, agreed: 0, instructionApproved: 0 };
+  for (const [element, checks, missing] of [
+    [process("a", PLACE), "ooo", { described: 1, responsible: 1, agreed: 1 }],
+    [process("a", { ...PLACE, bpmnFile: "a.bpmn" }), "+oo", { responsible: 1, agreed: 1 }],
+    [at("auftrag", "a", { properties: { review_status: "approved" } }), "+o+", { responsible: 1 }],
     [
       at("auftrag", "a", { properties: { business_owner: "L", review_status: "draft" } }),
-      "++ooo/",
-      "agree",
+      "++o",
+      { agreed: 1 },
     ],
-    [at("auftrag", "a"), "+++oo/", "writeInstruction"],
+    [at("auftrag", "a"), "+++", {}],
   ] as const) {
-    const built = full(element);
-    const input = { documents: stands(FULL_STANDS) };
-    expect(checksOf(built, "a", input), rule).toBe(checks);
-    expect(steps(built, input), rule).toEqual([[rule, "a"]]);
+    const built = full(element, instruction("a"));
+    const input = { documents: stands({ ...FULL_STANDS, a: "approved" }) };
+    expect(checksOf(built, "a", input)).toBe(`${checks}+++`);
+    expect(next(built, input)).toMatchObject({ steps: [], missing: { ...NONE, ...missing } });
   }
   const built = full(at("auftrag", "a"), instruction("a"));
-  expect(checksOf(built, "a", { documents: stands({ ...FULL_STANDS, a: "taken-over" }) })).toBe(
-    "++++o+",
-  );
-  expect(steps(built, { documents: stands({ ...FULL_STANDS, a: "taken-over" }) })).toEqual([
-    ["approveInstruction", "a"],
-  ]);
+  for (const state of ["taken-over", "proposed"] as const) {
+    const input = { documents: stands({ ...FULL_STANDS, a: state }) };
+    expect(checksOf(built, "a", input)).toBe("++++o+");
+    expect(next(built, input)).toMatchObject({
+      ...{ steps: [], missing: { ...NONE, instructionApproved: 1 } },
+    });
+  }
+  // Without an instruction there is nothing to approve: that is the missing instruction, said once.
+  expect(next(full(at("auftrag", "a"))).missing).toEqual(NONE);
 });
 
-test("with every check met there is no step, and the process is complete", () => {
+test("with every check met there is no step, nothing is missing, and the process is complete", () => {
   const found = next(full(at("auftrag", "a"), instruction("a")), {
     documents: stands({ ...FULL_STANDS, a: "approved" }),
   });
   expect(found.steps).toEqual([]);
   expect(found.processes.map(({ complete }) => complete)).toEqual([true, true, true]);
   expect(found.unknown).toBe(false);
+  expect(Object.values(found.missing)).toEqual([0, 0, 0, 0]);
 });
 
 describe("what was right and is no longer comes first", () => {
@@ -133,45 +146,216 @@ describe("what was right and is no longer comes first", () => {
     d: "taken-over",
   });
 
-  test("a changed step, a report and rework, before anything that is open", () => {
+  test("a changed step, a report and rework, in this order, and rework is not counted as missing", () => {
     const reports = new Map<ElementKey, string>([[key("c"), "1 2026-12-01"]]);
     const found = next(built, { documents, reports });
-    expect(found.steps.map(({ rule, process: of, document: on }) => [rule, of, on])).toEqual([
-      ["rework", "process:a", undefined],
-      ["instructionChanged", "process:b", key("b")],
-      ["reportOpen", "process:c", key("c")],
+    const at = { stage: "stage:o2c.auftrag", department: "org:vertrieb" };
+    expect(found.steps.map(({ rule, places }) => [rule, places])).toEqual([
+      ["instructionChanged", [{ process: "process:b", document: key("b"), ...at }]],
+      ["reportOpen", [{ process: "process:c", document: key("c"), ...at }]],
+      ["rework", [{ process: "process:a", ...at }]],
     ]);
+    expect(found.missing).toMatchObject({ agreed: 0, instructionApproved: 1 });
   });
 
-  test("a report at the process or a step of it counts, too; one process gets one step", () => {
+  test("a report at the process or a step of it counts, too; the same for several is one step", () => {
     const reports = new Map<ElementKey, string>([
       ["process:b", "x"],
+      ["process:c", "x"],
       ["process:d", "x"],
     ]);
+    // What is wrong with the text of `b` is said once.
     expect(steps(built, { documents, reports })).toEqual([
-      ["rework", "a"],
       ["instructionChanged", "b"],
-      ["reportOpen", "d"],
+      ["reportOpen", "c", "d"],
+      ["rework", "a"],
     ]);
   });
 });
 
-test("then those with the fewest open checks, and of two alike the earlier in the flow", () => {
+describe("what the model knows about the work", () => {
+  const SYSTEMS = [
+    ...[...O2C, system("shop"), system("erp"), module("erp.verkauf"), system("wms")],
+    system("vertrieb.liste", { local: true, name: "Liste.xlsx" }),
+    ...[transactionData("auftrag", { origin: "shop" }), transactionData("lieferschein")],
+    masterData("kunde", { leading: "erp", consumers: ["wms"] }),
+  ] as const;
+  type Step = NonNullable<Parameters<typeof process>[1]["steps"]>[number];
+  const work = (id: string, stage: string, ...all: readonly Step[]) =>
+    process(id, {
+      ...{ department: "vertrieb", stages: [`o2c.${stage}`], properties: DONE },
+      steps: all.map((step) => ({ name: step.id, ...step })),
+    });
+  /** Every stage has a process with an instruction, so that only the work itself is a step. */
+  const worked = (...items: readonly ModelElement[]) =>
+    model(
+      ...SYSTEMS,
+      ...items,
+      ...FULL,
+      at("auftrag", "z3"),
+      document("vertrieb.alle", {
+        kind: "work_instruction",
+        url: "https://dms.example/a",
+        describes: ["z1", "z2", "z3", "p", "q", "r"].map((id) => ({ target: `process:${id}` })),
+      }),
+    );
+  const sells = { id: "bestellen", system: "shop", writes: ["auftrag"] };
+  const types = { id: "erfassen", system: "erp.verkauf", reads: ["auftrag"] };
+
+  test("data handed over by hand: the place, the way, and the same as C4V-PR-003", () => {
+    const built = worked(work("p", "auftrag", sells, types));
+    const { steps: found, missing } = next(built);
+    expect(found).toEqual([
+      {
+        rule: "handover",
+        places: [
+          {
+            ...{ process: "process:p", stage: "stage:o2c.auftrag", step: "erfassen" },
+            department: "org:vertrieb",
+          },
+        ],
+        ways: [{ from: "element:shop", data: "data:auftrag", to: "element:erp" }],
+        marks: [expect.stringMatching(/^handover process:p erfassen element:shop .* \w+$/)],
+      },
+    ]);
+    expect(Object.values(missing)).toEqual([0, 0, 0, 0]);
+    expect(pr003.check(built).map(({ params }) => [params.toStep, params.data])).toEqual([
+      ["erfassen", "data:auftrag"],
+    ]);
+    // An interface that does it ends it; one by hand only says so.
+    const carried = (protocol: "rest" | "manual") =>
+      worked(
+        work("p", "auftrag", sells, types),
+        iface("shop_erp", "shop", "erp", { protocol, carries: ["auftrag"] }),
+      );
+    expect(steps(carried("rest"))).toEqual([]);
+    expect(steps(carried("manual"))).toEqual([["handover", "p"]]);
+  });
+
+  test("between the same two systems it is one step, whatever the data and the process", () => {
+    const built = worked(
+      work("p", "angebot", sells, types),
+      work(
+        "q",
+        "versand",
+        { id: "a", system: "shop", writes: ["auftrag", "lieferschein"] },
+        { id: "b", system: "erp", reads: ["auftrag", "lieferschein"] },
+      ),
+      work(
+        "r",
+        "versand",
+        { id: "a", system: "erp", writes: ["auftrag"] },
+        { ...sells, reads: ["auftrag"], writes: [] },
+      ),
+    );
+    const found = next(built).steps;
+    expect(found.map(({ places, ways }) => [places.map((one) => one.step), ways.length])).toEqual([
+      [["erfassen", "b"], 2],
+      [["bestellen"], 1],
+    ]);
+    expect(found[0]?.marks).toHaveLength(3);
+  });
+
+  test("a local tool waits for its review; by hand into and out of it is one step and tells it", () => {
+    const used = worked(work("p", "auftrag", { id: "fuehren", system: "vertrieb.liste" }));
+    expect(next(used).steps).toMatchObject([
+      {
+        rule: "localTool",
+        places: [{ process: "process:p", step: "fuehren", tool: "element:vertrieb.liste" }],
+      },
+    ]);
+    const carried = worked(
+      work(
+        "p",
+        "auftrag",
+        sells,
+        { id: "liste", system: "vertrieb.liste", reads: ["auftrag"], writes: ["lieferschein"] },
+        { id: "buchen", system: "erp", reads: ["lieferschein"] },
+      ),
+      work("q", "versand", { id: "schauen", system: "vertrieb.liste" }),
+    );
+    expect(next(carried).steps).toMatchObject([
+      {
+        rule: "handover",
+        tool: "element:vertrieb.liste",
+        places: [{ step: "liste" }, { step: "buchen" }],
+        ways: [
+          { from: "element:shop", to: "element:vertrieb.liste" },
+          { from: "element:vertrieb.liste", to: "element:erp" },
+        ],
+      },
+    ]);
+  });
+
+  test("data that is needed in a system and that nothing brings there", () => {
+    // Transaction data (C4V-PR-005), and master data a named user never gets (C4V-MD-003).
+    const reads = { id: "lesen", system: "wms", reads: ["auftrag", "kunde"] };
+    expect(next(worked(work("p", "auftrag", reads))).steps).toMatchObject([
+      {
+        rule: "undelivered",
+        places: [{ process: "process:p", step: "lesen" }],
+        ways: [
+          { from: "element:shop", data: "data:auftrag", to: "element:wms" },
+          { from: "element:erp", data: "data:kunde", to: "element:wms" },
+        ],
+      },
+    ]);
+    // Named as a user, but no step on this value stream needs it there.
+    expect(steps(worked(work("p", "auftrag", { id: "packen", system: "wms" })))).toEqual([]);
+    // It gets there and is only not named as a user: an entry is missing, not the data.
+    const received = worked(
+      work("p", "auftrag", { id: "lesen", system: "shop", reads: ["kunde"] }),
+      iface("erp_shop", "erp", "shop", { protocol: "rest", carries: ["kunde"] }),
+    );
+    expect(steps(received)).toEqual([]);
+    // With two leading systems nobody can say where it comes from.
+    const groups = worked(
+      ...[group("teil.a", { leading: "erp" }), group("teil.b", { leading: "shop" })],
+      masterData("teil"),
+      work("p", "auftrag", { id: "lesen", system: "wms", reads: ["teil"] }),
+    );
+    expect(next(groups).steps[0]?.ways).toEqual([{ data: "data:teil", to: "element:wms" }]);
+  });
+
+  test("the order of the rules, at most three, and how many more there are", () => {
+    const built = model(
+      ...SYSTEMS,
+      work("p", "auftrag", { id: "lesen", system: "wms", reads: ["auftrag"] }),
+      work("q", "auftrag", { id: "fuehren", system: "vertrieb.liste" }),
+      work("r", "versand", sells, types),
+      at("versand", "s", { properties: { ...DONE, review_status: "rework" } }),
+    );
+    const all = [
+      ["rework", "s"],
+      ["handover", "r"],
+      ["localTool", "q"],
+      ["undelivered", "p"],
+      ["writeInstruction", "p", "q", "r", "s"],
+      ["placeProcess", "o2c.angebot"],
+    ];
+    expect(steps(built)).toEqual(all.slice(0, 3));
+    expect(next(built)).toMatchObject({ more: 3, putAside: 0 });
+    const putAside = new Set(next(built).steps.flatMap(({ marks }) => marks));
+    expect(steps(built, { putAside })).toEqual(all.slice(3));
+    expect(next(built, { putAside })).toMatchObject({ more: 0, putAside: 3 });
+  });
+
+  test("an archived process hands nothing over", () => {
+    const { properties, ...rest } = work("p", "auftrag", sells, types) as never as {
+      properties: object;
+    };
+    const old = { ...rest, properties: { ...properties, lifecycle: "end_of_life" } } as never;
+    expect(steps(worked(old))).toEqual([]);
+  });
+});
+
+test("the processes stand in the order of the flow, whatever their keys say", () => {
   const built = withStream(
-    at("versand", "a", { properties: { business_owner: "L" } }),
-    // The same stage: the predecessor first, whatever their keys say.
-    at("auftrag", "m"),
+    ...[at("versand", "a"), at("auftrag", "m"), at("angebot", "viel")],
     at("auftrag", "z", { triggers: ["m"] }),
-    at("angebot", "viel", { properties: {} }),
-    ...["a", "m", "z"].map((id) => instruction(id)),
   );
-  const documents = stands({ a: "taken-over", m: "taken-over", z: "taken-over" });
-  expect(steps(built, { documents })).toEqual([
-    ["approveInstruction", "z"],
-    ["approveInstruction", "m"],
-    ["agree", "a"],
-  ]);
-  expect(next(built, { documents }).processes.map((one) => one.process)).toEqual([
+  expect(steps(built)).toEqual([["writeInstruction", "viel", "z", "m", "a"]]);
+  expect(next(built).processes.map((one) => one.process)).toEqual([
     "process:viel",
     "process:z",
     "process:m",
@@ -183,15 +367,6 @@ test("then those with the fewest open checks, and of two alike the earlier in th
     at("auftrag", "a", { triggers: ["b"] }),
   );
   expect(next(circle).processes.map((one) => one.process)).toEqual(["process:a", "process:b"]);
-});
-
-test("a stage without a process comes last", () => {
-  const built = withStream(at("versand", "a"), at("versand", "b", { properties: {} }));
-  expect(steps(built)).toEqual([
-    ["writeInstruction", "a"],
-    ["nameResponsible", "b"],
-    ["placeProcess", "o2c.angebot"],
-  ]);
 });
 
 describe("what does not apply, and what nobody knows", () => {
@@ -315,7 +490,7 @@ describe("why a check is not judged by itself", () => {
   });
 });
 
-test("a called process brings its instruction, and its department approves it", () => {
+test("a called process brings its instruction, and its department sees to it", () => {
   const built = full(
     at("auftrag", "a", { calls: "b" }),
     proc("b", { department: "einkauf" }),
@@ -323,13 +498,14 @@ test("a called process brings its instruction, and its department approves it", 
   );
   const documents = new Map([
     ...stands(FULL_STANDS),
-    ["document:einkauf.b" as DocumentKey, { state: "proposed", changed: false } as const],
+    ["document:einkauf.b" as DocumentKey, { state: "approved", changed: true } as const],
   ]);
-  const [step] = next(built, { documents }).steps;
-  expect(step).toMatchObject({
-    ...{ rule: "approveInstruction", process: "process:a", document: "document:einkauf.b" },
-    ...{ department: "org:einkauf", proposed: true },
-  });
+  expect(next(built, { documents }).steps).toMatchObject([
+    {
+      rule: "instructionChanged",
+      places: [{ process: "process:a", document: "document:einkauf.b", department: "org:einkauf" }],
+    },
+  ]);
 });
 
 test("one text for three processes is one thing to do", () => {
@@ -338,11 +514,11 @@ test("one text for three processes is one thing to do", () => {
     ...["a", "b", "c"].map((id) => at("auftrag", id)),
     instruction("alle", "a", { describes }),
   );
-  const input = { documents: stands({ ...FULL_STANDS, alle: "taken-over" }) };
+  const input = { documents: stands({ ...FULL_STANDS, alle: "changed" }) };
   const found = next(built, input);
-  expect(found.steps.map(({ process: of, document: on }) => [of, on])).toEqual([
-    ["process:a", key("alle")],
-  ]);
+  expect(found.steps.map(({ places }) => places.map((one) => [one.process, one.document]))).toEqual(
+    [[["process:a", key("alle")]]],
+  );
   const aside = next(built, { ...input, putAside: new Set(found.marks) });
   expect([aside.steps, aside.putAside]).toEqual([[], 1]);
 });
@@ -398,120 +574,35 @@ test("an archived process and a test case count for nothing", () => {
   expect(steps(built, { documents })).toEqual([["writeInstruction", "a"]]);
 });
 
-describe("a goal changes only the order within a rule", () => {
-  const built = model(
-    ...O2C,
-    system("erp"),
-    module("erp.lager"),
-    system("crm"),
-    role("vertrieb.eine", { count: 1 }),
-    role("vertrieb.viele", { count: 9 }),
-    role("vertrieb.offen"),
-    process("a", {
-      department: "vertrieb",
-      stages: ["o2c.angebot"],
-      properties: DONE,
-      steps: [{ id: "s", name: "S", system: "crm", role: "role:vertrieb.viele" }],
-    }),
-    process("b", {
-      department: "vertrieb",
-      stages: ["o2c.auftrag"],
-      properties: DONE,
-      steps: [{ id: "s", name: "S", system: "erp.lager", role: "role:vertrieb.offen" }],
-    }),
-    process("c", {
-      department: "vertrieb",
-      stages: ["o2c.versand"],
-      properties: { business_owner: "L" },
-      steps: [{ id: "s", name: "S", system: "erp", role: "role:vertrieb.eine" }],
-    }),
-    process("d", {
-      department: "vertrieb",
-      stages: ["o2c.versand"],
-      properties: { ...DONE, review_status: "rework" },
-      steps: [{ id: "s", name: "S", system: "crm" }],
-    }),
-  );
-
-  test("in general: rework, then the fewest open checks along the flow", () => {
-    expect(steps(built)).toEqual([
-      ["rework", "d"],
-      ["writeInstruction", "a"],
-      ["writeInstruction", "b"],
-    ]);
-    expect(next(built).steps.every(({ goal }) => goal === undefined)).toBe(true);
-  });
-
-  test("a system that is replaced: processes with a step in it or its modules", () => {
-    const found = next(built, { goal: { goal: "system", system: "element:erp" } });
-    expect(found.steps.map(({ process: of, goal }) => [of, goal])).toEqual([
-      ["process:d", undefined],
-      ["process:b", "element:erp"],
-      ["process:c", "element:erp"],
-    ]);
-    // A module stands for its system.
-    const lager = next(built, { goal: { goal: "system", system: "element:erp.lager" } });
-    expect(lager.steps).toEqual(found.steps);
-  });
-
-  test("knowledge with single people: a role of one; roles that do not say are named, never guessed", () => {
-    const found = next(built, { goal: { goal: "people" } });
-    expect(found.steps.map(({ process: of, goal }) => [of, goal])).toEqual([
-      ["process:d", undefined],
-      ["process:c", "role:vertrieb.eine"],
-      ["process:a", undefined],
-    ]);
-    expect(found.rolesWithoutCount).toEqual(["role:vertrieb.offen"]);
-    expect(next(built).rolesWithoutCount).toEqual([]);
-  });
-
-  test("a role that is only drawn as a lane counts as well", () => {
-    const drawn = model(
-      ...O2C,
-      role("vertrieb.eine", { count: 1 }),
-      process("p", {
-        department: "vertrieb",
-        stages: ["o2c.angebot"],
-        bpmnFile: "p.bpmn",
-        lanes: [{ id: "L", role: "role:vertrieb.eine" }],
-      }),
-    );
-    const stepSequences = { "process:p": { steps: ["t"], lanes: { t: "L" } } } as never;
-    const [step] = next(drawn, { goal: { goal: "people" }, stepSequences }).steps;
-    expect(step?.goal).toBe("role:vertrieb.eine");
-  });
-});
-
 describe("putting a step aside", () => {
   const built = full(...["a", "b", "c", "d"].map((id) => at("auftrag", id)));
   const documents = stands(FULL_STANDS);
 
-  test("the next one takes its place, and how many are aside is said", () => {
+  test("it goes, is counted, and what is of long ago does no harm", () => {
     const [first] = next(built, { documents }).steps;
-    const found = next(built, { documents, putAside: new Set([first?.mark ?? "", "of long ago"]) });
-    expect(found.steps.map(({ process: of }) => of)).toEqual([
-      "process:b",
-      "process:c",
-      "process:d",
-    ]);
-    expect(found.putAside).toBe(1);
+    const putAside = new Set([...(first?.marks ?? []), "nameResponsible process:a 1x", "goal"]);
+    expect(next(built, { documents, putAside })).toMatchObject({ steps: [], putAside: 1 });
+  });
+
+  test("one that has got more to it comes back with what is new", () => {
+    const less = full(at("auftrag", "a"), at("auftrag", "b"));
+    const putAside = new Set(next(less, { documents }).marks);
+    expect(steps(built, { documents, putAside })).toEqual([["writeInstruction", "c", "d"]]);
+    expect(next(built, { documents, putAside }).putAside).toBe(1);
   });
 
   test("it comes back when what it rests on changes", () => {
     const text = full(at("auftrag", "a"), instruction("a", "a", { content: "eins" }));
     const other = full(at("auftrag", "a"), instruction("a", "a", { content: "zwei" }));
-    const open = { documents: stands({ ...FULL_STANDS, a: "taken-over" }) };
-    const putAside = new Set(next(text, open).steps.map(({ mark }) => mark));
-    expect(next(text, { ...open, putAside }).steps).toEqual([]);
-    expect(next(other, { ...open, putAside }).steps).toHaveLength(1);
-    expect(
-      next(text, { documents: stands({ ...FULL_STANDS, a: "changed" }), putAside }).steps,
-    ).toHaveLength(1);
+    const changed = { documents: stands({ ...FULL_STANDS, a: "changed" }) };
+    const putAside = new Set(next(text, changed).marks);
+    expect(next(text, { ...changed, putAside }).steps).toEqual([]);
+    expect(next(other, { ...changed, putAside }).steps).toHaveLength(1);
     const reported = (mark: string) => ({
       documents: stands({ ...FULL_STANDS, a: "approved" }),
       reports: new Map<ElementKey, string>([[key("a"), mark]]),
     });
-    const aside = new Set(next(text, reported("1")).steps.map(({ mark }) => mark));
+    const aside = new Set(next(text, reported("1")).marks);
     expect(next(text, { ...reported("1"), putAside: aside }).steps).toEqual([]);
     expect(next(text, { ...reported("2"), putAside: aside }).steps).toHaveLength(1);
   });
@@ -519,7 +610,7 @@ describe("putting a step aside", () => {
   test("a step about a process comes back when the process is another one, and all marks are told", () => {
     const one = full(at("auftrag", "a"));
     const [step] = next(one, { documents }).steps;
-    const putAside = new Set([step?.mark ?? ""]);
+    const putAside = new Set(step?.marks);
     expect(next(one, { documents, putAside }).marks).toEqual([...putAside]);
     for (const other of [
       full(at("auftrag", "a", { name: "Anders" })),
@@ -527,8 +618,8 @@ describe("putting a step aside", () => {
       full(at("auftrag", "a", { properties: { ...DONE, business_owner: "Andere Leitung" } })),
     ])
       expect(next(other, { documents, putAside }).putAside).toBe(0);
-    // No names in what a browser keeps.
-    expect(step?.mark).toMatch(/^writeInstruction process:a \w+$/);
+    // No names in what a browser keeps, and the form it had in 0.6.3: what was put aside there stays aside.
+    expect(step?.marks).toEqual([expect.stringMatching(/^writeInstruction process:a \w+$/)]);
   });
 
   test("a changed step that was put aside comes back when another one changes", () => {
