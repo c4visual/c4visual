@@ -16,10 +16,12 @@ interface Turned {
 const WAYS = ["up", "back", "down"] as const;
 type Way = (typeof WAYS)[number];
 
-/** Turned lines from which on they may be the heads of columns, or labels: a note or a stamp has fewer. */
+/** Turned lines from which on they may be a table, or the heads of columns: a note, a stamp or the names of two axes are fewer. */
 const MANY = 3;
-/** So many points around them other text is near. */
-const NEAR = 30;
+/** More turned pieces than this on one page are a drawing, and each stands for itself. */
+const PIECES_MAX = 2500;
+/** A text wider than so many sizes of its letters is no value of a column with a turned head. */
+const SHORT = 8;
 
 const wayOf = ({ along }: TextPiece): Way | undefined => {
   if (along === undefined) return undefined;
@@ -52,18 +54,22 @@ function turnedBack(
   };
 }
 
-const boxOf = (pieces: readonly TextPiece[]): Box => [
-  Math.min(...pieces.map(({ along, x }) => Math.min(x, along?.[0][0] ?? x, along?.[1][0] ?? x))),
-  Math.min(...pieces.map(({ along, y }) => Math.min(y, along?.[0][1] ?? y, along?.[1][1] ?? y))),
-  Math.max(
-    ...pieces.map(({ along, end }) => Math.max(end, along?.[0][0] ?? end, along?.[1][0] ?? end)),
-  ),
-  Math.max(...pieces.map(({ along, y }) => Math.max(y, along?.[0][1] ?? y, along?.[1][1] ?? y))),
-];
+const boxOf = ({ along, x, end, y }: TextPiece): Box => {
+  const [[x0, y0], [x1, y1]] = along ?? [
+    [x, y],
+    [end, y],
+  ];
+  return [Math.min(x, x0, x1), Math.min(y, y0, y1), Math.max(end, x0, x1), Math.max(y, y0, y1)];
+};
+
+const asParagraph = ({ text }: Pick<TextPiece, "text">): PdfBlock => ({
+  kind: "paragraph",
+  text: text.replace(/\s+/g, " ").trim(),
+});
 
 /**
- * The blocks of what is turned. `read` reads a page by its positions, `runsOf` makes its runs. Turned texts beside straight ones in one table are the heads of its
- * columns: which one stands above which value is lost, so they are doubtful, and so are many turned texts among others that are no table themselves.
+ * The blocks of what is turned. `read` reads a page by its positions, `runsOf` makes its runs. Turned texts in a drawn table with straight ones, or above and below
+ * such, are the heads of its columns: which one belongs to which value is lost, so they are doubtful.
  */
 export function blocksOfTurned(
   drawing: PageDrawing,
@@ -73,37 +79,47 @@ export function blocksOfTurned(
   read: (runs: readonly Run[], width: number, rules: readonly Box[]) => readonly PdfBlock[],
 ): PdfBlock[] {
   if (pieces.length === 0) return [];
+  if (pieces.length > PIECES_MAX) return pieces.map(asParagraph);
   const isIn = ([x0, y0, x1, y1]: Box, [a, b, c, d]: Box) => {
     const [x, y] = [(a + c) / 2, (b + d) / 2];
     return x > x0 && x < x1 && y > y0 && y < y1;
   };
   const shared = gridsOf(drawing.rules).flatMap(({ box }) =>
-    straight.some((piece) => isIn(box, boxOf([piece]))) ? [box] : [],
+    straight.some((piece) => isIn(box, boxOf(piece))) ? [box] : [],
   );
   const blocks: PdfBlock[] = [];
   const loose: PdfBlock[] = [];
   const own = new Map<Way, TextPiece[]>();
   for (const piece of pieces) {
     const way = wayOf(piece);
-    const isHead = shared.some((box) => isIn(box, boxOf([piece])));
-    if (way !== undefined && !isHead) own.set(way, [...(own.get(way) ?? []), piece]);
-    else {
-      const text = piece.text.replace(/\s+/g, " ").trim();
-      loose.push({ kind: "paragraph", text, ...(isHead ? { isDoubtful: true } : {}) });
-    }
+    const isHead = shared.some((box) => isIn(box, boxOf(piece)));
+    if (way === undefined || isHead)
+      loose.push({ ...asParagraph(piece), ...(isHead ? { isDoubtful: true } : {}) });
+    else if (own.has(way)) own.get(way)?.push(piece);
+    else own.set(way, [piece]);
   }
+  /** Short straight texts, as the values of a table are. */
+  const values = straight.filter(({ x, end, size }) => end - x < SHORT * size);
+  const isAboveValue = (piece: TextPiece) => {
+    const [x0, , x1] = boxOf(piece);
+    return values.some(({ x, end }) => x < x1 + 0.5 * piece.size && end > x0 - 0.5 * piece.size);
+  };
   for (const way of WAYS) {
     const some = own.get(way);
     if (some === undefined) continue;
     const page = turnedBack(some, drawing, way);
-    const runs = runsOf(page.pieces);
-    const found = read(runs, page.width, page.rules);
-    const [x0, y0, x1, y1] = boxOf(some);
-    const around: Box = [x0 - NEAR, y0 - NEAR, x1 + NEAR, y1 + NEAR];
-    const isAmong = straight.some((piece) => isIn(around, boxOf([piece])));
+    const lines = linesOf(runsOf(page.pieces));
+    if (lines.length < MANY && lines.every((line) => line.length < MANY)) {
+      for (const run of lines.flat()) loose.push(asParagraph(run));
+      continue;
+    }
+    const found = read(lines.flat(), page.width, page.rules).map((block) =>
+      // How large a stamp is written says nothing about the text beside it.
+      block.kind === "heading" && straight.length > 0 ? asParagraph(block) : block,
+    );
     const isTable = found.some(({ kind }) => kind === "table" || kind === "printed");
-    const isDoubtful = !isTable && isAmong && linesOf(runs).length >= MANY;
-    blocks.push(...found.map((block) => (isDoubtful ? { ...block, isDoubtful } : block)));
+    const isDoubtful = !isTable && way !== "back" && some.filter(isAboveValue).length >= MANY;
+    for (const block of found) blocks.push(isDoubtful ? { ...block, isDoubtful } : block);
   }
   return [...blocks, ...loose];
 }

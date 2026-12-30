@@ -247,13 +247,12 @@ install does with a release, also one that skips some
   each earlier minor, down to the oldest tested release
   ([release.md](release.md#which-releases-upgrade-directly)). The newest is the root version as soon as the registry has its image, also while
   `## Unreleased` is still empty; on the commit that is tagged, whose version is not out yet, it is the newest stable
-  release below it. A version whose image the registry does not have yet (a change merged between
-  the release commit and its publication) is passed over for the one before it; any other answer of
+  release below it. A version whose image the registry does not have yet is passed over for the one before it; any other answer of
   the registry fails the step. `--upgrade-from previous` tests the newest only, `--upgrade-from
   0.4.4,0.5.0` the ones named. The step downloads the images from ghcr.io and the tags' files from the
   public repository, and removes the images it downloaded.
-- **When:** on every run that is not a pull request, so on the commit of `main` a release is
-  tagged on, and on a pull request that changes the migrations or the schema, the code
+- **When:** on every run that is not a pull request, so on the commit a release is
+  tagged on, whose run is started by hand, and on a pull request that changes the migrations or the schema, the code
   that reads stored interviews, reports, proposals, comments, mails, sessions, tokens and git refs, the schemas of
   `packages/api-contract` it checks them with, the replay of edit operations, the
   Dockerfile, `compose.yaml` or `compose.build.yaml`, the test's scripts, or the job's lines in
@@ -327,7 +326,7 @@ fails usually waits for Dependabot's next digest PR (`docker`, `docker-compose`)
 **The job `arm64`** of the same workflow builds both images on GitHub's native arm64 runner
 (`ubuntu-24.04-arm`, free for public repositories, so only on `c4visual/c4visual`) and runs
 `scripts/docker-smoke.mjs` on it: `compose.yaml` with its health, sign-in, upload, git, backup and
-restore checks, then the quick start, and then the upgrade test from the newest release alone. `release.yml` only builds the arm64 images, under emulation. A
+restore checks, then the quick start, and then [the upgrade from each tested release](#the-jobs-docker-and-e2e), the same ones as on x86-64. `release.yml` only builds the arm64 images, under emulation. A
 release needs both jobs green on its commit (`REQUIRED_IMAGES` in `scripts/release.mjs`). It costs
 no pull request any time.
 

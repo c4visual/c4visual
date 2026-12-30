@@ -134,6 +134,8 @@ lock:**
    with new commits on the same branch.
    - **What waits for the owner:** releases, tags, ADRs and changes to security or access rights. The PR
      says so in its first lines, and is merged after the owner's yes.
+   - **The release pull request:** only the owner merges it, never the coordinating session or a side session, and only after its version is
+     published ([release.md](release.md#ordered-release-day-checklist), step 8). It stays a draft until then.
    - **The owner does not review every change personally.** Nothing we publish may say otherwise.
    - **Stacked PRs:** the base PR is merged first. Then the session rebases each child onto
      `main` (`git rebase --onto origin/main <old base head> story/<n>`), retargets it to `main` and
@@ -162,12 +164,14 @@ assertion. The import suite's limit for a PDF page made to cost time is omitted 
 and the files `*-speed.test.ts`, which check nothing but a time, are left out.
 
 The run then compares each workspace with the committed baseline `scripts/coverage-baseline.json` and
-fails on a clear drop: more than one percentage point and more than five lines or branches
+fails on a clear drop: more than one percentage point and more than five lines or branches. It also fails for a workspace without
+a baseline, so that a new one gets its own
 (`node scripts/coverage-baseline.mjs`). Pull requests have no such gate. When the run fails, look at
 the workspace's uncovered branches in `summary.md` and add the missing tests. If the lower number is
 right, for example after a well-covered part was removed, unpack the run's artifact into
 `coverage/workspaces/`, run `node scripts/coverage-baseline.mjs --update` and say why in the pull
-request; do the same now and then to raise the baseline.
+request. For a new workspace, and now and then to raise the baseline, run it with `--raise` instead: that takes only what is
+higher or new, from a run on `main`.
 
 ## Shared files (conflict hot spots)
 

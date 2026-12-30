@@ -124,6 +124,24 @@ Title, version and edition of the old file do not come along: enter those of the
 | Zip | The folders become the table of contents. PDF, PowerPoint and Word files in it are not read; choose these directly |
 | `.ppt`, `.doc`, `.chm`, files with macros or a password | Are refused, and the app says how to save them |
 
+### What comes out of a file
+
+**What comes out of a PDF file.** Headings, lists, tables and pictures come from the marks the file has, otherwise from where the text stands. A table that is not certain stays as it is printed, line by line.
+Where the order of the text on a page can be read in two ways, the page says so and names the place in the original. Text nobody sees on the page, such as a name below a black bar, is left out and counted where C4visual is certain. In doubt it stays, with a mark, and on a scanned page names that somebody made unreadable can still come out ([what has to be out of the file before](#bring-in-files)).
+A scanned page comes as a picture; what a scanner has recognised stands below it and says that it may be wrong. For each file the app says how many pages have no text and what is missing. We tried
+files from LibreOffice, browsers, TeX and several PDF programs, not files saved by Microsoft Office itself. A sheet whose table goes over the width of two pages stays split: the second page has values without
+the names of their rows.
+
+**What comes out of the other files.**
+
+- *PowerPoint* (`.pptx`): one page per slide with its title, texts, tables, pictures and notes. A slide that is hidden in the presentation is marked. What stands beside the slide is left out and counted. A cropped picture comes whole, and the app says so. A text whose box lies wholly below one rectangle or ellipse that lets nothing through is left out and counted. When it is covered only in part, by a picture, by another form or only for a while in the show, the whole text comes along, and the app says so: take out of the file before what nobody may read. Charts, drawings and formulas are missing, and the app says how many.
+- *Word* (`.docx`): one page per main chapter. Text boxes, footnotes and formulas are missing and counted, hidden text too.
+- *Zip* with HTML or Markdown pages and their pictures, such as a wiki saved as files: the folders become the table of contents, and links between the pages work. PDF, PowerPoint and Word files in it are not read; the app gives their number, and you choose them directly.
+
+Headers and footers of PDF, PowerPoint and Word files are left out and counted, and the app says when a mark such as *confidential* stands in one. It does not find every such mark.
+
+Older formats (`.ppt`, `.doc`, `.chm`) and files with macros are refused, and the app says how to save them.
+
 ### What the marks on the pages mean
 
 A page rather shows less than something wrong. What is missing or uncertain stands with it, except page numbers. For Word it stands at the file as a whole, not at the single chapter:

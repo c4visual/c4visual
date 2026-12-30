@@ -385,12 +385,13 @@ test("two cells no further apart than two words stay two where the file writes a
     line(one, 20, y, 8) + line(other, x, y, 8);
   const rows = prose + cells(150, "Druck zu", 54.6, "hoch 5 bar") + cells(138, "Zug", 54.6, "aus");
   expect((await only(rows)).text).toContain("Druck zu  hoch 5 bar\nZug       aus");
-  // Alone nobody can say that it is a row.
+  // Two rows whose cells stand nowhere below each other: each may be a sentence.
+  const two = cells(150, "Druck zu", 54.6, "hoch 5 bar") + cells(138, "Zug aus Halle", 73, "offen");
+  expect((await only(prose + two)).lost).toEqual({ "layout-doubtful": 1 });
+  // Alone, or beside a sign, a gap is the air around a word in another font, and so is one in a program's file that leaves signs out here and there.
   const alone = await only(prose + cells(150, "Druck zu", 54.6, "hoch 5 bar"));
-  expect(alone.lost).toEqual({ "layout-doubtful": 1 });
-  // A program that leaves the signs out here and there proves nothing with a gap.
-  const loose = await only(
-    `${line("Dieser Satz geht von einem", 10, 190, 6)}${line("Rand zum anderen und hat wenige.", 86, 190, 6)}${cells(150, "Druck zu", 54.6, "hoch 5 bar")}`,
-  );
-  expect(loose.lost).toEqual({});
+  const code = cells(150, "Strg", 37, "+ S speichert") + cells(138, "Mit port", 53, "geht es los.");
+  const loose = `${line("Dieser Satz geht von einem", 10, 190, 6)}${line("Rand zum anderen und hat wenige.", 86, 190, 6)}`;
+  for (const { lost } of [alone, await only(prose + code), await only(loose + two)])
+    expect(lost).toEqual({});
 });

@@ -35,14 +35,12 @@ export const knowledgeSourcesQuery = (ref: string, element: ElementKey) =>
     queryFn: ({ signal }) => callApi(ROUTES.knowledgeSources, { query: { ref, element }, signal }),
     // While something comes in, its numbers grow and its end shows without a reload.
     refetchInterval: ({ state }) =>
-      state.data?.sources.some(
-        // Files wait for a person for hours; their own query looks after them.
-        ({ details }) =>
-          details?.kind !== "files" && details?.maintenance?.open?.status === "filling",
-      ) === true
-        ? FILLING_MS
-        : false,
+      state.data?.sources.some(isGrowing) === true ? FILLING_MS : false,
   });
+
+/** Whether a new state of it still grows by itself. Files wait for a person for hours; their own query looks after them. */
+const isGrowing = ({ details }: KnowledgeSource) =>
+  details?.kind !== "files" && details?.maintenance?.open?.status === "filling";
 
 /** The files of a prepared state. While one is read its numbers grow. */
 export const knowledgeFilesQuery = (id: string) =>
@@ -66,6 +64,9 @@ export const knowledgeSourceQuery = (id: string) =>
   queryOptions({
     queryKey: [...KNOWLEDGE_KEY, "one", id],
     queryFn: ({ signal }) => callApi(ROUTES.knowledgeSource, { params: { id }, signal }),
+    // Whoever looks into a state that grows sees its end without a reload.
+    refetchInterval: ({ state }) =>
+      state.data !== undefined && isGrowing(state.data) ? FILLING_MS : false,
   });
 
 /** What is read of a source: the state in use, or with `prepared` the one nobody has decided on. */
@@ -221,8 +222,8 @@ const queueApi: FileQueueApi = {
   isLost: (place, file) => isLost(place, file, BROKEN_MS),
 };
 
-/** What this page sends for a source, and the ways to give it files. */
-export function useFileQueue(source: string) {
+/** What this page sends for a source, and the ways to give it files. `prepared`: the state on the screen; what the queue has for another one is not shown for it. */
+export function useFileQueue(source: string, prepared?: string) {
   const client = useQueryClient();
   const subscribe = useCallback((listener: () => void) => {
     listeners.add(listener);
@@ -239,10 +240,15 @@ export function useFileQueue(source: string) {
     queues.set(source, made);
     return made;
   };
+  const isOther =
+    prepared !== undefined && state.prepared !== undefined && state.prepared !== prepared;
   return {
-    state,
-    add: (files: Iterable<File>) => queue().add(files),
+    state: isOther ? NO_QUEUE : state,
+    /** Files were chosen here for a state that is not the one on the screen any more. */
+    isOther,
+    add: (...args: Parameters<FileQueue["add"]>) => queue().add(...args),
     again: (...args: Parameters<FileQueue["again"]>) => queue().again(...args),
+    leaveOut: (name: string) => queues.get(source)?.leaveOut(name),
     goOn: () => queue().goOn(),
     /** The state was used or refused: its files are nobody's any more. */
     end: () => {

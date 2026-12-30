@@ -128,10 +128,12 @@ export type KnowledgeSearchResponse = z.infer<typeof KnowledgeSearchResponse>;
 
 /** The index of the search, for admins. */
 export const KnowledgeIndexResponse = z.object({
+  /** Passages that can be found: of the pages in use and of the documents on `main`. Those of a prepared state do not count. */
   passages: z.int().min(0),
+  /** Whether no page in use and no document on `main` lacks its passages at this moment. */
   complete: z.boolean(),
   meaning: z.enum(KNOWLEDGE_MEANING_STATES),
-  /** Passages that can be found by meaning so far. */
+  /** Those of {@link passages} that can be found by meaning, too. */
   vectors: z.int().min(0),
 });
 

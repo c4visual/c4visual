@@ -106,6 +106,40 @@ test("a page that is something else is as missing, one in a packed file, too", a
   expect(await pagesOf(packed("5 0 R 77 0 R 9 0 R"))).toEqual(["1 Seite 1", null, "3 Seite 3"]);
 });
 
+test("a page that is there is never called missing, however its object is written", async () => {
+  const gone = FILE.replace(KIDS, "/Kids [5 0 R 77 0 R 9 0 R 11 0 R]");
+  for (const written of [
+    gone.replace("\n9 0 obj\n", "\n9\n0\tobj\n"),
+    gone.replace("\n9 0 obj\n", "\n9  0 obj % die dritte\n"),
+    // A text of the file looks like the beginning of an object.
+    `${gone}% siehe 9 0 obj\n`,
+  ])
+    expect(await pagesOf(written)).toEqual(["1 Seite 1", null, "3 Seite 3", "4 Seite 4"]);
+  // One that stands in the list itself.
+  const [entries = ""] = FILE.match(/<< \/Type \/Page \/Parent.*?>> >>/s) ?? [];
+  const inside = FILE.replace(KIDS, `/Kids [5 0 R 7 0 R 9 0 R ${entries.replaceAll("\n", " ")}]`);
+  expect(await pagesOf(inside)).toEqual(["1 Seite 1", "2 Seite 2", "3 Seite 3", "4 Seite 1"]);
+});
+
+test("a file made to cost much when its pages are looked for costs little", async () => {
+  const gone = FILE.replace(KIDS, "/Kids [5 0 R 77 0 R 9 0 R 11 0 R]");
+  const stream = (entries: string, data: string) => {
+    const zip = deflateSync(Buffer.from(data, "latin1")).toString("latin1");
+    return `90 0 obj\n<< /Type /ObjStm ${entries} /Filter /FlateDecode /Length ${zip.length} >>\nstream\n${zip}\nendstream\nendobj\n`;
+  };
+  const start = performance.now();
+  for (const more of [
+    // More numbers than there are objects, and many streams with nothing in them.
+    stream("/N 1 /First 20000000", "1 ".repeat(10_000_000)),
+    stream("/N 9 /First 9", "").repeat(20_000),
+    "/ObjStm ".repeat(200_000),
+  ])
+    await pagesOf(gone.replace("%PDF-1.7\n", `%PDF-1.7\n${more}`)).catch((error) =>
+      expect(error).toBeInstanceOf(PdfRefused),
+    );
+  expect(performance.now() - start).toBeLessThan(4000);
+});
+
 test("a file with none of its pages is refused, one whose pages cannot be told apart as well", async () => {
   const none = FILE.replace(KIDS, "/Kids [75 0 R 76 0 R 77 0 R 78 0 R]");
   await expect(pagesOf(none)).rejects.toThrow(PdfRefused);
@@ -142,6 +176,17 @@ test("a table turned by a quarter is read like one that is not", async () => {
   );
 });
 
+test("a stamp or a note that is turned is no heading, however large, and stands for itself", async () => {
+  const { pages } = await readAll(
+    pdfFile([
+      {
+        draw: `${line("Ein Satz auf der Seite", 40, 100, 8)}${turned("VERTRAULICH", 20, 20).replace("/F1 8", "/F2 20")}`,
+      },
+    ]),
+  );
+  expect(pages[0]?.text).toBe("Ein Satz auf der Seite\n\nVERTRAULICH");
+});
+
 test("turned heads above the values of a table are marked, a note in the margin is not", async () => {
   const values = [100, 80, 60]
     .flatMap((y) => [20, 60, 100].map((x) => line("x", x, y, 8)))
@@ -158,19 +203,38 @@ test("turned heads above the values of a table are marked, a note in the margin 
 
 test("a sheet that goes on beside the page before is marked there, one that goes on below is not", async () => {
   const heights = [180, 166, 140, 126, 112];
-  const sheet = (...columns: readonly (readonly [number, string])[]) => ({
+  type Column = readonly [x: number, name: string];
+  const sheet = (...columns: readonly Column[]) => ({
     draw: heights
       .flatMap((y, row) => columns.map(([x, name]) => line(`${name}${row}`, x, y, 8)))
       .join(""),
   });
-  const { pages } = await readAll(
-    pdfFile([
-      sheet([20, "Teil"], [90, "Ort"], [150, "Halle"]),
-      sheet([20, "Teil"], [90, "Ort"], [150, "Halle"]),
-      sheet([20, "Menge"], [60, "Preis"]),
-    ]),
-  );
-  expect(pages.map(({ lost }) => lost["layout-doubtful"])).toEqual([undefined, undefined, 1]);
+  const marksOf = async (...sheets: readonly { readonly draw: string }[]) =>
+    (await readAll(pdfFile(sheets))).pages.map(({ lost }) => lost["layout-doubtful"]);
+  const first: readonly Column[] = [
+    [20, "Teil"],
+    [90, "Ort"],
+    [150, "Halle"],
+  ];
+  expect(
+    await marksOf(sheet(...first), sheet(...first), sheet([20, "Menge"], [60, "Preis"])),
+  ).toEqual([undefined, undefined, 1]);
+  // Its last column alone.
+  expect(await marksOf(sheet(...first), sheet([20, "Preis"]))).toEqual([undefined, 1]);
+  // Another list with the same heads, one with room for the next column, one below a title, and running text on the same lines.
+  const title = {
+    draw: `${line("Zweite Liste", 20, 180, 8)}${sheet([20, "Kunde"], [60, "Rang"]).draw.split("\n").slice(2).join("\n")}`,
+  };
+  const prose = {
+    draw: heights.map((y) => line("Der Auftrag wird in der Halle geprueft", 20, y, 8)).join(""),
+  };
+  for (const [one, other] of [
+    [sheet(...first), sheet([20, "Teil"], [60, "Rang"])],
+    [sheet([20, "Teil"], [50, "Ort"]), sheet([20, "Menge"], [70, "Preis"])],
+    [sheet(...first), title],
+    [sheet(...first), prose],
+  ] as const)
+    expect(await marksOf(one, other)).toEqual([undefined, undefined]);
 });
 
 test("a shape of many corners is as wide at each height as its edges say", () => {
