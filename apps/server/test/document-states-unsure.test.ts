@@ -1,6 +1,6 @@
 // Right after a repository was adopted nothing is recorded about its texts. The list of documents looks up a few of them, says of all others that it does not know yet, and is right once
 // the sweep was there (#823).
-import type { DocumentStatesResponse } from "@c4visual/api-contract";
+import { type DocumentStatesResponse, KnowledgeSearchResponse } from "@c4visual/api-contract";
 import { expect, test, vi } from "vitest";
 import {
   ADOPTER,
@@ -85,6 +85,31 @@ test("the list never contradicts the page of a document: it is right, or says th
   expect(await pageOf(s, "main", unsure[0]?.document ?? "")).toEqual({
     ...{ state: "taken-over", changed: true },
   });
+});
+
+test("the search over everything says of the same documents that it does not know yet, and nothing of the others", async () => {
+  const { s } = await adopted();
+  const search = async () => {
+    const { status, body } = await call(s, s.expert, "POST", "/api/v1/knowledge/search", {
+      ...{ queries: ["Text"], layers: ["documents"], limit: 50 },
+    });
+    expect(status, JSON.stringify(body)).toBe(200);
+    return KnowledgeSearchResponse.parse(body).documents.hits.filter(({ document }) =>
+      document.startsWith("document:lager."),
+    );
+  };
+  const hits = await search();
+  expect(hits).toHaveLength(TEXTS);
+  const unsure = hits.filter((one) => one.unsure);
+  expect(unsure.length).toBeGreaterThan(0);
+  expect(unsure.length).toBeLessThan(TEXTS);
+  // Not there at all where it does not hold, so an answer reads as it did before.
+  expect(hits.filter((one) => "unsure" in one)).toEqual(unsure);
+
+  await s.app.documentApprovals.sweep();
+  const then = await search();
+  expect(then.map(({ state }) => state)).toEqual(numbers.map(() => "taken-over"));
+  expect(then.some((one) => "unsure" in one)).toBe(false);
 });
 
 test("asking for the list is enough: nobody has to wait for the next hour", async () => {
