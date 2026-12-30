@@ -808,3 +808,41 @@ test("while another file of its name waits to take its place, a file that was re
   expect(asked[2]?.body).toMatchObject({ bytes: 6, leftOut: false });
   await waitFor(() => expect(region.textContent).toContain(STAY));
 });
+
+test("whether a PDF may be copied is asked anew for another file of its name", async () => {
+  const restricted = { status: "failed", reason: "restricted", restricted: true } as const;
+  const results: Partial<KnowledgeFile>[] = [
+    { ...restricted, reason: "too-many-pages", copyConfirmed: true },
+    { ...restricted, copyConfirmed: false },
+  ];
+  const place = Promise.withResolvers<void>();
+  const { user, row, asked } = await open(
+    [file("a.pdf", { ...restricted, pages: 0, page: null })],
+    {
+      answer: ({ method, url }, files) => {
+        if (method === "POST" && url.endsWith("/place")) {
+          const answer = json(201, { place: PLACE });
+          return results.length === 1 ? place.promise.then(() => answer) : answer;
+        }
+        if (method !== "PUT" || !url.endsWith(PLACE)) return undefined;
+        Object.assign(files[0] as object, results.shift());
+        return json(200, { job: STATE, lost: false });
+      },
+    },
+  );
+  await user.upload(row("a.pdf").getByLabelText(/hat „a.pdf“ nicht mehr/), pdf("a.pdf"));
+  await user.click(await row("a.pdf").findByRole("checkbox"));
+  await user.click(row("a.pdf").getByRole("button", { name: "„a.pdf“ trotzdem einlesen" }));
+  const better = await row("a.pdf").findByLabelText(/berichtigte Datei mit dem Namen „a.pdf“/);
+  const other = new File(["%PDF-2"], "a.pdf", { type: "application/pdf", lastModified: 1 });
+  await user.upload(better, other);
+  // What was said of the first file stands there no more while the other one waits.
+  await row("a.pdf").findByText("Wartet");
+  expect(row("a.pdf").queryByLabelText(/berichtigte Datei/)).toBeNull();
+  expect(row("a.pdf").queryByText(/mehr als 5\.000 Seiten/)).toBeNull();
+  place.resolve();
+  const tick = await row("a.pdf").findByRole<HTMLInputElement>("checkbox");
+  expect(tick.checked).toBe(false);
+  const places = asked.filter(({ method }) => method === "POST").map(({ body }) => body);
+  expect(places).toMatchObject([{ copyConfirmed: true }, { bytes: 6, copyConfirmed: false }]);
+});

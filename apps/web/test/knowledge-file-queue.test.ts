@@ -560,3 +560,46 @@ test("a file that was wanted after all and broke off is not brought back when it
   await vi.waitFor(() => expect(place).toHaveBeenCalledTimes(2));
   expect(place.mock.calls.map(([, , { leftOut }]) => leftOut)).toEqual([true, false]);
 });
+
+test.each(["list", "place"] as const)(
+  "a file that was asked for once more and is left out before the answer to %s waits for nothing any more",
+  async (step) => {
+    const { api, by } = server(["a.pdf"]);
+    const one = queue(api);
+    one.add([blob("a.pdf")], STATE);
+    await vi.waitFor(() => expect(by("a.pdf").status).toBe("read"));
+    await quiet();
+    const { asked, release } = held(api, step);
+    one.again("a.pdf", { pictures: false, copyConfirmed: false, leftOut: false });
+    await asked;
+    expect(one.state.pending.size).toBe(1);
+    Object.assign(by("a.pdf"), { status: "left-out" });
+    one.leaveOut("a.pdf");
+    release();
+    await quiet();
+    expect([one.state.pending.size, one.state.sending, one.state.wait]).toEqual([0, null, null]);
+  },
+);
+
+test("a confirmation for the file before does not come back by leaving the other one out and asking for it", async () => {
+  const { api, log, by } = server(["a.pdf"]);
+  const one = queue(api);
+  one.add([blob("a.pdf")], STATE);
+  await vi.waitFor(() => expect(by("a.pdf").status).toBe("read"));
+  await quiet();
+  Object.assign(by("a.pdf"), { copyConfirmed: true });
+  const { asked, release } = held(api, "place");
+  one.add([blob("a.pdf")], STATE);
+  await asked;
+  Object.assign(by("a.pdf"), { status: "left-out" });
+  one.leaveOut("a.pdf");
+  release();
+  await quiet();
+  log.length = 0;
+  one.again("a.pdf", { pictures: true, copyConfirmed: true, leftOut: true });
+  await vi.waitFor(() => expect(log).toEqual(["a.pdf"]));
+  // Said of this one, once it has been looked at, it holds.
+  await quiet();
+  one.again("a.pdf", { pictures: true, copyConfirmed: true, leftOut: false });
+  await vi.waitFor(() => expect(log).toEqual(["a.pdf", "a.pdf confirmed"]));
+});

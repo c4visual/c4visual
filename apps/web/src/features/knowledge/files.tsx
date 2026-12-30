@@ -408,6 +408,8 @@ function FileRow(props: {
   const problem = queue.state.problems.get(name);
   /** What stands at the row is about the file before, until this one was sent. */
   const isPending = problem === undefined && status !== "reading" && queue.state.pending.has(name);
+  // A tick was about the file that stood there when it was set.
+  if (isPending && confirmed) setConfirmed(false);
   const isTooLarge = problem === "too-large" || problem === "proxy";
   const needsBetter = status === "failed" && reason !== null && NEEDS_ANOTHER.has(reason);
   const number = new Intl.NumberFormat(locale);
@@ -471,8 +473,10 @@ function FileRow(props: {
           })}
         </p>
       )}
-      {status === "no-text" && <p className="m-0 mt-0.5">{t("knowledge.files.onlyPictures")}</p>}
-      {status === "failed" && reason !== null && reason !== "restricted" && (
+      {status === "no-text" && !isPending && (
+        <p className="m-0 mt-0.5">{t("knowledge.files.onlyPictures")}</p>
+      )}
+      {status === "failed" && reason !== null && reason !== "restricted" && !isPending && (
         <p className="m-0 mt-0.5">{t(`knowledge.files.reason.${reason}`)}</p>
       )}
       {problem !== undefined && (
@@ -480,7 +484,7 @@ function FileRow(props: {
           {t(`knowledge.files.problem.${problem}`)}
         </p>
       )}
-      {file.restricted && (
+      {file.restricted && !isPending && (
         <div className="mt-1 flex flex-col items-start gap-1.5">
           <p className="m-0">
             {t("knowledge.files.restricted")}
@@ -517,7 +521,7 @@ function FileRow(props: {
             ))}
         </div>
       )}
-      {(needsBetter || isTooLarge) && !isLocked && (
+      {(needsBetter || isTooLarge) && !isLocked && !isPending && (
         <div className="mt-1">
           <ChooseOne
             source={source}

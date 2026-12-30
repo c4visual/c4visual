@@ -52,6 +52,8 @@ interface Entry {
   again?: Asked | undefined;
   /** It takes the place of another file of its name, so it is sent although that one may be read. */
   instead?: boolean | undefined;
+  /** What the server says at the name is about another file until this one was sent, so a confirmation there is not about this one. Leaving out changes nothing in that. */
+  isOther?: boolean | undefined;
 }
 
 export const NO_QUEUE: QueueState = {
@@ -103,7 +105,10 @@ export class FileQueue {
     for (const file of files) {
       const before = this.entries.get(file.name);
       if (before !== undefined && isSameFile(before.file, file)) before.tries = 0;
-      else this.entries.set(file.name, { file, tries: 0, instead: before !== undefined });
+      else {
+        const isOther = before !== undefined;
+        this.entries.set(file.name, { ...{ file, tries: 0 }, ...{ instead: isOther, isOther } });
+      }
       problems.delete(file.name);
     }
     this.set({ here: new Set(this.entries.keys()), problems });
@@ -126,11 +131,10 @@ export class FileQueue {
   /** A file that is left out is not sent again by a click from before, and what went wrong with it says nothing any more. */
   leaveOut(name: string): void {
     this.changes++;
-    const entry = this.entries.get(name);
-    // Another one from here on: what was begun with the entry before does not go on ({@link isStill}).
-    if (entry !== undefined) this.entries.set(name, { file: entry.file, tries: 0 });
+    this.renew(name);
     const problems = new Map(this.state.problems);
-    if (problems.delete(name)) this.set({ problems });
+    problems.delete(name);
+    this.set({ problems });
   }
 
   /** Goes on after the server did not answer for long. */
@@ -219,9 +223,9 @@ export class FileQueue {
     const { id, name, pictures } = row;
     const entry = this.entries.get(name) as Entry;
     if (entry.tries === TRIES) return this.fail(name, entry, "lost");
-    const { again, instead } = entry;
+    const { again } = entry;
     // Whether a file may be copied was confirmed for that one alone, and not for another one of its name.
-    const copyConfirmed = (again ?? row).copyConfirmed && !instead;
+    const copyConfirmed = (again ?? row).copyConfirmed && !entry.isOther;
     const choice = { pictures: again?.pictures ?? pictures, copyConfirmed };
     const leftOut = again?.leftOut ?? false;
     let place: string;
@@ -244,6 +248,7 @@ export class FileQueue {
     try {
       if (!(await this.api.isLost(place, entry.file))) {
         entry.instead = false;
+        entry.isOther = false;
         // Asked for in another way meanwhile, it goes once more; in the same way it is what has just gone.
         if (entry.again === again || isSameChoice(entry.again, choice)) entry.again = undefined;
       }
@@ -264,9 +269,16 @@ export class FileQueue {
     if (!isLeftOut) {
       if (entry.again?.leftOut) entry.again = { ...entry.again, leftOut: false };
     } else if (!entry.again?.leftOut) {
-      this.entries.set(name, { file: entry.file, tries: 0 });
+      this.renew(name);
       this.set({});
     }
+  }
+
+  /** Another entry for the file from here on: what was asked for or begun with the one before does not go on ({@link isStill}). */
+  private renew(name: string): void {
+    const entry = this.entries.get(name);
+    if (entry !== undefined)
+      this.entries.set(name, { file: entry.file, tries: 0, isOther: entry.isOther });
   }
 
   /** Whether what was begun with `entry` still holds: not once the file was left out, another one was chosen, or the queue has stopped. */
