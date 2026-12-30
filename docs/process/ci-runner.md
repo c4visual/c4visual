@@ -326,7 +326,7 @@ fails usually waits for Dependabot's next digest PR (`docker`, `docker-compose`)
 **The job `arm64`** of the same workflow builds both images on GitHub's native arm64 runner
 (`ubuntu-24.04-arm`, free for public repositories, so only on `c4visual/c4visual`) and runs
 `scripts/docker-smoke.mjs` on it: `compose.yaml` with its health, sign-in, upload, git, backup and
-restore checks, then the quick start, and then the upgrade test from the newest release alone. `release.yml` only builds the arm64 images, under emulation. A
+restore checks, then the quick start, and then [the upgrade from each tested release](#the-jobs-docker-and-e2e), the same ones as on x86-64. `release.yml` only builds the arm64 images, under emulation. A
 release needs both jobs green on its commit (`REQUIRED_IMAGES` in `scripts/release.mjs`). It costs
 no pull request any time.
 
