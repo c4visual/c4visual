@@ -10767,6 +10767,10 @@
         "tests": "Test cases"
       }
     },
+    "unread": {
+      "here": "Not everything in this version can be read just now. There may be more to do than is shown here. It is tried again in a few minutes. If it stays like this, an admin finds the reason in the server log.",
+      "there": "Not everything in {{refs}} can be read just now. More may wait there than is shown here. It is tried again in a few minutes."
+    },
     "update": {
       "decide": "A new state has been waiting for a decision since {{date}}.",
       "due": "The update of {{date}} is still to come.",

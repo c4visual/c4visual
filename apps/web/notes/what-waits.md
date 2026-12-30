@@ -7,6 +7,7 @@
 - **Fresh:** both queries lie under `PROPOSALS_QUERY_KEY`, so every change of a proposal asks again. „Gilt weiterhin“ (`refreshStandings`) and what is done with a report
   call `refreshWaiting`. The list's key holds the commit of the page, and it is never taken from memory without asking. While `complete` is `false` it is asked for again soon.
 - **The number** at „Mein Bereich“ (`useWaitingCount`) has the badge of „Prüfung“ and its interval, and is asked for again after each list, so the two agree.
+- **`unread`** (#959): versions whose texts the server could not read. The open one gets a sentence instead of „Nichts wartet.“, the others share one line. No 0 stands in the title while something is not known.
 - **The unconfirmed texts** link to „Anleitungen“ by `places`, one list and one state each. The links have no number: the page shows confirmed and approved
   texts of that state as well.
 - **A report** leads to `?rail=instructions` on a process page: its rail is collapsed in most browsers, and the reports stand at its foot. Whether only the step is gone

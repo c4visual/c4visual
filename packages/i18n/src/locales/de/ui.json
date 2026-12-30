@@ -10767,6 +10767,10 @@
         "tests": "Testfälle"
       }
     },
+    "unread": {
+      "here": "Von dieser Version lässt sich gerade nicht alles lesen. Es kann mehr zu tun sein, als hier steht. Es wird in einigen Minuten wieder versucht. Bleibt es dabei, findet ein Admin den Grund im Protokoll des Servers.",
+      "there": "Von {{refs}} lässt sich gerade nicht alles lesen. Dort kann mehr warten, als hier steht. Es wird in einigen Minuten wieder versucht."
+    },
     "update": {
       "decide": "Seit {{date}} wartet ein neuer Stand auf eine Entscheidung.",
       "due": "Die Aktualisierung vom {{date}} steht noch aus.",

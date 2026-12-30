@@ -169,6 +169,7 @@ export class WaitingService {
         };
         return line.proposals + line.reports + line.changed === 0 ? [] : [line];
       }),
+      unread: all.versions.flatMap(({ ref: of }) => (all.texts.get(of)?.leftOut ? [of] : [])),
       complete: isComplete(all) && (scope !== "experts" || all.homeless.current),
     };
   }

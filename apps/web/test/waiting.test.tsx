@@ -117,6 +117,7 @@ function server(
         commit: COMMIT,
         unconfirmed: { count: 0, changed: 0, places: [] },
         elsewhere: [],
+        unread: [],
         complete: true,
         ...options.answer,
         entries,
@@ -146,9 +147,11 @@ const open = (
   who: Session,
   given: ReturnType<typeof server>,
   audience: "management" | "keyuser" | "expert" = who.role === "keyuser" ? "keyuser" : "expert",
+  locale: "de" | "en" = "de",
 ) =>
   renderApp({
     url,
+    locale,
     session: who,
     preferences: { audience },
     refs: [...REFS, refInfo("scenario/erp-2027", "scenario")],
@@ -156,7 +159,7 @@ const open = (
     routes: given.routes,
   });
 
-const panel = async () => within(await screen.findByRole("region", { name: "Zu erledigen" }));
+const panel = async (name = "Zu erledigen") => within(await screen.findByRole("region", { name }));
 
 describe("Mein Bereich", () => {
   test("lists each kind in its order, with the way to where it is settled", async () => {
@@ -288,6 +291,63 @@ describe("Mein Bereich", () => {
     expect(to("scenario/erp-2027")).toBe("/r/scenario%2Ferp-2027/my-area?department=org%3Alager");
     // An offer is no task.
     expect(screen.getByRole("link", { name: "Mein Bereich" })).toBeTruthy();
+  });
+
+  test.each([
+    [
+      "de",
+      /^Von dieser Version lässt sich gerade nicht alles lesen\..* findet ein Admin den Grund im Protokoll des Servers\.$/,
+      "Von scenario/a und scenario/b lässt sich gerade nicht alles lesen. Dort kann mehr warten, als hier steht. Es wird in einigen Minuten wieder versucht.",
+      "Nichts wartet.",
+    ],
+    [
+      "en",
+      /^Not everything in this version can be read just now\. .* finds the reason in the server log\.$/,
+      "Not everything in scenario/a and scenario/b can be read just now. More may wait there than is shown here. It is tried again in a few minutes.",
+      "Nothing is waiting.",
+    ],
+  ] as const)(
+    "a version whose texts cannot be read is no version without anything to do (%s)",
+    async (locale, here, there, nothing) => {
+      const others: WaitingResponse["unread"] = ["scenario/a", "scenario/b"];
+      const title = locale === "de" ? "Zu erledigen" : "To do";
+      const show = async (answer: Partial<WaitingResponse>) => {
+        const { unmount } = await open(
+          "/r/main/my-area",
+          keyuser(),
+          server({ answer }),
+          "keyuser",
+          locale,
+        );
+        const list = await panel(title);
+        await list.findByText(answer.unread?.includes("main") ? here : there);
+        const said = {
+          here: list.queryByText(here) !== null,
+          there: list.queryByText(there) !== null,
+          nothing: list.queryByText(nothing) !== null,
+          title: list.getByRole("heading", { level: 2 }).textContent,
+        };
+        unmount();
+        return said;
+      };
+      expect(await show({ unread: ["main", ...others] })).toEqual({
+        ...{ here: true, there: true, nothing: false, title },
+      });
+      // What is known of it is listed and counted all the same.
+      expect(await show({ unread: ["main"], entries: EVERYTHING.slice(3, 4) })).toEqual({
+        ...{ here: true, there: false, nothing: false, title: `${title} · 1` },
+      });
+      expect(await show({ unread: others })).toEqual({
+        ...{ here: false, there: true, nothing: true, title: `${title} · 0` },
+      });
+    },
+  );
+
+  test("while something is still being checked, no 0 stands in the title", async () => {
+    await open("/r/main/my-area", keyuser(), server({ answer: { complete: false } }));
+    const list = await panel();
+    expect(await list.findByText(/^Einiges wird noch geprüft/)).toBeTruthy();
+    expect(list.getByRole("heading", { level: 2 }).textContent).toBe("Zu erledigen");
   });
 
   test("says in which other department of the viewer something waits, and names no step by its id", async () => {
