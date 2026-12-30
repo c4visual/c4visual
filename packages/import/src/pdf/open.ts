@@ -1,4 +1,6 @@
 import { getDocumentProxy, getResolvedPDFJS } from "unpdf";
+import type { Annotation } from "./drawing";
+import { withMissingPages } from "./repair";
 
 /**
  * Why a PDF file is not read at all. `restricted`: it opens without a password and says that its text must not be copied; whoever has the right to do
@@ -20,7 +22,13 @@ export class PdfRefused extends Error {
 /** Pictures with more pixels are left out before anything is unpacked. */
 export const PDF_PICTURE_MAX_PIXELS = 50_000_000;
 
-type PdfDocument = Awaited<ReturnType<typeof getDocumentProxy>>;
+export type PdfDocument = Awaited<ReturnType<typeof getDocumentProxy>>;
+
+/** An opened file with the numbers of the pages that it names and that are not in it. */
+export interface OpenedPdf {
+  readonly pdf: PdfDocument;
+  readonly missing: ReadonlySet<number>;
+}
 
 /** The mark stands within the first bytes: some programs write a line of their own before it. */
 function isPdf(file: Uint8Array): boolean {
@@ -73,4 +81,70 @@ export async function openPdf(
     await pdf.loadingTask.destroy();
     throw error;
   }
+}
+
+/** Which object each page is; `null`: pdf.js names none, because it stands in the list of pages itself or was made up; `undefined`: it cannot be opened. */
+async function objectsOf(pdf: PdfDocument): Promise<(number | null | undefined)[]> {
+  const objects: (number | null | undefined)[] = [];
+  for (let number = 1; number <= pdf.numPages; number++)
+    objects.push(
+      await pdf.getPage(number).then(
+        ({ ref }) => ref?.num ?? null,
+        () => undefined,
+      ),
+    );
+  return objects;
+}
+
+/**
+ * Opens a PDF file with all of its pages: one that is missing costs itself and not the others. pdf.js says nothing about the pages behind the first missing one, so
+ * a file in which the missing ones cannot be told is refused.
+ *
+ * @throws PdfRefused
+ */
+export async function openWhole(
+  file: Uint8Array,
+  options: Parameters<typeof openPdf>[1],
+): Promise<OpenedPdf> {
+  let pdf = await openPdf(file, options);
+  try {
+    const first = await objectsOf(pdf);
+    if (!first.some((object) => object === undefined || object === null))
+      return { pdf, missing: new Set() };
+    const repaired = withMissingPages(await pdf.getData());
+    if (repaired === undefined) {
+      if (first.includes(undefined)) throw new PdfRefused("damaged");
+      return { pdf, missing: new Set() };
+    }
+    await pdf.loadingTask.destroy();
+    pdf = await openPdf(repaired.file, options);
+    const objects = await objectsOf(pdf);
+    const missing = objects.flatMap((object, index) =>
+      typeof object === "number" && repaired.missing.has(object) ? [index + 1] : [],
+    );
+    if (objects.includes(undefined) || missing.length === pdf.numPages)
+      throw new PdfRefused("damaged");
+    return { pdf, missing: new Set(missing) };
+  } catch (error) {
+    await pdf.loadingTask.destroy();
+    throw error;
+  }
+}
+
+/**
+ * Gets the annotations of one page after the other. `page.getAnnotations()` collects the text below each link, highlight and underline as well: thousands of
+ * links over a full page took more than 2 GB (#817). Asked by their kind, they come without it.
+ */
+export function annotationsOf(pdf: PdfDocument): (page: number) => Promise<readonly Annotation[]> {
+  const others = new Set(Array.from({ length: pdf.numPages }, (_, index) => index));
+  return async (page) => {
+    others.delete(page - 1);
+    try {
+      // Of every kind, also of one that pdf.js has no number for. It answers `null` where the file has no usable catalog.
+      const kinds = undefined as unknown as Set<number>;
+      return ((await pdf.getAnnotationsByType(kinds, others)) ?? []) as readonly Annotation[];
+    } finally {
+      others.add(page - 1);
+    }
+  };
 }

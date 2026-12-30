@@ -7242,6 +7242,8 @@
         "layout-doubtful_other": "{{number}} Seiten mit unsicherer Reihenfolge",
         "link_one": "{{number}} Link ohne Ziel",
         "link_other": "{{number}} Links ohne Ziel",
+        "page-missing_one": "{{number}} Seite fehlt in der Datei",
+        "page-missing_other": "{{number}} Seiten fehlen in der Datei",
         "picture-animated_one": "{{number}} animiertes Bild fehlt",
         "picture-animated_other": "{{number}} animierte Bilder fehlen",
         "picture-cropped_one": "{{number}} zugeschnittenes Bild steht ganz da",

@@ -1,8 +1,10 @@
 import { extractOutline, registerImageDecoders } from "unpdf";
 import { countMargins } from "../document/margins";
 import {
+  countSpaces,
   hasSigns,
   inOwnOrder,
+  isExact,
   linesOf,
   type PdfBlock,
   type Run,
@@ -21,13 +23,17 @@ import {
 } from "./drawing";
 import { gridsOf } from "./grid";
 import { blocksByPosition, countSizes, type Sizes, sizesOf } from "./layout";
-import { openPdf } from "./open";
+import { annotationsOf, openWhole } from "./open";
 import { pictureOf } from "./pictures";
+import { splitSheets } from "./split";
 import { blocksByTags, type TagNode } from "./tags";
+import { blocksOfTurned } from "./turned";
 import { writePage } from "./write";
 
 /** What a page of the file has and its text does not, or has only in a simpler form. */
 export type PdfLost =
+  /** The file names the page, and it is not in it. */
+  | "page-missing"
   | "table-printed"
   | "table-simplified"
   /** The page can be read in another way, too: whoever reads it has to look at the original. */
@@ -93,12 +99,24 @@ const DRAWING = 5;
 /** A page that has been read and waits for its neighbours. */
 interface Held {
   readonly number: number;
+  /** The file names it, and it is not there. */
+  readonly isMissing: boolean;
   readonly drawing: PageDrawing;
   readonly tree: TagNode | null;
   readonly pictures: readonly HeldPicture[];
   readonly edges: readonly EdgeText[];
   readonly tooLarge: number;
 }
+
+/** A page that is not in the file. */
+const NOTHING = {
+  isMissing: true,
+  drawing: {
+    ...{ width: 0, height: 0, covered: 0, bars: [], rules: [], shapes: [], pictures: [] },
+    ...{ texts: [], doubtful: [], unseen: [], recognised: [] },
+  },
+  ...{ tree: null, pictures: [], edges: [], tooLarge: 0 },
+} as const satisfies Omit<Held, "number">;
 
 interface HeldPicture {
   readonly box: Box;
@@ -144,16 +162,19 @@ async function readPages(
   options: PdfOptions,
   tooLarge: () => number,
 ): Promise<number> {
-  const pdf = await openPdf(file, options);
+  const { pdf, missing } = await openWhole(file, options);
   try {
     registerImageDecoders();
     const layers = await pdf.getOptionalContentConfig();
     const outline = await outlineOf(pdf, options.clean);
     const total = pdf.numPages;
+    const annotations = annotationsOf(pdf);
     const draw = async (number: number) => {
       const page = await pdf.getPage(number);
       tooLarge();
-      const drawn = await readDrawing(page as unknown as PdfPage, layers);
+      const drawn = await readDrawing(page as unknown as PdfPage, layers, () =>
+        annotations(number),
+      );
       const clean = (pieces: readonly TextPiece[]) =>
         pieces.map((piece) => ({ ...piece, text: options.clean(piece.text) }));
       const left = tooLarge();
@@ -172,35 +193,42 @@ async function readPages(
 
     const letters = new Map<number, number>();
     let signed = false;
+    const spaces = { signs: 0, gaps: 0 };
     const step = Math.max(1, Math.floor(total / SAMPLE));
     for (let number = 1; number <= total; number += step) {
+      if (missing.has(number)) continue;
       const { page, drawing } = await draw(number);
       const runs = runsOf(drawing.texts);
       signed ||= hasSigns(runs);
+      countSpaces(runs, spaces);
       countSizes(runs, letters);
       page.cleanup();
     }
-    const sizes = { ...sizesOf(letters), signed };
+    const sizes = { ...sizesOf(letters), signed, exact: signed && isExact(spaces) };
 
     const held: Held[] = [];
     let done = 0;
     const pictures = new Map<string, Made>();
+    const isSplit = splitSheets();
     for (let number = 1; number <= total; number++) {
-      const { page, drawing, left } = await draw(number);
-      const tree = (await page.getStructTree().catch(() => null)) as TagNode | null;
-      held.push({
-        ...{ number, drawing, tooLarge: left },
-        tree,
-        pictures: await picturesOf(page as unknown as PdfPage, drawing, options, pictures),
-        edges: edgeTexts(drawing, number, tree !== null),
-      });
-      page.cleanup();
+      if (missing.has(number)) held.push({ ...NOTHING, number });
+      else {
+        const { page, drawing, left } = await draw(number);
+        const tree = (await page.getStructTree().catch(() => null)) as TagNode | null;
+        held.push({
+          ...{ number, isMissing: false, drawing, tooLarge: left },
+          tree,
+          pictures: await picturesOf(page as unknown as PdfPage, drawing, options, pictures),
+          edges: edgeTexts(drawing, number, tree !== null),
+        });
+        page.cleanup();
+      }
       while (done < number && (number === total || done + 1 + NEIGHBOURS <= number)) {
         done++;
         const near = held.filter((one) => Math.abs(one.number - done) <= NEIGHBOURS);
         const own = near.find((one) => one.number === done);
         if (own !== undefined)
-          await options.page(await textOfPage(own, near, sizes, outline, options));
+          await options.page(await textOfPage(own, near, sizes, outline, options, isSplit));
         while ((held[0]?.number ?? done) < done - NEIGHBOURS + 1) held.shift();
       }
     }
@@ -458,9 +486,10 @@ function runningOf<T>(near: readonly Held[], keysOf: (page: Held) => Iterable<T>
 async function textOfPage(
   own: Held,
   near: readonly Held[],
-  sizes: Sizes & { readonly signed: boolean },
+  sizes: Sizes & { readonly signed: boolean; readonly exact: boolean },
   outline: Outline,
   options: PdfOptions,
+  isSplit: (runs: readonly Run[]) => boolean,
 ): Promise<PdfPageText> {
   const { number, drawing } = own;
   const runningKeys = runningOf(near, ({ edges }) => edges.flatMap(({ keys }) => keys));
@@ -502,6 +531,7 @@ async function textOfPage(
   const lose = (code: PdfLost, count: number) => {
     if (count > 0) lost[code] = (lost[code] ?? 0) + count;
   };
+  if (own.isMissing) lose("page-missing", 1);
   const isScanned = isScan(drawing, texts, drawing.recognised);
   let read = texts;
   let recognised: PdfBlock[] = [];
@@ -538,7 +568,10 @@ async function textOfPage(
         drawing.texts.filter(({ mark, turned }) => mark === "artifact" && !turned),
       );
   const byPosition = (pieces: readonly TextPiece[], pictures: readonly Box[]) =>
-    blocksByPosition(runsOf(pieces, sizes.signed), drawing.width, sizes, pictures, drawing.rules);
+    blocksByPosition(
+      runsOf(pieces, sizes.signed, sizes.exact),
+      ...([drawing.width, sizes, pictures, drawing.rules] as const),
+    );
   const blocks: PdfBlock[] =
     tagged === undefined
       ? byPosition(
@@ -549,9 +582,13 @@ async function textOfPage(
   const placed = new Set(blocks.flatMap((block) => (block.kind === "picture" ? [block.at] : [])));
   for (const at of shown.keys()) if (!placed.has(at)) blocks.push({ kind: "picture", at });
   blocks.push(...recognised);
-  // A note in the margin or a stamp: seen, but in no order with the rest.
-  for (const { text } of read.filter(({ turned }) => turned))
-    blocks.push({ kind: "paragraph", text: text.replace(/\s+/g, " ").trim() });
+  // In no order with the rest.
+  const turned = blocksOfTurned(
+    ...([drawing, read.filter((piece) => piece.turned), straight] as const),
+    (pieces) => runsOf(pieces, sizes.signed, sizes.exact),
+    (runs, width, rules) => blocksByPosition(runs, width, sizes, [], rules),
+  );
+  blocks.push(...turned);
 
   const names: (string | undefined)[] = [];
   for (const { made } of shown)
@@ -561,7 +598,10 @@ async function textOfPage(
   lose("picture-reduced", shown.filter(({ made }) => made?.reduced).length);
   lose("picture-too-large", own.tooLarge);
   lose("table-simplified", tagged?.simplified ?? 0);
-  lose("layout-doubtful", isEdgeDoubtful || blocks.some(({ isDoubtful }) => isDoubtful) ? 1 : 0);
+  const isBeside = !isScanned && isSplit(runsOf(straight, sizes.signed, sizes.exact));
+  const isUncertain =
+    isEdgeDoubtful || isBeside || blocks.some(({ isDoubtful }) => isDoubtful === true);
+  lose("layout-doubtful", isUncertain ? 1 : 0);
   lose("table-printed", blocks.filter(({ kind }) => kind === "printed").length);
   const { height } = drawing;
   const curves = drawing.shapes.filter(

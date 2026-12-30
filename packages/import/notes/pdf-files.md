@@ -7,12 +7,15 @@ more. **The file is hostile: call this only in a process that can be ended** (`a
 | File | Does |
 |---|---|
 | `open.ts` | Tells by the content whether it is a PDF file; refuses a damaged, encrypted, too long one, and one that forbids copying its text until a person has confirmed the right to do so |
+| `repair.ts` | Writes the pages a file names and does not have behind it, as empty ones |
 | `drawing.ts` | One pass over what the page draws: each piece of text with its place, colour and tag, pictures, lines, curves |
 | `covers.ts` | What lies over a letter or over the picture of the page: whether a person can still see it |
 | `ground.ts` | What stands below a letter: its colour, also on a picture, a gradient and through what lets a part of it through |
 | `shape.ts` | Filled paths and clips as they are, holes and round corners included, not only the box around them |
 | `blocks.ts` | Pieces to words and lines; a cut word becomes whole, the hyphen of a code stays |
 | `tags.ts` | Headings, lists and tables as the file itself names them |
+| `turned.ts` | Text turned by a quarter or a half, read like a page turned back |
+| `split.ts` | Whether a page holds more columns of the rows of an earlier one |
 | `layout.ts` | The same from positions, for files without tags: columns, what may be a table, paragraphs |
 | `grid.ts` | Tables without tags, only those whose every cell drawn lines close; whether a first row is written as a head |
 | `cells.ts` | The texts of a line, cut at its gaps |
@@ -40,6 +43,12 @@ more. **The file is hostile: call this only in a process that can be ended** (`a
   rows, each text alone in one cell, each cell in the row where it begins, not a piece of a line inside a wide one, and none of those empty. One difference anywhere, and the table is printed; so is one whose lines go around groups of rows. A printed table stays printed: the page is not read again without its tags, where it would look more certain.
 - **A table that goes on on the next page keeps its head,** which the file calls decoration there (`headAbove`). A table inside a cell comes as its text, row by row,
   and counts as `table-simplified`.
+- **A missing page costs itself and not the others** (`openWhole`, `page-missing`). pdf.js forgets every page behind the first missing one **without a word**, so the missing objects are written behind the file as empty pages (`repair.ts`), and it is opened again. Where
+  nobody can say which ones are missing (an encrypted file, a list that leads back to itself), the file is refused as damaged. **Known gap:** a page that is there and whose content is not comes empty, without a mark.
+- **Rows of long texts in two equal columns** are told by the middles or the last lines of their cells (`areCells`): three rows that can be cut at the same heights are no columns of running text. Costs 16 of 2,000 random pages in columns, which stay in their lines, with the mark.
+- **A narrow gap without a sign for a space parts two cells** in a file that writes one for every space of its long lines (`isExact`): such rows are printed with their gap, and a single line gets the mark. Ghostscript leaves some signs out, so that a gap proves nothing there. Gaps below each other are columns and do not count against a file.
+- **Text turned by a quarter or a half is read turned back** (`turned.ts`), its tables included. Turned heads above upright values are marked: which head belongs to which value is lost.
+- **A sheet split over the width of two pages** (`split.ts`): a page whose lines all stand at the heights of one of the 64 pages before, with other columns, holds values without the names of their rows and gets the mark. Not told: fewer than four rows.
 - **A raised or lowered figure stays one** (`withScripts`): 10⁵ is not 105, and the sign of a footnote is no digit.
 - **Texts beside each other never become one sentence,** and two sides are read one after the other only when both are running text (`areRunningText`): most lines fill their column, none
   begins with a bullet or a number, both are equally wide, and nothing speaks for rows. In a list of faults and remedies, read column by column, a remedy stands beside the wrong fault.
@@ -66,6 +75,8 @@ more. **The file is hostile: call this only in a process that can be ended** (`a
 - **Repeated headers** are left out and counted ([documents.md](documents.md)). They are texts at the edge that stand at the same place on most of the four pages before and behind; a number in them counts as the same when it
   grows with the pages. Whatever else stands on that line stays. A header stands clearly apart from the text (`apartFromText`): the rows of a table at the edge of the
   page do not, and a head that does is told by its columns (`isLikeHead`) or by the lines around it. A line that stands as far from the next one as rows do, with two texts above or below theirs, is a row and stays (`rowsAtEdge`). What tags name is never a header.
+- **Annotations are asked for by their kind, not by `page.getAnnotations()`** (`annotationsOf`): that one collects the text below each link and mark as well, and 2,000 links over a full page took more than 2 GB (#817). None is left out: a remark without a look of its own covers what lies below it.
+  `intent: "print"` is no way either: it leaves out the remarks that are seen and not printed.
 - **Memory does not grow with the pages:** at most nine are held, without their pixels. The sizes that make a heading come from forty pages spread over the file.
 - **Whoever takes the pages is waited for,** or they pile up in the memory of the process.
 
@@ -80,9 +91,6 @@ Before the fourth review a container with 1 GB and 2 processors read 2,000 pages
 On all 65 pages of the samples no visible letter is missing but those of headers and page numbers.
 Files made with python-pptx, openpyxl and by hand, turned into PDF by LibreOffice, came right with tags and without: a Word file (merged and nested tables, a table
 over three pages, footnotes, a text box, two columns), slides (boxes drawn in an odd order, lists beside each other, a table, notes below the slide), sheets
-(a table over pages, numbers on the right: printed, not a table). **A sheet split over the width of two pages stays split:** the second page has values without the names of
-their rows. **Not tried:** files saved by Microsoft Office itself, scans stored as JBIG2 or JPEG 2000. **Known and left:** of names in a scan that somebody has blurred only a little, or pixelated finely, some still come out of the old recognised text; "yes" alone below a head that stands above yes and no says nothing about "no" (marks on the left look like this, too); a cell that the end of a page cuts goes on there as a row of its own, without a mark, because an empty cell looks the same;
-a list of three or four rows of long texts in two equally wide columns, without lines and with its texts in the middle or at the bottom of their cells, is read column by column without a mark (4 of 300 made for it);
-two cells whose gap is no wider than a space become one sentence; a table drawn as
-turned text on a page that is not turned comes as loose paragraphs; a text struck through is left out or stays, by where the line falls; a missing page object ends the whole file with `error`; the
+(a table over pages, numbers on the right: printed, not a table). **A sheet split over the width of two pages stays split,** with the mark on the second one. **Not tried:** files saved by Microsoft Office itself, scans stored as JBIG2 or JPEG 2000. **Known and left:** of names in a scan that somebody has blurred only a little, or pixelated finely, some still come out of the old recognised text; "yes" alone below a head that stands above yes and no says nothing about "no" (marks on the left look like this, too); a cell that the end of a page cuts goes on there as a row of its own, without a mark, because an empty cell looks the same;
+two cells no further apart than a space become one text where the file has nothing but such rows (11 of 300 made for it); a text struck through is left out or stays, by where the line falls; the
 number of pages is what the file says; the accents of TeX stay beside their letters.
