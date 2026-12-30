@@ -1087,6 +1087,26 @@ test("the commit of the next release still counts the change", () => {
   });
 });
 
+test("a tag beside the history ends that too, as after a release that was merged once it was out (#818)", () => {
+  // v1.1.0 stands on a commit that is no ancestor of HEAD, here the one before the tagged files' change.
+  withHistory({ "v1.0.0": "released", "v1.1.0": "next" }, (dir, at) => {
+    at("changed", "1.1.0");
+    expect(demoCompanyChangedSinceLastTag(dir)).toBe(false);
+    // The next version has no tag yet: compared with the highest one below it, 1.10.0 after 1.9.0 included.
+    at("changed", "1.2.0");
+    expect(demoCompanyChangedSinceLastTag(dir)).toBe(false);
+  });
+  withHistory({ "v1.9.0": "changed", "v1.10.0": "released", "v2.0.0": "changed" }, (dir, at) => {
+    at("changed", "1.11.0");
+    expect(demoCompanyChangedSinceLastTag(dir)).toBe(true);
+  });
+  // A release candidate is no release: its tag does not hide a change since the last one.
+  withHistory({ "v1.0.0": "released", "v1.1.0-rc.1": "changed" }, (dir, at) => {
+    at("changed", "1.1.0");
+    expect(demoCompanyChangedSinceLastTag(dir)).toBe(true);
+  });
+});
+
 test("the tag of the next release ends that", () => {
   withHistory({ "v1.0.0": "released", "v1.1.0": "next" }, (dir, at) => {
     at("next", "1.1.0");
