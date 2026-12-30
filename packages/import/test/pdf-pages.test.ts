@@ -301,11 +301,6 @@ test("two lists of different things get no mark, short ones and ones with room b
     expect(pages.map(({ lost }) => lost["layout-doubtful"])).toEqual([undefined, undefined]);
   }
 });
-  const { pages } = await readAll(
-    pdfFile([list([20, "Teil"], [90, "Ort"], [150, "Halle"]), list([20, "Kunde"], [60, "Rang"])]),
-  );
-  expect(pages.map(({ lost }) => lost["layout-doubtful"])).toEqual([undefined, undefined]);
-});
 
 test("a shape of many corners is as wide at each height as its edges say", () => {
   // A star whose corners go in and out, with a hole of another one in it.
