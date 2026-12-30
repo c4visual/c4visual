@@ -19,7 +19,21 @@ import {
 export interface World {
   readonly model: CompanyModel;
   readonly recent: readonly string[];
+  /** The tasks of each drawing the workspace had at the start, also of one that is deleted by now. */
+  readonly drawings: ReadonlyMap<string, readonly string[]>;
 }
+
+/** The operations that read or delete a drawing, and the ones that make a process for it. */
+export const DRAWING_KINDS: readonly InterviewOperationKind[] = [
+  "addProcess",
+  "removeProcess",
+  "setProcessBpmn",
+  "linkStep",
+  "linkStep",
+  "linkStep",
+  "removeStep",
+  "addDocument",
+];
 
 /** Numbers between 0 and 1 from a seed (mulberry32). */
 export function randomOf(seed: number): () => number {
@@ -170,6 +184,9 @@ class Draw {
     const process = this.key("process");
     const element = this.world.model.elements[process];
     const steps = element?.kind === "process" ? element.steps.map(({ id }) => id) : [];
+    const file = element?.kind === "process" ? element.bpmnFile : undefined;
+    const drawn = this.world.drawings.get(file ?? "") ?? [];
+    if (drawn.length > 0 && this.chance(0.5)) return { process, step: this.pick(drawn) };
     return {
       process,
       step: steps.length > 0 && this.chance(0.85) ? this.pick(steps) : `Task_${this.id()}`,
@@ -301,10 +318,9 @@ const MAKERS: Makers = {
   setProcessBpmn: (d) => ({
     process: d.key("process"),
     bpmn: d.orNull(() => {
-      const another = d.world.model.elements[d.key("process")];
-      const drawn = another?.kind === "process" ? another.bpmnFile : undefined;
-      return drawn !== undefined && d.chance(0.7)
-        ? drawn
+      const drawings = [...d.world.drawings.keys()];
+      return drawings.length > 0 && d.chance(0.8)
+        ? d.pick(drawings)
         : `departments/x/processes/${d.id()}.bpmn`;
     }),
   }),

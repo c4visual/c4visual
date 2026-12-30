@@ -465,6 +465,11 @@ export function composeRenames(
 class Pipeline {
   /** The `.bpmn` files the hints read: the input with the `.bpmn` files of `extraChanges`. */
   readonly #hintBpmn: ReadonlyMap<string, string>;
+  /**
+   * Those that come with the batch. They count from its start, although they are written at its end: a step linked on a
+   * generated draft lands in its order.
+   */
+  readonly #broughtBpmn: ReadonlySet<string>;
   /** The parse of each `#hintBpmn` file, once `parseHintBpmn` has run. */
   #hintParses: ReadonlyMap<string, BpmnParseResult> = new Map();
   readonly #partials = new WeakMap<ParsedFile, PartialModel>();
@@ -486,10 +491,14 @@ class Pipeline {
     this.#documents = documents;
     const bpmn = new Map(classifyFiles(files).bpmnSources);
     for (const path of extra?.delete ?? []) bpmn.delete(path);
+    const brought = new Set<string>();
     for (const [path, content] of extra?.upsert ?? []) {
-      if (classifyFile(path).kind === "bpmn") bpmn.set(path, content);
+      if (classifyFile(path).kind !== "bpmn") continue;
+      bpmn.set(path, content);
+      brought.add(path);
     }
     this.#hintBpmn = bpmn;
+    this.#broughtBpmn = brought;
   }
 
   /**
@@ -531,8 +540,8 @@ class Pipeline {
       this.retireHints();
       const paths = new Set([...files.keys(), ...texts]);
       const compute = {
-        stepOrder: () => this.#drawingHint(linked, (parsed) => this.#stepOrder(parsed)),
-        drawnTasks: () => this.#drawingHint(linked, (parsed) => this.#tasksOf(parsed)),
+        stepOrder: () => this.#drawingHint(linked, files, (parsed) => this.#stepOrder(parsed)),
+        drawnTasks: () => this.#drawingHint(linked, files, (parsed) => this.#tasksOf(parsed)),
       };
       current = { linked, files, texts, lazy: lazyHints(compute, interview, paths) };
       this.#hints = current;
@@ -551,17 +560,20 @@ class Pipeline {
 
   /**
    * What `read` finds in the drawing of every process whose `.bpmn` file parses. The merged model of the linked
-   * files (no BPMN, no rules) gives each process's file.
+   * files (no BPMN, no rules) gives each process's file. A drawing that an operation before has deleted is no longer
+   * among `files`, and a process pointed at it since then has none (#882); no operation writes one.
    */
   #drawingHint(
     linked: LinkedFiles,
+    files: ReadonlyMap<string, string>,
     read: (parsed: ReadBpmn) => readonly string[],
   ): Record<ProcessKey, readonly string[]> {
     const { model } = merge(this.#partialModels(linked.files));
     const found: Record<ProcessKey, readonly string[]> = {};
     for (const process of elementsOfKind(model, "process")) {
       const path = process.bpmnFile;
-      const parsed = path === undefined ? undefined : this.#hintParses.get(path);
+      if (path === undefined || !(files.has(path) || this.#broughtBpmn.has(path))) continue;
+      const parsed = this.#hintParses.get(path);
       if (parsed?.ok === true) found[process.key] = read(parsed);
     }
     return found;
