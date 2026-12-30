@@ -324,3 +324,65 @@ test("a KPI's correction sets its definition, unit and target as single business
     { op: "setMeasureField", measure: "measure:order_intake", target: null },
   ]);
 });
+
+/** The correction of the draft's one step, scrolled down as far as it goes. */
+async function openStep(answer: () => Response) {
+  const process = elements.find((one) => one.kind === "process");
+  const step = process?.steps[0];
+  if (process === undefined || step === undefined) throw new Error("the fixture has no step");
+  const user = userEvent.setup();
+  const fetch = vi.fn(async () => answer());
+  vi.stubGlobal("fetch", fetch);
+  render(
+    <I18nextProvider i18n={createI18n("de")}>
+      <DraftCorrection
+        id="00000000-0000-4000-8000-000000002084"
+        selected={{ selection: { kind: "step", process, step }, revision: 3, operationCount: 1 }}
+        preview={PREVIEW}
+        writer={WRITER}
+        revision={3}
+        disabled={false}
+        onClose={() => undefined}
+        onSaved={async () => undefined}
+        onForbidden={() => undefined}
+      />
+    </I18nextProvider>,
+  );
+  const dialog = within(await screen.findByRole("dialog"));
+  const name = dialog.getByRole<HTMLInputElement>("textbox", { name: /^Name/ });
+  const body = name.closest(".overflow-y-auto") as HTMLElement;
+  const save = async () => {
+    body.scrollTop = 300;
+    await user.click(dialog.getByRole("button", { name: "Korrektur prüfen und übernehmen" }));
+  };
+  return { user, dialog, fetch, name, body, save };
+}
+
+test("a missing name gets the focus, each time, and nothing is sent", async () => {
+  const { user, fetch, name, save } = await openStep(() => json(200, {}));
+  await user.clear(name);
+  await save();
+  expect(name.getAttribute("aria-invalid")).toBe("true");
+  expect(document.activeElement).toBe(name);
+  await save();
+  expect(document.activeElement).toBe(name);
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+test("so does a field the server refuses", async () => {
+  const details = { index: 0, reason: "name_required", params: {} };
+  const { user, name, save } = await openStep(() =>
+    json(422, { code: "invalid_edit", message: "", details }),
+  );
+  await user.type(name, " neu");
+  await save();
+  await vi.waitFor(() => expect(name.getAttribute("aria-invalid")).toBe("true"));
+  expect(document.activeElement).toBe(name);
+});
+
+test("what concerns no field stands at the top, and the window goes there", async () => {
+  const { dialog, body, save } = await openStep(() => json(200, {}));
+  await save();
+  expect(dialog.getByRole("status").textContent).not.toBe("");
+  expect(body.scrollTop).toBe(0);
+});

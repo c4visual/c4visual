@@ -7,7 +7,7 @@ import {
   type KnowledgeSource,
   type KnowledgeSourceFacts,
 } from "@c4visual/api-contract";
-import { type ReactNode, useEffect, useId, useRef } from "react";
+import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
 import { DialogNote, DialogSection } from "../../components/dialog-parts";
 import { choiceClass, FieldError, fieldClass, LABEL } from "../edit/fields";
@@ -35,15 +35,6 @@ export function givenAnswers(
 ): KnowledgeAnswers | undefined {
   if (basis === "" || !basesOf(kind).includes(basis) || text.trim() === "") return undefined;
   return { basis, text: text.trim(), ai };
-}
-
-/** For the body of a form. `tries`: how often somebody wanted to go on; each time the first field that stops them gets the focus and comes into sight. */
-export function useFirstMissing(tries: number) {
-  const body = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (tries > 0) body.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
-  }, [tries]);
-  return body;
 }
 
 interface QuestionProps {

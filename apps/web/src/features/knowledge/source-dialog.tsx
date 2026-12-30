@@ -17,6 +17,7 @@ import {
   DialogSection,
   LONG_DIALOG,
   LONG_DIALOG_BODY,
+  useFirstMissing,
 } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
@@ -25,7 +26,7 @@ import { ApiRequestError } from "../../lib/api";
 import { cn } from "../../lib/utils";
 import { FieldError, fieldClass } from "../edit/fields";
 import { factsOf, useKnowledgeWrites } from "./knowledge-data";
-import { answersOf, Field, givenAnswers, KnowledgeQuestions, useFirstMissing } from "./questions";
+import { answersOf, Field, givenAnswers, KnowledgeQuestions } from "./questions";
 
 const LANGUAGES = ["de", "en"] as const;
 
