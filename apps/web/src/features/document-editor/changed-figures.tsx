@@ -38,7 +38,9 @@ export function ChangedFigures(props: {
       <h3 className="m-0 font-semibold text-sm">
         {t("documents.aiDraft.panel.figures.title", { count: figures.length })}
       </h3>
-      <p className="m-0 text-text-2">{t("documents.aiDraft.panel.figures.help")}</p>
+      <p className="m-0 text-text-2">
+        {t("documents.aiDraft.panel.figures.help", { count: figures.length })}
+      </p>
       <ul className="m-0 flex list-none flex-col gap-3 p-0 text-[13px]">
         {shown.map((figure, index) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: two rows of a table may say the same
@@ -109,13 +111,21 @@ function Sentences({ figure, lang }: { readonly figure: ChangedFigure; readonly 
 function Part({ of, text }: { readonly of: "del" | "ins" | undefined; readonly text: string }) {
   if (of === undefined) return text;
   const Mark = of;
-  return <Mark className={of === "del" ? REMOVED : ADDED}>{text}</Mark>;
+  const words = text.trimEnd();
+  // The space behind it belongs to nobody.
+  return (
+    <>
+      <Mark className={of === "del" ? REMOVED : ADDED}>{words}</Mark>
+      {text.slice(words.length)}
+    </>
+  );
 }
 
 /** Both sentences as one row of words that stay, go and come; neighbours of one kind together. */
 function partsOf(before: string, after: string) {
   const words = (text: string) => text.split(/(?<=\s)/);
-  const key = (word: string) => word.trim();
+  // „erlaubt“ and „Erlaubt“ are one word: a sentence only begins elsewhere.
+  const key = (word: string) => word.trim().toLowerCase();
   const parts: { state: "same" | "added" | "removed"; text: string }[] = [];
   for (const { state, part } of align(words(before), words(after), key, { left: 1_000_000 }) ??
     []) {
