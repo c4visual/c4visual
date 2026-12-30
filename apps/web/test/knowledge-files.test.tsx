@@ -54,7 +54,10 @@ async function open(
     readonly inUse?: KnowledgeFilesResponse["inUse"];
     readonly version?: string;
     readonly counts?: NonNullable<KnowledgeFilesResponse["open"]>["counts"];
-    readonly answer?: (request: ApiRequest, files: KnowledgeFile[]) => Response | undefined;
+    readonly answer?: (
+      request: ApiRequest,
+      files: KnowledgeFile[],
+    ) => Response | Promise<Response> | undefined;
   } = {},
 ) {
   const id = nextId();
@@ -181,7 +184,12 @@ test("files are chosen with both answers, and go one after the other", async () 
     ...{ basis: "licence", text: "CC BY 4.0", ai: false, rightsHolder: "Beispiel AG" },
     files: [{ name: "kurz.pdf", title: "kurz", pictures: true, version: null, edition: null }, {}],
   });
-  expect(asked[1]?.body).toEqual({ bytes: 5, pictures: true, copyConfirmed: false });
+  expect(asked[1]?.body).toEqual({
+    bytes: 5,
+    pictures: true,
+    copyConfirmed: false,
+    leftOut: false,
+  });
 });
 
 test("files in use stay unless somebody unticks them or chooses a new one of the same name", async () => {
@@ -342,7 +350,7 @@ test("a PDF that forbids the copy is read after a confirmation nobody ticks befo
   await user.click(tick);
   await user.click(read);
   await waitFor(() => expect(asked).toHaveLength(2));
-  expect(asked[0]?.body).toEqual({ bytes: 5, pictures: true, copyConfirmed: true });
+  expect(asked[0]?.body).toEqual({ bytes: 5, pictures: true, copyConfirmed: true, leftOut: false });
 });
 
 test("title and edition are corrected, and a file is left out", async () => {
@@ -732,3 +740,109 @@ test.each([
     expect(asked).toHaveLength(1);
   },
 );
+
+test("a file that is left out is not sent, also when the person goes to another page before the answers are there", async () => {
+  const [place, change] = [Promise.withResolvers<Response>(), Promise.withResolvers<Response>()];
+  const { user, row, asked, router } = await open([file("a.pdf", waiting)], {
+    answer: ({ method, url }, files) => {
+      if (method === "POST" && url.endsWith("/place")) return place.promise;
+      if (method !== "PUT") return undefined;
+      Object.assign(files[0] as object, { status: "left-out" });
+      return change.promise;
+    },
+  });
+  await user.upload(screen.getByLabelText(/1 Datei wurde noch nicht gesendet/), pdf("a.pdf"));
+  await waitFor(() => expect(asked).toHaveLength(1));
+  await user.click(row("a.pdf").getByRole("button", { name: "„a.pdf“ weglassen" }));
+  await waitFor(() => expect(asked).toHaveLength(2));
+  await router.navigate({ to: "/r/$ref/landscape", params: { ref: "main" } });
+  await waitFor(() => expect(screen.queryByRole("region", { name: "Wissensquellen" })).toBeNull());
+  const limits = { files: 200, bytes: 100 };
+  change.resolve(json(200, { open: null, inUse: [], confirmed: null, limits }));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  place.resolve(json(201, { place: PLACE }));
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(asked.map(({ url }) => url).filter((url) => url.endsWith(PLACE))).toEqual([]);
+});
+
+test("a server of the version before, that does not know every word of this page, gets the file all the same", async () => {
+  const { user, asked } = await open([file("a.pdf", waiting)], {
+    answer: ({ method, url, body }, files) => {
+      if (method === "POST" && url.endsWith("/place"))
+        return "leftOut" in (body as object)
+          ? json(400, { code: "bad_request", message: "" })
+          : json(201, { place: PLACE });
+      if (method !== "PUT" || !url.endsWith(PLACE)) return undefined;
+      Object.assign(files[0] as object, { status: "read", pages: 2 });
+      return json(200, { job: STATE, lost: false });
+    },
+  });
+  await user.upload(screen.getByLabelText(/1 Datei wurde noch nicht gesendet/), pdf("a.pdf"));
+  await waitFor(() => expect(asked).toHaveLength(3));
+  expect(asked[1]?.body).toEqual({ bytes: 5, pictures: true, copyConfirmed: false });
+});
+
+test("while another file of its name waits to take its place, a file that was read says that one waits", async () => {
+  let isBusy = false;
+  const { user, region, row, asked } = await open(
+    [file("a.pdf", waiting), file("bb.pdf", waiting)],
+    {
+      answer: ({ method, url }, files) => {
+        if (method === "POST" && url.endsWith("/place"))
+          return isBusy
+            ? json(409, { code: "knowledge_busy", message: "" })
+            : json(201, { place: PLACE });
+        if (method !== "PUT" || !url.endsWith(PLACE)) return undefined;
+        Object.assign(files[0] as object, { status: "read", pages: 2 });
+        return json(200, { job: STATE, lost: false });
+      },
+    },
+  );
+  await user.upload(screen.getByLabelText(/2 Dateien wurden noch nicht gesendet/), pdf("a.pdf"));
+  await row("a.pdf").findByText("Gelesen");
+  isBusy = true;
+  const other = new File(["%PDF-2"], "a.pdf", { type: "application/pdf", lastModified: 1 });
+  await user.upload(screen.getByLabelText(/1 Datei wurde noch nicht gesendet/), other);
+  await row("a.pdf").findByText("Wartet");
+  await waitFor(() => expect(asked).toHaveLength(3));
+  expect(asked[2]?.body).toMatchObject({ bytes: 6, leftOut: false });
+  await waitFor(() => expect(region.textContent).toContain(STAY));
+});
+
+test("whether a PDF may be copied is asked anew for another file of its name", async () => {
+  const restricted = { status: "failed", reason: "restricted", restricted: true } as const;
+  const results: Partial<KnowledgeFile>[] = [
+    { ...restricted, reason: "too-many-pages", copyConfirmed: true },
+    { ...restricted, copyConfirmed: false },
+  ];
+  const place = Promise.withResolvers<void>();
+  const { user, row, asked } = await open(
+    [file("a.pdf", { ...restricted, pages: 0, page: null })],
+    {
+      answer: ({ method, url }, files) => {
+        if (method === "POST" && url.endsWith("/place")) {
+          const answer = json(201, { place: PLACE });
+          return results.length === 1 ? place.promise.then(() => answer) : answer;
+        }
+        if (method !== "PUT" || !url.endsWith(PLACE)) return undefined;
+        Object.assign(files[0] as object, results.shift());
+        return json(200, { job: STATE, lost: false });
+      },
+    },
+  );
+  await user.upload(row("a.pdf").getByLabelText(/hat „a.pdf“ nicht mehr/), pdf("a.pdf"));
+  await user.click(await row("a.pdf").findByRole("checkbox"));
+  await user.click(row("a.pdf").getByRole("button", { name: "„a.pdf“ trotzdem einlesen" }));
+  const better = await row("a.pdf").findByLabelText(/berichtigte Datei mit dem Namen „a.pdf“/);
+  const other = new File(["%PDF-2"], "a.pdf", { type: "application/pdf", lastModified: 1 });
+  await user.upload(better, other);
+  // What was said of the first file stands there no more while the other one waits.
+  await row("a.pdf").findByText("Wartet");
+  expect(row("a.pdf").queryByLabelText(/berichtigte Datei/)).toBeNull();
+  expect(row("a.pdf").queryByText(/mehr als 5\.000 Seiten/)).toBeNull();
+  place.resolve();
+  const tick = await row("a.pdf").findByRole<HTMLInputElement>("checkbox");
+  expect(tick.checked).toBe(false);
+  const places = asked.filter(({ method }) => method === "POST").map(({ body }) => body);
+  expect(places).toMatchObject([{ copyConfirmed: true }, { bytes: 6, copyConfirmed: false }]);
+});

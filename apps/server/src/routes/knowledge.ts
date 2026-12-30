@@ -108,7 +108,10 @@ export function registerKnowledgeRoutes(
 
   addContractRoute(app, API.deleteKnowledgeSource, async ({ params }, request) => {
     const states = await sources.delete(principalOf(request), transportOf(request), params.id);
-    for (const state of states) await deps.stopFilling(state);
+    for (const state of states) {
+      deps.files.release(state);
+      await deps.stopFilling(state);
+    }
     return undefined;
   });
 
@@ -160,7 +163,7 @@ export function registerKnowledgeRoutes(
 
   addContractRoute(app, API.placeKnowledgeFile, async ({ params: { id, file }, body }, request) => {
     const principal = principalOf(request);
-    const { name, begin } = await uploaded.sending(principal, id, file, body);
+    const { name, state, begin } = await uploaded.sending(principal, id, file, body);
     const { bytes, pictures, copyConfirmed: copyAllowed } = body;
     const place = await requirePlace(deps.files, {
       parameters: {
@@ -169,6 +172,7 @@ export function registerKnowledgeRoutes(
       },
       maxBytes: deps.fileBytes,
       by: principal.userId,
+      of: [state, file],
       subject: begin,
     });
     return { place };
@@ -180,6 +184,7 @@ export function registerKnowledgeRoutes(
     async ({ params: { id, file }, body }, request) => {
       const principal = principalOf(request);
       await uploaded.correct(principal, transportOf(request), id, file, body);
+      if (body.leftOut) deps.files.release(file);
       return uploaded.list(principal, id);
     },
   );
@@ -238,11 +243,13 @@ export function registerKnowledgeRoutes(
   addContractRoute(app, API.useKnowledgeState, async ({ params, body }, request) => {
     const principal = principalOf(request);
     await entrance.use(principal, transportOf(request), params.id, body);
+    deps.files.release(body.state);
     return sources.one({ principal }, params.id);
   });
 
   addContractRoute(app, API.refuseKnowledgeState, async ({ params, body }, request) => {
     await entrance.refuse(principalOf(request), transportOf(request), params.id, body.state);
+    deps.files.release(body.state);
     await deps.stopFilling(body.state);
     return undefined;
   });

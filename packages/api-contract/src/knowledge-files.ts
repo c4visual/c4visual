@@ -171,6 +171,8 @@ export const PlaceKnowledgeFileRequest = z.strictObject({
   pictures: z.boolean(),
   /** For this file only: the licence or a contract allows a copy of its text although the PDF says otherwise. */
   copyConfirmed: z.boolean(),
+  /** Whether the page showed the file as left out. `false` is refused for one that is: it was left out since, and nobody wants it after all. */
+  leftOut: z.boolean().optional(),
 });
 
 export type PlaceKnowledgeFileRequest = z.infer<typeof PlaceKnowledgeFileRequest>;

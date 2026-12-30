@@ -12,7 +12,7 @@ import { expect, test, vi } from "vitest";
 import { knowledgeJobs } from "../src/db/schema.ts";
 import { FilePassages } from "../src/knowledge-jobs/file-passage.ts";
 import { buildInfo } from "../src/version.ts";
-import { type TestServer, useInflight, useTestServer } from "./helpers.ts";
+import { sessionFor, type TestServer, useInflight, useTestServer } from "./helpers.ts";
 import { eventually } from "./waiting.ts";
 
 const startServer = useTestServer({ warm: true });
@@ -328,4 +328,46 @@ test("a state that takes for ever to open does not keep the place", async () => 
   opened.resolve(crypto.randomUUID());
   expect((await sent)?.lost).toBe(true);
   expect(await jobOf(server)).toMatchObject({ status: "failed", reason: "file-needed-again" });
+});
+
+test("letting go of a place concerns the one it was given for, and never a file that is on its way", async () => {
+  const { files, take } = await connected();
+  const ask = (of: readonly string[]) => files.place({ ...probe(4), of });
+  const first = await ask(["state one", "file one"]);
+  files.release("state two");
+  files.release("file two");
+  expect(await ask(["state two", "file two"])).toEqual({ none: "busy" });
+  files.release("file one");
+  // The place that was let go of is none any more, and the next one has its own.
+  if (!("place" in first)) throw new Error("no place");
+  expect(await files.send(first.place, null, Readable.from([]))).toBeNull();
+  const second = await ask(["state two", "file two"]);
+  if (!("place" in second)) throw new Error("no place");
+  const sent = track(files.send(second.place, null, Readable.from([Buffer.from("file")])));
+  files.release("state two");
+  files.release("file two");
+  const { to } = await take();
+  expect(await (await to(KNOWLEDGE_JOBS_PATHS.input)).text()).toBe("file");
+  expect(await sent).toMatchObject({ lost: false });
+  await to(KNOWLEDGE_JOBS_PATHS.end, { outcome: "done" });
+});
+
+test("whoever asks for a place for the same file again does not wait for the one they have, and nobody else gets it", async () => {
+  const server = await connected();
+  const { userId: id } = await sessionFor(server.server, [{ role: "expert" }]);
+  const ask = (by: string | null, of: readonly string[]) =>
+    server.files.place({ ...probe(4, by), of });
+  const first = await ask(id, ["state", "file"]);
+  expect(await ask(null, ["state", "file"])).toEqual({ none: "busy" });
+  expect(await ask(id, ["state", "another file"])).toEqual({ none: "busy" });
+  const second = await ask(id, ["state", "file"]);
+  if (!("place" in first) || !("place" in second)) throw new Error("no place");
+  expect(await server.files.send(first.place, id, Readable.from([]))).toBeNull();
+  // Once its bytes come it is taken, also for the same person.
+  const sent = track(server.files.send(second.place, id, Readable.from([Buffer.from("file")])));
+  expect(await ask(id, ["state", "file"])).toEqual({ none: "busy" });
+  const { to } = await server.take();
+  await (await to(KNOWLEDGE_JOBS_PATHS.input)).arrayBuffer();
+  expect(await sent).toMatchObject({ lost: false });
+  await to(KNOWLEDGE_JOBS_PATHS.end, { outcome: "done" });
 });

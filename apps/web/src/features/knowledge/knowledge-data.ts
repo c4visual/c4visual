@@ -235,8 +235,17 @@ const listeners = new Set<() => void>();
 
 const queueApi: FileQueueApi = {
   list: (id) => callApi(ROUTES.knowledgeFiles, { params: { id } }),
-  place: async (id, file, body) =>
-    (await callApi(ROUTES.placeKnowledgeFile, { params: { id, file }, body })).place,
+  place: async (id, file, body) => {
+    const params = { id, file };
+    try {
+      return (await callApi(ROUTES.placeKnowledgeFile, { params, body })).place;
+    } catch (error) {
+      // A server that went back to a version before 0.6.5 does not know `leftOut`, and this page is still open.
+      if (!(error instanceof ApiRequestError && error.code === "bad_request")) throw error;
+      const { leftOut: _, ...known } = body;
+      return (await callApi(ROUTES.placeKnowledgeFile, { params, body: known })).place;
+    }
+  },
   isLost: (place, file) => isLost(place, file, BROKEN_MS),
 };
 
@@ -266,7 +275,6 @@ export function useFileQueue(source: string, prepared?: string) {
     isOther,
     add: (...args: Parameters<FileQueue["add"]>) => queue().add(...args),
     again: (...args: Parameters<FileQueue["again"]>) => queue().again(...args),
-    leaveOut: (name: string) => queues.get(source)?.leaveOut(name),
     goOn: () => queue().goOn(),
     /** The state was used or refused: its files are nobody's any more. */
     end: () => {
@@ -287,6 +295,8 @@ export function useSameAge(source: string, list: string, files: string | undefin
   }, [client, source, list, files]);
 }
 
+type ChangeFile = ChangeKnowledgeFileRequest & { readonly file: string; readonly name: string };
+
 export function useKnowledgeFileWrites(source: string) {
   const client = useQueryClient();
   const params = { id: source };
@@ -297,8 +307,12 @@ export function useKnowledgeFileWrites(source: string) {
     onSettled,
   });
   const change = useMutation({
-    mutationFn: ({ file, ...body }: ChangeKnowledgeFileRequest & { readonly file: string }) =>
+    mutationFn: ({ file, name: _name, ...body }: ChangeFile) =>
       callApi(ROUTES.changeKnowledgeFile, { params: { id: source, file }, body }),
+    // Here and not beside `mutate`: that one is dropped when the person goes to another page, and the queue goes on sending.
+    onSuccess: (_answer, { name, leftOut }) => {
+      if (leftOut) queues.get(source)?.leaveOut(name);
+    },
     onSettled,
   });
   return { open, change };

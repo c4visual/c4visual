@@ -16,6 +16,9 @@ export const FILE_MIN_RATE = 64 * 1024;
 /** How often a file on its way counts as progress of its job. */
 const PROGRESS_MS = 15_000;
 
+const isSame = (one: readonly string[] | undefined, other: readonly string[] | undefined) =>
+  one !== undefined && one.length === other?.length && one.every((it, at) => it === other[at]);
+
 /** Why there is no place for a file. */
 export type NoPlace = "no-container" | "busy" | "too-large";
 
@@ -32,6 +35,8 @@ export interface FilePlace {
   readonly subject?: string | (() => Promise<string>);
   /** The person, whose place nobody else can use. */
   readonly by: string | null;
+  /** What it is for, as {@link FilePassages.release} names it: the state and the file. */
+  readonly of?: readonly string[];
 }
 
 interface Passage extends FilePlace {
@@ -86,6 +91,10 @@ export class FilePassages {
   /** A place for one file, kept for a short time, or why there is none. */
   async place(file: FilePlace): Promise<{ readonly place: string } | { readonly none: NoPlace }> {
     if (file.parameters.bytes > file.maxBytes) return { none: "too-large" };
+    const held = this.#passage;
+    // The same person asks for the same file again, for example because they chose another one of its name: they do not wait for a place of their own.
+    if (held?.at.job === undefined && held?.at.by === file.by && isSame(held.at.of, file.of))
+      this.#leave(held.id);
     if (this.#passage !== null || this.#options.closing.aborted) return { none: "busy" };
     const at: Passage = { ...file, cut: new AbortController() };
     // Taken before anything is awaited: two requests at once must not both get it.
@@ -110,6 +119,15 @@ export class FilePassages {
     at.timer = setTimeout(() => this.#leave(passage.id), this.#times.place);
     at.timer.unref();
     return { place: passage.id };
+  }
+
+  /**
+   * Lets go of a place for this file or state while nothing has come: it is not wanted any more, and the next one, whoever has it, would wait for the end of
+   * its time. What refuses a file that comes all the same is its `subject`, never this.
+   */
+  release(of: string): void {
+    const passage = this.#passage;
+    if (passage?.at.of?.includes(of) && passage.at.job === undefined) this.#leave(passage.id);
   }
 
   /**
