@@ -22,10 +22,10 @@ import {
   type TextPiece,
 } from "./drawing";
 import { gridsOf } from "./grid";
+import { type Lack, pagesLacking } from "./lacking";
 import { blocksByPosition, countSizes, type Sizes, sizesOf } from "./layout";
 import { annotationsOf, openWhole, type PdfDocument } from "./open";
 import { pictureOf } from "./pictures";
-import { type Lack, pagesLacking } from "./repair";
 import { splitSheets } from "./split";
 import { blocksByTags, type TagNode } from "./tags";
 import { blocksOfTurned } from "./turned";
@@ -240,10 +240,10 @@ async function readPages(
         const { page, drawing, left } = await draw(number);
         const tree = (await page.getStructTree().catch(() => null)) as TagNode | null;
         const lack = page.ref ? lacking.get(page.ref.num) : undefined;
-        const isMissing = lack === "all" && left.tooLarge === 0 && showsNothing(drawing);
+        const isMissing = lack?.isAll === true && left.tooLarge === 0 && showsNothing(drawing);
         held.push({
           ...{ number, drawing, tree, tooLarge: left.tooLarge },
-          ...{ isMissing, isPart: !isMissing && (lack !== undefined || left.unreadable > 0) },
+          ...{ isMissing, isPart: !isMissing && (lack?.isPart === true || left.unreadable > 0) },
           pictures: await picturesOf(page as unknown as PdfPage, drawing, options, pictures),
           edges: edgeTexts(drawing, number, tree !== null),
         });

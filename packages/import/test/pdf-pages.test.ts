@@ -1,6 +1,7 @@
 import { constants, deflateSync } from "node:zlib";
 import { expect, test } from "vitest";
 import { PdfRefused } from "../src/pdf/index";
+import { pagesLacking } from "../src/pdf/lacking";
 import { isInside, shapeOf } from "../src/pdf/shape";
 import { line, type PageContent, type PdfParts, pdfFile, stream } from "./pdf-fixtures";
 import { gaps, readAll } from "./pdf-reading";
@@ -248,9 +249,72 @@ test("a content that is all there gets no mark, however it is packed", async () 
     [Buffer.concat([ZIP.subarray(0, -4), Buffer.from("abcd")]), FLATE],
     [open, FLATE],
     [Buffer.concat([ZIP, Buffer.from("\r\n\r\n")]), FLATE],
+    [deflateSync(LINES, { finishFlush: constants.Z_PARTIAL_FLUSH }), FLATE],
+    [deflateSync(`${LINES}% endstream\n`, { level: 0 }), FLATE],
     [Buffer.from(`${ZIP.toString("hex")}>`), "/Filter [/ASCIIHexDecode /FlateDecode]"],
   ] as const)
     for (const file of damaged(data, filter)) expect(await partsOf(file)).toEqual([60, {}, {}]);
+});
+
+test("a page is not called damaged for what only looks like a part of it", async () => {
+  const content = "/Contents 8 0 R";
+  const more = (objects: string) => FILE.replace("\nxref", `\n${objects}\nxref`);
+  for (const file of [
+    // Remarks, and an object that says of itself that it is nothing.
+    FILE.replace(content, "/Contents [8 0 R % 99 0 R\n]"),
+    FILE.replace(content, `%/Contents 99 0 R\n${content}`),
+    FILE.replace("7 0 obj\n<<", "7 0 obj\n<< /Z (/Contents 99 0 R) "),
+    more("90 0 obj\nnull\nendobj").replace(content, "/Contents [8 0 R 90 0 R]"),
+    // A note in the page with a content of its own.
+    FILE.replace(content, `/Annots [<< /Subtype /Text /Contents 99 0 R >>] ${content}`),
+  ])
+    expect((await partsOf(file)).slice(1)).toEqual([{}, {}, {}, {}]);
+  // Another file in this one, or a text about one, has the same numbers.
+  const text = "7 0 obj\n<< /Type /Page /Contents 99 0 R >>\nendobj";
+  const attached = more(`90 0 obj\n<< /Length 50 >>\nstream\n${text}\nendstream\nendobj`);
+  expect([...pagesLacking(Buffer.from(attached, "latin1"), [5, 7])]).toEqual([
+    [7, { isAll: true, isPart: false }],
+  ]);
+  // And one that is damaged is told all the same.
+  const note = `/Annots [<< /Subtype /Text /Contents (x) >>] /Contents [8 0 R 99 0 R]`;
+  expect((await partsOf(FILE.replace(content, note)))[2]).toEqual(PART);
+});
+
+test("where the list of the parts is packed in a way that is not read here, nothing is said", async () => {
+  const [own = "", behind = ""] = packed("5 0 R 7 0 R 9 0 R").split("11 0 obj");
+  // The first page stands for itself, as in a file made for the web, and only its list of parts is packed.
+  const page = "70 0 obj\n<< /Type /Page /Contents 91 0 R >>\nendobj\n";
+  const unknown = `92 0 obj\n<< /Type /ObjStm /N 1 /First 5 /Filter /ASCIIHexDecode /Length 9 >>\nstream\n3931>\nendstream\nendobj\n`;
+  const known = pagesLacking(Buffer.from(`${own}${page}11 0 obj${behind}`, "latin1"), [70]);
+  expect([...known]).toEqual([[70, { isAll: true, isPart: true }]]);
+  const file = `${own}${page}${unknown}11 0 obj${behind}`;
+  expect(pagesLacking(Buffer.from(file, "latin1"), [70]).size).toBe(0);
+});
+
+test("a missing content is found in a file of many pages that share one long list of pictures", async () => {
+  const pages = Array.from({ length: 1500 }, (_, at) => 10_000 + at);
+  const file = [
+    "%PDF-1.7",
+    `4 0 obj << /XObject << ${pages.map((_, at) => `/I${at} ${20_000 + at} 0 R`).join(" ")} >> >> endobj`,
+    "11 0 obj << /Length 3 >>\nstream\nq Q\nendstream endobj",
+    ...pages.map(
+      (page, at) =>
+        `${page} 0 obj << /Type /Page /Resources 4 0 R /Contents ${at === 1 ? 9999 : 11} 0 R >> endobj`,
+    ),
+    ...pages.map(
+      (_, at) =>
+        `${20_000 + at} 0 obj << /Subtype /Image /Length 1 >>\nstream\nx\nendstream endobj`,
+    ),
+  ].join("\n");
+  const start = performance.now();
+  expect([...pagesLacking(Buffer.from(file, "latin1"), pages)]).toEqual([
+    [10_001, { isAll: true, isPart: true }],
+  ]);
+  // Names that never end, and one number a hundred thousand times.
+  const long = `10 0 obj << /Type /Page /Z (${"/XObject<<".repeat(100_000)}) /Contents [${"5 0 R ".repeat(16_000)}] >> endobj\n`;
+  const again = "5 0 obj null endobj\n".repeat(100_000);
+  pagesLacking(Buffer.from(`${long}${again}`, "latin1"), [10]);
+  expect(performance.now() - start).toBeLessThan(4000);
 });
 
 test("a page that draws a form or a picture the file does not have says so, one that only names it does not", async () => {
