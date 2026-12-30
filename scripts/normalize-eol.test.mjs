@@ -75,8 +75,12 @@ test("leaves LF files untouched", () => {
   expect(statSync(file).mtime.getTime()).toBe(past.getTime());
 });
 
-test("fails without arguments and for a missing path", () => {
+// Two tests: each start of Node can take seconds on a busy Windows runner.
+test("fails without arguments", () => {
   expect(run().status).toBe(2);
+});
+
+test("fails for a missing path", () => {
   expect(run(path.join(tempDir(), "missing")).status).not.toBe(0);
 });
 
