@@ -86,6 +86,9 @@ export const PROCESS_MAP_OPEN_FROM = 1024;
 
 const OPEN_PREFERENCE = "processMap.open";
 
+/** Whether „Was hilft als Nächstes?“ was left open in this browser (#928). */
+const NEXT_STEPS_PREFERENCE = "nextSteps.open";
+
 const COLOR_PREFERENCE = "processMap.colorBy";
 
 /** „Einfärben nach“ as this browser last chose it (#402); Standard without a choice. */
@@ -156,9 +159,14 @@ export function ProcessMapSection(props: {
         : valueStreamMaturity(model, stream.valueStream.key, compiled),
     [model, stream, compiled],
   );
-  const [maturityOpen, setMaturityOpen] = useState(
-    search.report !== undefined || search.goal !== undefined,
+  const [maturityOpen, setMaturityOpen] = useState(search.report !== undefined);
+  const [nextStepsOpen, setNextStepsOpen] = useState(
+    () => search.goal !== undefined || readPreference(NEXT_STEPS_PREFERENCE) === "true",
   );
+  const toggleNextSteps = () => {
+    writePreference(NEXT_STEPS_PREFERENCE, String(!nextStepsOpen));
+    setNextStepsOpen(!nextStepsOpen);
+  };
   // Open comments per process on the cards (ADR-0044): KeyUser and Expert modes, on `main`.
   const showsComments =
     areas.isOn("processComments") &&
@@ -319,16 +327,20 @@ export function ProcessMapSection(props: {
         details={!management}
         technical={audience === "expert"}
         report={search.report}
-        nextSteps={
-          <NextStepsSection
-            // What is put aside belongs to one value stream at one ref.
-            key={`${currentRef}\n${maturity.valueStream}`}
-            compiled={compiled}
-            currentRef={currentRef}
-            valueStream={maturity.valueStream}
-          />
-        }
         onClose={() => setMaturityOpen(false)}
+      />
+    );
+  // Below the map, also while that is closed: whoever does not know it finds it (#928).
+  const nextSteps =
+    stream === undefined ? null : (
+      <NextStepsSection
+        // What is put aside belongs to one value stream at one ref.
+        key={`${currentRef}\n${stream.valueStream.key}`}
+        compiled={compiled}
+        currentRef={currentRef}
+        valueStream={stream.valueStream.key}
+        isOpen={nextStepsOpen}
+        onToggle={toggleNextSteps}
       />
     );
   const picker = (
@@ -490,6 +502,7 @@ export function ProcessMapSection(props: {
             {panel}
           </div>
         )}
+        {nextSteps}
       </MapFrame>
     </ColourProfileProvider>
   );

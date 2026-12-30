@@ -107,18 +107,75 @@ function open(
     routes,
   });
 }
-/** Opens the panel with the badge, unless the address has. */
+/** The line below the map; opened, unless it was left open or the address opens it. */
 async function section(app: Awaited<ReturnType<typeof open>>) {
-  const badge = await shown(() => document.querySelector<HTMLElement>("[data-maturity-badge]"));
-  if (badge.getAttribute("aria-expanded") !== "true") await app.user.click(badge);
-  await shown(() => document.querySelector("[data-next-steps] details"));
-  return document.querySelector("[data-next-steps]") as HTMLElement;
+  const element = await shown(() => document.querySelector<HTMLElement>("[data-next-steps]"));
+  if (element.dataset.nextSteps === "closed")
+    await app.user.click(within(element).getByRole("button", { name: "Was hilft als Nächstes?" }));
+  await shown(() => element.querySelector("details"));
+  return element;
 }
 const stepsIn = (element: HTMLElement) =>
   [...element.querySelectorAll<HTMLElement>("[data-next-step]")].map((one) => [
     one.dataset.nextStep,
     one.dataset.nextStepOf,
   ]);
+
+describe("the line below the map (#928)", () => {
+  const TITLE = { name: "Was hilft als Nächstes?" } as const;
+  const line = async () =>
+    shown(() => {
+      const element = document.querySelector<HTMLElement>("[data-next-steps]");
+      return element?.textContent?.includes("…") === false ? element : null;
+    });
+
+  test("is there without a click: how many problems, and the first of them; the score is another button", async () => {
+    await open();
+    const element = await line();
+    const button = within(element).getByRole("button", TITLE);
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    const says = document.getElementById(button.getAttribute("aria-describedby") ?? "");
+    expect(says?.textContent).toBe(
+      "3 ProblemeZuerst: Kundenauftrag wird von Hand in ERP übertragen.",
+    );
+    expect(stepsIn(element)).toEqual([]);
+    expect(document.querySelector("[data-maturity-badge]")?.getAttribute("aria-expanded")).toBe(
+      "false",
+    );
+  });
+
+  test("opens with one click, stays so on the next visit, and closes again", async () => {
+    const first = await open();
+    let element = await line();
+    await first.user.click(within(element).getByRole("button", TITLE));
+    await waitFor(() => expect(stepsIn(element)).toHaveLength(3));
+    // The first one stands in the list now.
+    expect(element.querySelector("[data-next-steps-line]")?.textContent).toBe("3 Probleme");
+    first.unmount();
+    const again = await open({ ref: "snapshot%2F2026-q4" });
+    element = await line();
+    expect(stepsIn(element)).toHaveLength(3);
+    await again.user.click(within(element).getByRole("button", TITLE));
+    await waitFor(() => expect(stepsIn(element)).toEqual([]));
+    again.unmount();
+    await open();
+    expect((await line()).dataset.nextSteps).toBe("closed");
+  });
+
+  test("is there while the map is closed, as on a phone, and in Management mode", async () => {
+    localStorage.setItem("c4v.processMap.open", "false");
+    await open({ audience: "management" });
+    expect((await line()).textContent).toContain("3 Probleme");
+    expect(document.querySelector("[data-maturity-badge]")).toBeNull();
+  });
+
+  test("says what cannot be looked up beside what is known", async () => {
+    await open({ states: "fails" });
+    const text = (await line()).textContent;
+    expect(text).toContain("3 Probleme");
+    expect(text).toContain("Gerade lässt sich nicht alles nachsehen.");
+  });
+});
 
 test("the problems by their weight, each with the place, the way, what would help and who can do it", async () => {
   const element = await section(await open());
@@ -262,8 +319,8 @@ describe("who gets a button", () => {
       const app = await open(options);
       const element = await section(app);
       expect(stepsIn(element)).toHaveLength(3);
-      // Only the way down to the table is left.
-      expect(within(element).getAllByRole("button")).toHaveLength(1);
+      // Only the line itself and the way down to the table are left.
+      expect(within(element).getAllByRole("button")).toHaveLength(2);
       expect(element.textContent).not.toContain("Zurückstellen");
       const [first] = element.querySelectorAll("[data-next-step] a");
       expect([first?.textContent, first?.getAttribute("href")]).toEqual([
@@ -325,10 +382,10 @@ describe("putting a step aside", () => {
     }
   });
 
-  test("the focus goes to the heading, and what has happened is said", async () => {
+  test("the focus goes to the title, and what has happened is said", async () => {
     const app = await open();
     const element = await section(app);
-    const heading = within(element).getByRole("heading", { name: "Was hilft als Nächstes?" });
+    const heading = within(element).getByRole("button", { name: "Was hilft als Nächstes?" });
     within(element)
       .getByRole("button", { name: `Zurückstellen: ${BY_HAND}` })
       .focus();
@@ -572,7 +629,14 @@ describe("with other companies", () => {
 
   test("every check met: one sentence with what comes after, and a way to the test cases", async () => {
     const workspace = await company(process("a", "Anfragen", "angebot"), 'stage angebot "Angebot"');
-    const element = await section(await open({ workspace }));
+    const app = await open({ workspace });
+    const closed = await shown(() => document.querySelector("[data-next-steps-line]"));
+    await waitFor(() =>
+      expect(closed.textContent).toBe(
+        "Kein Problem ist bekannt, und alle Angaben sind vollständig.",
+      ),
+    );
+    const element = await section(app);
     const met = element.querySelector("[data-next-steps-met]") as HTMLElement;
     expect(met.textContent).toContain("ist noch etwas offen");
     expect(within(met).getByRole("link", { name: "Testfälle ansehen" }).getAttribute("href")).toBe(
@@ -586,7 +650,14 @@ describe("with other companies", () => {
       process("a", "Anfragen", "angebot", 'review_status "approved"'),
       'stage angebot "Angebot"',
     );
-    const element = await section(await open({ workspace }));
+    const app = await open({ workspace });
+    const closed = await shown(() => document.querySelector("[data-next-steps-line]"));
+    await waitFor(() =>
+      expect(closed.textContent).toBe(
+        "Auf diesem Wertstrom ist gerade kein Problem bekannt. Es fehlen noch Angaben: 1 Prozess ohne Verantwortliche.",
+      ),
+    );
+    const element = await section(app);
     expect(stepsIn(element)).toEqual([]);
     expect(element.querySelector("[data-next-steps-none]")?.textContent).toBe(
       "Auf diesem Wertstrom ist gerade kein Problem bekannt.",

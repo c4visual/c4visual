@@ -1,5 +1,5 @@
 /**
- * „Was hilft als Nächstes?“ (#727, #826) in the panel of the maturity badge: at most three real problems by fixed rules (`valueStreamNextSteps`), one line
+ * „Was hilft als Nächstes?“ (#727, #826), a line that is always there below the process map (#928) and unfolds: at most three real problems by fixed rules (`valueStreamNextSteps`), one line
  * about entries that are missing, and a table with six checks per process. It has no grade and no share, and changes nothing of the score beside it. A
  * step leads to the very place. Management mode has neither buttons to act nor putting aside, and so has a version that is fixed.
  */
@@ -22,7 +22,13 @@ import {
 } from "@c4visual/model";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowRightIcon, CheckIcon, HelpCircleIcon } from "lucide-react";
+import {
+  ArrowRightIcon,
+  CheckIcon,
+  ChevronDownIcon,
+  ChevronRightIcon,
+  HelpCircleIcon,
+} from "lucide-react";
 import {
   Fragment,
   type ReactNode,
@@ -60,13 +66,17 @@ export function NextStepsSection(props: {
   readonly compiled: Compiled;
   readonly currentRef: string;
   readonly valueStream: ValueStreamKey;
+  readonly isOpen: boolean;
+  readonly onToggle: () => void;
 }) {
   const { t } = useTranslation();
   const pt = usePlainT();
   const { audience } = useAudience();
   const session = useSession().data;
   const titleId = useId();
-  const { compiled, currentRef, valueStream } = props;
+  const lineId = useId();
+  const bodyId = useId();
+  const { compiled, currentRef, valueStream, isOpen } = props;
   const { model } = compiled;
   const states = useQuery(documentStatesQuery(currentRef));
   // Nobody can report on a version that is fixed, nor in the public demo: there nothing is open.
@@ -87,8 +97,8 @@ export function NextStepsSection(props: {
     writePutAside(user, place, marks);
     setPutAside(marks);
   };
-  /** The step somebody acts on goes away: the focus goes to the heading, and what has happened is said. */
-  const heading = useRef<HTMLHeadingElement>(null);
+  /** The step somebody acts on goes away: the focus goes to the title, and what has happened is said. */
+  const heading = useRef<HTMLButtonElement>(null);
   const table = useRef<HTMLDetailsElement>(null);
   const [said, setSaid] = useState("");
   const settle = (text: string) => {
@@ -134,30 +144,51 @@ export function NextStepsSection(props: {
     setPutAside(left);
   }, [marks, putAside, user, place]);
 
-  // Without a stage there is nothing to say; the panel names that itself.
+  // Without a stage there is nothing to say; the map names that itself.
   if (next !== undefined && next.processes.length + next.emptyStages.length === 0) return null;
   const missing =
     next === undefined ? undefined : missingText(pt, next.missing, next.steps.length > 0);
   return (
     <section
       aria-labelledby={titleId}
-      className="flex flex-col gap-3 border-border border-b pb-4"
-      data-next-steps=""
+      className="border-border border-t"
+      data-next-steps={isOpen ? "open" : "closed"}
     >
-      <div>
-        <h4 id={titleId} ref={heading} tabIndex={-1} className="m-0 font-semibold text-[15px]">
-          {t("explore.processMap.nextSteps.title")}
-        </h4>
+      {/* The whole line can be clicked; the button is its title, and what the line says describes it. */}
+      <div className="relative flex min-h-12 items-start gap-x-2.5 px-[18px] py-3 hover:bg-surface-subtle">
+        {isOpen ? (
+          <ChevronDownIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-text-3" />
+        ) : (
+          <ChevronRightIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-text-3" />
+        )}
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+          <h3 id={titleId} className="m-0 font-semibold text-[15px]">
+            <button
+              type="button"
+              ref={heading}
+              aria-expanded={isOpen}
+              aria-controls={isOpen ? bodyId : undefined}
+              aria-describedby={lineId}
+              onClick={props.onToggle}
+              className="cursor-pointer text-left after:absolute after:inset-0"
+            >
+              {t("explore.processMap.nextSteps.title")}
+            </button>
+          </h3>
+          <span
+            id={lineId}
+            className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1 text-[14px] text-text-2"
+            data-next-steps-line=""
+          >
+            <Line model={model} next={next} certain={certain} isOpen={isOpen} missing={missing} />
+          </span>
+        </div>
         <span role="status" className="sr-only">
           {said}
         </span>
       </div>
-      {next === undefined || certain === undefined ? (
-        <p role="status" className="m-0 text-[13px] text-text-3">
-          {t("explore.processMap.nextSteps.loading")}
-        </p>
-      ) : (
-        <>
+      {!isOpen || next === undefined || certain === undefined ? null : (
+        <div id={bodyId} className="flex flex-col gap-3 px-[18px] pt-1 pb-4">
           {next.steps.length > 0 ? (
             <Steps
               compiled={compiled}
@@ -246,13 +277,56 @@ export function NextStepsSection(props: {
               new Set(certain.processes.flatMap((one) => (one.complete ? [one.process] : [])))
             }
           />
-        </>
+        </div>
       )}
     </section>
   );
 }
 
 const LINK = "min-h-6 cursor-pointer font-semibold text-accent underline-offset-2 hover:underline";
+
+/** What the line says while it is closed: how many problems there are and the first of them, or why there is none; open, only the number. */
+function Line(props: {
+  readonly model: CompanyModel;
+  readonly next: NextSteps | undefined;
+  readonly certain: NextSteps | undefined;
+  readonly isOpen: boolean;
+  readonly missing: string | undefined;
+}) {
+  const { t } = useTranslation();
+  const pt = usePlainT();
+  const { locale } = useLocale();
+  const { model, next, certain, isOpen } = props;
+  if (next === undefined || certain === undefined)
+    return <span className="text-text-3">{t("explore.processMap.nextSteps.loading")}</span>;
+  const all = [...next.steps, ...next.more];
+  const unsure = certain.unknown && (
+    <span className="text-text-3">{t("explore.processMap.nextSteps.line.unsure")}</span>
+  );
+  if (all.length > 0) {
+    // Among the others, so that the title is the one that stands in the list.
+    const [first] = stepTexts({ t: pt, locale, model, mark: markName }, all);
+    return (
+      <>
+        <Chip tone="warning" className="border border-warning-card-border font-semibold">
+          {t("explore.processMap.nextSteps.line.count", { count: all.length })}
+        </Chip>
+        {!isOpen && first !== undefined && (
+          <span className="min-w-0">
+            <Named text={t("explore.processMap.nextSteps.line.first", { title: first.title })} />
+          </span>
+        )}
+        {!isOpen && unsure}
+      </>
+    );
+  }
+  if (isOpen) return null;
+  if (certain.unknown) return unsure;
+  if (next.putAside > 0) return t("explore.processMap.nextSteps.allAside");
+  if (certain.processes.every(({ complete }) => complete))
+    return t("explore.processMap.nextSteps.line.allDone");
+  return [t("explore.processMap.nextSteps.noProblem"), props.missing].filter(Boolean).join(" ");
+}
 
 /** No step and nothing put aside: either every point is met, or no problem is known; what is missing is said below. */
 function NoProblem({ currentRef, next }: { currentRef: string; next: NextSteps }) {

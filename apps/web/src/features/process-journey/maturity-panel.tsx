@@ -20,7 +20,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { GaugeIcon, XIcon } from "lucide-react";
-import { type ReactNode, useId, useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { useContentLocale, useLocale } from "../../i18n/use-locale";
@@ -81,8 +81,6 @@ export function MaturityPanel(props: {
   readonly technical: boolean;
   /** The AI review report the address names (`?report=`, #399). */
   readonly report?: string | undefined;
-  /** „Was hilft als Nächstes?“ (#727), above the dimensions and also where there is no score yet. */
-  readonly nextSteps: ReactNode;
   readonly onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -131,7 +129,6 @@ export function MaturityPanel(props: {
           stream={stream}
         />
       )}
-      {props.nextSteps}
       {!maturity.assessable ? (
         <p className="m-0 text-[14px] text-text-2">
           {t(`explore.processMap.maturity.notAssessable.${maturity.reason}`, { stream })}
