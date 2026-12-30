@@ -54,7 +54,7 @@
 - **Applying operations** (`applyOperations`): one workspace session (`dsl`) links the input's
   `.c4v` files once at the start and everything once before the compile; the input's declared keys (for composing renames) come from its partial
   models, without a merge, and the `.bpmn` files the hints read are parsed once, as the files will
-  be (`extraChanges` included, so a step linked on a generated BPMN draft lands in its order).
+  be (`extraChanges` included, so a step linked on a generated BPMN draft lands in its order). A drawing that an operation has deleted no longer counts for the ones after it (#882); no operation writes one.
   Each operation gets `PlanHints` whose `stepOrder` is lazy: an enumerable getter that, on
   its first read, merges the partial models (no BPMN, no rules) and gives `stepOrder(document)` of
   every process whose `.bpmn` file parses. Only `linkStep` reads it (when it creates a step), so

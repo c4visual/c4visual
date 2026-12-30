@@ -58,6 +58,8 @@ export class OneByOne {
   #linked: LinkedWorkspace = { files: [], diagnostics: [] };
   current: ReadonlyMap<string, string>;
   model: CompanyModel = merge([]).model;
+  /** Whether an operation met a process whose drawing one before it had deleted (#882). */
+  metDeletedDrawing = false;
 
   readonly files: FileSet;
   readonly options: OneByOneOptions;
@@ -94,8 +96,14 @@ export class OneByOne {
     const order: Record<string, readonly string[]> = {};
     const tasks: Record<string, readonly string[]> = {};
     for (const process of elementsOfKind(this.model, "process")) {
-      const parsed = this.#bpmn.get(process.bpmnFile ?? "");
+      const path = process.bpmnFile ?? "";
+      const parsed = this.#bpmn.get(path);
       if (parsed?.ok !== true) continue;
+      const brought = this.options.extraChanges?.upsert.some((file) => file.path === path);
+      if (!this.current.has(path) && brought !== true) {
+        this.metDeletedDrawing = true;
+        continue;
+      }
       order[process.key] = stepOrder(parsed.document);
       tasks[process.key] = parsed.document.flowNodes.filter(({ task }) => task).map(({ id }) => id);
     }
