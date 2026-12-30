@@ -240,6 +240,76 @@ test("where one style only may switch off the effect of another, nobody can say 
     expect([body, await marksOf(body, more)]).toEqual([body, marks]);
 });
 
+/** The defaults of a file, and a style that holds for all of its kind that name none. */
+const inDefaults = (letters: string, paragraphs = "") =>
+  `<w:docDefaults><w:rPrDefault><w:rPr>${letters}</w:rPr></w:rPrDefault><w:pPrDefault><w:pPr>${paragraphs}</w:pPr></w:pPrDefault></w:docDefaults>`;
+const standard = (kind: string, content: string) =>
+  style("Standard", kind, content).replace("<w:style ", '<w:style w:default="1" ');
+
+test("a ground that the defaults of a file give, or its default styles, is one nobody can say", async () => {
+  const text = p(r("Text", WHITE));
+  const cell = tr(tc(text));
+  const firstRow = `<w:tblStylePr w:type="firstRow"><w:tcPr>${shd("4472C4")}</w:tcPr></w:tblStylePr>`;
+  const glow = `<w:rPr>${w14("glow", 'rad="63500"', BLACK)}</w:rPr>`;
+  const none = style("Named", "table", "") + style("Letters", "character", "");
+  const cases: readonly (readonly [string, string, number])[] = [
+    // The letters of the file, or its paragraphs.
+    ...[inDefaults(shd("1F4E79")), inDefaults('<w:highlight w:val="darkBlue"/>')].flatMap(
+      (styles) =>
+        [
+          [text, styles, 0],
+          // Whatever paragraph or cell they stand in: they lie above it.
+          [p(r("Text", WHITE), shd("FFFFFF")), styles, 0],
+          [table("", tr(tc(text, shd("FFFFFF")))), styles, 0],
+          // Only the text itself says something else.
+          [p(r("Text", `${WHITE}<w:highlight w:val="white"/>`)), styles, 1],
+        ] as const,
+    ),
+    [text, inDefaults("", shd("1F4E79")), 0],
+    [p(r("Text", WHITE), styled("Named")), inDefaults("", shd("1F4E79")) + none, 0],
+    [p(r("Text", WHITE), shd("FFFFFF")), inDefaults("", shd("1F4E79")), 1],
+    // One that says "none", as programs write it down.
+    [text, inDefaults(`${shd("auto")}<w:highlight w:val="none"/>`, shd("auto")), 1],
+    [text, inDefaults("", '<w:shd w:val="nil"/>'), 1],
+    [table("", cell), standard("table", `<w:tcPr>${shd("auto")}</w:tcPr>`), 1],
+    [text, standard("character", `<w:rPr>${shd("auto")}<w:highlight w:val="none"/></w:rPr>`), 1],
+    // Only the name of a colour of the theme.
+    [text, inDefaults('<w:shd w:val="clear" w:fill="auto" w:themeFill="text2"/>'), 0],
+    [
+      text.replace("<w:p>", "<w:p><w:pPr><w:pStyle/></w:pPr>"),
+      standard("paragraph", `<w:pPr>${shd("1F4E79")}</w:pPr>`),
+      0,
+    ],
+    // The style of every table that names none, not of one that does, and not of a text beside a table.
+    ...[firstRow, `<w:tcPr>${shd("1F4E79")}</w:tcPr>`, glow].flatMap((look) => {
+      const styles = standard("table", look) + none;
+      return [
+        [table("", cell), styles, 0],
+        [`<w:tbl>${cell}</w:tbl>`, styles, 0],
+        [table(named("Named"), cell), styles, 1],
+        [table(named("Named"), tr(tc(table("", cell) + p("")))), styles, 0],
+        [text + table("", tr(tc(p("")))), styles, 1],
+      ] as const;
+    }),
+    [table("", tr(tc(text, shd("FFFFFF")))), standard("table", firstRow), 1],
+    [table("", cell), standard("table", '<w:tblPr><w:tblInd w:w="0"/></w:tblPr>'), 1],
+    // The style of all letters.
+    [text, standard("character", `<w:rPr>${shd("1F4E79")}</w:rPr>`), 0],
+    [text, standard("character", glow), 0],
+    [text, standard("character", ""), 1],
+  ];
+  for (const [body, styles, marks] of cases)
+    expect([body, styles, await marksOf(body, { styles })]).toEqual([body, styles, marks]);
+});
+
+test("styles made to cost much cost little", async () => {
+  const deep = 30_000;
+  const styles = `${"<w:a>".repeat(deep)}${"<w:highlight/>".repeat(deep)}${"</w:a>".repeat(deep)}`;
+  const start = performance.now();
+  expect(await marksOf(p(r("Text", WHITE)), { styles })).toBe(1);
+  expect(performance.now() - start).toBeLessThan(800);
+});
+
 test("a text that is said to be not hidden is one, with an effect or without", async () => {
   const shown = '<w:vanish w:val="0"/>';
   expect(await marksOf(p(r("Text", WHITE + shown)))).toBe(1);
