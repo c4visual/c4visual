@@ -377,6 +377,279 @@ describe("ways to write a number (#905)", () => {
   });
 });
 
+describe("what a second review tried (#949)", () => {
+  const isShown = (before: string, after: string) => found(before, after).length > 0;
+  /** A text with these headings, and a line below each. */
+  const outline = (...headings: string[]) =>
+    headings.map((one) => `## ${one}\n\nText.`).join("\n\n");
+
+  test.each([
+    ["5 Minuten warten", "50 Minuten warten"],
+    ["2.5 kg einfüllen", "25 kg einfüllen"],
+    ["2 000 kg heben", "5 000 kg heben"],
+    ["1.000 Schrauben zählen", "10.000 Schrauben zählen"],
+    ["5 mW einstellen", "5 MW einstellen"],
+    ["3 Schrauben lösen", "5 Schrauben lösen"],
+    ["2.1 5 Minuten warten", "2.1 50 Minuten warten"],
+  ])("a heading that begins with an amount: „%s“ → „%s“", (before, after) => {
+    expect(isShown(outline(before), outline(after))).toBe(true);
+  });
+
+  test("an amount among sections that are counted", () => {
+    const counted = (one: string) => outline("1 Zweck", "2 Holen", one, "3 Prüfen");
+    expect(isShown(counted("3 Minuten warten"), counted("30 Minuten warten"))).toBe(true);
+    expect(isShown(counted("8 Schrauben lösen"), counted("6 Schrauben lösen"))).toBe(true);
+    // What it cannot tell: here it is the third section, and nobody sees that it was three screws.
+    const third = (one: string) => outline("1 Zweck", "2 Holen", one, "4 Prüfen");
+    expect(isShown(third("3 Schrauben lösen"), third("5 Schrauben lösen"))).toBe(false);
+  });
+
+  test("the number of a heading is none, whatever stands behind it", () => {
+    for (const [before, after] of [
+      ["2.1 Waage einschalten", "3.1 Waage einschalten"],
+      ["2. Waage einschalten", "3. Waage einschalten"],
+      ["2.1 5 Minuten warten", "3.1 5 Minuten warten"],
+    ] as const)
+      expect(isShown(outline(before), outline(after)), before).toBe(false);
+    // One more section: the numbers of all behind it change.
+    expect(
+      isShown(
+        outline("1 Zweck", "2 Schrauben lösen", "3 Prüfen"),
+        outline("1 Zweck", "2 Vorbereiten", "3 Schrauben lösen", "4 Prüfen"),
+      ),
+    ).toBe(false);
+    expect(
+      isShown(
+        outline("2.3 Zeiten", "2.4 Stunden erfassen"),
+        outline("3.3 Zeiten", "3.4 Stunden erfassen"),
+      ),
+    ).toBe(false);
+  });
+
+  const inSentence = (value: string) => `Der Wert ist ${value} dort.`;
+
+  test.each(
+    [
+      "mW MW",
+      "mPa MPa",
+      "mV MV",
+      "mA MA",
+      "mHz MHz",
+      "mΩ MΩ",
+      "mWh MWh",
+      "mg Mg",
+      "mSv MSv",
+      "mVar MVar",
+      "mNm MNm",
+      "mOhm MOhm",
+      // Bit and byte, second and siemens, nanometre and newton metre, picoampere and pascal.
+      "Mb MB",
+      "kb kB",
+      "ms mS",
+      "µs µS",
+      "µs/cm µS/cm",
+      "nm Nm",
+      "pA Pa",
+      "mW/m² MW/m²",
+      // Alone behind a number.
+      "g G",
+      "t T",
+      "s S",
+    ].map((units) => units.split(" ") as [string, string]),
+  )("„5 %s“ and „5 %s“ are two", (small, large) => {
+    for (const number of ["5 ", "5", "fünf ", "5 bis 10 "]) {
+      // A letter alone is a unit only behind a number.
+      if (small.length === 1 && number === "fünf ") continue;
+      expect(isShown(inSentence(number + small), inSentence(number + large)), number).toBe(true);
+    }
+    if (small.length > 1)
+      expect(
+        isShown(inSentence(`eine 5-${small}-Anlage`), inSentence(`eine 5-${large}-Anlage`)),
+      ).toBe(true);
+  });
+
+  test.each(
+    "mbit/s Mbit/s,ml ML,ml Ml,mbar MBAR,h H,m M,m/min M/MIN,km Kilometer,kW Kilowatt,kg KG,kg Kg,kW KW,kWh KWH,mm MM,cm CM,km KM,min MIN,l L,ml mL,V v,bar Bar,Hz HZ,kPa KPA,MHz MHZ,EUR eur,Stück stück,Tage TAGE,A Ampere,l/min L/min"
+      .split(",")
+      .map((units) => units.split(" ") as [string, string]),
+  )("„5 %s“ and „5 %s“ are one", (one, other) => {
+    expect(isShown(inSentence(`5 ${one}`), inSentence(`5 ${other}`))).toBe(false);
+  });
+
+  const row = (cell: string) => `| Raum | Wert |\n|---|---|\n| Kühlraum | ${cell} |`;
+
+  test.each([
+    ["Bei − 18 °C lagern.", "Bei 18 °C lagern."],
+    ["Bei – 18 °C lagern.", "Bei 18 °C lagern."],
+    ["Bei - 18 °C lagern.", "Bei 18 °C lagern."],
+    ["Von − 18 bis − 5 °C lagern.", "Von 18 bis 5 °C lagern."],
+    ["Auf – 5 V stellen.", "Auf 5 V stellen."],
+    ["Kühlraum (– 18 °C) schließen.", "Kühlraum (18 °C) schließen."],
+    ["Store at – 18 °C.", "Store at 18 °C."],
+    [row("-18 °C"), row("18 °C")],
+    [row("− 18 °C"), row("18 °C")],
+  ])("a minus with a space behind it: „%s“ → „%s“", (before, after) => {
+    expect(isShown(before, after)).toBe(true);
+    expect(isShown(before, before.replace(/[−–-] (?=\d)/g, "-"))).toBe(false);
+  });
+
+  test.each([
+    ["Fertig – 5 Minuten warten.", "Fertig, 5 Minuten warten."],
+    ["Der Schrank – 3 Fächer – ist voll.", "Der Schrank, 3 Fächer, ist voll."],
+    ["Bei 5 – 10 °C lagern.", "Bei 5 bis 10 °C lagern."],
+    ["Zwischen 2 °C – 8 °C lagern.", "Zwischen 2 °C - 8 °C lagern."],
+    // Many write their lists like that.
+    ["– 5 Minuten warten", "5 Minuten warten"],
+    [row("18 °C"), "Kühlraum, 18 °C"],
+  ])("a dash is none: „%s“ → „%s“", (before, after) => {
+    expect(isShown(before, after)).toBe(false);
+  });
+
+  test("a row of a table is shown with a dash between its cells", () => {
+    expect(found(row("18 °C"), "")).toEqual([{ kind: "missing", before: "Kühlraum – 18 °C" }]);
+  });
+
+  test.each([
+    ["Transfer 5 kg from tank Red to tank Blue.", "Transfer 5 kg from tank Blue to tank Red."],
+    ["Aus Tank Rot 5 kg in Tank Blau pumpen.", "Aus Tank Blau 5 kg in Tank Rot pumpen."],
+    // Turned round as well.
+    ["Aus Tank Rot 5 kg in Tank Blau pumpen.", "In Tank Rot 5 kg aus Tank Blau pumpen."],
+    [
+      "5 kg aus dem roten Tank in den blauen Tank pumpen.",
+      "5 kg aus dem blauen Tank in den roten Tank pumpen.",
+    ],
+    [
+      "Ab 5.000 EUR das Blatt vom Einkauf an die Leitung geben.",
+      "Ab 5.000 EUR das Blatt von der Leitung an den Einkauf geben.",
+    ],
+  ])("two places changed sides: „%s“ → „%s“", (before, after) => {
+    expect(kindOf(before, after)).toBe("wording");
+  });
+
+  test.each([
+    ["Aus Tank Rot 5 kg in Tank Blau pumpen.", "In Tank Blau 5 kg aus Tank Rot pumpen."],
+    ["Aus der Halle 5 kg in den Keller bringen.", "In den Keller 5 kg aus der Halle bringen."],
+    [
+      "Von der Waage langsam 5 kg in den Eimer schütten.",
+      "In den Eimer langsam 5 kg von der Waage schütten.",
+    ],
+    [
+      "In the morning bring 5 parts from the store to the line.",
+      "Bring 5 parts from the store to the line in the morning.",
+    ],
+    [
+      "Den Bericht innerhalb von 3 Tagen im Ordner ablegen.",
+      "Innerhalb von 3 Tagen den Bericht im Ordner ablegen.",
+    ],
+  ])("a sentence that was only turned round says nothing: „%s“ → „%s“", (before, after) => {
+    expect(isShown(before, after)).toBe(false);
+  });
+
+  test("of two copies whose places changed sides in one, that one is shown", () => {
+    const [one, other] = [
+      "Aus Tank Rot 5 kg in Tank Blau pumpen.",
+      "Aus Tank Blau 5 kg in Tank Rot pumpen.",
+    ];
+    expect(found(`${one}\n\n${one}`, `${other}\n\n${one}`)).toEqual([
+      { kind: "wording", before: one, after: other },
+    ]);
+  });
+});
+
+describe("what a third review tried (#949)", () => {
+  const isShown = (before: string, after: string) => found(before, after).length > 0;
+  const outline = (all: string) =>
+    all
+      .split(" | ")
+      .map((one) => `## ${one}\n\nText.`)
+      .join("\n\n");
+
+  test.each([
+    // A day is no section.
+    ["10. 12. 2025 Inventur", "11. 12. 2025 Inventur"],
+    ["24. 12. geschlossen", "31. 12. geschlossen"],
+    ["15. 1. bis 31. 1. Inventur", "10. 1. bis 31. 1. Inventur"],
+    ["24. Dezember geschlossen", "31. Dezember geschlossen"],
+    // A unit in small letters is no title.
+    ["2.4 Prüfen | 2.5 kg einfüllen", "2.4 Prüfen | 25 kg einfüllen"],
+    ["1 Zweck | 2 mm fräsen | 3 Ende", "1 Zweck | 20 mm fräsen | 3 Ende"],
+    ["1.5 Zoll Rohr", "2.5 Zoll Rohr"],
+    ["1.5 Umdrehungen drehen", "2.5 Umdrehungen drehen"],
+    ["5 % Zuschlag", "8 % Zuschlag"],
+    ["3 x drücken", "5 x drücken"],
+  ])("the headings „%s“ → „%s“ are shown", (before, after) => {
+    expect(isShown(outline(before), outline(after))).toBe(true);
+  });
+
+  test.each([
+    [
+      "1 Zweck | 2 „Not-Aus“ drücken | 3 Schrauben lösen | 4 Haube öffnen",
+      "1 Zweck | 2 Vorbereiten | 3 „Not-Aus“ drücken | 4 Schrauben lösen | 5 Haube öffnen",
+    ],
+    [
+      "1 Zweck | 2 (Optional) Filter tauschen | 3 Ende",
+      "1 Zweck | 2 (Optional) Filter tauschen | 3 Neu | 4 Ende",
+    ],
+    ["1 Zweck | 2 – Vorbereitung | 3 Ende", "1 Zweck | 2 – Vorbereitung | 3 Neu | 4 Ende"],
+    ["4 Ablauf | 5 Ablage | 6 Archiv", "5 Ablauf | 6 Ablage | 7 Archiv"],
+    ["1 Zweck | 2 Teile | 4 Prüfen | 5 Ende", "1 Zweck | 2 Teile | 3 Prüfen | 4 Ende"],
+    // A second part counts from the begin again.
+    ["1 Zweck | 2 Teile | 1 Zweck | 2 Holen", "1 Zweck | 2 Teile | 1 Neu | 2 Zweck | 3 Holen"],
+    ["1 Zweck | 2 Personen einweisen | 3 Ende", "1 Zweck | 2 Neu | 3 Personen einweisen | 4 Ende"],
+    [
+      "1 Zweck | 2 MS Teams einrichten | 3 Ende",
+      "1 Zweck | 2 Neu | 3 MS Teams einrichten | 4 Ende",
+    ],
+    ["2 Zeiten | 2.1 Stunden erfassen", "3 Zeiten | 3.1 Stunden erfassen"],
+    [
+      "2.3 Zeiten | 2.3.1 Tage | 2.4 Stunden buchen",
+      "3.3 Zeiten | 3.3.1 Tage | 3.4 Stunden buchen",
+    ],
+  ])("another number before the headings „%s“ is no change", (before, after) => {
+    expect(found(outline(before), outline(after))).toEqual([]);
+  });
+
+  const row = (...cells: string[]) => `| A | B |\n|---|---|\n| ${cells.join(" | ")} |`;
+
+  test.each([
+    ["Bei –18 °C lagern.", "Bei 18 °C lagern."],
+    ["Kühlraum: –18 °C", "Kühlraum: 18 °C"],
+    ["Bei \u201118 °C lagern.", "Bei 18 °C lagern."],
+    ["Zwischen –18 °C und –22 °C lagern.", "Zwischen 18 °C und 22 °C lagern."],
+    [row("Raum 3", "–18 °C"), row("Raum 3", "18 °C")],
+    ["In Halle 3 bei − 18 °C lagern.", "In Halle 3 bei 18 °C lagern."],
+    ["Kühlraum 2 auf − 18 °C stellen.", "Kühlraum 2 auf 18 °C stellen."],
+    ["Store in room 3 at – 18 °C.", "Store in room 3 at 18 °C."],
+    ["Den Hebel auf –90° drehen.", "Den Hebel auf 90° drehen."],
+    // Two places changed sides, and another „nach“, „in“ or „to“ stands before them.
+    [
+      "Nach der Prüfung 5 kg aus Tank Rot in Tank Blau pumpen.",
+      "Nach der Prüfung 5 kg aus Tank Blau in Tank Rot pumpen.",
+    ],
+    ["Aus Tank A 5 kg in Tank B pumpen.", "Aus Tank B 5 kg in Tank A pumpen."],
+    [
+      "To start, move 5 parts from the store to the line.",
+      "To start, move 5 parts from the line to the store.",
+    ],
+  ])("„%s“ → „%s“ is shown", (before, after) => {
+    expect(isShown(before, after)).toBe(true);
+  });
+
+  test.each([
+    ["Ofen vorheizen – 180 °C.", "Ofen vorheizen: 180 °C."],
+    ["Den Hebel drehen – 90° nach rechts.", "Den Hebel drehen: 90° nach rechts."],
+    [row("Ofen", "180 °C"), "Ofen – 180 °C"],
+    ["Nachsehen, ob es warm ist – 5 Minuten.", "Nachsehen, ob es warm ist: 5 Minuten."],
+    ["10\u201112 mm bohren.", "10-12 mm bohren."],
+    [
+      "5 Teile vom Lager zur Linie, 3 Kisten von der Linie zum Lager.",
+      "3 Kisten von der Linie zum Lager, 5 Teile vom Lager zur Linie.",
+    ],
+  ])("„%s“ → „%s“ says nothing", (before, after) => {
+    expect(isShown(before, after)).toBe(false);
+  });
+});
+
 describe("two sentences are quoted together only when they stand beside each other (#906)", () => {
   const ONE = "Ab 5.000 EUR das Blatt drucken und der Einkaufsleitung geben.";
   const [FIRST, SECOND] = ["Ab 5.000 EUR das Blatt drucken.", "Es der Einkaufsleitung geben."];
@@ -457,9 +730,21 @@ describe("a long text holds up nobody", () => {
     expect(changedFigures(before, after)?.[399]).toMatchObject({ after: "Teil – 5399 kg" });
   });
 
+  test("the same step many times, with its two places changed", () => {
+    const step = (from: string, to: string) =>
+      many(2000, () => `- Aus Tank ${from} 5 kg in Tank ${to} pumpen.`);
+    const { count, ms } = took(step("Rot", "Blau"), step("Blau", "Rot"));
+    expect(count).toBe(2000);
+    expect(ms).toBeLessThan(1500);
+  });
+
   test("signs without end, and more sentences than anybody reads", () => {
     const { ms } = took(read(`a${".".repeat(64_000)}b 5 kg`), read("c"));
     expect(ms).toBeLessThan(500);
+    for (const sign of ["–", "!", "−", ".", "a/"]) {
+      const heading = read(`## 3 a${sign.repeat(30_000)}a`);
+      expect(took(heading, read("c")).ms, sign).toBeLessThan(500);
+    }
     const block = (text: string) => ({
       kind: "paragraph" as const,
       children: [{ kind: "text" as const, text }],
