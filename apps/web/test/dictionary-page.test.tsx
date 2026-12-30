@@ -135,7 +135,7 @@ async function open(
   await queriesSettled(app.queryClient);
   return app;
 }
-const MARK = "Aus dem Datenbankschema, hochgeladen am 03.11.2026, nicht freigegeben";
+const MARK = "Aus dem Datenbankschema, hochgeladen am 03.11.2026";
 
 test("the list says what it is, and the search names each table with why it is a hit", async () => {
   const found = [{ name: "KDNR", description: "Nummer des Kunden" }];
@@ -151,6 +151,8 @@ test("the list says what it is, and the search names each table with why it is a
   const { user } = await open(api);
   const page = document.body;
   expect(page.textContent).toContain(MARK);
+  expect(document.querySelector("[data-origin]")?.textContent).toBe("Aus dem Datenbankschema");
+  expect(page.textContent).not.toMatch(/nicht freigegeben/i);
   expect(page.textContent).toContain("Die Liste muss nicht vollständig sein.");
   expect(screen.getByRole("link", { name: "ERPDB.dbo.MARA" }).getAttribute("href")).toBe(
     `/r/main/e/knowledge/${ID}/tables/${key("b")}`,

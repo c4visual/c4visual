@@ -69,7 +69,12 @@ export function SystemStepDocuments(props: {
             <h4 lang={content} className="m-0 break-words font-semibold text-[13px] text-text-3">
               {group.name}
             </h4>
-            <DocumentLinks documents={group.documents} currentRef={props.currentRef} kinds />
+            <DocumentLinks
+              documents={group.documents}
+              currentRef={props.currentRef}
+              kinds
+              approval
+            />
           </div>
         ))}
       </div>

@@ -57,7 +57,7 @@ as Stammdaten or Medienbruch also appear in the English pages.
 | Zielbild | target | `expects`, `avoids` | Systems or system categories a value stream's or a stage's steps should run in, and those they should avoid; measured as the maturity score's „Zielbild“ dimension (C4V-VS-010) |
 | Leitlinie | guideline | `guideline` | A value stream's or a stage's rule in plain words, for readers and the AI; never measured |
 | Reifegrad | maturity score | derived | A value stream's score from 1.0 to 10.0, computed by fixed rules from the model (placement, links, hand-offs, findings and, with a target, „Zielbild“); never set by the AI |
-| Was hilft als Nächstes? | What helps next? | derived | At most three steps that help a value stream most, chosen by fixed rules from where its processes stand; not part of the maturity score |
+| Was hilft als Nächstes? | What helps next? | derived | At most three real problems of a value stream, chosen by fixed rules, with what would help and who can solve them; not part of the maturity score |
 | KI-Bewertung | AI review | app data | Strengths, weaknesses and ideas on a value stream's process design, written by the AI on demand or weekly; stored in the database, never in git ([ADR-0045](../adr/0045-value-stream-ai-review-report.md)) |
 | Status | review status | `review_status` | How far a process's modelling has got: `draft` (Entwurf), `in_review` (In Abstimmung), `approved` (Abgestimmt) or `rework` (Überarbeitung nötig); a process without it has no status („ohne Status“) and never counts as approved ([spec §13](language-specification.md#review-status-spec-13)) |
 | Statusverlauf | status history | derived | The changes of a process's review status, from the audit log or else the git history |

@@ -22,6 +22,10 @@ A report on the system's own tool is a `reports` entry, never a `localReports` o
 report's caveat stands because a local tool has no schema (`local schema` stays out, ADR-0042
 §13): only the interfaces that feed it are known.
 
+**Archived processes** (`isArchivedProcess`) are no dependents: neither their steps nor the roles of these count, in
+both models of a compare (#851). `archivedProcesses` names those with a step on the system, so that a reader can say it.
+A step of a process that only the scenario archives is `removed`.
+
 ## The compare with a scenario
 
 `compareDependents(main, scenario, system)` lists `main`'s dependents and marks each by its

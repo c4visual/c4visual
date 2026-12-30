@@ -30,7 +30,7 @@ import { fieldClass } from "../edit/fields";
 import { DataLink } from "../masterdata/fields-panel";
 import { useCompiled } from "../views/compiled";
 import { findElement } from "../views/text";
-import { Chip, PanelMessage } from "../views/ui/panel";
+import { PanelMessage } from "../views/ui/panel";
 import { DictionaryInUse } from "./dictionary";
 import {
   dictionaryDifferencesQuery,
@@ -41,6 +41,7 @@ import {
 } from "./dictionary-data";
 import { type KnowledgeReading, useKnowledgeRights } from "./knowledge-data";
 import { useLifecycleText } from "./lifecycle";
+import { OF_DICTIONARY, OriginMark } from "./origin";
 import { elementName } from "./search-data";
 
 const CARD = "min-w-0 rounded-xl border border-border bg-surface";
@@ -92,7 +93,7 @@ export function DictionaryPage(props: {
         trail={<Trail {...props} model={model} />}
         documentTitle={title}
         title={title}
-        titleChip={<Chip>{t("knowledge.notApproved")}</Chip>}
+        titleChip={<OriginMark of={OF_DICTIONARY} />}
       />
       {reading.prepared && <DialogNote>{t("knowledge.tables.prepared")}</DialogNote>}
       {(kind === "snapshot" || kind === "commit") && (
@@ -180,7 +181,7 @@ function About(props: {
     <div className={cn(CARD, "px-[18px] py-3.5 text-[13px]")} data-dictionary-about="">
       <p className="m-0 font-semibold">
         {uploadedAt === undefined
-          ? t("knowledge.tables.markNoDate")
+          ? t("knowledge.origin.dictionary")
           : t("knowledge.tables.mark", { date: formatDate(locale, uploadedAt) })}
       </p>
       <p className="m-0 mt-1 text-text-2">{props.children}</p>

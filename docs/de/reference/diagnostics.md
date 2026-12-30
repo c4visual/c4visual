@@ -522,9 +522,9 @@ Einem System fehlt, wonach eine Prüfung der Architektur zuerst fragt. Die Regel
 
 ### C4V-SYS-002: System ohne eingetragene Nutzung
 
-**Hinweis.** C4visual meldet: Das System „…“ wird von keiner Rolle, keinem Akteur, keiner Abteilung und keinem Prozess genutzt.
+**Hinweis.** C4visual meldet: Das System „…“ wird von keiner Rolle, keinem Akteur, keiner Abteilung und keinem laufenden Prozess genutzt.
 
-**Was das heißt:** Keine Abteilung, keine Rolle, kein externer Akteur und kein Prozessschritt nennt dieses System oder einen seiner Teile. Schnittstellen, Berichte und Daten, für die es führend ist, zählen hier nicht als Nutzung.
+**Was das heißt:** Keine Abteilung, keine Rolle, kein externer Akteur und kein Schritt eines laufenden Prozesses nennt dieses System oder einen seiner Teile. Archivierte Prozesse zählen nicht, auch wenn sie es noch nennen. Schnittstellen, Berichte und Daten, für die es führend ist, zählen hier nicht als Nutzung.
 
 **Warum es wichtig ist:** Vielleicht zahlt das Unternehmen für ein System, das niemand braucht. Oder es wird gebraucht, und bei einer Umstellung fragt niemand die Betroffenen.
 
@@ -553,7 +553,7 @@ Ein Wert liegt außerhalb dessen, was eine Anweisung oder eine Eigenschaft erlau
 | [C4V-VAL-006](#c4v-val-006) | Warnung | Unbekannter Wert einer Eigenschaft |
 | [C4V-VAL-007](#c4v-val-007) | Hinweis | Abgekündigtes System noch in Prozessen |
 | [C4V-VAL-008](#c4v-val-008) | Hinweis | Herstellersupport abgelaufen |
-| [C4V-VAL-009](#c4v-val-009) | Hinweis | Kündigungsfrist des Vertrags erreicht |
+| [C4V-VAL-009](#c4v-val-009) | Hinweis | Vertrag: Kündigungsfrist beachten |
 
 <a id="c4v-val-001"></a>
 
@@ -661,7 +661,7 @@ Ein Wert liegt außerhalb dessen, was eine Anweisung oder eine Eigenschaft erlau
 
 **Hinweis.** C4visual meldet: Das System „…“ ist als abgekündigt geführt (lifecycle end_of_life), aber Prozesse nutzen es noch.
 
-**Was das heißt:** Dieses System ist als abgekündigt eingetragen. Trotzdem steht es oder eines seiner Teile noch bei mindestens einem Prozessschritt.
+**Was das heißt:** Dieses System ist als abgekündigt eingetragen. Trotzdem steht es oder eines seiner Teile noch bei mindestens einem Schritt eines Prozesses, der nicht archiviert ist.
 
 **Warum es wichtig ist:** Wird das System abgeschaltet, können diese Schritte nicht mehr so erledigt werden wie bisher.
 
@@ -670,7 +670,7 @@ Ein Wert liegt außerhalb dessen, was eine Anweisung oder eine Eigenschaft erlau
 - Ein anderes System hat es schon abgelöst: Tragen Sie das neue bei den Schritten ein.
 - Es gibt noch keinen Ersatz: Planen Sie ihn mit den betroffenen Abteilungen. Der Hinweis bleibt, bis die Schritte umgestellt sind.
 - Das System läuft erst noch aus oder ist weiter in Betrieb: Berichtigen Sie den Lebenszyklus.
-- Den Prozess gibt es nicht mehr: Löschen Sie ihn. Ein archivierter Prozess zählt hier weiter mit.
+- Den Prozess gibt es nicht mehr: Archivieren oder löschen Sie ihn. Archivierte Prozesse zählen hier nicht.
 
 <a id="c4v-val-008"></a>
 
@@ -678,7 +678,7 @@ Ein Wert liegt außerhalb dessen, was eine Anweisung oder eine Eigenschaft erlau
 
 **Hinweis.** C4visual meldet: Der Herstellersupport für das System „…“ endete am …, aber Prozesse nutzen es noch.
 
-**Was das heißt:** Das Datum, bis zu dem der Hersteller dieses System unterstützt, ist vorbei. Mindestens ein Prozessschritt nutzt das System oder eines seiner Teile noch.
+**Was das heißt:** Das Datum, bis zu dem der Hersteller dieses System unterstützt, ist vorbei. Mindestens ein Schritt eines Prozesses, der nicht archiviert ist, nutzt das System oder eines seiner Teile noch.
 
 **Warum es wichtig ist:** Ohne Support gibt es meist keine Korrekturen und keine Sicherheitsupdates mehr. Fällt das System aus, hilft der Hersteller womöglich nicht.
 
@@ -686,22 +686,23 @@ Ein Wert liegt außerhalb dessen, was eine Anweisung oder eine Eigenschaft erlau
 
 - Der Support wurde verlängert oder das System auf eine neue Version gebracht: Tragen Sie das neue Datum ein.
 - Der Support ist wirklich vorbei: Planen Sie mit der IT ein Update, eine Verlängerung oder einen Ersatz. Bis dahin bleibt der Hinweis stehen.
-- Die Schritte nutzen inzwischen ein anderes System: Berichtigen Sie sie. Auch die Schritte archivierter Prozesse zählen mit.
+- Die Schritte nutzen inzwischen ein anderes System: Berichtigen Sie sie. Archivierte Prozesse zählen nicht.
 - Das Datum ist falsch: Berichtigen oder entfernen Sie es.
 
 <a id="c4v-val-009"></a>
 
-### C4V-VAL-009: Kündigungsfrist des Vertrags erreicht
+### C4V-VAL-009: Vertrag: Kündigungsfrist beachten
 
-**Hinweis.** C4visual meldet: Der Vertrag für „…“ endet am … und liegt damit innerhalb der Kündigungsfrist (Monate: …).
+**Hinweis.** C4visual meldet: Der Vertrag für „…“ endet am … Kündigen können Sie bis zum …
 
-**Was das heißt:** Der Vertrag für dieses System oder diese Anlage hat ein Enddatum. Bis dahin ist es nicht mehr länger als die eingetragene Kündigungsfrist.
+**Was das heißt:** Der Vertrag für dieses System oder diese Anlage hat ein Enddatum und eine Kündigungsfrist. Daraus ergibt sich der letzte Tag, an dem Sie rechtzeitig kündigen können. Der Hinweis erscheint 90 Tage vorher und bleibt, bis der Vertrag endet. C4visual rechnet nur mit diesen beiden Angaben: Maßgeblich ist, was im Vertrag steht.
 
-**Warum es wichtig ist:** Der letzte Tag für eine fristgerechte Kündigung ist heute oder schon vorbei. Der Vertrag kann sich verlängern, obwohl niemand das will, oder er endet, ohne dass es Ersatz gibt.
+**Warum es wichtig ist:** Wird der letzte Tag zum Kündigen verpasst, kann sich der Vertrag verlängern, obwohl niemand das will. Und wer kündigt, braucht vorher Zeit, einen Ersatz zu finden.
 
 **So beheben Sie es:**
 
-- Klären Sie sofort mit dem Einkauf und der verantwortlichen Abteilung, ob der Vertrag weiterläuft oder endet.
+- Klären Sie mit dem Einkauf und der verantwortlichen Abteilung, ob der Vertrag weiterlaufen soll. Soll er enden, kündigen Sie bis zu dem Tag, den der Hinweis nennt.
+- Der Tag ist schon vorbei: Fragen Sie sofort beim Einkauf nach, ob der Vertrag trotzdem endet oder sich verlängert.
 - Er wurde verlängert: Tragen Sie das neue Vertragsende ein.
 - Er läuft ohne festes Ende weiter: Entfernen Sie das Vertragsende.
 - Er ist gekündigt: Hier ist nichts zu ändern. Der Hinweis verschwindet nach dem Vertragsende von selbst.

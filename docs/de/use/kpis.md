@@ -252,7 +252,8 @@ eingelesen hat: im Modus **Expert** unter **Wissen** auf der Seite des Systems
 Bevor eine Plattform abgelöst wird oder ihr Vertrag endet, sagt **Was hängt an diesem System?** auf
 der Seite des Systems, was noch daran hängt: die darauf gebauten Berichte, die Kennzahlen, die sie
 zeigen, die Prozessschritte und Rollen, die es nutzen, seine eingehenden Schnittstellen und seine
-DWH-Tabellen, jeweils mit ihrer Abteilung.
+DWH-Tabellen, jeweils mit ihrer Abteilung. Archivierte Prozesse zählen nicht; eine Zeile unter der
+Tabelle nennt die, die das System noch nennen.
 
 ![Was hängt an diesem System? auf der Seite der BI-Plattform, verglichen mit scenario/soll-2027: zuerst die Kundendimension, die auf der Plattform bleibt, die 50 umgezogenen Elemente zusammengefaltet](../../img/system-dependents-de.png "Die BI-Plattform im Vergleich mit dem Soll 2027: nur die Kundendimension bleibt.")
 

@@ -52,7 +52,7 @@ describe("validate --today", () => {
     expect(after.counts).toEqual({ error: 0, warning: 0, info: 2 });
     expect(after.diagnostics.map((item) => item.message)).toEqual([
       "Vendor support for the system “erp” ended on 2026-06-30, but processes still use it.",
-      "The contract for “erp” ends on 2027-03-31, which is within its notice period (months: 6).",
+      "The contract for “erp” ends on 2027-03-31. The time to give notice ended on 2026-09-30.",
     ]);
     expect(after.diagnostics[0]).toMatchObject({
       severity: "info",
@@ -61,6 +61,10 @@ describe("validate --today", () => {
       line: 1,
       column: 8,
     });
+    // In time: 90 days before the last day to give notice, while the vendor still supports it.
+    const early = await validate(["--today", "2026-07-02"]);
+    expect(codes(early)).toEqual(["C4V-VAL-008", "C4V-VAL-009"]);
+    expect(early.diagnostics[1]?.message).toContain("You can give notice until 2026-09-30.");
     const ended = await validate(["--today=2027-04-01"]);
     expect(codes(ended)).toEqual(["C4V-VAL-008"]);
   });

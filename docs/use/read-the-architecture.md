@@ -51,7 +51,8 @@ answers what is ending and what it costs:
 
 - **Systems by lifecycle**: a phase opens the landscape with those systems.
 - **Cost per year** of all systems, with how many of them state one.
-- **Date hints**: support that has ended, and contracts whose notice period has begun.
+- **Date hints**: support that has ended, and contracts whose last day to give notice is at most
+  90 days away or has already passed.
 - **Reporting** counts the KPIs and reports ([KPIs and where the numbers come from](kpis.md)).
 
 Its tabs **Interfaces** and **Processes × systems** are tables, described
@@ -154,7 +155,8 @@ same colours.
    **Criticality**, **Hosting**, **Business owner**, **IT owner**, **Vendor support until**,
    **Contract end**, **Notice period (months)**, **Cost per year**, **Number of users** and
    **Strategy** (keep, invest, migrate or retire). When vendor support has ended for a system that
-   processes still use, or a contract's notice period has begun, **Findings** says so.
+   processes still use, or the last day to give notice for a contract comes near, **Findings** says
+   so.
 3. *Click a line* between two systems, also a line of a closed group, to see the interfaces behind
    it, each with its direction, data, kind and findings. An interface's name opens its page, and
    **Show this pair in the interface list** opens the interface table for the two systems.
@@ -166,11 +168,11 @@ same colours.
 lists what still hangs on it; [See what depends on a system](kpis.md#see-what-depends-on-a-system)
 explains it. Between the two, **Knowledge** has everything there is to read about the system: the guides to it, under **Instructions
 for the steps in this system** the work instructions and test cases of every step that runs in it, and the knowledge sources, which
-others wrote and nobody in your company has approved. The field at its top searches all of it at once
+others wrote, each with its origin: **From the vendor**, for example. The field at its top searches all of it at once
 ([Search it](../model/knowledge-sources.md#search-it)). Where there is nothing about a system, readers do not see **Knowledge**. In a process, open **Instructions**: the link **Knowledge about …** below
 them leads from the marked step to this place.
 
-![Knowledge on the page of the ERP: a field to search, the company's guide to known error messages, the instructions for the steps in it, and below them the list of tables and the vendor's wiki, each marked as not approved](../img/system-knowledge-en.png "Knowledge about the ERP. Your company's own documents come first.")
+![Knowledge on the page of the ERP: a field to search, the company's guide to known error messages, the instructions for the steps in it, and below them the list of tables and the vendor's wiki, each marked with where it comes from](../img/system-knowledge-en.png "Knowledge about the ERP. Your company's own documents come first.")
 
 Dashed cards marked **local (shadow IT)** are tools a department runs on its own, such as an Excel
 list. IT reviews them. The **Legend** explains the colours and lines; click **Legend** to hide

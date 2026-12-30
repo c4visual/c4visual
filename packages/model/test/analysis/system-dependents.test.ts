@@ -341,6 +341,7 @@ describe("dependentsOf: each kind of dependent", () => {
       interfaces: [],
       tables: [],
       localReports: [],
+      archivedProcesses: [],
     };
     expect(dependentsOf(main, "element:bi_neu")).toStrictEqual({
       system: "element:bi_neu",
@@ -350,6 +351,45 @@ describe("dependentsOf: each kind of dependent", () => {
       system: "element:nirgends",
       ...empty,
     });
+  });
+});
+
+describe("archived processes (#851)", () => {
+  const step = { id: "a", system: "erp.fibu", role: "sachbearbeiter" };
+  const running = process("neu", { department: "vertrieb", steps: [step] });
+  const archived = process("alt", {
+    department: "vertrieb",
+    properties: { lifecycle: "end_of_life" },
+    steps: [step, { id: "b", system: "erp" }],
+  });
+  const base = [system("erp"), module("erp.fibu"), role("vertrieb.sachbearbeiter")];
+
+  test("a system only an archived process names: nothing depends on it, and the process is named", () => {
+    const found = dependentsOf(model(base, archived), "element:erp");
+    expect([found.steps, found.roles, found.archivedProcesses]).toEqual([[], [], ["process:alt"]]);
+  });
+
+  test("beside a process in use only that one counts, with its step and role", () => {
+    const found = dependentsOf(model(base, archived, running), "element:erp.fibu");
+    expect(found.steps.map(({ process: key }) => key)).toEqual(["process:neu"]);
+    expect(found.roles).toEqual([
+      { role: "role:vertrieb.sachbearbeiter", steps: [{ process: "process:neu", step: "a" }] },
+    ]);
+    expect(found.archivedProcesses).toEqual(["process:alt"]);
+  });
+
+  test("compared: main's archived ones do not count, and what the scenario archives is removed", () => {
+    const now = model(base, archived, running);
+    const later = model(base, archived, {
+      ...running,
+      properties: { lifecycle: "end_of_life" },
+    } as ModelElement);
+    const { steps, counts, archivedProcesses } = compareDependents(now, later, "element:erp");
+    expect(steps.map(({ process: key, scenario: { mark } }) => [key, mark])).toEqual([
+      ["process:neu", "removed"],
+    ]);
+    expect(counts.steps).toEqual({ total: 1, moved: 0, removed: 1 });
+    expect(archivedProcesses).toEqual(["process:alt"]);
   });
 });
 
@@ -363,7 +403,9 @@ describe("compareDependents: what a scenario moved („im Szenario umgezogen“)
     const plain = Object.fromEntries(
       Object.entries(lists).map(([kind, value]) => [
         kind,
-        Array.isArray(value) ? value.map(({ scenario: _s, ...rest }) => rest) : value,
+        Array.isArray(value) && kind !== "archivedProcesses"
+          ? value.map(({ scenario: _s, ...rest }) => rest)
+          : value,
       ]),
     );
     expect(plain).toStrictEqual(onBi);

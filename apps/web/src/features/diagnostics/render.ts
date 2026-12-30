@@ -17,10 +17,12 @@ import {
   type Diagnostic,
   elementsOfKind,
   isElementKey,
+  isIsoDate,
   type OrgKey,
   SEVERITIES,
   type Severity,
 } from "@c4visual/model";
+import { formatIsoDate } from "../portfolio/iso-date";
 import { dslPath, qualifiedName } from "../views/names";
 
 /** How the audience reads element keys and process steps. */
@@ -95,6 +97,21 @@ export function diagnosticLabels(
   };
 }
 
+/** The params that hold an ISO date (C4V-VAL-008, C4V-VAL-009). */
+const DATE_PARAMS = ["date", "lastDay"] as const;
+
+/** The dates as the app writes them elsewhere (`30.09.2026`), and not as the files do. */
+function withReadableDates(diagnostic: Diagnostic, locale: Locale): Diagnostic {
+  const dates = DATE_PARAMS.flatMap((name) => {
+    const value = diagnostic.params[name];
+    return typeof value === "string" && isIsoDate(value)
+      ? [[name, formatIsoDate(value, locale)] as const]
+      : [];
+  });
+  if (dates.length === 0) return diagnostic;
+  return { ...diagnostic, params: { ...diagnostic.params, ...Object.fromEntries(dates) } };
+}
+
 /**
  * The message of a diagnostic in `locale`, with "did you mean …?" and the documented manual
  * handover appended when the diagnostic carries them. Step ids belong to the `process` param, else
@@ -105,7 +122,9 @@ export function diagnosticMessage(
   diagnostic: Diagnostic,
   labels: DiagnosticLabels,
 ): string {
-  return renderDiagnostic(diagnostic, locale, labels.element, { resolveStep: labels.step });
+  return renderDiagnostic(withReadableDates(diagnostic, locale), locale, labels.element, {
+    resolveStep: labels.step,
+  });
 }
 
 /**

@@ -36,6 +36,7 @@ const LONG: KnowledgeSearchResponse = {
       (number): KnowledgePageHit => ({
         ...{ source: ID, sourceName: "Handbuch 1", element: "element:erp", lifecycle: null },
         ...{ ai: false, key: `${number}`.repeat(32), title: `Seite ${number}`, version: null },
+        publisher: "vendor",
         ...{ date: null, original: { kind: "file", file: "handbuch.pdf", page: number } },
         ...{ readAt: AT, outdated: false, heading: 0, weak: false, path: [] },
         passage: [{ text: PASSAGE, found: false }],

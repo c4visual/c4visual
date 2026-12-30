@@ -1,6 +1,6 @@
 // The case knowledge about systems is made for (#668): at the step „Bestellung anlegen“ an order cannot be saved. From the step somebody
 // goes to the knowledge about its system and searches with the message and their own German words. The company's document stands first, below it the
-// vendor's English page, marked as not approved; in Expert mode the table behind it as well.
+// vendor's English page, marked as the vendor's; in Expert mode the table behind it as well.
 //
 // This stack has no knowledge container, and nothing of this needs one: what was brought in stays readable and is found by words.
 import type { Page, TestInfo } from "@playwright/test";
@@ -21,6 +21,36 @@ const COLUMN = "FREIGABE_STATUS";
 /** The groups of the results, in the order they stand in, without the names of other systems below them. */
 const headings = (page: Page) =>
   page.locator("[data-knowledge-results]").getByRole("region").getByRole("heading", { level: 3 });
+
+/**
+ * The page has opened at the passage: its heading stands in the window, below the line that says whose text it is, and that line stays while somebody reads on
+ * to the end (#802), also on a phone.
+ */
+async function staysInSight(opened: Page) {
+  const address = opened.url().split("?")[0];
+  // In a tab of its own: the way back from the page stays as it is.
+  const page = await opened.context().newPage();
+  const line = page.locator("[data-whose-word]");
+  const mark = line.getByText(t("knowledge.origin.vendor"));
+  const heading = page.getByRole("article").locator(":focus");
+  for (const size of [
+    { width: 1440, height: 900 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize(size);
+    // As a hit leads there: to the second heading of its text.
+    await page.goto(`${address}?at=2`);
+    await expect(heading).toHaveJSProperty("tagName", "H3");
+    await expect(mark).toBeInViewport({ ratio: 1 });
+    await expect(heading).toBeInViewport({ ratio: 1 });
+    const [above, below] = [await line.boundingBox(), await heading.boundingBox()];
+    if (above === null || below === null) throw new Error("the line or the heading has no box");
+    expect(below.y).toBeGreaterThanOrEqual(above.y + above.height);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect(mark).toBeInViewport({ ratio: 1 });
+  }
+  await page.close();
+}
 
 async function shot(page: Page, info: TestInfo, name: string) {
   await info.attach(name, {
@@ -54,16 +84,18 @@ test("from a step that fails to the company's own answer, the vendor's page and 
   const documents = group(t("knowledge.search.documents")).getByRole("listitem");
   await expect(documents.first()).toContainText(DOCUMENT);
   await expect(documents.first()).toContainText("EK-2140");
-  await expect(documents.first()).not.toContainText(t("knowledge.notApproved"));
+  await expect(documents.first()).not.toContainText(t("knowledge.origin.vendor"));
   const vendor = group(t("knowledge.title")).getByRole("listitem");
   await expect(vendor.first()).toContainText(PAGE);
-  await expect(vendor.first()).toContainText(t("knowledge.notApproved"));
+  await expect(vendor.first()).toContainText(t("knowledge.origin.vendor"));
+  await expect(vendor.first()).not.toContainText(t("documents.approval.applies"));
   await shot(page, info, "1-search");
 
-  // The vendor's page says itself that nobody approved it; „Zurück“ finds the search again.
+  // The vendor's page says itself whose it is; „Zurück“ finds the search again.
   await vendor.first().getByRole("link", { name: PAGE, exact: true }).click();
   await expect(page.getByRole("heading", { name: PAGE }).first()).toBeVisible();
-  await expect(page.getByText(t("knowledge.page.notApproved"), { exact: false })).toBeVisible();
+  await expect(page.getByText(t("knowledge.origin.ownFirst"), { exact: false })).toBeVisible();
+  await staysInSight(page);
   await expect(page.getByText(COLUMN).first()).toBeVisible();
   await shot(page, info, "2-vendor-page");
   await page.goBack();

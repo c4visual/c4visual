@@ -523,9 +523,9 @@ A system lacks what an architecture review asks for first. The rules: [specifica
 
 ### C4V-SYS-002: System without recorded use
 
-**Info.** C4visual says: The system “…” is not used by any role, actor, department or process.
+**Info.** C4visual says: The system “…” is not used by any role, actor, department or active process.
 
-**What it means:** No department, no role, no external actor and no process step names this system or one of its parts. Interfaces, reports, and data for which it is the leading system do not count as use here.
+**What it means:** No department, no role, no external actor and no step of a process in use names this system or one of its parts. Archived processes do not count, even if they still name it. Interfaces, reports, and data for which it is the leading system do not count as use here.
 
 **Why it matters:** The company may be paying for a system that nobody needs. Or it is needed, and nobody asks the people affected when it is replaced.
 
@@ -554,7 +554,7 @@ A value is outside the values a statement or a property allows. VAL-008 and VAL-
 | [C4V-VAL-006](#c4v-val-006) | Warning | Unknown value of a property |
 | [C4V-VAL-007](#c4v-val-007) | Info | System at end of life still in processes |
 | [C4V-VAL-008](#c4v-val-008) | Info | Vendor support has ended |
-| [C4V-VAL-009](#c4v-val-009) | Info | Notice period of a contract reached |
+| [C4V-VAL-009](#c4v-val-009) | Info | Contract: mind the notice period |
 
 <a id="c4v-val-001"></a>
 
@@ -662,7 +662,7 @@ A value is outside the values a statement or a property allows. VAL-008 and VAL-
 
 **Info.** C4visual says: The system “…” is marked end of life (lifecycle end_of_life), but processes still use it.
 
-**What it means:** This system is entered as end of life. All the same, it or one of its parts is still named on at least one process step.
+**What it means:** This system is entered as end of life. All the same, it or one of its parts is still named on at least one step of a process that is not archived.
 
 **Why it matters:** When the system is switched off, these steps can no longer be done the way they are now.
 
@@ -671,7 +671,7 @@ A value is outside the values a statement or a property allows. VAL-008 and VAL-
 - Another system has replaced it already: enter the new one on the steps.
 - There is no replacement yet: plan one with the departments affected. The finding stays until the steps have been changed.
 - The system is only phasing out or is still in operation: correct the lifecycle.
-- The process no longer exists: delete it. An archived process still counts here.
+- The process no longer exists: archive it or delete it. Archived processes do not count here.
 
 <a id="c4v-val-008"></a>
 
@@ -679,7 +679,7 @@ A value is outside the values a statement or a property allows. VAL-008 and VAL-
 
 **Info.** C4visual says: Vendor support for the system “…” ended on …, but processes still use it.
 
-**What it means:** The date until which the vendor supports this system has passed. At least one process step still uses the system or one of its parts.
+**What it means:** The date until which the vendor supports this system has passed. At least one step of a process that is not archived still uses the system or one of its parts.
 
 **Why it matters:** Without support there are usually no more corrections or security updates. If the system fails, the vendor may not help.
 
@@ -687,22 +687,23 @@ A value is outside the values a statement or a property allows. VAL-008 and VAL-
 
 - The support was extended, or the system was brought to a new version: enter the new date.
 - The support really has ended: plan an update, an extension or a replacement with IT. Until then, the finding stays.
-- The steps use another system by now: correct them. Steps of archived processes count as well.
+- The steps use another system by now: correct them. Archived processes do not count.
 - The date is wrong: correct it or remove it.
 
 <a id="c4v-val-009"></a>
 
-### C4V-VAL-009: Notice period of a contract reached
+### C4V-VAL-009: Contract: mind the notice period
 
-**Info.** C4visual says: The contract for “…” ends on …, which is within its notice period (months: …).
+**Info.** C4visual says: The contract for “…” ends on … You can give notice until …
 
-**What it means:** The contract for this system or asset has an end date. The time left until then is no longer than the notice period entered.
+**What it means:** The contract for this system or asset has an end date and a notice period. Together they give the last day on which you can give notice in time. The finding appears 90 days before that day and stays until the contract ends. C4visual only calculates with these two entries: what the contract says decides.
 
-**Why it matters:** The last day to give notice in time is today or has already passed. The contract may be extended although nobody wants that, or it ends without a replacement.
+**Why it matters:** If the last day to give notice is missed, the contract may be extended although nobody wants that. And whoever gives notice needs time before that to find a replacement.
 
 **How to fix it:**
 
-- Find out at once with purchasing and the responsible department whether the contract continues or ends.
+- Find out with purchasing and the responsible department whether the contract should continue. If it should end, give notice by the day the finding names.
+- That day has already passed: ask purchasing at once whether the contract ends all the same or is extended.
 - It was extended: enter the new contract end.
 - It continues without a fixed end: remove the contract end.
 - Notice has been given: nothing needs to change here. The finding goes away by itself after the contract end.

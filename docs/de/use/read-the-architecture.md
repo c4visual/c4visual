@@ -51,8 +51,8 @@ beantwortet auch, was ausläuft und was es kostet:
 
 - **Systeme nach Lebenszyklus**: Eine Phase öffnet die Landschaft mit diesen Systemen.
 - **Kosten pro Jahr** aller Systeme, mit der Zahl der Systeme, die welche angeben.
-- **Hinweise zu Terminen**: abgelaufener Herstellersupport und Verträge, deren Kündigungsfrist
-  begonnen hat.
+- **Hinweise zu Terminen**: abgelaufener Herstellersupport und Verträge, bei denen der letzte Tag
+  zum Kündigen in höchstens 90 Tagen kommt oder schon vorbei ist.
 - **Berichtswesen** zählt die Kennzahlen und Berichte ([Kennzahlen und woher die Zahlen
   kommen](kpis.md)).
 
@@ -158,8 +158,8 @@ Farben.
    **Kritikalität**, das **Hosting**, **Fachlich verantwortlich**, **IT-verantwortlich**,
    **Herstellersupport bis**, **Vertragsende**, **Kündigungsfrist (Monate)**, **Kosten pro Jahr**,
    **Nutzerzahl** und **Strategie** (behalten, investieren, migrieren oder ablösen). Ist der
-   Herstellersupport eines Systems abgelaufen, das Prozesse noch nutzen, oder hat die Kündigungsfrist
-   eines Vertrags begonnen, sagt **Befunde** es.
+   Herstellersupport eines Systems abgelaufen, das Prozesse noch nutzen, oder rückt der
+   letzte Tag zum Kündigen eines Vertrags näher, sagt **Befunde** es.
 3. *Klicken Sie auf eine Linie* zwischen zwei Systemen, auch auf eine Linie einer geschlossenen
    Gruppe, um die Schnittstellen dahinter zu sehen, jede mit Richtung, Daten, Art und Befunden. Der
    Name einer Schnittstelle öffnet ihre Seite, und **Dieses Paar in der Schnittstellenliste zeigen**
@@ -173,11 +173,11 @@ Farben.
 System?**, was noch daran hängt; [Sehen, was an einem System
 hängt](kpis.md#sehen-was-an-einem-system-hängt) erklärt es. Dazwischen steht unter **Wissen** alles, was es über das System zu lesen gibt: die Systemanleitungen, unter
 **Anleitungen zu den Schritten in diesem System** die Arbeitsanweisungen und Testfälle aller Schritte, die darin laufen, und die Wissensquellen, die
-andere geschrieben haben und die niemand im Unternehmen freigegeben hat. Das Feld oben durchsucht alles davon auf einmal ([Darin suchen](../model/knowledge-sources.md#darin-suchen)). Gibt es zu
+andere geschrieben haben, jede mit ihrer Herkunft: **Vom Hersteller**, zum Beispiel. Das Feld oben durchsucht alles davon auf einmal ([Darin suchen](../model/knowledge-sources.md#darin-suchen)). Gibt es zu
 einem System nichts, sehen Leser **Wissen** nicht. Öffnen Sie in einem Prozess **Anleitungen**: Der Link **Wissen zu …**
 darunter führt vom markierten Schritt hierher.
 
-![Wissen auf der Seite des ERP: ein Suchfeld, die Systemanleitung zu bekannten Fehlermeldungen, die Anleitungen zu den Schritten darin und darunter die Tabellenliste und das Wiki des Herstellers, beide als nicht freigegeben gekennzeichnet](../../img/system-knowledge-de.png "Wissen zum ERP. Die Dokumente des eigenen Unternehmens stehen zuerst.")
+![Wissen auf der Seite des ERP: ein Suchfeld, die Systemanleitung zu bekannten Fehlermeldungen, die Anleitungen zu den Schritten darin und darunter die Tabellenliste und das Wiki des Herstellers, jeweils mit ihrer Herkunft](../../img/system-knowledge-de.png "Wissen zum ERP. Die Dokumente des eigenen Unternehmens stehen zuerst.")
 
 Gestrichelte Karten mit **lokal (Schatten-IT)** sind Werkzeuge, die ein Fachbereich selbst
 betreibt, etwa eine Excel-Liste. Die IT prüft sie. Die **Legende** erklärt Farben und Linien; ein

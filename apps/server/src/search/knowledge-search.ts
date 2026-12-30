@@ -569,6 +569,7 @@ export class KnowledgeSearch {
           return [
             {
               ...factsOf(source, model),
+              publisher: source.publisher,
               key: row.key,
               title: row.title,
               original: row.original,

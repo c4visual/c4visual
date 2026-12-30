@@ -90,8 +90,8 @@ verlieren.
 
 ## Erst einen Prozess zu Ende bringen
 
-Beginnen Sie mit einem Wertstrom, und öffnen Sie das Abzeichen mit dem Reifegrad über seiner Karte: **Was hilft als Nächstes?** nennt höchstens drei Schritte, wer sie tut und wofür
-sie gut sind ([Sehen, was als Nächstes hilft](../use/process-map.md#sehen-was-als-nächstes-hilft)). Bringen Sie erst einen Prozess so weit, dass man sich darauf verlassen kann, bevor Sie mit allen anfangen.
+Beginnen Sie mit einem Wertstrom, und öffnen Sie das Abzeichen mit dem Reifegrad über seiner Karte: **Was hilft als Nächstes?** nennt höchstens drei Probleme, was helfen
+würde und wer sie lösen kann ([Sehen, was als Nächstes hilft](../use/process-map.md#sehen-was-als-nächstes-hilft)). Bringen Sie erst einen Prozess so weit, dass man sich darauf verlassen kann, bevor Sie mit allen anfangen.
 
 ## Die Prozesse entlang der Wertströme durchgehen
 

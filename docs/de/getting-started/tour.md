@@ -103,7 +103,7 @@ Melden Sie sich als `management` an.
    der Anfrage bis zur Faktura von links nach rechts, eine Zeile je Abteilung. Klicken Sie in der
    Zeile Angebotswesen und Kalkulation auf Angebot konfigurieren und kalkulieren: Sein Vorgänger und
    sein Nachfolger werden markiert, und die Angaben unter der Karte nennen sie. Das Abzeichen
-   **Reifegrad 8,6 / 10** über der Karte öffnet **Was hilft als Nächstes?**, höchstens drei Schritte und wer sie tut, und darunter, wie
+   **Reifegrad 8,6 / 10** über der Karte öffnet **Was hilft als Nächstes?**, höchstens drei Probleme und wer sie lösen kann, und darunter, wie
    vollständig der Wertstrom beschrieben ist; in den Modi **Key-User** und **Expert** auch, was ihn Punkte kostet. Wechseln Sie mit **Wertstrom** in der Ecke der Karte zum
    Aftermarket-Auftrag, dem Geschäft mit Ersatzteilen und Service. Im Modus **Key-User** trägt eine
    Karte **1 Hinweis**: eine Übergabe, die die Datenflüsse nahelegen, die aber niemand eingetragen
@@ -123,7 +123,7 @@ Melden Sie sich als `management` an.
    anlegen: Der Text öffnet sich neben dem Ablauf, darüber steht, wer ihn übernommen hat. *Finden Sie ein
    Wort in den Texten*: Gehen Sie zurück zu **Anleitungen** und geben Sie oben in das Feld EK-2140 ein, eine Fehlernummer des ERP; unter den Namen
    erscheinen die Textstellen. Darunter nennt **Wissen zu Systemen** das ERP. Klicken Sie darauf: **Wissen** zeigt auf seiner Seite zuerst die eigene
-   Anleitung des Unternehmens und dann die Seite des Herstellers, mit **Nicht freigegeben** ([Wissen über Ihre Systeme](../model/knowledge-sources.md#wo-alle-das-finden)). *Drucken*: Öffnen Sie Bestellung anlegen und wählen Sie **Drucken**. Der QR-Code auf dem Blatt öffnet die
+   Anleitung des Unternehmens und dann die Seite des Herstellers, mit **Vom Hersteller** ([Wissen über Ihre Systeme](../model/knowledge-sources.md#wo-alle-das-finden)). *Drucken*: Öffnen Sie Bestellung anlegen und wählen Sie **Drucken**. Der QR-Code auf dem Blatt öffnet die
    Fassung, die an dem Tag gilt ([Eine Anleitung lesen und drucken](../use/read-the-architecture.md#eine-anleitung-lesen-und-drucken)). In der
    schreibgeschützten Demo heißt die Schaltfläche **Anleitungen aufklappen**, und das Blatt hat keinen QR-Code.
 6. **Stammdaten** öffnet die **Datenhoheitsmatrix**: welches System jede Attributgruppe führt und wer

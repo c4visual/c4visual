@@ -75,7 +75,8 @@ src/
   dsl-keywords.ts       DSL_RESERVED_WORDS
   new-document.ts       newDocumentPlace: folder, file and id of a new document, for the editor and the import
   suggest-id.ts         suggestId, suggestionCandidates, transliterate
-  portfolio.ts          well-known property keys, portfolio values, date findings
+  portfolio.ts          well-known property keys, portfolio values
+  portfolio-dates.ts    the findings that depend on the day: vendor support, notice period
   process-description.ts, validate-process-description.ts   interview process descriptions
   process-draft-summary.ts  process draft open points and summary types
   types/                element types per namespace, value sets and level defaults

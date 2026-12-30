@@ -952,16 +952,26 @@ describe("examples/demo-company: sources and the hosted service's DWH", () => {
     ]);
   });
 
-  test("the BI platform's contract-end hint shows within its 18 months' notice", () => {
+  test("the BI platform's contract-end hint shows from 90 days before the last day to give notice", () => {
     const hint = (today: string) =>
       portfolioDateFindings(main.model, today)
         .filter((d) => d.target === "element:bi")
         .map((d) => [d.code, d.params]);
     // The hosted service's contract ends on 2027-09-30 with twelve months' notice.
     expect(hint("2026-11-29")).toEqual([
-      ["C4V-VAL-009", { element: "element:bi", date: "2027-09-30", months: 12 }],
+      [
+        "C4V-VAL-009",
+        {
+          element: "element:bi",
+          date: "2027-09-30",
+          months: 12,
+          lastDay: "2026-09-30",
+          notice: "missed",
+        },
+      ],
     ]);
-    expect(hint("2026-09-29")).toEqual([]);
+    expect(hint("2026-07-02")).toHaveLength(1);
+    expect(hint("2026-07-01")).toEqual([]);
     expect(hint("2027-10-01")).toEqual([]);
   });
 });
@@ -1263,6 +1273,7 @@ describe("examples/demo-company-layer: what the refs show", () => {
         },
       ],
       localReports: [],
+      archivedProcesses: [],
     });
     // The remainder keeps the demo's gap with the same identity; the ERP's copies move with their
     // tables; the own DWH adds no other SRC finding.

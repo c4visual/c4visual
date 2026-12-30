@@ -35,7 +35,7 @@ purpose ([README](skill-cases/README.md)). Not in the image, never loaded where 
   `muster-fertigung/`, README included; a new file there ships with the CLI.
 - BPMN files must open in bpmn.io / Camunda Modeler: valid BPMN 2.0 with diagram interchange (DI).
 - Every catalog system of `muster-fertigung/` carries the well-known properties (spec §5), `criticality` in the words of the catalog's own scale. Their dates trigger no
-  date-relative finding (C4V-VAL-008, C4V-VAL-009) before 2029-03-30: `c4visual validate` and the
+  date-relative finding (C4V-VAL-008, C4V-VAL-009) before 2028-12-31: `c4visual validate` and the
   web app compute those for the current day, so a date that falls due changes what the README's
   "Try it", `apps/cli/test/bundle.test.ts` (the built CLI, the real clock) and the E2E suite
   see. The in-process tests fix the day (the CLI helper's `now`, `TEST_TODAY` of
@@ -43,8 +43,8 @@ purpose ([README](skill-cases/README.md)). Not in the image, never loaded where 
   as the README's "Betrieb und Portfolio" line.
 - `demo-company/` compiles with exactly the expected diagnostics of its README (no error: the demo
   loads through the write gate), pinned by `packages/engine/test/demo-layer.test.ts`; its dates
-  trigger no date-relative finding before 2029-12-30 but one on purpose: the BI platform's
-  contract-end hint (C4V-VAL-009, `bi`'s twelve months' notice, due 2026-09-30 to 2027-09-30, the
+  trigger no date-relative finding before 2029-10-02 but one on purpose: the BI platform's
+  contract-end hint (C4V-VAL-009, `bi`'s twelve months' notice, due 2026-07-02 to 2027-09-30, the
   link of „Was hängt an diesem System?“; its README's "Try it" counts it). Its physical
   schemas (`catalog/schemas/`) exist on `main` only: the patches change them, and add none. Keep its BPMN
   files valid with DI, its KeyUser departments `vertrieb` and `einkauf` and the ids that
