@@ -1,15 +1,18 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { type PageDrawing, readDrawing } from "../src/pdf/drawing";
-import { openPdf } from "../src/pdf/open";
+import { annotationsOf, openPdf } from "../src/pdf/open";
 import { line, type PageContent, type PdfParts, pdfFile, stream } from "./pdf-fixtures";
 
 async function drawings(file: Uint8Array): Promise<PageDrawing[]> {
   const pdf = await openPdf(file, { pages: 100, copyAllowed: false });
   const layers = await pdf.getOptionalContentConfig();
+  const annotations = annotationsOf(pdf);
   const pages: PageDrawing[] = [];
   for (let number = 1; number <= pdf.numPages; number++)
-    pages.push(await readDrawing((await pdf.getPage(number)) as never, layers));
+    pages.push(
+      await readDrawing((await pdf.getPage(number)) as never, layers, () => annotations(number)),
+    );
   await pdf.loadingTask.destroy();
   return pages;
 }
@@ -193,6 +196,35 @@ test.each([
   expect(seen(page)).toBe(text);
 });
 
+test.each([
+  ["with no flags", "", ""],
+  ["for print", "/F 4", ""],
+  ["not for print", "/F 16", ""],
+  ["hidden", "/F 2", "geheim"],
+  ["not to be seen", "/F 32", "geheim"],
+])("a remark %s covers what a reader sees below it", async (_, flags, text) => {
+  const remark = `<< /Type /Annot /Subtype /Stamp ${flags} /Rect [12 94 92 114] >>`;
+  const secret = line("geheim");
+  const [first, second] = await drawings(
+    pdfFile([{ draw: secret }, { draw: secret, more: `/Annots [${remark}]` }]),
+  );
+  // Each page has its own.
+  expect(seen(first as PageDrawing)).toBe("geheim");
+  expect(seen(second as PageDrawing)).toBe(text);
+});
+
+test("the text below links and marks is not collected: thousands over a full page took gigabytes", async () => {
+  const place = "/Rect [0 0 200 200] /QuadPoints [0 200 200 200 0 0 200 0]";
+  const kinds = ["Link", "Highlight", "Underline", "StrikeOut", "Squiggly"];
+  const annotations = kinds.map((kind) => `<< /Type /Annot /Subtype /${kind} ${place} >>`);
+  const file = pdfFile([{ draw: line("Auftrag"), more: `/Annots [${annotations.join(" ")}]` }]);
+  const pdf = await openPdf(file, { pages: 1, copyAllowed: false });
+  const found = await annotationsOf(pdf)(1);
+  await pdf.loadingTask.destroy();
+  expect(found.map(({ subtype }) => subtype)).toEqual(kinds);
+  expect(JSON.stringify(found)).not.toContain("Auftrag");
+});
+
 test("letters written over letters hide them", async () => {
   const page = await drawing(line("geheim") + line("MMMMMM", 20, 100, 11, "F2"));
   expect(seen(page)).not.toContain("geheim");
@@ -277,9 +309,14 @@ test.each(readdirSync(samples).filter((name) => name.endsWith(".pdf") && !name.s
       copyAllowed: false,
     });
     const layers = await pdf.getOptionalContentConfig();
+    const annotations = annotationsOf(pdf);
     for (let number = 1; number <= pdf.numPages; number++) {
       const page = await pdf.getPage(number);
-      const { texts, unseen: hidden, recognised } = await readDrawing(page as never, layers);
+      const {
+        texts,
+        unseen: hidden,
+        recognised,
+      } = await readDrawing(page as never, layers, () => annotations(number));
       const all = [...texts, ...hidden, ...recognised];
       const items = (await page.getTextContent()).items.flatMap((item) =>
         "str" in item && item.str.trim() !== "" ? [item] : [],

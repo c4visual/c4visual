@@ -21,7 +21,7 @@ import {
 } from "./drawing";
 import { gridsOf } from "./grid";
 import { blocksByPosition, countSizes, type Sizes, sizesOf } from "./layout";
-import { openPdf } from "./open";
+import { annotationsOf, openPdf } from "./open";
 import { pictureOf } from "./pictures";
 import { blocksByTags, type TagNode } from "./tags";
 import { writePage } from "./write";
@@ -150,10 +150,13 @@ async function readPages(
     const layers = await pdf.getOptionalContentConfig();
     const outline = await outlineOf(pdf, options.clean);
     const total = pdf.numPages;
+    const annotations = annotationsOf(pdf);
     const draw = async (number: number) => {
       const page = await pdf.getPage(number);
       tooLarge();
-      const drawn = await readDrawing(page as unknown as PdfPage, layers);
+      const drawn = await readDrawing(page as unknown as PdfPage, layers, () =>
+        annotations(number),
+      );
       const clean = (pieces: readonly TextPiece[]) =>
         pieces.map((piece) => ({ ...piece, text: options.clean(piece.text) }));
       const left = tooLarge();
