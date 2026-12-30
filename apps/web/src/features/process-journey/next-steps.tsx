@@ -279,14 +279,14 @@ const markName = (name: string) => `${OPENS}${name}${CLOSES}`;
 const NAMED = /[„“”]?\uE000([^\uE001]*)\uE001[„“”]?/;
 
 /** A sentence whose names stand out by their weight, without the quotation marks around them. */
-function Named({ text }: { readonly text: string }) {
+function Named(props: { readonly text: string; readonly className?: string }) {
   const content = useContentLocale();
-  return text.split(NAMED).map((part, at) =>
+  return props.text.split(NAMED).map((part, at) =>
     at % 2 === 0 ? (
       part
     ) : (
       // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one fixed sentence.
-      <b key={at} lang={content} className="font-semibold">
+      <b key={at} lang={content} className={props.className ?? "font-semibold"}>
         {part}
       </b>
     ),
@@ -411,7 +411,8 @@ function Step(
         <Way key={JSON.stringify(way)} model={model} way={way} isByHand={rule === "handover"} />
       ))}
       <span className="max-w-[720px] text-text-2">
-        <Named text={[text.help, ...text.besides].join(" ")} />
+        {/* Quieter than in the title, which says the same names. */}
+        <Named text={[text.help, ...text.besides].join(" ")} className="font-medium text-text" />
       </span>
       <span className="text-[13px] text-text-3">
         {t("explore.processMap.nextSteps.whoCan", { who: text.who })}
@@ -487,27 +488,31 @@ function Way(props: {
   const { model, way, isByHand } = props;
   const end = "rounded-md border border-border bg-surface-subtle px-2 py-0.5 font-semibold";
   const arrow = <ArrowRightIcon aria-hidden="true" className="size-4 shrink-0 text-text-muted" />;
+  // On a narrow page a line begins with its arrow and never ends with one.
+  const part = "inline-flex min-w-0 items-center gap-x-2";
   return (
     <span
       className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]"
       data-way={`${way.from ?? ""} ${way.data} ${way.to}`}
     >
       {way.from !== undefined && (
-        <>
-          <span lang={content} className={end}>
-            {nameOf(model, way.from)}
-          </span>
-          {arrow}
-        </>
+        <span lang={content} className={end}>
+          {nameOf(model, way.from)}
+        </span>
       )}
-      <span>
-        <span lang={content}>{qualifiedName(model, way.data)}</span>
-        {isByHand && `, ${t("explore.processMap.nextSteps.byHand")}`}
+      <span className={part}>
+        {way.from !== undefined && arrow}
+        <span>
+          <span lang={content}>{qualifiedName(model, way.data)}</span>
+          {isByHand && `, ${t("explore.processMap.nextSteps.byHand")}`}
+        </span>
       </span>
-      {arrow}
-      <span className="sr-only">{t("explore.processMap.nextSteps.wayTo")}</span>
-      <span lang={content} className={end}>
-        {nameOf(model, way.to)}
+      <span className={part}>
+        {arrow}
+        <span className="sr-only">{t("explore.processMap.nextSteps.wayTo")}</span>
+        <span lang={content} className={end}>
+          {nameOf(model, way.to)}
+        </span>
       </span>
     </span>
   );
