@@ -72,7 +72,7 @@ function open(
     ref?: string;
     search?: string;
     audience?: UserPreferences["audience"];
-    states?: "fails" | { state: string; changed?: boolean };
+    states?: "fails" | { state: string; changed?: boolean; unsure?: true };
     reports?: readonly object[] | "fails";
     workspace?: { result: CompileResult; files: ReadonlyMap<string, string>; commit: string };
   } = {},
@@ -440,6 +440,31 @@ describe("a question that fails after an older answer", () => {
     expect(readPutAside(user, place)).toEqual(aside);
     expect(element.textContent).not.toContain("haben Sie zurückgestellt");
   });
+});
+
+test("a text that is still looked up counts as unknown, not as missing, until its answer is there (#823)", async () => {
+  const user = session({ role: "expert" }).user.id;
+  const place = placeOf("main", "valueStream:o2c");
+  const aside = "instructionChanged document:vertrieb.anfragen 1x";
+  writePutAside(user, place, [aside]);
+  const NOT_APPROVED = "mit einer Anleitung, die nicht freigegeben ist";
+  // What the server guesses is that somebody took it over and nothing has changed.
+  const options: Parameters<typeof open>[0] = { states: { state: "taken-over", unsure: true } };
+  const app = await open(options);
+  const element = await section(app);
+  const line = () => element.querySelector("[data-next-steps-missing]")?.textContent;
+  expect(cellsOf(element, "process:anfragen").slice(-2)).toEqual(["unknown", "unknown"]);
+  expect(line()).not.toContain(NOT_APPROVED);
+  expect(line()).toContain("1 noch nicht abgestimmt");
+  expect(element.textContent).toContain("Bei manchen Prozessen lässt sich nicht sagen");
+  expect(readPutAside(user, place)).toEqual([aside]);
+
+  options.states = { state: "taken-over" };
+  await app.queryClient.invalidateQueries({ queryKey: documentStatesQuery("main").queryKey });
+  await waitFor(() => expect(line()).toContain(`1 ${NOT_APPROVED}`));
+  expect(cellsOf(element, "process:anfragen").slice(-2)).toEqual(["open", "met"]);
+  // Now it is certain that nothing has changed: the one put aside is settled.
+  await waitFor(() => expect(readPutAside(user, place)).toEqual([]));
 });
 
 describe("with other companies", () => {
