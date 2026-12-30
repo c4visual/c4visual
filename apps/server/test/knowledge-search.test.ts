@@ -407,6 +407,24 @@ test("several searches make one list, where a page many of them find stands in f
   );
 });
 
+test("of a page several searches find, the passage of the search that has it further in front is shown", async () => {
+  const w = await world();
+  await w.inUse("Handbuch", {
+    A: "## Skonto\n\nSkonto abziehen, Skonto buchen.\n\n## Mahnung\n\nHier steht von der Mahnung wenig, dafür viel über Briefe und Porto.",
+    B: "Mahnung und noch eine Mahnung",
+  });
+  for (const queries of [
+    ["Skonto", "Mahnung"],
+    ["Mahnung", "Skonto"],
+  ])
+    expect((await w.search(queries)).pages.hits[0]).toMatchObject({
+      title: "A",
+      path: ["A", "Skonto"],
+      heading: 1,
+      weak: false,
+    });
+});
+
 test("an admin sees how far the index is and has it made anew", async () => {
   const w = await world();
   await w.inUse("Handbuch", ERP);
@@ -578,10 +596,13 @@ describe("tables of several dictionaries", () => {
     name: string,
     element: string,
     names: readonly string[],
+    columnNames: readonly string[] = ["ID"],
   ) => {
     const { id } = await w.source(name, element, "dictionary");
     const state = await w.entrance.open(id, w.by(), { uploaded: true });
-    const columns = [{ name: "ID", type: "int", key: false, description: null }];
+    const columns = columnNames.map((column) => ({
+      ...{ name: column, type: "int", key: false, description: null },
+    }));
     const tables = names.map((table) => ({ database: null, schema: "dbo", name: table, columns }));
     await w.entrance.addTables(state, 1, { tables });
     await w.entrance.addTables(state, 2, {
@@ -589,7 +610,28 @@ describe("tables of several dictionaries", () => {
     });
     await w.entrance.end(state, "complete");
     expect((await w.use(id)).status).toBe(200);
+    return id;
   };
+
+  test("the column that was meant is shown, to people and to an AI client", async () => {
+    const w = await world();
+    const columns = ["A_CODE", "B_CODE", "C_CODE", "CODE"];
+    const id = await dictionary(w, "Alpha", "element:erp", ["SALES"], columns);
+    await w.call(w.expert, "PUT", `${id}/ai`, { ai: true });
+    for (const who of [w.viewer, await w.token()])
+      for (const query of ["CODE", "Was steht in SALES.CODE?"]) {
+        const [hit] = (await w.search(query, {}, who)).tables.hits;
+        expect(hit?.table.found.map(({ name }) => name)).toEqual(["CODE", "A_CODE", "B_CODE"]);
+      }
+    // Several names find the same table, each by other columns, and one by the table itself.
+    const shown = async (...queries: string[]) => {
+      const [hit] = (await w.search(queries)).tables.hits;
+      return [hit?.table.match, ...(hit?.table.found.map(({ name }) => name) ?? [])];
+    };
+    expect(await shown("SALES", "CODE")).toEqual(["table", "CODE", "A_CODE", "B_CODE"]);
+    expect(await shown("SALES CODE")).toEqual(["table", "CODE", "A_CODE", "B_CODE"]);
+    expect(await shown("C_COD", "CODE")).toEqual(["begins", "CODE", "C_CODE", "A_CODE"]);
+  });
 
   test("the best table stands first, whatever its source is called", async () => {
     const w = await world({ "catalog/crm.c4v": 'system crm "CRM" {\n  category crm\n}\n' });

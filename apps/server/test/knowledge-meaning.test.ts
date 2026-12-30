@@ -83,11 +83,12 @@ async function world(meaning = true) {
       },
     };
   };
-  const search = async (query: string, options: object = {}) =>
+  type Queries = string | readonly string[];
+  const search = async (query: Queries, options: object = {}) =>
     KnowledgeSearchResponse.parse(
       (
         await w.call(w.viewer, "POST", "/api/v1/knowledge/search", {
-          queries: [query],
+          queries: typeof query === "string" ? [query] : query,
           ...options,
         })
       ).json,
@@ -104,7 +105,7 @@ async function world(meaning = true) {
   const computed = (count: number) =>
     vi.waitFor(async () => expect(await vectors()).toBe(count), { timeout: 4000, interval: 10 });
   /** Searches until the vectors are read, which the first search only begins. */
-  const byMeaning = async (query: string, options: object = {}) =>
+  const byMeaning = async (query: Queries, options: object = {}) =>
     vi.waitFor(
       async () => {
         const answer = await search(query, options);
@@ -298,6 +299,33 @@ test("what an admin reads counts the same passages for words and for meaning: on
   expect(await counted()).toEqual([1, 1, true]);
   await w.use(id);
   expect(await counted()).toEqual([2, 2, true]);
+  await container.stop();
+});
+
+test("of several searches a good hit is quoted, not one that hardly fits and stands further in front", async () => {
+  const w = await world();
+  await w.inUse({
+    Office:
+      "## Desk\n\nA purchase order lies here.\n\n## Corner\n\nThe printer stands here, an invoice in it.",
+    "Printer without paper": "The printer blinks.",
+  });
+  const container = w.container();
+  await w.computed(3);
+  const office = async (...queries: string[]) => {
+    const { hits } = (await w.byMeaning(queries)).pages;
+    // Each search alone has it at another place: in front where it is only the nearest there is.
+    if (queries.length === 1) expect(hits[queries[0] === "Drucker" ? 1 : 0]?.title).toBe("Office");
+    const { path, heading, weak } = hits.find(({ title }) => title === "Office") ?? {};
+    return { path, heading, weak };
+  };
+  // For the first search it is only the nearest there is, by a passage that has nothing to do with it.
+  const loose = { path: ["Office", "Desk"], heading: 1, weak: true };
+  const good = { path: ["Office", "Corner"], heading: 2, weak: false };
+  expect(await office("Kantine")).toEqual(loose);
+  expect(await office("Drucker")).toEqual(good);
+  expect(await office("Kantine", "Drucker")).toEqual(good);
+  expect(await office("Drucker", "Kantine")).toEqual(good);
+  expect(await office("Kantine", "Mensa")).toEqual(loose);
   await container.stop();
 });
 

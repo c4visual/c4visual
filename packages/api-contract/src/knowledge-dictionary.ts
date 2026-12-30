@@ -198,7 +198,7 @@ export const DictionaryHit = z.object({
   ...named,
   columns: count,
   match: z.enum(DICTIONARY_MATCHES).nullable(),
-  /** The first columns that have the text in their name or description. */
+  /** Columns that have the text in their name or description, those called exactly so first. */
   found: z
     .array(z.object({ name: z.string(), description: z.string().nullable() }))
     .max(DICTIONARY_FOUND),
