@@ -951,8 +951,9 @@ class BodyReader {
       open: (name, attrs) => {
         if (name === "w:docPartGallery") {
           if (wordAttribute(attrs(), "val") === "Table of Contents") left = "table_of_contents";
-        } else if (name === "w:showingPlcHdr") left ??= "hint";
-        else if (name === "w:dataBinding") {
+        } else if (name === "w:showingPlcHdr") {
+          if (onOff(attrs())) left ??= "hint";
+        } else if (name === "w:dataBinding") {
           const path = wordAttribute(attrs(), "xpath") ?? "";
           if (/properties/i.test(path) && PERSON_PROPERTY.test(path)) left = "property_field";
         }

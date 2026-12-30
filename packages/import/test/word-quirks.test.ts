@@ -63,6 +63,17 @@ describe("content controls", () => {
     expect(both({ body: empty + next })).toEqual(["Text\n", {}]);
   });
 
+  test("one that says it shows no hint keeps what somebody has filled in", () => {
+    for (const off of ["0", "false", "off"])
+      expect(both({ body: control(`<w:showingPlcHdr w:val="${off}"/>`, p("Halle 7")) })).toEqual([
+        "Halle 7\n",
+        {},
+      ]);
+    expect(
+      both({ body: control('<w:showingPlcHdr w:val="1"/>', p("Klicken")) + p("danach") }),
+    ).toEqual(["danach\n", {}]);
+  });
+
   test("in one that is left out, and the text behind them", () => {
     const inner = control("", p("innen")) + control("<w:showingPlcHdr/>", p("Klicken"));
     const body = control("<w:showingPlcHdr/>", inner + p("Klicken")) + p("danach");
