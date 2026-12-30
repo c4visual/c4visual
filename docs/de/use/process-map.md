@@ -171,7 +171,7 @@ Wertstrom ohne Abschnitte oder ohne zugeordneten Kernprozess zeigt **Reifegrad: 
 bewertbar**. [Wertströme und Übergaben](../model/value-streams.md#der-reifegrad) erklärt jede
 Regel.
 
-Die Zahl steht oben im Panel; unter den nächsten Schritten folgen ihre Teile:
+Die Zahl steht oben im Panel; darunter folgen ihre Teile:
 
 | Teil | Zeigt |
 |---|---|

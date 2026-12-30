@@ -35,6 +35,7 @@ import {
   type Ref,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -46,6 +47,7 @@ import { useContentLocale, useLocale } from "../../i18n/use-locale";
 import { useSession } from "../../lib/api";
 import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
+import { readPreference, writePreference } from "../../preferences/storage";
 import { useDocumentAccess } from "../documents/document-access";
 import { documentStatesQuery } from "../documents/queries";
 import { openReportsQuery } from "../reader-reports/reports-data";
@@ -145,8 +147,15 @@ export function NextStepsSection(props: {
     setPutAside(left);
   }, [marks, putAside, user, place]);
 
-  // Without a stage there is nothing to say; the map names that itself.
-  if (next !== undefined && next.processes.length + next.emptyStages.length === 0) return null;
+  // The room its content took on the last visit is kept while it loads, or what stands below would jump for whoever leaves it open.
+  const body = useRef<HTMLDivElement>(null);
+  const [room] = useState(() => Number(readPreference(HEIGHT_PREFERENCE)) || 0);
+  const isLoaded = next !== undefined;
+  useLayoutEffect(() => {
+    const height = isOpen && isLoaded ? body.current?.offsetHeight : undefined;
+    if (height !== undefined && height > 0) writePreference(HEIGHT_PREFERENCE, String(height));
+  }, [isOpen, isLoaded]);
+
   const missing =
     next === undefined ? undefined : missingText(pt, next.missing, next.steps.length > 0);
   return (
@@ -164,7 +173,7 @@ export function NextStepsSection(props: {
           <ChevronRightIcon aria-hidden="true" className="mt-1 size-4 shrink-0 text-text-3" />
         )}
         <div className="flex min-w-0 flex-1 flex-col gap-x-3 gap-y-1 md:flex-row md:items-center">
-          <h3 id={titleId} className="m-0 shrink-0 font-semibold text-[15px] leading-6">
+          <h2 id={titleId} className="m-0 shrink-0 font-semibold text-[15px] leading-6">
             <button
               type="button"
               ref={heading}
@@ -176,12 +185,12 @@ export function NextStepsSection(props: {
             >
               {t("explore.processMap.nextSteps.title")}
             </button>
-          </h3>
+          </h2>
           <span
             id={lineId}
             className={cn(
               "min-w-0 text-[14px] text-text-2 leading-6 md:line-clamp-1 md:h-6",
-              isOpen ? "h-6" : "line-clamp-2 h-12",
+              isOpen ? "line-clamp-1 h-6" : "line-clamp-2 h-12",
             )}
             data-next-steps-line=""
           >
@@ -192,8 +201,10 @@ export function NextStepsSection(props: {
           {said}
         </span>
       </div>
-      {!isOpen || next === undefined || certain === undefined ? null : (
-        <div id={bodyId} className="flex flex-col gap-3 px-[18px] pt-1 pb-4">
+      {!isOpen ? null : next === undefined || certain === undefined ? (
+        <div id={bodyId} style={{ height: room }} />
+      ) : (
+        <div id={bodyId} ref={body} className="flex flex-col gap-3 px-[18px] pt-1 pb-4">
           {next.steps.length > 0 ? (
             <Steps
               compiled={compiled}
@@ -290,6 +301,8 @@ export function NextStepsSection(props: {
 
 const LINK = "min-h-6 cursor-pointer font-semibold text-accent underline-offset-2 hover:underline";
 
+const HEIGHT_PREFERENCE = "nextSteps.height";
+
 /** What the line says while it is closed: how many problems there are and the first of them, or why there is none; open, only the number. */
 function Line(props: {
   readonly model: CompanyModel;
@@ -316,13 +329,14 @@ function Line(props: {
         <Chip tone="warning" className="mr-1.5 border border-warning-card-border font-semibold">
           {t("explore.processMap.nextSteps.line.count", { count: all.length })}
         </Chip>
+        {/* First what the number is worth: the title may be cut off. */}
+        {!isOpen && unsure && <> {unsure}</>}
         {!isOpen && first !== undefined && (
           <>
             {" "}
             <Named text={t("explore.processMap.nextSteps.line.first", { title: first })} />
           </>
         )}
-        {!isOpen && unsure && <> {unsure}</>}
       </>
     );
   }

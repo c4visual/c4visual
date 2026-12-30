@@ -1,4 +1,4 @@
-// „Was hilft als Nächstes?“ in the panel of the maturity badge (#727, #826): the sentences and the way, who gets which button, what is put aside, what is
+// „Was hilft als Nächstes?“ the line above the process map (#727, #826, #928): the sentences and the way, who gets which button, what is put aside, what is
 // only missing, links of old, and what is said when the server does not know how the instructions stand, also after an older answer (#829).
 import type { UserPreferences } from "@c4visual/api-contract";
 import { type CompileResult, compile } from "@c4visual/engine";
@@ -186,8 +186,8 @@ describe("the line above the map (#928)", () => {
   test("says what cannot be looked up beside what is known", async () => {
     await open({ states: "fails" });
     const text = (await line()).textContent;
-    expect(text).toContain("3 Probleme");
-    expect(text).toContain("Gerade lässt sich nicht alles nachsehen.");
+    // Before the title, which may be cut off.
+    expect(text).toContain("3 Probleme Gerade lässt sich nicht alles nachsehen. Zuerst: ");
   });
 });
 
@@ -255,13 +255,18 @@ test("more than three: the others unfold as a list with the title and the proces
   expect(more?.querySelector("button")).toBeNull();
 });
 
-test("a link of old that holds what it was about opens the panel, and nothing is left to choose", async () => {
+test("a link of old that holds what it was about opens the line once, and nothing else", async () => {
+  localStorage.setItem("c4v.processMap.open", "false");
   for (const search of ["goal=people", "goal=system&goalSystem=erp"]) {
     const app = await open({ search });
     const element = await shown(() => document.querySelector<HTMLElement>("[data-next-steps]"));
     await shown(() => element.querySelector("[data-next-step]"));
     expect(stepsIn(element)).toHaveLength(3);
     expect(element.querySelector("select")).toBeNull();
+    // The map stays hidden, as it was left.
+    expect(document.querySelector("[data-maturity-badge]")).toBeNull();
+    // Out of the address, or a reload would open again what somebody has closed.
+    await waitFor(() => expect(app.router.state.location.search).not.toHaveProperty("goal"));
     app.unmount();
   }
 });
@@ -685,14 +690,11 @@ describe("with other companies", () => {
     expect(unsure.querySelector("[data-next-steps-none]")).toBeNull();
   });
 
-  test("a value stream without stages has nothing to say here", async () => {
+  test("a value stream without stages has no line, not even while something loads", async () => {
     const workspace = await company('  process a "A" { step a "A" { manual } }', "");
-    const app = await open({ workspace });
-    await app.user.click(
-      await shown(() => document.querySelector<HTMLElement>("[data-maturity-badge]")),
-    );
-    await shown(() => document.querySelector("[data-maturity-panel]"));
-    await waitFor(() => expect(document.querySelector("[data-next-steps]")).toBeNull());
+    await open({ workspace, states: "never" });
+    await shown(() => document.querySelector("[data-maturity-badge]"));
+    expect(document.querySelector("[data-next-steps]")).toBeNull();
   });
 });
 

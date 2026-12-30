@@ -144,7 +144,6 @@ export function ProcessMapSection(props: {
   const [open, setOpen] = useState(
     () =>
       search.report !== undefined ||
-      search.goal !== undefined ||
       initiallyOpen(typeof window === "undefined" ? undefined : window.innerWidth),
   );
   const toggle = () => {
@@ -163,6 +162,12 @@ export function ProcessMapSection(props: {
   const [nextStepsOpen, setNextStepsOpen] = useState(
     () => search.goal !== undefined || readPreference(NEXT_STEPS_PREFERENCE) === "true",
   );
+  // It opens the line once: kept in the address, it would open again what somebody has closed.
+  useEffect(() => {
+    if (search.goal === undefined) return;
+    const { goal: _goal, ...rest } = search;
+    onSearch(rest, true);
+  }, [search, onSearch]);
   const toggleNextSteps = () => {
     writePreference(NEXT_STEPS_PREFERENCE, String(!nextStepsOpen));
     setNextStepsOpen(!nextStepsOpen);
@@ -331,8 +336,9 @@ export function ProcessMapSection(props: {
       />
     );
   // Above the map, which can be taller than any screen, and also while that is closed: whoever does not know it finds it (#928).
+  // Without a stage there is nothing to say, and the map names that itself.
   const nextSteps =
-    stream === undefined ? null : (
+    stream === undefined || stream.stages.length === 0 ? null : (
       <NextStepsSection
         // What is put aside belongs to one value stream at one ref.
         key={`${currentRef}\n${stream.valueStream.key}`}

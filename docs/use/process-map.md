@@ -165,7 +165,7 @@ value stream without stages or without a placed core process shows **Maturity: n
 yet**. [Value streams and hand-offs](../model/value-streams.md#the-maturity-score) explains
 every rule.
 
-The score stands at the top of the panel; below the next steps follow its parts:
+The score stands at the top of the panel; below it follow its parts:
 
 | Part | Shows |
 |---|---|

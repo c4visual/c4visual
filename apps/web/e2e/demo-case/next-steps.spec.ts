@@ -77,6 +77,27 @@ test("the line stands above the map, and the map does not move when its answer c
     expect(await below(), `${width}`).toBe(before);
     expect(before).toBeLessThan(120);
     await page.unroute(/\/documents\/states$/);
+
+    // Left open, the room of its content is kept as well.
+    const toggle = page.getByRole("button", { name: text("title"), exact: true });
+    await toggle.click();
+    await expect(page.locator("[data-next-step]")).toHaveCount(3);
+    const opened = await below();
+    const again = new Promise<void>((done) => {
+      answer = done;
+    });
+    await page.route(/\/documents\/states$/, async (route) => {
+      await again;
+      await route.continue();
+    });
+    await page.reload();
+    await expect(line).toHaveText(text("loading"));
+    expect(await below(), `${width} open, loading`).toBe(opened);
+    answer();
+    await expect(page.locator("[data-next-step]")).toHaveCount(3);
+    expect(await below(), `${width} open`).toBe(opened);
+    await page.unroute(/\/documents\/states$/);
+    await toggle.click();
   }
 });
 
@@ -144,7 +165,7 @@ test("the Maschinenauftrag: three of seven, the others unfold, and one is put as
     await page.setViewportSize({ width, height: 844 });
     await expect(section.locator("[data-next-step]")).toHaveCount(3);
     const widest = await section
-      .locator("h3, li, li button, li a, [data-way], [data-way] > *, details")
+      .locator("h2, li, li button, li a, [data-way], [data-way] > *, details")
       .evaluateAll((all) => Math.max(...all.map((one) => one.getBoundingClientRect().right)));
     expect(widest).toBeLessThanOrEqual(width);
     // The table scrolls instead of breaking a stage's name: every one stands on one line.
