@@ -43,6 +43,8 @@ interface Kept {
   readonly records: string;
   readonly at: number;
   readonly texts: readonly WaitingText[];
+  /** The state of some of them is a guess: their history is still being looked up (#823). */
+  readonly unsure: boolean;
   /** How often in a row the version could not be read: `texts` are older ones then, or none. */
   readonly failures: number;
 }
@@ -62,10 +64,13 @@ const MAX_AGE_MS = 10 * 60_000;
 /** A version that could not be read (a busy compile pool, a database that was away) is tried again after this time. */
 const FAILED_RETRY_MS = 60_000;
 
+/** The open version with a guess in it is looked at again this much later, also when no record was stored: its sweep may have found nothing. */
+const UNSURE_AGAIN_MS = 10_000;
+
 /** One that failed this often in a row is left out until {@link MAX_AGE_MS} is over: it must not keep every list and mail waiting. */
 const MAX_FAILURES = 3;
 
-/** Somebody confirmed a text somewhere: the other versions, which may hold the same one, are looked at again this much later. */
+/** Somebody confirmed a text somewhere: the other versions, which may hold the same one, are looked at again this much later. So are those with a guess in them. */
 const ELSEWHERE_MS = 30_000;
 
 export class VersionTexts {
@@ -114,7 +119,10 @@ export class VersionTexts {
         version.ref,
         {
           texts: this.kept.get(version.ref)?.texts ?? [],
-          current: this.isCurrent(version, version.ref === open),
+          // A guess counts as open, though nothing better is known at this moment.
+          current:
+            this.isCurrent(version, version.ref === open) &&
+            this.kept.get(version.ref)?.unsure !== true,
         },
       ]),
     );
@@ -136,6 +144,7 @@ export class VersionTexts {
     if (kept === undefined || kept.head !== head) return false;
     const age = this.deps.now().getTime() - kept.at;
     if (kept.failures > 0) return kept.failures >= MAX_FAILURES && age < MAX_AGE_MS;
+    if (kept.unsure && age >= (open ? UNSURE_AGAIN_MS : ELSEWHERE_MS)) return false;
     if (kept.records === this.deps.approvals.recordsAt(head)) return age < MAX_AGE_MS;
     return !open && age < ELSEWHERE_MS;
   }
@@ -212,15 +221,17 @@ export class VersionTexts {
     let texts: readonly WaitingText[];
     const before = this.kept.get(ref);
     let failures = 0;
+    let unsure = false;
     try {
       const { compiled, texts: all } = await approvals.textsAt(ref, head);
       texts = all.flatMap((text) => waitingText(compiled, text));
+      unsure = all.some((text) => text.unsure === true);
     } catch (error) {
       failures = (before?.head === head ? before.failures : 0) + 1;
       log.error({ err: error, ref, commit: head }, "texts of a version not looked up");
       texts = before?.texts ?? [];
     }
-    this.kept.set(ref, { head, records, at: now().getTime(), texts, failures });
+    this.kept.set(ref, { head, records, at: now().getTime(), texts, unsure, failures });
   }
 }
 

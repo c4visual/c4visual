@@ -130,6 +130,11 @@ export class AffectedDocumentsService {
     const states = new Map<string, AffectedDocumentState>(
       judged.map((document) => [document.key, stateOf(document)]),
     );
+    /** What a state leaves open. The page says the first of the two, and names nobody's approval, so the other one is for programs (#912). */
+    const marksOf = (key: DocumentKey) => {
+      const { unsure, demo } = marks.get(key) ?? {};
+      return { ...(unsure === true ? { unsure } : {}), ...(demo === true ? { demo } : {}) };
+    };
     const unsure = judged.filter(({ key }) => marks.get(key)?.unsure === true).length;
     return {
       ...(unsure > 0 ? { unsure } : {}),
@@ -145,9 +150,7 @@ export class AffectedDocumentsService {
             : reason,
         ),
         state: removed ? null : (states.get(document.document) ?? null),
-        ...(!removed && marks.get(document.document)?.unsure === true
-          ? { unsure: true as const }
-          : {}),
+        ...(removed ? {} : marksOf(document.document)),
         proposal: removed ? null : (waiting.get(document.document) ?? null),
       })),
       processes: processes.map(({ testCases, ...process }) => {
@@ -160,6 +163,7 @@ export class AffectedDocumentsService {
             document: key,
             name,
             state: states.get(key) as AffectedDocumentState,
+            ...marksOf(key),
           })),
         };
       }),

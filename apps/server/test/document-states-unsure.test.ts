@@ -1,7 +1,14 @@
 // Right after a repository was adopted nothing is recorded about its texts. The list of documents looks up a few of them, says of all others that it does not know yet, and is right once
 // the sweep was there (#823).
-import { type DocumentStatesResponse, KnowledgeSearchResponse } from "@c4visual/api-contract";
+import {
+  AffectedDocumentsResponse,
+  type DocumentStatesResponse,
+  KnowledgeSearchResponse,
+  WaitingResponse,
+} from "@c4visual/api-contract";
 import { expect, test, vi } from "vitest";
+import { NO_RECORDS } from "../src/documents/standing.ts";
+import { VersionTexts } from "../src/waiting/version-texts.ts";
 import {
   ADOPTER,
   call,
@@ -25,7 +32,7 @@ const lager = (system: string) => `department lager "Lager" {
 ${numbers
   .map(
     (at) => `  process p${at} "Prozess ${at}" { step s "Schritt" { role r  system ${system} } }
-  document a${at} "Anleitung ${at}" { kind work_instruction  file "a${at}.md"  describes p${at} step "s" }`,
+  document a${at} "Anleitung ${at}" { kind ${at % 2 === 0 ? "test_case" : "work_instruction"}  file "a${at}.md"  describes p${at} step "s" }`,
   )
   .join("\n")}
 }
@@ -169,8 +176,39 @@ test("the documents a change touches say of how many the state is a guess", asyn
   const { status, body } = await call(s, s.expert, "GET", url);
   expect(status, JSON.stringify(body)).toBe(200);
   expect(body.unsure).toBeGreaterThan(0);
+  // A test case stands beside its process as well, and says the same there.
+  const marked = ({ documents, processes }: AffectedDocumentsResponse) => {
+    const tests = processes.flatMap(({ testCases }) => testCases);
+    const unsure = new Set(documents.flatMap(({ document, unsure }) => (unsure ? [document] : [])));
+    expect(tests.map(({ document, unsure }) => [document, unsure])).toEqual(
+      tests.map(({ document }) => [document, unsure.has(document) ? true : undefined]),
+    );
+    return tests.filter(({ unsure }) => unsure).length;
+  };
+  expect(marked(AffectedDocumentsResponse.parse(body))).toBeGreaterThan(0);
   await s.app.documentApprovals.sweep();
-  expect((await call(s, s.expert, "GET", url)).body.unsure).toBeUndefined();
+  const then = (await call(s, s.expert, "GET", url)).body;
+  expect(then.unsure).toBeUndefined();
+  expect(marked(AffectedDocumentsResponse.parse(then))).toBe(0);
+});
+
+test("„Zu erledigen“ is not complete while a state is a guess, and counts right by itself afterwards", async () => {
+  const { s } = await adopted();
+  const waiting = async () => {
+    const url = `${refUrl("main")}/waiting?for=experts`;
+    const { status, body } = await call(s, s.expert, "GET", url);
+    expect(status, JSON.stringify(body)).toBe(200);
+    const { complete, unconfirmed } = WaitingResponse.parse(body);
+    return { complete, changed: unconfirmed.changed };
+  };
+  const first = await waiting();
+  expect(first.complete).toBe(false);
+  expect(first.changed).toBeLessThan(TEXTS);
+  // That somebody asks brings the sweep („asking for the list is enough“); here it is waited for. Then nobody has to do anything but ask again.
+  await s.app.documentApprovals.sweep();
+  await expect
+    .poll(waiting, { timeout: 5000, interval: 100 })
+    .toEqual({ complete: true, changed: TEXTS });
 });
 
 test("a normal save leaves nothing to look up", async () => {
@@ -230,6 +268,39 @@ test("the open list alone brings each next try in time, one for all readers, and
   }
   expect(await isUnsure()).toBe(false);
   expect(tries()).toEqual([]);
+  expect(sweep).toHaveBeenCalledTimes(4);
+});
+
+test("„Zu erledigen“ alone brings each next try as well, and is complete after the last failure (#912)", async () => {
+  const { s } = await adopted();
+  const { inside, sweeper, clock } = insideOf(s);
+  const sweep = vi.spyOn(sweeper, "sweepHead").mockRejectedValue(new Error("no database"));
+  // What a few of the texts are looked up for each time costs a second and says nothing here.
+  vi.spyOn(inside, "recordsWith").mockResolvedValue(NO_RECORDS);
+  const head = (await s.workspace.resolve("main")) as string;
+  const list = new VersionTexts({
+    approvals: s.app.documentApprovals,
+    log: { error: () => {} },
+    now: () => new Date(clock.now),
+  });
+  const isComplete = async () => {
+    const answer = await list.read([{ ref: "main", head }], "main", 5000);
+    await sweeper.sweeping;
+    return answer.get("main")?.current;
+  };
+  expect(await isComplete()).toBe(false);
+  expect(sweep).toHaveBeenCalledTimes(1);
+  // Looked at again, but too early for another try.
+  clock.now += 10_000;
+  expect(await isComplete()).toBe(false);
+  expect(sweep).toHaveBeenCalledTimes(1);
+  for (const [at, minutes] of [1, 5, 15].entries()) {
+    clock.now += minutes * 60_000;
+    expect(await isComplete()).toBe(false);
+    expect(sweep).toHaveBeenCalledTimes(at + 2);
+  }
+  clock.now += 10_000;
+  expect(await isComplete()).toBe(true);
   expect(sweep).toHaveBeenCalledTimes(4);
 });
 

@@ -1,7 +1,11 @@
 // „Betroffene Dokumente“ (#574) over REST on real git repositories: how far each document is in the newer version, from the
 // approvals, the confirmations and the open proposals. The reasons have their tests in `packages/model`.
 import { AffectedDocumentsResponse } from "@c4visual/api-contract";
+import type { ModelDocument } from "@c4visual/model";
 import { describe, expect, test, vi } from "vitest";
+import { loadDemoApprovals } from "../src/demo/demo-approvals.ts";
+import { demoWordOf } from "../src/documents/demo-word.ts";
+import { TextRecordStore } from "../src/documents/text-records.ts";
 import {
   call,
   commit,
@@ -434,6 +438,41 @@ test("the processes that changed: their test cases, the review status and a miss
   ]);
   await confirm(s, s.kai, SCENARIO, test.document);
   expect((await changed())[0]?.testCases).toEqual([{ ...test, state: "ready" }]);
+});
+
+test("a text that only an example approval of the demo company covers is ready, and says so where it stands", async () => {
+  const s = await start();
+  await scenario(s);
+  await commit(s, SCENARIO, {
+    [EINKAUF]: withTest(einkauf({ order: "system neu" })),
+    [TEXT]: "Im neuen ERP.\n",
+    "departments/einkauf/pruefung.md": "Prüfen.\n",
+  });
+  const CASE = "document:einkauf.pruefung";
+  const head = (await s.workspace.resolve(SCENARIO)) as string;
+  const { result } = await s.app.models.readCompiled(head);
+  const { content } = result.model.elements[CASE] as ModelDocument;
+  const errors: object[] = [];
+  await loadDemoApprovals(
+    { models: s.app.models, records: new TextRecordStore(s.server.db) },
+    [{ document: CASE, content: content as string, personName: demoWordOf("Einkauf") }],
+    head,
+    { info: () => {}, error: (of: object) => void errors.push(of) } as never,
+  );
+  expect(errors).toEqual([]);
+  await confirm(s, s.kai, SCENARIO);
+
+  const { documents, processes } = await affected(s);
+  const said = documents.map(({ document, state, demo }) => [document, state, demo]);
+  expect(said).toEqual(
+    expect.arrayContaining([
+      [CASE, "ready", true],
+      [DOCUMENT, "ready", undefined],
+    ]),
+  );
+  expect(processes.flatMap(({ testCases }) => testCases)).toEqual([
+    { document: CASE, name: "Prüfung", state: "ready", demo: true },
+  ]);
 });
 
 test("two versions compared directly, and what cannot be compared", async () => {

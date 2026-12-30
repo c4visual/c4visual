@@ -31,6 +31,8 @@ requests, and keeps what may wait. A request waits at most `TEXTS_WAIT_MS`, then
   the other versions follow within `ELSEWHERE_MS`.
 - A look that failed is no answer (`failed`): `complete` stays `false`, and it is tried again after a minute. After `MAX_FAILURES` in a row the
   version is left out, and the reports likewise, or one broken scenario would keep every list and mail waiting.
+- A state that is only a guess, right after a repository was adopted (`unsure`, #823), makes the version open as well (#912): `complete` stays `false`, and it is looked at again: the open one once a record was stored or after ten seconds, the others after half a minute. It does not stay so: a sweep that
+  fails again and again counts as done after some tries.
 - `textsAt` uses `compiledAside` and keeps no history, so twenty scenarios do not push out what the open pages need.
 
 **How long until everything is known** (measured with 500 documents in 11 versions, 50 proposals and 22 reports): 1.4 s after a restart, and the first answer has
