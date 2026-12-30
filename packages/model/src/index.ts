@@ -229,6 +229,7 @@ export {
   type NextStepRule,
   type NextSteps,
   type NextStepsInput,
+  type OpenReports,
   type ProcessStanding,
   valueStreamNextSteps,
 } from "./analysis/value-stream-next-steps";

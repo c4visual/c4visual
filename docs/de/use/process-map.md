@@ -134,7 +134,7 @@ vorkommt oder was es kostet. Gibt es eine Schnittstelle schon und ist sie nur ni
 
 Angaben, die fehlen, sind kein Problem der Arbeit. Eine Zeile darunter sagt, wie viele es sind, etwa Prozesse ohne Verantwortliche, und **In der Tabelle zeigen** führt dorthin.
 
-**Zurückstellen** blendet ein Problem für Sie aus, in diesem Browser und für diesen Wertstrom, und das nächste rückt nach. Es kommt wieder, wenn sich etwas daran ändert; **Wieder zeigen** holt alle auf einmal zurück.
+**Zurückstellen** blendet ein Problem für Sie aus, in diesem Browser und für diesen Wertstrom, und das nächste rückt nach. Es kommt wieder, wenn sich etwas daran ändert oder etwas Neues dazukommt, aber nicht, weil einer von mehreren Hinweisen erledigt ist; **Wieder zeigen** holt alle auf einmal zurück.
 Der Modus **Management**, Snapshots und Vorschläge zeigen die Probleme und die Tabelle ohne Schaltflächen zum Bearbeiten.
 
 Die Probleme sind keine Note: Es gibt keine Zahl für eine Abteilung oder das Unternehmen, und der Reifegrad darunter bleibt, wie er ist.

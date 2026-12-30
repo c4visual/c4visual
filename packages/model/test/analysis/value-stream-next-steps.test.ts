@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 import {
   type DocumentStanding,
   type NextStepsInput,
+  type OpenReports,
   valueStreamNextSteps,
 } from "../../src/analysis/value-stream-next-steps";
 import { processesWithoutInstruction } from "../../src/analysis/work-instructions";
@@ -41,7 +42,9 @@ const stands = (all: Record<string, DocumentStanding["state"] | "changed">) =>
       state === "changed" ? { state: "approved", changed: true } : { state, changed: false },
     ]),
   );
-const NOTHING_REPORTED: ReadonlyMap<ElementKey, string> = new Map();
+/** One report. */
+const ONE: readonly OpenReports[] = [{ count: 1, latest: "2026-12-01" }];
+const NOTHING_REPORTED: ReadonlyMap<ElementKey, readonly OpenReports[]> = new Map();
 
 function next(built: CompanyModel, input: NextStepsInput = {}) {
   const found = valueStreamNextSteps(built, "valueStream:o2c", {
@@ -51,6 +54,9 @@ function next(built: CompanyModel, input: NextStepsInput = {}) {
   if (found === undefined) throw new Error("no stream");
   return found;
 }
+/** What is kept of whoever puts all of it aside. */
+const marksOf = ({ steps, more }: ReturnType<typeof next>) =>
+  [...steps, ...more].flatMap(({ marks }) => marks);
 /** `[rule, processes or stages]` of each step, without the ids' namespaces. */
 const steps = (built: CompanyModel, input: NextStepsInput = {}) =>
   next(built, input).steps.map(({ rule, places }) => [
@@ -148,7 +154,7 @@ describe("what was right and is no longer comes first", () => {
   });
 
   test("a changed step, a report and rework, in this order, and rework is not counted as missing", () => {
-    const reports = new Map<ElementKey, string>([[key("c"), "1 2026-12-01"]]);
+    const reports = new Map<ElementKey, readonly OpenReports[]>([[key("c"), ONE]]);
     const found = next(built, { documents, reports });
     const at = { stage: "stage:o2c.auftrag", department: "org:vertrieb" };
     expect(found.steps.map(({ rule, places }) => [rule, places])).toEqual([
@@ -160,10 +166,10 @@ describe("what was right and is no longer comes first", () => {
   });
 
   test("a report at the process or a step of it counts, too; the same for several is one step", () => {
-    const reports = new Map<ElementKey, string>([
-      ["process:b", "x"],
-      ["process:c", "x"],
-      ["process:d", "x"],
+    const reports = new Map<ElementKey, readonly OpenReports[]>([
+      ["process:b", ONE],
+      ["process:c", ONE],
+      ["process:d", ONE],
     ]);
     // `b` is among them, also beside its changed instruction: whoever reads that does not know of the report.
     expect(steps(built, { documents, reports })).toEqual([
@@ -180,7 +186,7 @@ test("a process to be reworked is a step also where its instruction is wrong", (
     instruction("a"),
   );
   const documents = stands({ ...FULL_STANDS, a: "approved" });
-  const reports = new Map<ElementKey, string>([["process:a", "1"]]);
+  const reports = new Map<ElementKey, readonly OpenReports[]>([["process:a", ONE]]);
   expect(steps(built, { documents, reports })).toEqual([
     ["reportOpen", "a"],
     ["rework", "a"],
@@ -290,12 +296,77 @@ describe("what the model knows about the work", () => {
     ]);
     // It moves to an earlier handover that comes; one that was put aside does not come back for that.
     const late = work("q", "versand", sells, packs);
-    const putAside = new Set(next(worked(late)).marks);
+    const putAside = new Set(marksOf(next(worked(late))));
     const both = worked(late, work("p", "angebot", { ...sells, id: "x" }, { ...packs, id: "y" }));
     expect(next(worked(late)).steps[0]?.besides).toHaveLength(1);
     expect(next(both, { putAside }).steps.map(({ places }) => places)).toEqual([
       [expect.objectContaining({ process: "process:p" })],
     ]);
+  });
+
+  describe("what goes missing beside a handover that was put aside (#983)", () => {
+    const parts = ["teil", "preis"].map((id) =>
+      masterData(id, { leading: "erp", consumers: ["shop"] }),
+    );
+    const [teil, preis] = parts as [ModelElement, ModelElement];
+    const byHand = work("p", "auftrag", sells, types);
+    /** What is shown of `now` to whoever has put aside all of `before`. */
+    const after = (before: readonly ModelElement[], now: readonly ModelElement[]) =>
+      next(worked(...now), { putAside: new Set(marksOf(next(worked(...before)))) }).steps.map(
+        ({ rule, besides }) => [rule, ...besides.map(({ data }) => data)],
+      );
+
+    test("more of it brings the step back, also in place of another one; less of it does not", () => {
+      expect(after([byHand], [byHand, teil])).toEqual([["handover", "data:teil"]]);
+      expect(after([byHand, teil], [byHand, teil, preis])).toEqual([
+        ["handover", "data:preis", "data:teil"],
+      ]);
+      expect(after([byHand, teil], [byHand, preis])).toEqual([["handover", "data:preis"]]);
+      expect(after([byHand, teil], [byHand, teil])).toEqual([]);
+      expect(after([byHand, teil, preis], [byHand, teil])).toEqual([]);
+      expect(after([byHand, teil], [byHand])).toEqual([]);
+    });
+
+    test("it is known wherever it is said: a handover that comes or goes before it changes nothing", () => {
+      const earlier = work("q", "angebot", { ...sells, id: "x" }, { ...types, id: "y" });
+      expect(after([byHand, teil, earlier], [byHand, teil])).toEqual([]);
+      const one = next(worked(byHand, teil, earlier), {
+        putAside: new Set(marksOf(next(worked(byHand, teil)))),
+      }).steps;
+      expect(one.map(({ places }) => places.map(({ process }) => process))).toEqual([
+        ["process:q"],
+      ]);
+      expect(after([byHand, teil, earlier], [byHand, teil, preis, earlier])).toEqual([
+        ["handover", "data:preis", "data:teil"],
+      ]);
+    });
+
+    test("said by a step of its own for a while, it is known still; once it has arrived, it is new", () => {
+      const needs = work("r", "auftrag", { id: "lesen", system: "shop", reads: ["teil"] });
+      const seen = (items: readonly ModelElement[], putAside: readonly string[]) =>
+        next(worked(...items), { putAside: new Set(putAside) }).kept;
+      const aside = marksOf(next(worked(byHand, teil)));
+      const kept = seen([byHand, teil, needs], aside);
+      expect(kept).toEqual(aside);
+      const putAside = new Set(kept);
+      expect(next(worked(byHand, teil, needs), { putAside }).steps.map(({ rule }) => rule)).toEqual(
+        ["undelivered"],
+      );
+      expect(next(worked(byHand, teil), { putAside }).steps).toEqual([]);
+      const arrived = new Set(seen([byHand], aside));
+      expect(next(worked(byHand, teil), { putAside: arrived }).steps).toHaveLength(1);
+    });
+
+    test("put aside with 0.6.5, the step stays so without missing data, else it comes back once", () => {
+      const old = (...items: readonly ModelElement[]) =>
+        marksOf(next(worked(...items))).filter((mark) => !mark.startsWith("besides "));
+      const shown = (items: readonly ModelElement[], putAside: readonly string[]) =>
+        next(worked(...items), { putAside: new Set(putAside) }).steps;
+      expect(shown([byHand], old(byHand))).toEqual([]);
+      const [again] = shown([byHand, teil], old(byHand, teil));
+      expect(again?.besides).toHaveLength(1);
+      expect(shown([byHand, teil], again?.marks ?? [])).toEqual([]);
+    });
   });
 
   test("a local tool waits for its review; by hand into and out of it is one step and tells it", () => {
@@ -841,7 +912,7 @@ describe("why a check is not judged by itself", () => {
   const never = { departments: { "org:vertrieb": "never" } } as const;
   const url = { url: "https://dms.example/a" };
   const a = at("auftrag", "a");
-  const reported = new Map<ElementKey, string>([["process:a", "x"]]);
+  const reported = new Map<ElementKey, readonly OpenReports[]>([["process:a", ONE]]);
   const REPORTS = [NOTHING_REPORTED, reported, undefined] as const;
   const standingOf = (built: CompanyModel, reports: (typeof REPORTS)[number]) => {
     const input = { documents: stands(FULL_STANDS), reports } as NextStepsInput;
@@ -933,7 +1004,7 @@ test("one text for three processes is one thing to do", () => {
   expect(found.steps.map(({ places }) => places.map((one) => [one.process, one.document]))).toEqual(
     [[["process:a", key("alle")]]],
   );
-  const aside = next(built, { ...input, putAside: new Set(found.marks) });
+  const aside = next(built, { ...input, putAside: new Set(marksOf(found)) });
   expect([aside.steps, aside.putAside]).toEqual([[], 1]);
 });
 
@@ -947,7 +1018,7 @@ test("what a reader has reported counts also where nobody judges the instruction
     workInstructionWarnings: { departments: { "org:vertrieb": "never" } },
   } as CompanyModel;
   const documents = stands(FULL_STANDS);
-  const reports = new Map<ElementKey, string>([["process:a", "1"]]);
+  const reports = new Map<ElementKey, readonly OpenReports[]>([["process:a", ONE]]);
   for (const built of [elsewhere, never]) {
     expect(
       next(built, { documents, reports }).processes.some(
@@ -1000,7 +1071,7 @@ describe("putting a step aside", () => {
 
   test("one that has got more to it comes back with what is new", () => {
     const less = full(at("auftrag", "a"), at("auftrag", "b"));
-    const putAside = new Set(next(less, { documents }).marks);
+    const putAside = new Set(marksOf(next(less, { documents })));
     expect(steps(built, { documents, putAside })).toEqual([["writeInstruction", "c", "d"]]);
     expect(next(built, { documents, putAside }).putAside).toBe(1);
   });
@@ -1009,16 +1080,9 @@ describe("putting a step aside", () => {
     const text = full(at("auftrag", "a"), instruction("a", "a", { content: "eins" }));
     const other = full(at("auftrag", "a"), instruction("a", "a", { content: "zwei" }));
     const changed = { documents: stands({ ...FULL_STANDS, a: "changed" }) };
-    const putAside = new Set(next(text, changed).marks);
+    const putAside = new Set(marksOf(next(text, changed)));
     expect(next(text, { ...changed, putAside }).steps).toEqual([]);
     expect(next(other, { ...changed, putAside }).steps).toHaveLength(1);
-    const reported = (mark: string) => ({
-      documents: stands({ ...FULL_STANDS, a: "approved" }),
-      reports: new Map<ElementKey, string>([[key("a"), mark]]),
-    });
-    const aside = new Set(next(text, reported("1")).marks);
-    expect(next(text, { ...reported("1"), putAside: aside }).steps).toEqual([]);
-    expect(next(text, { ...reported("2"), putAside: aside }).steps).toHaveLength(1);
   });
 
   describe("every change and every report speaks for itself, and none hides behind another (#951)", () => {
@@ -1033,7 +1097,7 @@ describe("putting a step aside", () => {
         ...{ a: "approved", a2: "approved" },
         ...Object.fromEntries(changed.map((id) => [id, "changed"])),
       }),
-      reports: new Map(reported.map((one): [ElementKey, string] => [one, "1"])),
+      reports: new Map(reported.map((one): [ElementKey, readonly OpenReports[]] => [one, ONE])),
     });
     type Input = ReturnType<typeof input>;
     const shown = (now: Input, putAside: readonly string[]) =>
@@ -1041,29 +1105,174 @@ describe("putting a step aside", () => {
         rule,
         ...places.map((one) => one.document ?? one.process),
       ]);
-    const marksOf = (now: Input) => next(built, now).steps.flatMap(({ marks }) => marks);
+    const marksIn = (now: Input) => marksOf(next(built, now));
     const PROCESS = "process:a" as const;
     const REPORTS = [PROCESS, key("a"), key("a2")] as const;
 
     test("a new report brings the step back, whichever text it is about and whatever came first", () => {
       for (const first of REPORTS)
         for (const second of REPORTS.filter((one) => one !== first)) {
-          const putAside = marksOf(input([], first));
+          const putAside = marksIn(input([], first));
           expect(shown(input([], first), putAside)).toEqual([]);
           expect(shown(input([], first, second), putAside), `${first} ${second}`).toEqual([
             ["reportOpen", second],
           ]);
           // Put aside together, they stay so in whatever order they are told.
-          const both = marksOf(input([], first, second));
+          const both = marksIn(input([], first, second));
           expect(shown(input([], second, first), both)).toEqual([]);
         }
     });
 
+    describe("several reports at one place: only what is new brings the step back (#983)", () => {
+      const at = (...open: readonly OpenReports[]) => ({
+        ...input([]),
+        reports: new Map<ElementKey, readonly OpenReports[]>([[PROCESS, open]]),
+      });
+      const [first, last] = ["2026-12-01", "2026-12-02"] as const;
+      const of = (count: number, latest: string, step?: string): OpenReports => ({
+        ...{ step, count, latest },
+      });
+      const BACK = [["reportOpen", PROCESS]];
+
+      test.each<[string, OpenReports[], OpenReports[], typeof BACK]>([
+        ["one more on the same day", [of(1, first)], [of(2, first)], BACK],
+        ["one more on a later day", [of(1, first)], [of(2, last)], BACK],
+        ["one answered, another one on a later day", [of(1, first)], [of(1, last)], BACK],
+        ["two of three answered, another one on a later day", [of(3, first)], [of(2, last)], BACK],
+        ["one of two answered", [of(2, first)], [of(1, first)], []],
+        ["the last one of two answered", [of(2, last)], [of(1, first)], []],
+        ["all answered", [of(2, first)], [], []],
+        ["one at another step", [of(1, first, "a")], [of(1, first, "a"), of(1, first, "b")], BACK],
+        ["one at the process itself", [of(1, first, "a")], [of(1, first), of(1, first, "a")], BACK],
+        ["one of two steps answered", [of(1, first, "a"), of(1, last)], [of(1, first, "a")], []],
+        [
+          "told in another order",
+          [of(1, first, "a"), of(1, last)],
+          [of(1, last), of(1, first, "a")],
+          [],
+        ],
+        // What a reader is told is the same: how many, and since which day (ADR-0052).
+        ["one answered, another one on the same day", [of(1, first)], [of(1, first)], []],
+      ])("%s", (_, before, now, found) => {
+        expect(shown(at(...now), marksIn(at(...before)))).toEqual(found);
+      });
+
+      /** Opens the page: what the browser keeps from then on. */
+      const seen = (now: Input, putAside: readonly string[]) =>
+        next(built, { ...now, putAside: new Set(putAside) }).kept;
+
+      test("what is open when the page is opened is what is known: one more is new, also on the same day", () => {
+        const kept = seen(at(of(1, first)), marksIn(at(of(2, last))));
+        expect(kept).toEqual(marksIn(at(of(1, first))));
+        expect(shown(at(of(1, first)), kept)).toEqual([]);
+        for (const now of [of(2, first), of(1, last)]) expect(shown(at(now), kept)).toEqual(BACK);
+        // All answered: the next one is new whatever its day.
+        expect(seen(at(), kept)).toEqual([]);
+      });
+
+      test("a new one that was seen and is answered leaves the older one put aside", () => {
+        const aside = marksIn(at(of(1, first)));
+        const kept = seen(at(of(2, last)), aside);
+        expect(shown(at(of(2, last)), kept)).toEqual(BACK);
+        expect(shown(at(of(1, first)), kept)).toEqual([]);
+      });
+
+      test("put aside again, what was known before hides nothing, also while a text is not known", () => {
+        const unread = (now: Input) => ({ ...now, documents: stands({ a: "approved" }) });
+        const before = marksIn(at(of(2, first)));
+        const kept = [...before, ...marksIn(at(of(1, last)))];
+        expect(next(built, unread(at(of(1, last)))).unknown).toBe(true);
+        for (const now of [kept, seen(unread(at(of(1, last))), kept)])
+          expect(shown(unread(at(of(2, last))), now)).toEqual(BACK);
+      });
+
+      test("while the reports are not known, nothing of them is forgotten", () => {
+        const aside = marksIn(at(of(2, first)));
+        const { reports: _, ...rest } = at();
+        const found = valueStreamNextSteps(built, "valueStream:o2c", {
+          ...rest,
+          putAside: new Set(aside),
+        });
+        expect(found?.kept).toEqual(aside);
+      });
+
+      test("put aside with 0.6.5: one place stays so, several of one process come back once", () => {
+        const now = at(of(1, first, "a"));
+        const old = ["reportOpen process:a a:1:2026-12-01"];
+        expect([shown(now, old), seen(now, old)]).toEqual([[], old]);
+        const two = at(of(1, first, "a"), of(1, first, "b"));
+        const joined = ["reportOpen process:a a:1:2026-12-01,b:1:2026-12-01"];
+        expect([shown(two, joined), seen(two, joined)]).toEqual([BACK, []]);
+        expect(shown(two, [...joined, ...marksIn(two)])).toEqual([]);
+      });
+
+      test("whatever comes and goes, only what looks no newer than what is known stays hidden", () => {
+        // Every way of a new report, an answer to any, the next day, a look at the page and putting aside, seven in a row.
+        type State = {
+          readonly day: number;
+          readonly open: readonly { readonly day: number; readonly known: boolean }[];
+          readonly kept: readonly string[];
+          /** What the page has shown last while it was put aside. */
+          readonly base?: OpenReports | undefined;
+        };
+        const days = [first, last, "2026-12-03"];
+        const told = ({ open }: State): OpenReports[] =>
+          open.length === 0
+            ? []
+            : [of(open.length, days[Math.max(...open.map(({ day }) => day))] ?? "")];
+        const wrong: string[] = [];
+        const walk = (state: State, path: string) => {
+          const [now] = told(state);
+          const input = at(...told(state));
+          const isShown = shown(input, state.kept).length > 0;
+          const isNew = state.open.some(({ known }) => !known);
+          const looksKnown =
+            now !== undefined &&
+            state.base !== undefined &&
+            now.count <= state.base.count &&
+            now.latest <= state.base.latest;
+          if (isShown && !isNew) wrong.push(`${path}: back for nothing`);
+          if (!isShown && isNew && !looksKnown) wrong.push(`${path}: hidden`);
+          if (path.length === 6 || wrong.length > 5) return;
+          if (state.open.length < 3)
+            walk({ ...state, open: [...state.open, { day: state.day, known: false }] }, `${path}+`);
+          state.open.forEach((_, one) => {
+            walk({ ...state, open: state.open.filter((__, two) => one !== two) }, `${path}${one}`);
+          });
+          if (state.day < 2) walk({ ...state, day: state.day + 1 }, `${path}>`);
+          const kept = seen(input, state.kept);
+          const base = now === undefined ? undefined : isShown ? state.base : now;
+          walk({ ...state, kept, base }, `${path}o`);
+          if (isShown)
+            walk(
+              {
+                ...state,
+                kept: [...state.kept, ...marksIn(input)],
+                open: state.open.map((one) => ({ ...one, known: true })),
+                base: now,
+              },
+              `${path}a`,
+            );
+        };
+        walk({ day: 0, open: [], kept: [] }, "");
+        expect(wrong).toEqual([]);
+      });
+
+      test("the place is one, shown or put aside, never both", () => {
+        const [some, all] = [at(of(2, first, "a")), at(of(2, first, "a"), of(1, first, "b"))];
+        expect(next(built, all).steps.map(({ places }) => places.length)).toEqual([1]);
+        const again = next(built, { ...all, putAside: new Set(marksIn(some)) });
+        expect([again.steps.length, again.putAside]).toEqual([1, 0]);
+        const aside = next(built, { ...all, putAside: new Set(marksIn(all)) });
+        expect([aside.steps.length, aside.putAside]).toEqual([0, 1]);
+      });
+    });
+
     test("so does a second instruction that changes, and a report behind a changed one", () => {
-      expect(shown(input(["a", "a2"]), marksOf(input(["a"])))).toEqual([
+      expect(shown(input(["a", "a2"]), marksIn(input(["a"])))).toEqual([
         ["instructionChanged", key("a2")],
       ]);
-      expect(shown(input(["a"], key("a")), marksOf(input(["a"])))).toEqual([
+      expect(shown(input(["a"], key("a")), marksIn(input(["a"])))).toEqual([
         ["reportOpen", key("a")],
       ]);
     });
@@ -1093,7 +1302,7 @@ describe("putting a step aside", () => {
         }),
       );
       const documents = stands({ ...FULL_STANDS, eigen: "changed", alle: "approved" });
-      const reports = new Map<ElementKey, string>([[key("alle"), "1"]]);
+      const reports = new Map<ElementKey, readonly OpenReports[]>([[key("alle"), ONE]]);
       expect(steps(shared, { documents, reports })).toEqual([
         ["instructionChanged", "a"],
         ["reportOpen", "a"],
@@ -1119,20 +1328,10 @@ describe("putting a step aside", () => {
       ]);
     });
 
-    test("what was put aside with 0.6.5 comes back once, with what was hidden", () => {
-      // 0.6.5 kept the mark of the first alone, in the same form.
-      const [first = ""] = marksOf(input([], ...REPORTS));
-      expect(first).toBe("reportOpen process:a 1");
-      const now = input([], ...REPORTS);
-      expect(shown(now, [first])).toEqual([["reportOpen", key("a"), key("a2")]]);
-      const again = next(built, { ...now, putAside: new Set([first]) }).steps[0]?.marks ?? [];
-      expect(shown(now, [first, ...again])).toEqual([]);
-    });
-
     test("another process has its own", () => {
       const two = full(at("auftrag", "a"), at("auftrag", "b"), instruction("a"), instruction("b"));
       const documents = stands({ ...FULL_STANDS, a: "changed", b: "approved" });
-      const reports = new Map<ElementKey, string>([["process:b", "1"]]);
+      const reports = new Map<ElementKey, readonly OpenReports[]>([["process:b", ONE]]);
       expect(steps(two, { documents, reports })).toEqual([
         ["instructionChanged", "a"],
         ["reportOpen", "b"],
@@ -1140,11 +1339,11 @@ describe("putting a step aside", () => {
     });
   });
 
-  test("a step about a process comes back when the process is another one, and all marks are told", () => {
+  test("a step about a process comes back when the process is another one", () => {
     const one = full(at("auftrag", "a"));
     const [step] = next(one, { documents }).steps;
     const putAside = new Set(step?.marks);
-    expect(next(one, { documents, putAside }).marks).toEqual([...putAside]);
+    expect(next(one, { documents, putAside }).kept).toEqual([...putAside]);
     for (const other of [
       full(at("auftrag", "a", { name: "Anders" })),
       full(at("auftrag", "a", { reads: [], calls: "z1" })),
@@ -1158,7 +1357,7 @@ describe("putting a step aside", () => {
   test("a changed step that was put aside comes back when another one changes", () => {
     const changed = { documents: stands({ ...FULL_STANDS, a: "changed" }) };
     const built = full(at("auftrag", "a"), instruction("a"));
-    const putAside = new Set(next(built, changed).marks);
+    const putAside = new Set(marksOf(next(built, changed)));
     expect(next(built, { ...changed, putAside }).steps).toEqual([]);
     const other = full(
       process("a", {

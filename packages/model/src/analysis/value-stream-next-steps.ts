@@ -74,11 +74,19 @@ export interface DocumentStanding {
   readonly changed: boolean;
 }
 
+/** The open reports of readers at a process, one of its steps or a document: how many and the day of the last one, which is all a reader is told (ADR-0052). */
+export interface OpenReports {
+  readonly step?: string | undefined;
+  readonly count: number;
+  /** `2027-03-03`. */
+  readonly latest: string;
+}
+
 export interface NextStepsInput extends ProcessRuleContext {
   /** By document; left out: they could not be loaded. A document that is not in it has no text that can be read. */
   readonly documents?: ReadonlyMap<DocumentKey, DocumentStanding>;
-  /** Open reports of readers by element, a step's under its process, each as a text that changes with them; left out: not known. */
-  readonly reports?: ReadonlyMap<ElementKey, string>;
+  /** By element, a step's under its process; left out: not known. */
+  readonly reports?: ReadonlyMap<ElementKey, readonly OpenReports[]>;
   /** The marks ({@link NextStep.marks}) of steps somebody has put aside. */
   readonly putAside?: ReadonlySet<string>;
 }
@@ -121,8 +129,8 @@ export interface NextStep {
   /** `handover`: the local tool the data goes into or comes out of. */
   readonly tool?: LandscapeKey;
   /**
-   * What the step rests on, one per finding. A mark changes when that does, so that a step that was put aside comes back, and one that has got more to it
-   * comes back with what is new. Holds keys and a digest, no names.
+   * What the step rests on, at least one per finding. A mark changes when that does, so that a step that was put aside comes back, and one that has got
+   * more to it comes back with what is new; that something is gone brings nothing back. Holds keys, digests, numbers and days, no names.
    */
   readonly marks: readonly string[];
 }
@@ -149,8 +157,11 @@ export interface NextSteps {
   readonly missing: MissingEntries;
   /** How many steps are put aside just now. */
   readonly putAside: number;
-  /** The marks of all steps there are, also of those that are not shown: any other one is settled. */
-  readonly marks: readonly string[];
+  /**
+   * What is to be remembered of {@link NextStepsInput.putAside} from now on: without what is settled, as far as that is known, so that it is a new one should
+   * it come up again; and of reports what is open now, so that the next one is noticed when some have been answered.
+   */
+  readonly kept: readonly string[];
   /** What nobody could load: the standing of the instructions, the reports, or both. */
   readonly unknown: boolean;
 }
@@ -202,11 +213,16 @@ export function valueStreamNextSteps(
   // One text may be the instruction of several processes: seeing to it once is enough.
   const marks = new Set<string>();
   const once = findings.filter(({ mark }) => !marks.has(mark) && marks.add(mark) !== undefined);
-  const isAside = ({ mark }: Finding) => input.putAside?.has(mark) === true;
-  const steps = stepsOf(
-    model,
-    once.filter((finding) => !isAside(finding)),
-  );
+  const putAside = [...(input.putAside ?? [])];
+  const isAside = ({ mark, more = [], reports }: Finding) =>
+    reports === undefined
+      ? [mark, ...more].every((one) => input.putAside?.has(one) === true)
+      : putAside.some((one) => coversReports(one, reports) === true);
+  const open = once.filter((finding) => !isAside(finding));
+  const steps = stepsOf(model, open);
+  // A place that is shown is not put aside as well: one more report there says the same as those before it.
+  const shown = new Set(open.map(saidBy));
+  const aside = once.filter((finding) => isAside(finding) && !shown.has(saidBy(finding)));
   const missing = (check: NextStepCheck) =>
     facts.filter(
       ({ standing: { checks, reasons }, status }) =>
@@ -214,6 +230,29 @@ export function valueStreamNextSteps(
         reasons[check] === undefined &&
         !(check === "agreed" && status === "rework"),
     ).length;
+  // Also beside something that is known to be open: what is missing here may be of steps that were put aside.
+  const unknown = facts.some(
+    ({ standing: { checks, reasons }, texts }) =>
+      Object.values(checks).includes("unknown") ||
+      input.reports === undefined ||
+      (reasons.instruction !== "notChecked" &&
+        texts.some(({ standing }) => standing === undefined)),
+  );
+  // Data that a step of its own says is missing is missing still.
+  const alive = new Set([
+    ...once.flatMap(marksOf),
+    ...once.flatMap(({ rule, way }) =>
+      rule === "undelivered" && way !== undefined ? [besidesMark(way)] : [],
+    ),
+  ]);
+  const kept = putAside.flatMap((mark) => {
+    if (!mark.startsWith("reportOpen ")) return unknown || alive.has(mark) ? [mark] : [];
+    if (input.reports === undefined) return [mark];
+    const now = once.find(
+      ({ reports }) => reports !== undefined && coversReports(mark, reports) !== undefined,
+    );
+    return now === undefined ? [] : [isAside(now) ? now.mark : mark];
+  });
   return {
     processes: facts.map(({ standing }) => standing),
     emptyStages,
@@ -225,16 +264,9 @@ export function valueStreamNextSteps(
       agreed: missing("agreed"),
       instructionApproved: missing("instructionApproved"),
     },
-    putAside: stepsOf(model, once.filter(isAside)).length,
-    marks: [...marks],
-    // Also beside something that is known to be open: what is missing here may be of steps that were put aside.
-    unknown: facts.some(
-      ({ standing: { checks, reasons }, texts }) =>
-        Object.values(checks).includes("unknown") ||
-        input.reports === undefined ||
-        (reasons.instruction !== "notChecked" &&
-          texts.some(({ standing }) => standing === undefined)),
-    ),
+    putAside: stepsOf(model, aside).length,
+    kept: [...new Set(kept)],
+    unknown,
   };
 }
 
@@ -249,8 +281,20 @@ interface Finding {
   readonly reads?: readonly DataKey[];
   readonly besides?: readonly DataWay[];
   readonly tool?: LandscapeKey;
+  /** What tells it from every other one. */
   readonly mark: string;
+  /** What else it rests on, each by itself, so that only what comes along is something new (#983). It is put aside when all of them are. */
+  readonly more?: readonly string[];
+  /** `reportOpen`: put aside is what is no more than what was put aside ({@link coversReports}). */
+  readonly reports?: ReportsAt;
 }
+
+type ReportsAt = OpenReports & { readonly at: ElementKey };
+
+const marksOf = ({ mark, more = [] }: Finding): string[] => [mark, ...more];
+
+/** What a person reads of it. */
+const saidBy = ({ rule, place, way }: Finding) => JSON.stringify([rule, place, way]);
 
 /** By rule; within one, the cause that comes first in the flow. */
 function stepsOf(model: CompanyModel, findings: readonly Finding[]): NextStep[] {
@@ -280,7 +324,7 @@ function stepsOf(model: CompanyModel, findings: readonly Finding[]): NextStep[] 
         all.flatMap(({ besides = [] }) => besides),
       ),
       ...(tool === undefined ? {} : { tool }),
-      marks: all.map(({ mark }) => mark),
+      marks: all.flatMap(marksOf),
     };
   });
 }
@@ -344,8 +388,8 @@ interface Facts {
   readonly standing: ProcessStanding;
   /** Its instructions whose text is here, by key. */
   readonly texts: readonly Text[];
-  /** What readers have reported: at the process or at one of its instructions. */
-  readonly reported: readonly { readonly at: ElementKey; readonly mark: string }[];
+  /** What readers have reported: at the process, a step of it or one of its instructions. */
+  readonly reported: readonly ReportsAt[];
   readonly status: string | undefined;
 }
 
@@ -374,10 +418,9 @@ function factsOf(
   const texts = instructions
     .filter(({ url }) => url === undefined)
     .map((document): Text => ({ document, standing: input.documents?.get(document.key) }));
-  const reported = [process.key, ...instructions.map(({ key }) => key)].flatMap((at) => {
-    const mark = input.reports?.get(at);
-    return mark === undefined ? [] : [{ at, mark }];
-  });
+  const reported = [process.key, ...instructions.map(({ key }) => key)].flatMap((at) =>
+    (input.reports?.get(at) ?? []).map((open) => ({ ...open, at })),
+  );
   const { checks, reasons } = checksOf(
     model,
     process,
@@ -513,16 +556,34 @@ function brokenTextsOf(model: CompanyModel, facts: Facts, stepSequences: StepSeq
         }),
       ),
     ...reported.map(
-      ({ at, mark }): Finding => ({
-        ...{ rule: "reportOpen", cause: "" },
+      (reports): Finding => ({
+        ...{ rule: "reportOpen", cause: "", reports },
         place: ofDocument(
-          at.startsWith("document:") ? model.elements[at as DocumentKey] : undefined,
+          reports.at.startsWith("document:")
+            ? model.elements[reports.at as DocumentKey]
+            : undefined,
         ),
-        mark: `reportOpen ${at} ${mark}`,
+        mark: `${reportsPlace(reports)}${reports.count}:${reports.latest}`,
       }),
     ),
   ];
 }
+
+const reportsPlace = ({ at, step = "" }: ReportsAt) => `reportOpen ${at} ${step}:`;
+
+/**
+ * Whether what is open now was there when `mark` was put aside: no more reports, and none of a later day. `undefined`: it is about something else. That one was
+ * answered and another one came on the same day cannot be told from this, and a reader is not told more (ADR-0052).
+ */
+function coversReports(mark: string, now: ReportsAt): boolean | undefined {
+  const place = reportsPlace(now);
+  const [, count, latest = ""] =
+    (mark.startsWith(place) && /^(\d+):(\d{4}-\d\d-\d\d)$/.exec(mark.slice(place.length))) || [];
+  return count === undefined ? undefined : now.count <= Number(count) && now.latest <= latest;
+}
+
+/** Without the handover, since it moves to another one when an earlier one comes or goes: who has put it aside there does not hear of it again. */
+const besidesMark = ({ data, to }: DataWay) => `besides ${data} ${to}`;
 
 function problemOf(problem: WorkProblem, stage: StageKey): Finding {
   const { rule, cause, process, step, way, reads, besides, tool, basis } = problem;
@@ -538,6 +599,7 @@ function problemOf(problem: WorkProblem, stage: StageKey): Finding {
     besides,
     ...(rule === "handover" && tool !== undefined ? { tool } : {}),
     mark: `${rule} ${about} ${digest(basis)}`,
+    more: besides.map(besidesMark),
   };
 }
 
