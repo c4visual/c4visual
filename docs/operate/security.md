@@ -186,39 +186,139 @@ of their own like a file; the small files that say what may be read (`robots.txt
 
 ## What is stored where
 
+The table is the overview. A place with a link has everything about it below the table.
+
 | Where | What | How long |
 |---|---|---|
-| Git (`repo` volume) | The architecture files (`.c4v`, `.bpmn`, `c4visual.json`) and the texts of documents (`.md`) with their full history: `main`, scenarios, open and closed proposals, snapshots. A name written into a document stays in that history, also after the text is changed. Commits carry the author's name and email address; new scenario archive annotations also keep the archiving user's signature and archive date | For good. History is never rewritten ([Git keeps its history](running.md#git-keeps-its-history)) |
-| PostgreSQL: people | For everyone who signed in once: the IdP's subject, display name, email address, the groups of the last sign-in and its time; role mappings and direct roles; each person's view mode, language, theme and colour profile. For a [local account](sign-in.md#without-a-company-login): its user name, name, optional email address and an scrypt hash of its password, never the password | Until removed in the database; the app has no action that deletes a person, except a local account that never signed in |
+| [Git (`repo` volume)](#git-repo-volume) | The architecture files and the texts of documents with their full history; name and email address of each author | For good; history is never rewritten |
+| [PostgreSQL: people](#postgresql-people) | Name, email address, groups, roles and settings of everyone who signed in once; for a local account a hash of its password | Until removed in the database |
 | PostgreSQL: sessions | A hash of the session token, its expiry and, for an OIDC sign-in, the IdP's ID token (used to sign out at the IdP) | Until sign-out; an expired session (12 hours by default) is removed at a later sign-in |
 | PostgreSQL: API tokens and MCP connections | A hash of each token, its name, scopes, expiry and last use; the registered MCP clients | Deleted 90 days after expiry, or at once when revoked ([Lifetime](running.md#lifetime)) |
 | PostgreSQL: proposals | Title, description, timeline, comments, read markers, the stored edit operations and summaries. The content itself is in git | For good; an admin can redact texts and delete comments ([Personal data](running.md#personal-data)) |
 | PostgreSQL: audit log | Who changed what, when and through which channel. No IP addresses, no file content | 365 days by default ([Audit log](#audit-log)) |
-| PostgreSQL: interviews | Invitations with the inviter's focus and the keys of the documents they start from; for a person who has not signed in yet, the email address the invitation waits for; the conversation, the draft, the summary of the changes, the open points, the accepted data notice, token counts; the admins' project briefing with its notes on the organization and its version history (the newest 50 versions, each with the admin who saved it) | The conversation and the working draft are always deleted after a set period: of a sent interview by default 90 days after the proposal is merged or declined, of one that was not sent 30 days after its end. The summary of the changes and the open points stay with the proposal without a time limit. ([What is kept, and for how long](ai-assistant.md#what-is-kept-and-for-how-long)) |
-| PostgreSQL: value stream reviews | Each AI review report of a value stream: the version of `main` it judged, language, model, the rule-based score, the report's text with the element keys it names, who started it (a person or the weekly schedule), when, and its token counts; each draft proposal made from one of its ideas: the drafted changes, the AI's explanation, the impact, why it was refused, who asked, when, its token counts and the proposal made from it; per scheduled value stream its weekday and its last check | Until deleted from the database; a schedule until an admin turns it off ([What is kept](ai-assistant.md#what-is-kept-and-for-how-long)) |
-| PostgreSQL: mail outbox | With mail configured, per waiting notification: the person's user id, the proposal's number, the kind of event and whose turn it is; per open proposal who was told; per person the Monday of the last weekly summary with short check sums of what waited; per waiting interview invitation mail: which invitation and the department's name; per mail about a scheduled value stream review: the person's user id, the value stream's key and name, the review and its score and the score before, or the budget limit that skipped it. No address and no text. Each person's two mail switches are with their preferences | A sent entry is deleted after a day (one about a scheduled review after eight days); a waiting one is sent, or dropped 24 hours after it was due ([Email notifications](email-notifications.md#personal-data-and-the-audit-log)) |
-| PostgreSQL: process comments | The comments on processes and their steps noted in reviews ([ADR-0044](../adr/0044-comments-on-processes-are-app-data.md)): the process key and step, kind, state, the text and its replies, the author's and the resolver's user ids and times, the commit of `main` and a fingerprint of the process then | Until deleted: the author deletes a comment before it has a reply, an admin any (with its replies); the text is emptied at once, the row stays without it. At most 500 comments per process and 100 replies per comment. No automatic expiry |
-| PostgreSQL: reports of readers | What readers report with „Wrong or missing?“ ([ADR-0052](../adr/0052-readers-report-mistakes-without-a-name.md)): the kind, the text, the element or step, the version that was read, **the day without the time**, the department that answers, the state and the proposal or commit made from it. **Not who reported, closed or passed one on.** And the text and link „Where to get help?“ | Until deleted for good; a closed one goes after 90 days |
+| [PostgreSQL: interviews](#postgresql-interviews) | Invitations, with the email address of a person who has not signed in yet; the conversation, the draft, its summary and open points; the admins' project briefing | The conversation and the draft: by default 90 days after the decision, or 30 days after the end when nothing was sent. The summary and the open points: without a time limit |
+| [PostgreSQL: value stream reviews](#postgresql-value-stream-reviews) | The AI's reports on value streams, the drafts made from their ideas, who asked and when; the weekly schedule | Until deleted from the database; the schedule until an admin turns it off |
+| [PostgreSQL: mail outbox](#postgresql-mail-outbox) | Which notification waits for which person, and who was told. No address and no text | Sent: one day, after a scheduled review eight. Waiting: 24 hours after it was due |
+| [PostgreSQL: process comments](#postgresql-process-comments) | The comments and replies on processes and steps, with who wrote them and when | Until deleted; no automatic expiry |
+| [PostgreSQL: reports of readers](#postgresql-reports-of-readers) | What readers report, with the day. **Not who reported it** | Until deleted for good; a closed one 90 days |
 | PostgreSQL: colour profiles | The names and colours of the colour profiles an admin saved, and which one is the company default ([Colours](customization.md#colours)). No personal data | Until an admin deletes them |
 | PostgreSQL: areas that are off | Which areas an admin switched off, and since when ([Features on or off](customization.md#features-on-or-off)). No personal data | Until an admin switches them on |
-| PostgreSQL: jobs of the knowledge container | Only with the [container](../reference/configuration.md#knowledge-container): the kind of each job, who started it, when, how far it got and why it failed, as fixed words; the container's version and last contact; of a look at a site also its address, title and licence links. No file, no text of a page and no picture | 30 days after a job ended |
-| PostgreSQL: readings of sites | While a site is read into a knowledge source: the address it starts from, the list of the addresses of its pages and which of them are read, whether somebody stopped it, and why the site was closed | The list goes when the reading is complete or its prepared state is gone |
-| PostgreSQL: Word files being brought in | For each open import of one person: the Word files as they are, so also with authors, comments and tracked changes; the text and the cleaned pictures read from them; the files' names. Only that person can open them, no admin and no API token. Nothing of it is a document yet, and no picture is in the store of the pictures | Until the import is saved or discarded, and 24 hours after it was opened at the latest. A server that was stopped deletes them when it starts. A fourth open import of a person discards their oldest |
-| PostgreSQL: drafts of documents by the AI | For each draft of one person ([Drafts of documents](ai-assistant.md#drafts-of-documents)): the PDF files as they are; the text and the cleaned pictures of Word and picture files; the files' names, the person's note, the text that is revised and the draft; for test cases the process, the names of its steps, of the documents and of called processes, and the proposals. Only that person can open them, no admin and no API token | Until the text or the test cases are saved or the draft discarded, and 24 hours after it was opened at the latest. At most five drafts per person and 200 MB for all of them |
+| [PostgreSQL: jobs of the knowledge container](#postgresql-jobs-of-the-knowledge-container) | What the container was asked to do, by whom and how it went. No file, no text of a page and no picture | 30 days after a job ended |
+| [PostgreSQL: readings of sites](#postgresql-readings-of-sites) | The addresses of the pages of a site while it is read | Until the reading is complete or its prepared state is gone |
+| [PostgreSQL: Word files being brought in](#postgresql-word-files-being-brought-in) | The files as they are, with authors and comments, and what was read from them. Only that person can open them | Until saved or discarded, 24 hours at the latest |
+| [PostgreSQL: drafts of documents by the AI](#postgresql-drafts-of-documents-by-the-ai) | The files as they are or their text and pictures, the person's note and the draft. Only that person can open them | Until saved or discarded, 24 hours at the latest |
 | PostgreSQL: texts from an AI draft | The key of a document and the content id of a text that came from such a draft, and when: the mark „Drafted with AI“. No text and no person | No period; a restore without the database loses the mark |
-| PostgreSQL: pictures of documents | The pictures work instructions, test cases and system guides show, once per content: the drawing without its place, device, time, author and other details, which the server removes before it stores one; the size, who uploaded it first and when. What a picture *shows*, a name on a screenshot for example, stays | Until an admin deletes it: for good, wherever it is named, with the content refused from then on; or when tidying up pictures no document uses. The hash, type, size and dates stay; the content and who uploaded it do not |
-| PostgreSQL: knowledge sources | Documentation about a system that others wrote ([ADR-0053](../adr/0053-knowledge-base-about-the-systems.md)): what an Expert says about the source, on what basis the company keeps a copy and whether excerpts may go to an AI, each with who answered, their name then and when; the pages with their pictures, the way to the original and the version; of a page that is gone its address and the day, so that an old link says so; of the database of a system the names, types, keys and descriptions of its tables and columns, never rows, samples or counts. No authors, page history, comments or file properties, and not the file itself. Of files a person brought in: their names, sizes, title, version and edition, who used them on what answers and when, and for which of them this person confirmed the copy although the PDF forbids it. Everyone who may read the model reads what is in use; on what basis the copy is kept and who answered, only Experts and admins see | Until an Expert deletes the source or puts a new state into use: nobody can read the old one from that moment, and its rows and pictures leave the database shortly after. A prepared state nobody decides on goes 24 hours after its last change (files and lists a person uploaded) or after 30 days. Of a page an Expert takes out for good only its reference, its number in the wiki and a fingerprint of its text stay, so that nothing brings it in again for this system |
-| PostgreSQL: approvals of documents | For each text of a document that came onto `main` or into a scenario: who merged, committed or pushed it, with their name then, when, by which commit and channel, and whether it was approved by the department or taken over; and what the text rests on: the name of its step, who performs it, its system, data and interfaces, or the name and lifecycle of the system it describes. From 0.6.1 on also who wrote the text, with their name then, and each confirmation with „Still valid“: who, when, on which commit and for which facts. Everyone who may read the model sees it ([ADR-0049](../adr/0049-documents-belong-to-processes-and-steps.md)) | For good, unlike the audit log: a print must still say who approved it. The name also stays when the person's record is removed from the database |
-| PostgreSQL: caches | Compiled models per commit, the texts of documents and of knowledge sources prepared for the search with the numbers computed from them, and for each open proposal which department may approve it; rebuilt on demand | Pruned hourly ([Compiling](running.md#compiling)); a prepared text goes a day after the last version that holds it, one of a knowledge source with its page, its words within minutes |
+| [PostgreSQL: pictures of documents](#postgresql-pictures-of-documents) | The pictures without place, device, time and author; who uploaded them first. What a picture *shows* stays | Until an admin deletes them or tidies up; hash, type, size and dates stay |
+| [PostgreSQL: knowledge sources](#postgresql-knowledge-sources) | Pages, pictures and lists of tables that others wrote; who answered for the copy and for the use by an AI. Never rows of a system's database | Until an Expert deletes the source or uses a new state |
+| [PostgreSQL: approvals of documents](#postgresql-approvals-of-documents) | Who wrote, merged, approved, took over or confirmed which text, with their name then, and what the text rests on | For good, unlike the audit log |
+| [PostgreSQL: caches](#postgresql-caches) | Compiled models and texts prepared for the search; rebuilt on demand | Pruned hourly |
 | The browser of each person | What somebody has written and not saved yet, in the editor of the files and in that of the documents, and choices such as the department on „Instructions“ | Until it is saved or discarded; signing out removes the person's unsaved work. A session that ends by itself does not, and the choices stay |
 | Server memory | Uploads waiting for their confirmation, the mirror's and the mail's status | Until used, expired or the next restart |
 | `.env` and secret files on the host | The session secret, the database password, the local admin's password hash, the OIDC client secret, the mirror token, the AI key, the SMTP login, the credential of the knowledge container and the login of its proxy | Yours to keep and rotate |
-| Server log (container output) | JSON lines with user ids and the connecting address (the proxy's, unless `C4V_TRUST_PROXY` is set); never names, passwords, tokens or model content, and never what somebody searches for in documents or in the knowledge base: the words travel in the body of the request, not in its address. For the search by meaning the question goes on to the knowledge container, through memory only: no table and no log of either has it. The address of a request names the page or document somebody opened. Sending a report of a reader leaves no line. PostgreSQL shows search words and reports only when you turn on its logging of statements with their parameters ([Logs](running.md#logs)) | Your log rotation |
+| [Server log (container output)](#server-log-container-output) | User ids, the connecting address and which page or document somebody opened. Never names, passwords, tokens, model content or what somebody searches for | Your log rotation |
 
 Secrets are read from the environment (the mirror token, the AI key, the credential of the knowledge container and the SMTP address with
 its login also from a file) and are never written to the database, sent to the browser or logged. Tokens that C4visual issues
 (sessions, API tokens, MCP connections) are stored as SHA-256 hashes only: a database dump holds
 no token that C4visual accepts.
+
+### The details
+
+#### Git (`repo` volume)
+
+**What:** The architecture files (`.c4v`, `.bpmn`, `c4visual.json`) and the texts of documents (`.md`) with their full history: `main`, scenarios, open and closed proposals, snapshots. A name written into a document stays in that history, also after the text is changed. Commits carry the author's name and email address; new scenario archive annotations also keep the archiving user's signature and archive date.
+
+**How long:** For good. History is never rewritten ([Git keeps its history](running.md#git-keeps-its-history)).
+
+#### PostgreSQL: people
+
+**What:** For everyone who signed in once: the IdP's subject, display name, email address, the groups of the last sign-in and its time; role mappings and direct roles; each person's view mode, language, theme and colour profile. For a [local account](sign-in.md#without-a-company-login): its user name, name, optional email address and an scrypt hash of its password, never the password.
+
+**How long:** Until removed in the database; the app has no action that deletes a person, except a local account that never signed in.
+
+#### PostgreSQL: interviews
+
+**What:** Invitations with the inviter's focus and the keys of the documents they start from; for a person who has not signed in yet, the email address the invitation waits for; the conversation, the draft, the summary of the changes, the open points, the accepted data notice, token counts; the admins' project briefing with its notes on the organization and its version history (the newest 50 versions, each with the admin who saved it).
+
+**How long:** The conversation and the working draft are always deleted after a set period: of a sent interview by default 90 days after the proposal is merged or declined, of one that was not sent 30 days after its end. The summary of the changes and the open points stay with the proposal without a time limit. ([What is kept, and for how long](ai-assistant.md#what-is-kept-and-for-how-long)).
+
+#### PostgreSQL: value stream reviews
+
+**What:** Each AI review report of a value stream: the version of `main` it judged, language, model, the rule-based score, the report's text with the element keys it names, who started it (a person or the weekly schedule), when, and its token counts; each draft proposal made from one of its ideas: the drafted changes, the AI's explanation, the impact, why it was refused, who asked, when, its token counts and the proposal made from it; per scheduled value stream its weekday and its last check.
+
+**How long:** Until deleted from the database; a schedule until an admin turns it off ([What is kept](ai-assistant.md#what-is-kept-and-for-how-long)).
+
+#### PostgreSQL: mail outbox
+
+**What:** With mail configured, per waiting notification: the person's user id, the proposal's number, the kind of event and whose turn it is; per open proposal who was told; per person the Monday of the last weekly summary with short check sums of what waited; per waiting interview invitation mail: which invitation and the department's name; per mail about a scheduled value stream review: the person's user id, the value stream's key and name, the review and its score and the score before, or the budget limit that skipped it. No address and no text. Each person's two mail switches are with their preferences.
+
+**How long:** A sent entry is deleted after a day (one about a scheduled review after eight days); a waiting one is sent, or dropped 24 hours after it was due ([Email notifications](email-notifications.md#personal-data-and-the-audit-log)).
+
+#### PostgreSQL: process comments
+
+**What:** The comments on processes and their steps noted in reviews ([ADR-0044](../adr/0044-comments-on-processes-are-app-data.md)): the process key and step, kind, state, the text and its replies, the author's and the resolver's user ids and times, the commit of `main` and a fingerprint of the process then.
+
+**How long:** Until deleted: the author deletes a comment before it has a reply, an admin any (with its replies); the text is emptied at once, the row stays without it. At most 500 comments per process and 100 replies per comment. No automatic expiry.
+
+#### PostgreSQL: reports of readers
+
+**What:** What readers report with „Wrong or missing?“ ([ADR-0052](../adr/0052-readers-report-mistakes-without-a-name.md)): the kind, the text, the element or step, the version that was read, **the day without the time**, the department that answers, the state and the proposal or commit made from it. **Not who reported, closed or passed one on.** And the text and link „Where to get help?“.
+
+**How long:** Until deleted for good; a closed one goes after 90 days.
+
+#### PostgreSQL: jobs of the knowledge container
+
+**What:** Only with the [container](../reference/configuration.md#knowledge-container): the kind of each job, who started it, when, how far it got and why it failed, as fixed words; the container's version and last contact; of a look at a site also its address, title and licence links. No file, no text of a page and no picture.
+
+**How long:** 30 days after a job ended.
+
+#### PostgreSQL: readings of sites
+
+**What:** While a site is read into a knowledge source: the address it starts from, the list of the addresses of its pages and which of them are read, whether somebody stopped it, and why the site was closed.
+
+**How long:** The list goes when the reading is complete or its prepared state is gone.
+
+#### PostgreSQL: Word files being brought in
+
+**What:** For each open import of one person: the Word files as they are, so also with authors, comments and tracked changes; the text and the cleaned pictures read from them; the files' names. Only that person can open them, no admin and no API token. Nothing of it is a document yet, and no picture is in the store of the pictures.
+
+**How long:** Until the import is saved or discarded, and 24 hours after it was opened at the latest. A server that was stopped deletes them when it starts. A fourth open import of a person discards their oldest.
+
+#### PostgreSQL: drafts of documents by the AI
+
+**What:** For each draft of one person ([Drafts of documents](ai-assistant.md#drafts-of-documents)): the PDF files as they are; the text and the cleaned pictures of Word and picture files; the files' names, the person's note, the text that is revised and the draft; for test cases the process, the names of its steps, of the documents and of called processes, and the proposals. Only that person can open them, no admin and no API token.
+
+**How long:** Until the text or the test cases are saved or the draft discarded, and 24 hours after it was opened at the latest. At most five drafts per person and 200 MB for all of them.
+
+#### PostgreSQL: pictures of documents
+
+**What:** The pictures work instructions, test cases and system guides show, once per content: the drawing without its place, device, time, author and other details, which the server removes before it stores one; the size, who uploaded it first and when. What a picture *shows*, a name on a screenshot for example, stays.
+
+**How long:** Until an admin deletes it: for good, wherever it is named, with the content refused from then on; or when tidying up pictures no document uses. The hash, type, size and dates stay; the content and who uploaded it do not.
+
+#### PostgreSQL: knowledge sources
+
+**What:** Documentation about a system that others wrote ([ADR-0053](../adr/0053-knowledge-base-about-the-systems.md)): what an Expert says about the source, on what basis the company keeps a copy and whether excerpts may go to an AI, each with who answered, their name then and when; the pages with their pictures, the way to the original and the version; of a page that is gone its address and the day, so that an old link says so; of the database of a system the names, types, keys and descriptions of its tables and columns, never rows, samples or counts. No authors, page history, comments or file properties, and not the file itself. Of files a person brought in: their names, sizes, title, version and edition, who used them on what answers and when, and for which of them this person confirmed the copy although the PDF forbids it. Everyone who may read the model reads what is in use; on what basis the copy is kept and who answered, only Experts and admins see.
+
+**How long:** Until an Expert deletes the source or puts a new state into use: nobody can read the old one from that moment, and its rows and pictures leave the database shortly after. A prepared state nobody decides on goes 24 hours after its last change (files and lists a person uploaded) or after 30 days. Of a page an Expert takes out for good only its reference, its number in the wiki and a fingerprint of its text stay, so that nothing brings it in again for this system.
+
+#### PostgreSQL: approvals of documents
+
+**What:** For each text of a document that came onto `main` or into a scenario: who merged, committed or pushed it, with their name then, when, by which commit and channel, and whether it was approved by the department or taken over; and what the text rests on: the name of its step, who performs it, its system, data and interfaces, or the name and lifecycle of the system it describes. From 0.6.1 on also who wrote the text, with their name then, and each confirmation with „Still valid“: who, when, on which commit and for which facts. Everyone who may read the model sees it ([ADR-0049](../adr/0049-documents-belong-to-processes-and-steps.md)).
+
+**How long:** For good, unlike the audit log: a print must still say who approved it. The name also stays when the person's record is removed from the database.
+
+#### PostgreSQL: caches
+
+**What:** Compiled models per commit, the texts of documents and of knowledge sources prepared for the search with the numbers computed from them, and for each open proposal which department may approve it; rebuilt on demand.
+
+**How long:** Pruned hourly ([Compiling](running.md#compiling)); a prepared text goes a day after the last version that holds it, one of a knowledge source with its page, its words within minutes.
+
+#### Server log (container output)
+
+**What:** JSON lines with user ids and the connecting address (the proxy's, unless `C4V_TRUST_PROXY` is set); never names, passwords, tokens or model content, and never what somebody searches for in documents or in the knowledge base: the words travel in the body of the request, not in its address. For the search by meaning the question goes on to the knowledge container, through memory only: no table and no log of either has it. The address of a request names the page or document somebody opened. Sending a report of a reader leaves no line. PostgreSQL shows search words and reports only when you turn on its logging of statements with their parameters ([Logs](running.md#logs)).
+
+**How long:** Your log rotation.
 
 ## Sign-in and permissions
 
