@@ -2407,12 +2407,8 @@
       "approved": "Approved by {{person}} on {{date}}",
       "approvedOwn": "The text and its approval are by the same person.",
       "approvedUnnamed": "Approved on {{date}}",
-      "by": {
-        "approved": "Approved by {{department}}",
-        "approvedIt": "Approved by IT",
-        "takenOver": "Taken over, not yet approved by {{department}}",
-        "takenOverIt": "Taken over, not yet approved by IT"
-      },
+      "byDepartment": "Approved by {{department}}",
+      "byIt": "Approved by IT",
       "git": "(through git)",
       "none": "Not approved yet",
       "proposed": "Proposal, not approved yet",

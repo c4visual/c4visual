@@ -134,7 +134,6 @@ async function open(
       ...REFS,
       refInfo("snapshot/alt", "snapshot"),
       refInfo("demo/main", "demo"),
-      refInfo("proposal/7", "proposal"),
       refInfo("scenario/soll", "scenario"),
     ],
     preferences: { audience: options.mode ?? "keyuser" },
@@ -235,50 +234,46 @@ const stateOf = (over: Partial<DocumentStatesResponse["documents"][number]>) => 
   { document: "document:erpguide", state: "approved", changed: false, ...over } as const,
 ];
 const APPLIES = "Gilt in Ihrem Unternehmen";
+const BOTH = answer({
+  documents: { hits: [DOCUMENT], more: false },
+  pages: { hits: [page()], more: false },
+});
 
 // Never a person: a list of who approved what is nobody's business here. The guide is IT's.
+test("an approved document says beside the hits of others that it applies, and which department approved it", async () => {
+  const { type } = await open({ states: stateOf({}), answers: () => BOTH });
+  // In the section it stands as well, beside the sources.
+  const mark = () => section().querySelector("[data-approval-mark]")?.textContent;
+  await waitFor(() => expect(mark()).toBe(`${APPLIES}Freigegeben von der IT`));
+  await type("freigabe");
+  const own = (await within(section()).findByRole("link", { name: "ERP im Überblick" })).closest(
+    "li",
+  );
+  expect(own?.textContent).toContain(`${APPLIES}Freigegeben von der IT`);
+  const vendor = screen.getByRole("link", { name: "Bestellungen" }).closest("li");
+  expect(vendor?.textContent).not.toContain(APPLIES);
+});
+
 test.each([
-  ["approved", "main", stateOf({}), `${APPLIES}Freigegeben von der IT`],
-  [
-    "only taken over",
-    "main",
-    stateOf({ state: "taken-over" }),
-    "Übernommen, noch nicht freigegeben von der IT",
-  ],
-  [
-    "only proposed",
-    "proposal/7",
-    stateOf({ state: "proposed" }),
-    "Vorschlag, noch nicht freigegeben",
-  ],
-  ["approved for the go-live", "scenario/soll", stateOf({}), "Freigegeben von der IT"],
-  // Whether it still applies is what somebody has to say first.
-  ["approved for another step", "main", stateOf({ changed: true }), "Freigegeben von der IT"],
-  ["approved, in an old version", "snapshot/alt", stateOf({}), "Freigegeben von der IT"],
-] as const)(
-  "a document that is %s says so beside the hits of others",
-  async (_, ref, states, says) => {
-    const hits = [{ ...DOCUMENT }];
-    const { type } = await open({
-      ...{ ref, states: [...states] },
-      answers: () =>
-        answer({ documents: { hits, more: false }, pages: { hits: [page()], more: false } }),
-      documents: {
-        ...{ commit: "2".repeat(40), total: 1, everyWord: true },
-        hits: [{ document: DOCUMENT.document, name: [], inName: false, passage: [] }],
-      },
-    });
-    const mark = () => section().querySelector("[data-knowledge-results] [data-approval-mark]");
-    // In the section it stands as well, beside the sources.
-    await waitFor(() =>
-      expect(section().querySelector("[data-approval-mark]")?.textContent).toBe(says),
-    );
-    await type("freigabe");
-    await waitFor(() => expect(mark()?.textContent).toBe(says));
-    const vendor = await screen.findByRole("link", { name: "Bestellungen" });
-    expect(vendor.closest("li")?.textContent).not.toContain(APPLIES);
-  },
-);
+  ["only taken over", "main", stateOf({ state: "taken-over" })],
+  ["approved for another step", "main", stateOf({ changed: true })],
+  ["approved, in an old version", "snapshot/alt", stateOf({})],
+  ["approved for the go-live", "scenario/soll", stateOf({})],
+] as const)("a document that is %s gets no line about its approval", async (_, ref, states) => {
+  const { type, queryClient } = await open({
+    ...{ ref, states: [...states], answers: () => BOTH },
+    documents: {
+      ...{ commit: "2".repeat(40), total: 1, everyWord: true },
+      hits: [{ document: DOCUMENT.document, name: [], inName: false, passage: [] }],
+    },
+  });
+  await type("freigabe");
+  await within(section()).findByRole("link", { name: "ERP im Überblick" });
+  await queriesSettled(queryClient);
+  expect(section().querySelector("[data-approval-mark]")).toBeNull();
+  // Reads like a flaw beside a vendor's page, and whoever searches can do nothing about it.
+  expect(section().textContent).not.toMatch(/Übernommen|nicht freigegeben/);
+});
 
 const WEB = { kind: "web", url: "https://wiki.example.com/a" } as const;
 test.each([

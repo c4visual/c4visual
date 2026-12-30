@@ -1,12 +1,11 @@
 /**
- * Whether a document of the company applies (#825), beside texts that others wrote: „Gilt in Ihrem Unternehmen“ with the department that approved it, or that it was only
- * taken over. The mark is for a text of today's `main` that is approved for its step as it is now: a scenario is not in force yet, a snapshot not any more.
+ * Whether a document of the company applies (#825), beside texts that others wrote: „Gilt in Ihrem Unternehmen“, with the department that
+ * approved it. The mark is for a text of today's `main` that is approved for its step as it is now: a scenario is not in force yet, a snapshot not any more.
  */
 import { type DocumentStatesResponse, refKind } from "@c4visual/api-contract";
 import { type CompanyModel, isArchivedProcess, type ModelDocument } from "@c4visual/model";
 import { CheckIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { cn } from "../../lib/utils";
 import { useCompiled } from "../views/compiled";
 import { findElement, nameOf, usePlainT } from "../views/text";
 import { Chip } from "../views/ui/panel";
@@ -35,10 +34,10 @@ export function applies(
   );
 }
 
-export function AppliesChip({ className }: { readonly className?: string }) {
+export function AppliesChip() {
   const { t } = useTranslation();
   return (
-    <Chip tone="ok" className={cn("inline-flex items-center gap-1", className)}>
+    <Chip tone="ok" className="inline-flex items-center gap-1">
       <CheckIcon aria-hidden="true" className="size-3 shrink-0" />
       {t("documents.approval.applies")}
     </Chip>
@@ -46,36 +45,30 @@ export function AppliesChip({ className }: { readonly className?: string }) {
 }
 
 /**
- * In a list: the mark where the text applies, and which department has approved it. Never a person: the document's own page names them (#825). A text is approved
- * only by the word of the department that owns it, for one of the catalog by an Expert's (ADR-0049 §7), so the model tells whose it was. Nothing until the state
- * is known.
+ * In a list: the mark of a text that applies, and which department has approved it. Never a person: the document's own page names them. A text is approved only by
+ * the word of the department that owns it, for one of the catalog by an Expert's (ADR-0049 §7), so the model tells whose it was. Every other document has no line
+ * here: that nobody has approved it yet is for those who can, on its page and in „Zu erledigen“, and would make it look worse than a vendor's page beside it.
  */
 export function ApprovalMark(props: {
   readonly currentRef: string;
   readonly document: ModelDocument;
   readonly states: ReadonlyMap<string, State> | undefined;
-  readonly className?: string;
 }) {
   const pt = usePlainT();
   const { currentRef, document } = props;
   const model = useCompiled(currentRef).data?.model;
   const state = props.states?.get(document.key);
-  if (state === undefined || model === undefined) return null;
-  const says = state.state === "approved" ? "approved" : "takenOver";
+  if (state === undefined || model === undefined || !applies(currentRef, model, document, state))
+    return null;
   return (
-    <span
-      data-approval-mark={state.state}
-      className={cn("flex flex-wrap items-center gap-x-2 gap-y-1 py-0.5", props.className)}
-    >
-      {applies(currentRef, model, document, state) && <AppliesChip />}
+    <span data-approval-mark="" className="flex flex-wrap items-center gap-x-2 gap-y-1 py-0.5">
+      <AppliesChip />
       <span className="min-w-0 break-words text-[13px] text-text-muted">
-        {state.state === "proposed"
-          ? pt("documents.approval.proposed")
-          : document.department === undefined
-            ? pt(`documents.approval.by.${says}It`)
-            : pt(`documents.approval.by.${says}`, {
-                department: nameOf(model, document.department),
-              })}
+        {document.department === undefined
+          ? pt("documents.approval.byIt")
+          : pt("documents.approval.byDepartment", {
+              department: nameOf(model, document.department),
+            })}
       </span>
     </span>
   );

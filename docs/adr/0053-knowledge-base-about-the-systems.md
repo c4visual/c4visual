@@ -459,8 +459,12 @@ outside may look approved. **Only the words of its mark change** (#825), and whe
 - **At the top of a page stands what follows from it:** „Das Handbuch von Beispiel Leittechnik GmbH. Hat Ihr Unternehmen
   eine eigene Anleitung dazu, gilt diese.“
 - **The positive mark is the company's alone.** „Gilt in Ihrem Unternehmen“, with the department that approved it, stands
-  only at a document (ADR-0049) that is approved for its step or system as it is now, on `main`, and not when all
-  its processes are archived. One that was only taken over says so. Lists name no person; the page of the document does, as before. So the two are told apart by what is said, not by what is left out, and never by colour alone.
+  only at a document (ADR-0049) that is approved for its step or system as it is now, on `main`, and not when all its
+  processes are archived. Lists name no person; the page of the document does, as before.
+- **A document that was only taken over has no such mark, and no line in a list says that its approval is missing:** beside
+  a vendor's page that would make the company's own word look like the weaker one, and whoever searches can do nothing
+  about it. Its place says whose it is, „Dokumente des Unternehmens“, above everything from outside. Its own page says
+  „Übernommen von …“, as before.
 - **The mark stays in sight** while somebody reads a page of a source. A hit opens the page at the passage, far below its
   top, and until now the mark was above the window there.
 - **For AI clients nothing changes.** They still get a text from outside with `not-approved`, as a quotation, and are

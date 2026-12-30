@@ -2407,12 +2407,8 @@
       "approved": "Freigegeben von {{person}} am {{date}}",
       "approvedOwn": "Text und Freigabe sind von derselben Person.",
       "approvedUnnamed": "Freigegeben am {{date}}",
-      "by": {
-        "approved": "Freigegeben von {{department}}",
-        "approvedIt": "Freigegeben von der IT",
-        "takenOver": "Übernommen, noch nicht freigegeben von {{department}}",
-        "takenOverIt": "Übernommen, noch nicht freigegeben von der IT"
-      },
+      "byDepartment": "Freigegeben von {{department}}",
+      "byIt": "Freigegeben von der IT",
       "git": "(per git)",
       "none": "Noch nicht freigegeben",
       "proposed": "Vorschlag, noch nicht freigegeben",

@@ -172,17 +172,18 @@ Stimmt auf einer Seite etwas nicht, wählen Sie **Stimmt nicht oder fehlt?**. De
 
 ### Woran Sie erkennen, was gilt
 
-An jedem Treffer und auf jeder Seite steht, von wem ein Text ist. Ein Dokument, das ein offener Vorschlag ändert, trägt dort **Vorschlag, noch nicht freigegeben**, eines, das in einem anderen System liegt, **extern**.
+Texte von anderen sagen an jedem Treffer und auf jeder Seite, von wem sie sind. Ihre eigenen Dokumente stehen darüber:
 
 | Kennzeichen | Bedeutung |
 |---|---|
 | **Gilt in Ihrem Unternehmen** | Ein Dokument Ihres Unternehmens, freigegeben für den Schritt oder das System, wie es heute ist. Daneben steht, welche Abteilung es freigegeben hat |
-| **Übernommen, noch nicht freigegeben von …** | Ein Dokument Ihres Unternehmens, das in Gebrauch ist. Die zuständige Abteilung hat es noch nicht freigegeben |
 | **Vom Hersteller** | Beschreibt den Standard. Hat Ihr Unternehmen eine eigene Anleitung dazu, gilt diese |
 | **Aus dem Internet** | Aus einem Wiki, das nicht vom Hersteller ist |
 | **Von außerhalb** | Eine Datei von jemand anderem, nicht vom Hersteller |
 | **Interne Unterlage** | Eine Datei oder ein Wiki aus Ihrem Unternehmen, als Quelle eingebracht. In C4visual hat sie niemand freigegeben |
 | **Aus dem Datenbankschema** | Die Liste der Tabellen und Spalten |
+
+Ein Dokument Ihres Unternehmens ohne Kennzeichen ist auch in Gebrauch. Ob und von wem es freigegeben ist, steht auf seiner Seite oben ([Eine Anleitung lesen](../use/read-the-architecture.md#eine-anleitung-lesen-und-drucken)).
 
 Bei einer Quelle steht die Version daneben, wenn sie bekannt ist. Auf der Seite einer Quelle bleibt das Kennzeichen oben stehen, während Sie lesen, auch wenn ein Treffer Sie mitten in den Text geführt hat.
 
