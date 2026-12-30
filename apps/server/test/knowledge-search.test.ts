@@ -587,7 +587,41 @@ describe("while a state is only prepared", () => {
     expect(await w.search("Halle")).toMatchObject({ complete: false, pages: { hits: [] } });
     go();
     await sweep;
+    vi.restoreAllMocks();
     expect(await w.search("Halle")).toMatchObject({ complete: true, pages: { hits: [{}] } });
+  });
+
+  test("a merge while its pages are being made: the new document comes before the next of them", async () => {
+    const w = await preparing();
+    const made: string[] = [];
+    const index = w.passageIndex as unknown as {
+      store: (owners: readonly { readonly title: string }[]) => Promise<void>;
+    };
+    const store = index.store.bind(index);
+    // One page a batch, so that something is left after the merge.
+    const missing = w.passageIndex as unknown as { missingPages: () => Promise<unknown[]> };
+    const missingPages = missing.missingPages.bind(missing);
+    vi.spyOn(missing, "missingPages").mockImplementation(async () =>
+      (await missingPages()).slice(0, 1),
+    );
+    const during: boolean[] = [];
+    vi.spyOn(index, "store").mockImplementation(async (owners) => {
+      made.push(...owners.map(({ title }) => title));
+      if (made.length === 1)
+        await w.commit({
+          "catalog/hilfe.c4v":
+            'document hilfe "Hilfe" {\n  kind system_guide\n  file "hilfe.md"\n  describes erp\n}\n',
+          "catalog/hilfe.md": "Das Tor\n",
+        });
+      await store(owners);
+      during.push((await w.search("Lager")).complete);
+    });
+    await w.passageIndex.sweep();
+    expect(made).toEqual(["B", "Hilfe", "C"]);
+    // Only until the document has its passages, not until the last prepared page has them.
+    expect(during).toEqual([false, false, true]);
+    // The tidying at the end leaves it.
+    expect((await w.search("Tor")).documents.hits).toHaveLength(1);
   });
 
   test("used before anything was made of it, the next search makes it itself", async () => {
@@ -612,6 +646,27 @@ describe("while a state is only prepared", () => {
     await w.passageIndex.sweep();
     expect(made).toEqual(["D", "B", "C"]);
   });
+});
+
+test("while the index is thrown away nobody is told that all is there", async () => {
+  const w = await world();
+  await w.inUse("Handbuch", { A: "Lager" });
+  const { passageIndex } = w.server.app;
+  await passageIndex.sweep();
+  const index = passageIndex as unknown as { recount: () => Promise<void> };
+  const recount = index.recount.bind(index);
+  let answer: unknown;
+  // Counting anew takes a second on a large install, and the passages have gone by then.
+  vi.spyOn(index, "recount").mockImplementationOnce(async () => {
+    const { complete, pages } = await w.search("Lager");
+    answer = [complete, pages.hits.length];
+    await recount();
+  });
+  await passageIndex.rebuild();
+  expect(answer).toEqual([false, 0]);
+  await vi.waitFor(async () =>
+    expect(await w.search("Lager")).toMatchObject({ complete: true, pages: { hits: [{}] } }),
+  );
 });
 
 test("while the index is made, others search in what is there and are told so", async () => {

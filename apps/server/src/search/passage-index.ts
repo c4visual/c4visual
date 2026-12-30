@@ -102,7 +102,7 @@ export class PassageIndex {
     }
     const until = performance.now() + budgetMs;
     const isOver = () => this.isClosing || this.isWanted || performance.now() > until;
-    return this.alone(() => this.make(main, isOver, false));
+    return this.alone(() => this.make(async () => main, isOver, false));
   }
 
   /**
@@ -110,13 +110,16 @@ export class PassageIndex {
    * with it the words nobody has any more.
    */
   async sweep(): Promise<void> {
-    const main = await this.deps.models().getCompiled("main");
+    const mainNow = () => this.deps.models().getCompiled("main");
+    // Compiled before it is the turn of this one: that may take a while.
+    await mainNow();
     if (this.working !== undefined) return;
     this.inUse = NONE;
-    if (!(await this.alone(() => this.make(main, () => this.isClosing || this.isWanted, true))))
+    if (!(await this.alone(() => this.make(mainNow, () => this.isClosing || this.isWanted, true))))
       return;
     if (this.working !== undefined) return;
     await this.alone(async () => {
+      const main = await mainNow();
       if (main !== null)
         await this.db.execute(sql`
           delete from ${searchPassages} where document is not null and document <> all(${sql.param([...documentsOf(main).keys()])}::text[])`);
@@ -131,18 +134,24 @@ export class PassageIndex {
     try {
       while (this.working !== undefined) await this.working.catch(() => {});
       await this.alone(async () => {
+        // Before and after: nobody is told that all is there while it goes, nor by what was looked up before.
+        this.forget();
         // Deleted and not truncated: that would wait for a backup, and every search behind it.
         await this.db.execute(sql`delete from ${searchPassages}`);
+        this.forget();
         await this.recount();
-        this.made += 1;
-        this.commit = null;
-        this.inUse = NONE;
         return false;
       });
     } finally {
       this.isWanted = false;
     }
     this.again();
+  }
+
+  private forget(): void {
+    this.made += 1;
+    this.commit = null;
+    this.inUse = NONE;
   }
 
   /** Runs `work` as the only one; its answer says whether nothing is missing. An error is logged and means that something is. */
@@ -267,17 +276,20 @@ export class PassageIndex {
 
   /** `everything`: the prepared pages as well, and the documents looked through again. */
   private async make(
-    main: CompiledRef | null,
+    mainNow: () => Promise<CompiledRef | null>,
     isOver: () => boolean,
     everything: boolean,
   ): Promise<boolean> {
-    const commit = main?.commit ?? null;
-    if (main !== null && (everything || commit !== this.commit)) {
-      if (!(await this.fillDocuments(main, isOver))) return false;
-    }
-    this.commit = commit;
+    let isFirst = true;
     while (true) {
-      // Looked up before each batch: a state may be used while the pages of another one are made.
+      // What can be found is looked up before each batch: while the pages of a large state are made, somebody merges or uses another state.
+      const main = await mainNow();
+      const commit = main?.commit ?? null;
+      if (main !== null && ((everything && isFirst) || commit !== this.commit)) {
+        if (!(await this.fillDocuments(main, isOver))) return false;
+      }
+      this.commit = commit;
+      isFirst = false;
       const inUse = await this.missingInUse();
       const missing = inUse.length > 0 || !everything ? inUse : await this.missingPages();
       if (missing.length === 0) return true;
