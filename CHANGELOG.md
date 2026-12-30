@@ -56,9 +56,10 @@ existing files.
 - **Something put aside in „What helps next?“ can come back once** after the upgrade, when something else was hidden behind it (#951, #983).
 - „To do“ says when a version, or the readers' reports of one, cannot be read, instead of showing nothing to do (#959, #967).
 
-**Back to 0.6.5** you can go without restoring the backup, because the database stays as it is. What is repaired here is then open again. Three things are different there:
+**Back to 0.6.5** you can go without restoring the backup, because the database stays as it is. What is repaired here is then open again. Four things are different there:
 
 - A page of a wiki that 0.6.5 had taken out by mistake and that came back with this version goes again with the next update of that wiki. With 0.6.6 it comes back.
+- A page of a wiki that was removed for good with 0.6.6 comes in again there when its article has since moved and has another text as well. Remove it once more.
 - A moved article of a wiki that could not be read yet gets no old link back when 0.6.5 is the one that reads it.
 - A file that is about to take the place of another one, at the moment you go back, has to be sent again, and so has the one before it when that was not in use yet. What is in use stays.
 
