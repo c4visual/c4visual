@@ -250,6 +250,7 @@ test("a content that is all there gets no mark, however it is packed", async () 
     [open, FLATE],
     [Buffer.concat([ZIP, Buffer.from("\r\n\r\n")]), FLATE],
     [deflateSync(LINES, { finishFlush: constants.Z_PARTIAL_FLUSH }), FLATE],
+    [deflateSync(`${LINES}0 0 1 1 re f*`, { finishFlush: constants.Z_PARTIAL_FLUSH }), FLATE],
     [deflateSync(`${LINES}% endstream\n`, { level: 0 }), FLATE],
     [Buffer.from(`${ZIP.toString("hex")}>`), "/Filter [/ASCIIHexDecode /FlateDecode]"],
   ] as const)
@@ -264,6 +265,7 @@ test("a page is not called damaged for what only looks like a part of it", async
     FILE.replace(content, "/Contents [8 0 R % 99 0 R\n]"),
     FILE.replace(content, `%/Contents 99 0 R\n${content}`),
     FILE.replace("7 0 obj\n<<", "7 0 obj\n<< /Z (/Contents 99 0 R) "),
+    FILE.replace("7 0 obj\n<<", "7 0 obj\n<< /Z <2f> /Y [(]\\)) 1]] "),
     more("90 0 obj\nnull\nendobj").replace(content, "/Contents [8 0 R 90 0 R]"),
     // A note in the page with a content of its own.
     FILE.replace(content, `/Annots [<< /Subtype /Text /Contents 99 0 R >>] ${content}`),
@@ -288,7 +290,10 @@ test("where the list of the parts is packed in a way that is not read here, noth
   const known = pagesLacking(Buffer.from(`${own}${page}11 0 obj${behind}`, "latin1"), [70]);
   expect([...known]).toEqual([[70, { isAll: true, isPart: true }]]);
   const file = `${own}${page}${unknown}11 0 obj${behind}`;
-  expect(pagesLacking(Buffer.from(file, "latin1"), [70]).size).toBe(0);
+  // Only a page that shows nothing is missing then.
+  expect([...pagesLacking(Buffer.from(file, "latin1"), [70])]).toEqual([
+    [70, { isAll: true, isPart: false }],
+  ]);
 });
 
 test("a missing content is found in a file of many pages that share one long list of pictures", async () => {
@@ -310,9 +315,18 @@ test("a missing content is found in a file of many pages that share one long lis
   expect([...pagesLacking(Buffer.from(file, "latin1"), pages)]).toEqual([
     [10_001, { isAll: true, isPart: true }],
   ]);
-  // Names that never end, and one number a hundred thousand times.
+  // Names and lists that never end, and one number a hundred thousand times.
   const long = `10 0 obj << /Type /Page /Z (${"/XObject<<".repeat(100_000)}) /Contents [${"5 0 R ".repeat(16_000)}] >> endobj\n`;
   const again = "5 0 obj null endobj\n".repeat(100_000);
+  const list = `<< /Resources << /XObject << /A <${"/".repeat(1_000_000)}> >> >> /Type /Page /Contents 11 0 R >>`;
+  pagesLacking(Buffer.from(`11 0 obj null endobj 10 0 obj ${list} endobj`, "latin1"), [10]);
+  const forms = Array.from({ length: 6000 }, (_, at) => 20_000 + at);
+  const shared = `4 0 obj << ${forms.map((form) => `/X${form} ${form} 0 R`).join(" ")} >> endobj\n`;
+  const own = "/Subtype /Form /Resources << /XObject 4 0 R >> /Length 1";
+  const each = forms.map((form) => `${form} 0 obj << ${own} >>\nstream\nx\nendstream endobj`);
+  const drawing =
+    "10 0 obj << /Type /Page /Resources << /XObject 4 0 R >> /Contents 20000 0 R >> endobj\n";
+  pagesLacking(Buffer.from(shared + drawing + each.join("\n"), "latin1"), [10]);
   pagesLacking(Buffer.from(`${long}${again}`, "latin1"), [10]);
   expect(performance.now() - start).toBeLessThan(4000);
 });

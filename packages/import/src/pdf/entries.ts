@@ -13,17 +13,25 @@ function behindText(text: string, at: number): number {
   return text.length;
 }
 
+/** The entries anybody asks for. A dictionary may have hundreds of thousands of others. */
+const ASKED: ReadonlySet<string> = new Set([
+  ...["Contents", "Resources", "Parent", "XObject", "Subtype", "Filter", "Length", "Of"],
+]);
+
 /**
- * The entries of a dictionary by their names, not those of one in it. A value stands there word by word with one space between, without comments, and with "()" for each
+ * The {@link ASKED} entries of a dictionary by their names, not those of one in it. A value stands there word by word with one space between, without comments, and with "()" for each
  * text. Of two with the same name the first one counts, as for pdf.js.
  */
 export function valuesOf(text: string): Map<string, string> {
   const values = new Map<string, string>();
-  let [depth, name]: [number, string | undefined] = [0, undefined];
-  let value: string[] = [];
+  /** What was begun and not ended, the innermost last. */
+  const open: string[] = [];
+  let name: string | undefined;
+  /** `undefined`: of an entry nobody asks for. */
+  let value: string[] | undefined;
+  let hasValue = true;
   const close = () => {
-    if (name !== undefined && !values.has(name)) values.set(name, value.join(" "));
-    [name, value] = [undefined, []];
+    if (name !== undefined && value !== undefined) values.set(name, value.join(" "));
   };
   for (let at = 0; at < text.length; ) {
     TOKEN.lastIndex = at;
@@ -33,18 +41,34 @@ export function valuesOf(text: string): Map<string, string> {
       token = "()";
     } else at += Math.max(1, token.length);
     if (/^[\s\0%]/.test(token)) continue;
-    if (depth === 0 && token !== "<<") break;
-    if ((token === ">>" || token === "]") && --depth === 0) break;
+    // A text in numbers.
+    if (/^<(?!<)/.test(token)) token = "()";
+    if (open.length === 0 && token !== "<<") break;
+    // One that ends nothing is a slip of the program that wrote it.
+    if (token === "]" && open.at(-1) !== "[") continue;
+    if (token === ">>") while (open.at(-1) === "[") open.pop();
+    if (token === ">>" || token === "]") {
+      open.pop();
+      if (open.length === 0) break;
+    }
     // A name behind a finished value, or the first one, begins an entry.
-    if (depth === 1 && token.startsWith("/") && (name === undefined || value.length > 0)) {
+    if (open.length === 1 && token.startsWith("/") && hasValue) {
       close();
       name = nameOf(token.slice(1));
-    } else if (depth > 0) value.push(token);
-    if (token === "<<" || token === "[") depth++;
+      value = ASKED.has(name) && !values.has(name) ? [] : undefined;
+      hasValue = false;
+    } else {
+      value?.push(token);
+      hasValue = true;
+    }
+    if (token === "<<" || token === "[") open.push(token);
   }
   close();
   return values;
 }
+
+/** The words of any one object, as those of a value. */
+export const wordsOf = (text: string): string => valuesOf(`<< /Of ${text} >>`).get("Of") ?? "";
 
 /** A name as it is meant: any sign of it may be written as a number. */
 export const nameOf = (name: string): string =>

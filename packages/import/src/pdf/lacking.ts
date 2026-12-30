@@ -1,4 +1,4 @@
-import { nameOf, valuesOf } from "./entries";
+import { nameOf, valuesOf, wordsOf } from "./entries";
 import { Objects } from "./objects";
 
 // Pages whose content is not all in the file, or breaks off. pdf.js reads what is there and says nothing of the rest.
@@ -11,9 +11,11 @@ export interface Lack {
 }
 
 const REFERENCES = /(?<![^ ])(\d{1,9}) \d{1,5} R(?![^ ])/g;
-const NAMED = /\/(\S*) (\d{1,9}) \d{1,5} R(?![^ ])/g;
+const NAMED = /\/([^\s/]*) (\d{1,9}) \d{1,5} R(?![^ ])/g;
 /** Forms in forms, and lists of pages in lists. */
 const DEPTH_MAX = 20;
+/** Different forms and pictures of one content. */
+const DRAWN_MAX = 10_000;
 
 const numbersIn = (value: string): number[] =>
   Array.from(value.matchAll(REFERENCES), ([, number]) => Number(number));
@@ -38,52 +40,80 @@ export function pagesLacking(data: Uint8Array, pages: Iterable<number>): Map<num
   const objects = new Objects(Buffer.from(data.buffer, data.byteOffset, data.byteLength));
   const lacking = new Map<number, Lack>();
   const partsOf = once((contents: string): readonly number[] | undefined => {
-    if (contents.startsWith("[")) return [...new Set(numbersIn(contents))];
+    const inList = (list: string) => [...new Set(numbersIn(list))];
+    if (contents.startsWith("[")) return inList(contents);
     const [named] = numbersIn(contents);
     if (named === undefined) return [];
     // One reference leads to the content, or to the list of its parts.
     if (objects.entriesOf(named) !== undefined) return [named];
     const found = objects.of(named);
-    if (found?.startsWith("[") === true)
-      return [...new Set(numbersIn(valuesOf(`<< /List ${found} >>`).get("List") ?? ""))];
+    if (found?.startsWith("[") === true) return inList(wordsOf(found));
     return found === undefined && objects.isUnread ? undefined : [named];
   });
   const isThere = (parts: readonly number[]) => parts.every((part) => objects.isPlain(part));
   const contentsOf = (page: string) => partsOf(valuesOf(page).get("Contents") ?? "");
 
-  const whole: number[] = [];
+  /** Those with all of their parts, as far as these are to be seen. */
+  const complete: number[] = [];
   for (const page of pages) {
     const last = objects.of(page);
-    const parts = last === undefined ? undefined : contentsOf(last);
+    const parts = last === undefined ? [] : contentsOf(last);
     if (objects.isSpent) return lacking;
-    if (parts === undefined) continue;
     const isAll =
-      parts.length > 0 && parts.every((part) => !objects.isPlain(part) || objects.isNull(part));
-    if (isThere(parts)) {
-      if (isAll) lacking.set(page, { isAll, isPart: false });
-      whole.push(page);
-      continue;
-    }
-    let isPart = true;
-    for (const text of objects.versionsOf(page)) {
-      const others = contentsOf(text);
-      if (others === undefined || isThere(others)) isPart = false;
-    }
+      parts === undefined ||
+      (parts.length > 0 && parts.every((part) => !objects.isPlain(part) || objects.isNull(part)));
+    const isWhole = parts !== undefined && isThere(parts);
+    if (isWhole) complete.push(page);
+    // Nobody can say it where the list of the parts was not found.
+    const isPart =
+      !isWhole &&
+      parts !== undefined &&
+      ![...objects.versionsOf(page)].some((text) => isThere(contentsOf(text) ?? []));
     if (objects.isSpent) return lacking;
-    lacking.set(page, { isAll, isPart });
+    if (isAll || isPart) lacking.set(page, { isAll, isPart });
   }
 
   const isWhole = once((number: number) => objects.isWhole(number));
-  const entriesOf = once((number: number) => valuesOf(objects.of(number) ?? ""));
-  const drawnIn = once((number: number): ReadonlySet<string> => {
-    const drawn = (objects.dataOf(number) ?? "").matchAll(
-      /\/([^\s\0()<>[\]{}/%]{1,200})\s{1,99}Do\b/g,
-    );
-    return new Set(Array.from(drawn, ([, name = ""]) => nameOf(name)));
+  const entriesOf = once((number: number) => {
+    const values = valuesOf(objects.of(number) ?? "");
+    return {
+      resources: values.get("Resources"),
+      parent: values.get("Parent"),
+      xObject: values.get("XObject"),
+    };
   });
+  const listOf = once((number: number) => wordsOf(objects.of(number) ?? ""));
+  const drawnIn = once((number: number): ReadonlySet<string> => {
+    const names = new Set<string>();
+    const data = objects.dataOf(number) ?? "";
+    for (const [, name = ""] of data.matchAll(/\/([^\s\0()<>[\]{}/%]{1,200})\s{1,99}Do\b/g)) {
+      names.add(nameOf(name));
+      if (names.size > DRAWN_MAX) break;
+    }
+    return names;
+  });
+  /** The forms and pictures that a page or a form may draw. A page may leave it to the list it stands in to name them. */
+  const xObjectsOf = (own: ReadonlyMap<string, string>): string => {
+    let [resources, parent] = [own.get("Resources"), own.get("Parent")];
+    for (let depth = 0; resources === undefined && depth < DEPTH_MAX; depth++) {
+      const [above] = numbersIn(parent ?? "");
+      if (above === undefined) return "";
+      ({ resources, parent } = entriesOf(above));
+    }
+    if (resources === undefined) return "";
+    const [named] = resources.startsWith("<<") ? [] : numbersIn(resources);
+    const listed =
+      named === undefined ? valuesOf(resources).get("XObject") : entriesOf(named).xObject;
+    if (listed === undefined || listed.startsWith("<<")) return listed ?? "";
+    const [list] = numbersIn(listed);
+    return list === undefined ? "" : listOf(list);
+  };
   const forms = new Map<number, boolean>();
+  const known = new Map<string, ReadonlySet<string>>();
   /** The names of the forms in a list that end too early, or draw one that does. */
-  const brokenIn = (depth: number) => (list: string) => {
+  function brokenIn(list: string, depth: number): ReadonlySet<string> {
+    const found = known.get(list);
+    if (found !== undefined) return found;
     const broken = new Set<string>();
     for (const [, name = "", reference] of list.matchAll(NAMED)) {
       const number = Number(reference);
@@ -97,9 +127,9 @@ export function pagesLacking(data: Uint8Array, pages: Iterable<number>): Map<num
       }
       if (forms.get(number) === true) broken.add(nameOf(name));
     }
+    known.set(list, broken);
     return broken;
-  };
-  const ofPages = once(brokenIn(0));
+  }
   /** Whether one of these contents draws a form that ends too early. Several pages may name the same forms, and only one draws them. */
   function drawsBroken(
     contents: readonly number[],
@@ -107,43 +137,21 @@ export function pagesLacking(data: Uint8Array, pages: Iterable<number>): Map<num
     depth: number,
   ): boolean {
     if (depth > DEPTH_MAX) return false;
-    const listed = xObjectsOf(entries, entriesOf);
-    const broken = depth === 0 ? ofPages(listed) : brokenIn(depth)(listed);
+    const broken = brokenIn(xObjectsOf(entries), depth);
     return (
       broken.size > 0 && contents.some((one) => [...drawnIn(one)].some((name) => broken.has(name)))
     );
   }
-  for (const page of whole) {
-    if (objects.isSpent) break;
-    const entries = valuesOf(objects.of(page) ?? "");
+  const isDamaged = (page: string): boolean => {
+    const entries = valuesOf(page);
     const parts = partsOf(entries.get("Contents") ?? "") ?? [];
-    if ((!parts.every(isWhole) || drawsBroken(parts, entries, 0)) && !objects.isSpent)
-      lacking.set(page, { isAll: lacking.get(page)?.isAll === true, isPart: true });
+    return !isThere(parts) || !parts.every(isWhole) || drawsBroken(parts, entries, 0);
+  };
+  for (const page of complete) {
+    if (!isDamaged(objects.of(page) ?? "") || ![...objects.versionsOf(page)].every(isDamaged))
+      continue;
+    if (objects.isSpent) break;
+    lacking.set(page, { isAll: lacking.get(page)?.isAll === true, isPart: true });
   }
   return lacking;
-}
-
-/** The forms and pictures that a page or a form may draw. A page may leave it to the list it stands in to name them. */
-function xObjectsOf(
-  own: ReadonlyMap<string, string>,
-  entriesOf: (number: number) => ReadonlyMap<string, string>,
-): string {
-  /** A value itself, or the entries it leads to. */
-  const follow = (value: string): ReadonlyMap<string, string> => {
-    const [number] = value.startsWith("<<") ? [] : numbersIn(value);
-    return number === undefined ? valuesOf(value) : entriesOf(number);
-  };
-  let entries = own;
-  for (let depth = 0; depth < DEPTH_MAX; depth++) {
-    const resources = entries.get("Resources");
-    if (resources !== undefined) {
-      const listed = follow(resources).get("XObject") ?? "";
-      if (listed.startsWith("<<")) return listed;
-      return Array.from(follow(listed), ([name, value]) => `/${name} ${value}`).join(" ");
-    }
-    const [parent] = numbersIn(entries.get("Parent") ?? "");
-    if (parent === undefined) return "";
-    entries = entriesOf(parent);
-  }
-  return "";
 }

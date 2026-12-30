@@ -157,6 +157,8 @@ export class Objects {
       tries++;
       if (this.isSpent) return;
       const text = this.#textAt(place);
+      // Each of them is taken apart.
+      this.#left -= 4 * text.length;
       if (isDictionary(text)) yield text;
     }
   }
@@ -257,7 +259,7 @@ export class Objects {
       }
     }
     // Others write everything and do not say that it was all. Then the last thing it says is that something is done.
-    return /(?:^|[\s\]>)])(?:ET|Q|EMC|S|f|n|Do)[\s\0]*$/.test(
+    return /(?:^|[\s\]>)])(?:ET|Q|EMC|Do|n|[SsF]|[Bbf]\*?)[\s\0]*$/.test(
       text.toString("latin1", Math.max(0, text.length - 100)),
     );
   }
