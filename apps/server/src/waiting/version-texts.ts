@@ -15,6 +15,15 @@ export interface Version {
   readonly head: string;
 }
 
+/** What is known of the texts of a version. */
+export interface VersionStanding {
+  readonly texts: readonly WaitingText[];
+  /** `false` while it is still being worked out: `texts` may be older ones, or a guess. */
+  readonly current: boolean;
+  /** It could not be read again and again: nobody waits for it, and what is in it is not known. */
+  readonly leftOut: boolean;
+}
+
 /** A text that is not simply approved and unchanged. */
 export interface WaitingText {
   readonly document: DocumentKey;
@@ -43,7 +52,7 @@ interface Kept {
   readonly records: string;
   readonly at: number;
   readonly texts: readonly WaitingText[];
-  /** The head and the records that `texts` are the answer for ({@link stateOf}); `undefined` while some of them are a guess. */
+  /** The head and the records that were last read ({@link stateOf}), and `texts` with them unless they were left out; `undefined` for a guess. */
   readonly answers: string | undefined;
   /** The state of some of them is a guess: their history is still being looked up (#823). */
   readonly unsure: boolean;
@@ -99,7 +108,7 @@ export class VersionTexts {
     versions: readonly Version[],
     open: string | undefined,
     waitMs = TEXTS_WAIT_MS,
-  ): Promise<ReadonlyMap<string, { texts: readonly WaitingText[]; current: boolean }>> {
+  ): Promise<ReadonlyMap<string, VersionStanding>> {
     const known = new Set(versions.map(({ ref }) => ref));
     for (const ref of this.kept.keys()) if (!known.has(ref)) this.kept.delete(ref);
     const missing = versions
@@ -120,16 +129,23 @@ export class VersionTexts {
       await this.settled(missing, waitMs);
     }
     return new Map(
-      versions.map((version) => [
-        version.ref,
-        {
-          texts: this.kept.get(version.ref)?.texts ?? [],
-          // A guess counts as open, though nothing better is known at this moment.
-          current:
-            this.isCurrent(version, version.ref === open) &&
-            this.kept.get(version.ref)?.unsure !== true,
-        },
-      ]),
+      versions.map((version) => {
+        const kept = this.kept.get(version.ref);
+        const isCurrent = this.isCurrent(version, version.ref === open);
+        return [
+          version.ref,
+          {
+            texts: kept?.texts ?? [],
+            // A guess counts as open, though nothing better is known at this moment.
+            current: isCurrent && kept?.unsure !== true,
+            leftOut:
+              isCurrent &&
+              kept !== undefined &&
+              kept.failures > 0 &&
+              kept.answers !== this.stateOf(version.head),
+          },
+        ];
+      }),
     );
   }
 

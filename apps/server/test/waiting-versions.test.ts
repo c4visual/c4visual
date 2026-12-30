@@ -75,8 +75,8 @@ describe("the texts of the open versions", () => {
     const w = world();
     w.state.fails.add("main");
     const read = async () => (await w.texts.read(versions("main"), "main")).get("main");
-    expect(await read()).toEqual({ texts: [], current: false });
-    expect(await read()).toEqual({ texts: [], current: false });
+    expect(await read()).toEqual({ texts: [], current: false, leftOut: false });
+    expect(await read()).toEqual({ texts: [], current: false, leftOut: false });
     expect(w.looked).toHaveLength(1);
     expect(w.errors).toHaveLength(1);
     w.state.fails.clear();
@@ -161,7 +161,7 @@ describe("the texts of the open versions", () => {
       ]);
       // The next failure brings nothing back, and once it can be read it is there again.
       w.advance(10 * MINUTE);
-      expect(await at(w, "B")).toEqual({ texts: [], current: true });
+      expect(await at(w, "B")).toEqual({ texts: [], current: true, leftOut: true });
       w.state.fails.clear();
       w.advance(10 * MINUTE);
       expect(await at(w, "B")).toMatchObject({ current: true, texts: [{ name: "main" }] });
@@ -186,10 +186,11 @@ describe("the texts of the open versions", () => {
         [1, false],
         [1, true],
       ]);
+      expect(await at(w, "A")).toMatchObject({ leftOut: false });
       w.stored("A");
       expect(await at(w, "A")).toMatchObject({ current: false });
       w.advance(MINUTE);
-      expect(await at(w, "A")).toEqual({ texts: [], current: true });
+      expect(await at(w, "A")).toEqual({ texts: [], current: true, leftOut: true });
     });
   });
 

@@ -453,19 +453,19 @@ describe("for the weekly mail", () => {
     await w.list(w.keyuser);
     const mail = async () => {
       const person = { role: "keyuser", departments: ["lager"], via: "session" } as const;
-      const { counts, complete } = (await w.server.app.waiting.everything())(person);
-      return { counts: [...counts], complete };
+      const { counts, complete, partial } = (await w.server.app.waiting.everything())(person);
+      return { counts: [...counts], complete, partial };
     };
-    expect(await mail()).toEqual({ counts: [["changed", 1]], complete: true });
+    expect(await mail()).toEqual({ counts: [["changed", 1]], complete: true, partial: false });
     await w.commit(w.expert, { "departments/lager/neu.c4v": "// neu\n" });
     vi.spyOn(w.server.app.documentApprovals, "textsAt").mockRejectedValue(new Error("no compile"));
     // No mail goes out while the list is not complete.
-    const waits = { counts: [["changed", 1]], complete: false };
+    const waits = { counts: [["changed", 1]], complete: false, partial: false };
     expect(await mail()).toEqual(waits);
     w.wait(MINUTE);
     expect(await mail()).toEqual(waits);
     w.wait(MINUTE);
-    expect(await mail()).toEqual({ counts: [], complete: true });
+    expect(await mail()).toEqual({ counts: [], complete: true, partial: true });
   });
 
   test("a version that cannot be read keeps its own last reports and costs the others nothing", async () => {
