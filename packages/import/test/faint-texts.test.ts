@@ -15,6 +15,12 @@ const styles = [
   style("Banner", "paragraph", `<w:pPr>${shd("1F4E79")}</w:pPr>`),
   style("BannerSmall", "paragraph", '<w:basedOn w:val="Banner"/>'),
   style("Shadowed", "paragraph", "<w:rPr><w:shadow/></w:rPr>"),
+  // Each part of a table style has a look of its own, and what a change took back is over.
+  style(
+    "Lit",
+    "table",
+    `<w:tblStylePr w:type="firstRow"><w:rPr><w:shadow/><w:rPrChange w:id="1" w:author="x"><w:rPr><w:shadow w:val="0"/></w:rPr></w:rPrChange></w:rPr></w:tblStylePr><w:tblStylePr w:type="lastRow"><w:rPr><w:shadow w:val="0"/></w:rPr></w:tblStylePr>`,
+  ),
   style("Plain", "paragraph", '<w:rPr><w:shadow w:val="0"/></w:rPr>'),
   style(
     "Outlined",
@@ -62,6 +68,10 @@ test("white text everybody sees in a Word file gets no mark", async () => {
     // The same by its style.
     p(r("Text", WHITE), styled("Shadowed")),
     p(r("Text", `${WHITE}<w:rStyle w:val="Outlined"/>`)),
+    // Also where the ground is said at the text itself.
+    p(r("Text", WHITE), styled("Shadowed") + shd("FFFFFF")),
+    p(r("Text", `<w:rStyle w:val="Outlined"/>${WHITE}<w:highlight w:val="white"/>`)),
+    table(named("Lit"), tr(tc(text, shd("FFFFFF")))),
     // Another colour, and Word's own choice.
     p(r("Text", ink("C00000"))),
     p(r("Text", ink("auto"))),
@@ -73,7 +83,7 @@ test("white text everybody sees in a Word file gets no mark", async () => {
     expect([body, await marksOf(body)]).toEqual([body, 0]);
 });
 
-const w14 = (name: string, attributes = "", content = "") =>
+const w14 = (name: string, attributes = "", content = ""): string =>
   `<w14:${name} ${W14} ${attributes.replace(/(\w+=)/g, "w14:$1")}>${content}</w14:${name}>`;
 const BLACK = '<w14:srgbClr w14:val="000000"/>';
 const line = (fill: string) => w14("textOutline", 'w="9525" cap="flat"', `${fill}<w14:round/>`);
@@ -92,10 +102,21 @@ const EFFECTS: readonly (readonly [none: string, seen: string])[] = [
   ]),
   [line("<w14:noFill/>"), LINE],
   [w14("textOutline", 'w="0"'), line("<w14:gradFill/>")],
+  // An outline of some width that does not say what it is drawn with, and a surface that may show edges.
+  [w14("textOutline"), w14("textOutline", 'w="9525"', "<w14:round/>")],
+  [
+    w14("props3d", 'extrusionH="0" contourW="0" prstMaterial="warmMatte"'),
+    w14("props3d", 'extrusionH="0" contourW="0" prstMaterial="legacyWireframe"'),
+  ],
   [w14("glow", 'rad="0"', BLACK), w14("glow", 'rad="63500"', BLACK)],
   [
     w14("shadow", 'blurRad="0" dist="0" dir="0" sx="0" sy="0" kx="0" ky="0" algn="none"', BLACK),
     w14("shadow", 'blurRad="50800" dist="38100" dir="2700000" sx="100000" sy="100000"', BLACK),
+  ],
+  [
+    w14("shadow", 'blurRad="0" dist="0"', BLACK),
+    // Smaller than the letters, it falls between them.
+    w14("shadow", 'blurRad="0" dist="0" sx="50000" sy="50000"', BLACK),
   ],
   // Right behind the letters.
   [
@@ -217,6 +238,9 @@ test("white text everybody sees on a slide gets no mark", async () => {
     label(`${white}<a:effectLst><a:outerShdw/></a:effectLst>`),
     label(
       `${white}<a:effectLst><a:outerShdw blurRad="0" dist="38100">${rgbColour}</a:outerShdw></a:effectLst>`,
+    ),
+    label(
+      `${white}<a:effectLst><a:outerShdw blurRad="0" dist="0" sx="90000" sy="90000">${rgbColour}</a:outerShdw></a:effectLst>`,
     ),
     label(`${white}<a:effectLst><a:glow rad="63500">${rgbColour}</a:glow></a:effectLst>`),
     label(`${white}<a:highlight><a:srgbClr val="003366"/></a:highlight>`),
