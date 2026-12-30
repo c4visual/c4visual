@@ -87,7 +87,7 @@ test("the list never contradicts the page of a document: it is right, or says th
   });
 });
 
-test("the search over everything says of the same documents that it does not know yet, and nothing of the others", async () => {
+test("the search over everything says of the same documents that it does not know yet, and later what has changed", async () => {
   const { s } = await adopted();
   const search = async () => {
     const { status, body } = await call(s, s.expert, "POST", "/api/v1/knowledge/search", {
@@ -113,7 +113,10 @@ test("the search over everything says of the same documents that it does not kno
 
   await s.app.documentApprovals.sweep();
   const then = await search();
-  expect(then.map(({ state }) => state)).toEqual(numbers.map(() => "taken-over"));
+  // The system of each step has changed since: known now, and said.
+  expect(then.map(({ state, changed }) => [state, changed])).toEqual(
+    numbers.map(() => ["taken-over", true]),
+  );
   expect(then.some((one) => "unsure" in one)).toBe(false);
 });
 
