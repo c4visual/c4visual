@@ -489,7 +489,7 @@ async function textOfPage(
   sizes: Sizes & { readonly signed: boolean; readonly exact: boolean },
   outline: Outline,
   options: PdfOptions,
-  isSplit: (runs: readonly Run[]) => boolean,
+  isSplit: ReturnType<typeof splitSheets>,
 ): Promise<PdfPageText> {
   const { number, drawing } = own;
   const runningKeys = runningOf(near, ({ edges }) => edges.flatMap(({ keys }) => keys));
@@ -588,7 +588,7 @@ async function textOfPage(
     (pieces) => runsOf(pieces, sizes.signed, sizes.exact),
     (runs, width, rules) => blocksByPosition(runs, width, sizes, [], rules),
   );
-  blocks.push(...turned);
+  for (const block of turned) blocks.push(block);
 
   const names: (string | undefined)[] = [];
   for (const { made } of shown)
@@ -598,7 +598,8 @@ async function textOfPage(
   lose("picture-reduced", shown.filter(({ made }) => made?.reduced).length);
   lose("picture-too-large", own.tooLarge);
   lose("table-simplified", tagged?.simplified ?? 0);
-  const isBeside = !isScanned && isSplit(runsOf(straight, sizes.signed, sizes.exact));
+  const isBeside =
+    !isScanned && isSplit(runsOf(straight, sizes.signed, sizes.exact), drawing.width);
   const isUncertain =
     isEdgeDoubtful || isBeside || blocks.some(({ isDoubtful }) => isDoubtful === true);
   lose("layout-doubtful", isUncertain ? 1 : 0);

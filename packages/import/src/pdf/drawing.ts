@@ -40,7 +40,7 @@ export interface TextPiece {
   readonly bold: boolean;
   /** Not from left to right: a note in the margin, a stamp across the page. */
   readonly turned: boolean;
-  /** Of a turned one: where its line begins and ends. */
+  /** Of a turned one that is not mirrored: where its line begins and ends. */
   readonly along?: readonly [from: readonly [number, number], to: readonly [number, number]];
   /**
    * What the file's tags call this text by; `"artifact"`: they say it is no part of the content (a running header, a page number);
@@ -306,6 +306,7 @@ interface Letter {
   readonly size: number;
   readonly bold: boolean;
   readonly turned: boolean;
+  readonly isMirrored: boolean;
   readonly mark: TextPiece["mark"];
   readonly look: string;
   readonly seen: boolean;
@@ -679,6 +680,7 @@ export async function readDrawing(
     const along = Math.hypot(place[0], place[1]);
     const tall = Math.abs(size) * Math.hypot(place[2], place[3]);
     const turned = Math.abs(place[1]) > 0.02 * along || place[0] * Math.sign(size) < 0;
+    const isMirrored = place[0] * place[3] < place[1] * place[2];
     // 0 fill, 1 stroke, 2 both; 3 nothing; 4 to 7 the same and used to cut out what comes next.
     const drawn = now.mode % 4;
     const colour = drawn === 1 ? now.stroke : now.fill;
@@ -789,6 +791,7 @@ export async function readDrawing(
       letters.push({
         ...{ text, x: Math.min(startX, endX), end: Math.max(startX, endX), y: startY },
         ...{ size: tall, bold, turned: turned || isVertical, mark, middle, from, to, at },
+        isMirrored,
         seen: isSeen,
         isFaint: isThere && !isSeen && below >= 0,
         sight: isSeen && isOnMany && text.trim() !== "" ? standingOf(box) : undefined,
@@ -1949,7 +1952,8 @@ function joined(letters: readonly Letter[]): TextPiece[] {
       last.end = Math.max(last.end, end);
       if (last.along !== undefined) last.along = [last.along[0], letter.to];
     } else {
-      const along = turned ? { along: [letter.from, letter.to] as const } : {};
+      const along =
+        turned && !letter.isMirrored ? { along: [letter.from, letter.to] as const } : {};
       pieces.push({ text, x, end, y, size, bold, turned, mark, look, ...along });
     }
     before = letter;

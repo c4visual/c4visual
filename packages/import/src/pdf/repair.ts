@@ -5,10 +5,12 @@ import { inflateSync } from "node:zlib";
 
 /** What is unpacked and looked at of one file, in bytes: the file is hostile, and each number of an object may be named again and again. */
 const LOOKED_MAX = 100_000_000;
+/** What looking into a stream costs at least, whatever comes out of it. */
+const LOOK = 20_000;
 /** The text of one object that is looked at, and of the entries before a stream. */
 const OBJECT_MAX = 4_000_000;
-const ENTRIES_MAX = 10_000;
-const OBJECTS_MAX = 5_000_000;
+const ENTRIES_MAX = 2000;
+const OBJECTS_MAX = 1_000_000;
 const PAGES_MAX = 20_000;
 const DEPTH_MAX = 60;
 
@@ -23,35 +25,91 @@ const referenceIn = (text: string, key: string): Reference | undefined => {
   return at === -1 || found === null ? undefined : [Number(found[1]), Number(found[2])];
 };
 
-/** The objects of a file by their number. The last one with a number counts. */
+const isDictionary = (text: string | undefined): text is string => text?.startsWith("<<") === true;
+
+/** Without the comments and spaces before it. */
+const stripped = (text: string): string => {
+  let at = 0;
+  for (;;) {
+    while (at < text.length && /[\s\0]/.test(text[at] as string)) at++;
+    if (text[at] !== "%") return at === 0 ? text : text.slice(at);
+    while (at < text.length && !/[\r\n]/.test(text[at] as string)) at++;
+  }
+};
+
+/** Where an object stands: at a place of the file, or in a stream that was unpacked. `before`: an earlier one with the same number. */
+interface Place {
+  readonly at: number;
+  readonly to?: number;
+  readonly from?: string;
+  readonly before: Place | undefined;
+}
+
+/** The objects of a file by their number. */
 class Objects {
   readonly #file: Buffer;
-  readonly #places = new Map<number, number | string>();
+  readonly #places = new Map<number, Place>();
   #left = LOOKED_MAX;
+  #count = 0;
 
   constructor(file: Buffer) {
     this.#file = file;
     // Whether they stand for themselves or in a stream of several, in the order of the file. Each search goes on where the last one ended.
     let packed = file.indexOf("/ObjStm");
-    let count = 0;
-    for (let at = file.indexOf(" obj"); at !== -1 && count < OBJECTS_MAX; count++) {
-      const next = file.indexOf(" obj", at + 4);
-      const found = /(\d{1,9})\s\d{1,5}$/.exec(file.toString("latin1", Math.max(0, at - 20), at));
-      if (found !== null) this.#places.set(Number(found[1]), at + 4);
-      while (packed !== -1 && packed < at) packed = file.indexOf("/ObjStm", at);
-      if (packed !== -1 && (next === -1 || packed < next)) this.#unpack(at + 4);
+    let at = this.#next(0);
+    while (at !== undefined && !this.isSpent) {
+      const next = this.#next(at.behind);
+      this.#add(at.number, { at: at.behind });
+      while (packed !== -1 && packed < at.behind) packed = file.indexOf("/ObjStm", at.behind);
+      if (packed !== -1 && (next === undefined || packed < next.behind)) this.#unpack(at.behind);
       at = next;
     }
   }
 
-  /** `undefined`: it is not there. */
+  #add(number: number, place: Omit<Place, "before">): void {
+    this.#places.set(number, { ...place, before: this.#places.get(number) });
+    if (++this.#count > OBJECTS_MAX) this.#left = 0;
+  }
+
+  /** The next "12 0 obj", with whatever spaces between. */
+  #next(from: number): { readonly number: number; readonly behind: number } | undefined {
+    for (
+      let at = this.#file.indexOf("obj", from);
+      at !== -1;
+      at = this.#file.indexOf("obj", at + 3)
+    ) {
+      // Mostly the end of one, "endobj".
+      if ((this.#file[at - 1] ?? 0) > 32) continue;
+      const before = this.#file.toString("latin1", Math.max(0, at - 40), at);
+      const found = /(\d{1,9})[\s\0]{1,12}\d{1,5}[\s\0]{1,12}$/.exec(before);
+      if (found !== null) return { number: Number(found[1]), behind: at + 3 };
+    }
+    return undefined;
+  }
+
+  /** The last one with a number that is a dictionary, or the last one: a text of the file may look like the beginning of one. `undefined`: it is not there. */
   of(number: number): string | undefined {
-    const place = this.#places.get(number);
-    if (typeof place !== "number") return place;
-    const about = this.#file.subarray(place, place + OBJECT_MAX);
+    const last = this.#places.get(number);
+    let first: string | undefined;
+    for (let place = last, tries = 0; place && tries < 20 && !this.isSpent; tries++) {
+      const text = this.#textAt(place);
+      if (isDictionary(text)) return text;
+      first ??= text;
+      place = place.before;
+    }
+    return first;
+  }
+
+  #textAt({ at, to, from }: Place): string {
+    if (from !== undefined) {
+      const text = from.slice(at, Math.min(to ?? Infinity, at + OBJECT_MAX));
+      this.#left -= text.length + 100;
+      return stripped(text);
+    }
+    const about = this.#file.subarray(at, at + OBJECT_MAX);
     const end = about.indexOf("endobj");
-    this.#left -= end === -1 ? about.length : end;
-    return about.toString("latin1", 0, end === -1 ? undefined : end).trim();
+    this.#left -= (end === -1 ? about.length : end) + 100;
+    return stripped(about.toString("latin1", 0, end === -1 ? undefined : end));
   }
 
   /** Whether so much was looked at that nothing more is said. */
@@ -61,6 +119,7 @@ class Objects {
 
   /** Takes the objects out of a stream. */
   #unpack(from: number): void {
+    this.#left -= LOOK;
     const about = this.#file.toString("latin1", from, from + ENTRIES_MAX);
     const begin = about.indexOf("stream");
     const numberOf = (key: string) =>
@@ -80,11 +139,21 @@ class Objects {
     }
     this.#left -= data.length;
     const text = data.toString("latin1");
-    const head = (text.slice(0, first).match(/\d{1,9}/g) ?? []).map(Number).slice(0, 2 * count);
-    for (let at = 0; at + 1 < head.length; at += 2) {
-      const [number = 0, own = 0, , next] = head.slice(at, at + 4);
-      const to = next === undefined ? undefined : first + next;
-      this.#places.set(number, text.slice(first + own, to).trim());
+    // Two numbers for each: its own, and where it begins behind `first`.
+    const numbers = /\d{1,9}/g;
+    const next = () => {
+      const found = numbers.exec(text);
+      return found === null || found.index >= first ? undefined : Number(found[0]);
+    };
+    let [number, at] = [next(), next()];
+    for (let one = 0; one < count && number !== undefined && at !== undefined; one++) {
+      const [following, to] = [next(), next()];
+      this.#add(number, {
+        ...{ from: text, at: first + at },
+        ...(to === undefined ? {} : { to: first + to }),
+      });
+      if (this.isSpent) return;
+      [number, at] = [following, to];
     }
   }
 }
@@ -99,7 +168,7 @@ function missingPages(objects: Objects, root: Reference): Reference[] | undefine
   const walk = (one: Reference, depth: number): boolean => {
     if (depth > DEPTH_MAX || ++count > PAGES_MAX || objects.isSpent) return false;
     const text = objects.of(one[0]);
-    if (text === undefined || !text.startsWith("<<")) {
+    if (!isDictionary(text)) {
       missing.push(one);
       return depth > 0;
     }
@@ -111,11 +180,14 @@ function missingPages(objects: Objects, root: Reference): Reference[] | undefine
     const kids = named === undefined ? text.slice(at + 5) : objects.of(named[0]);
     const end = kids?.indexOf("]") ?? -1;
     if (kids === undefined || end === -1) return false;
-    return [...kids.slice(0, end).matchAll(/(\d{1,9})\s+(\d{1,5})\s+R\b/g)].every(
-      ([, number, generation]) => walk([Number(number), Number(generation)], depth + 1),
-    );
+    // One by one: a list may name more of them than anybody counts.
+    for (const [, number, generation] of kids
+      .slice(0, end)
+      .matchAll(/(\d{1,9})\s{1,99}(\d{1,5})\s{1,99}R\b/g))
+      if (!walk([Number(number), Number(generation)], depth + 1)) return false;
+    return true;
   };
-  return walk(pages, 0) ? missing : undefined;
+  return walk(pages, 0) && !objects.isSpent ? missing : undefined;
 }
 
 export interface Repaired {
@@ -124,8 +196,11 @@ export interface Repaired {
   readonly missing: ReadonlySet<number>;
 }
 
-/** The file with an empty page for each one that is missing. `undefined`: none is, or nobody can say which. */
-export function withMissingPages(data: Uint8Array): Repaired | undefined {
+/** The file with an empty page for each one that is missing, but for `opened`, the objects pdf.js has found. `undefined`: none is, or nobody can say which. */
+export function withMissingPages(
+  data: Uint8Array,
+  opened: ReadonlySet<number>,
+): Repaired | undefined {
   const file = Buffer.from(data.buffer, data.byteOffset, data.byteLength);
   const last = (key: string) => {
     const at = file.lastIndexOf(key);
@@ -134,7 +209,7 @@ export function withMissingPages(data: Uint8Array): Repaired | undefined {
   const root = referenceIn(last("/Root"), "/Root");
   // What is written behind an encrypted file would have to be encrypted, too.
   if (root === undefined || file.includes("/Encrypt")) return undefined;
-  const missing = missingPages(new Objects(file), root);
+  const missing = missingPages(new Objects(file), root)?.filter(([number]) => !opened.has(number));
   if (missing === undefined || missing.length === 0) return undefined;
   const before = /^startxref\s+(\d{1,12})/.exec(last("startxref"))?.[1];
   const own = new Map(missing);

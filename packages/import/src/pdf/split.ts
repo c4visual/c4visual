@@ -9,55 +9,101 @@ const PAGES = 64;
 /** Rows from which on it is no chance that they stand at the same heights. */
 const ROWS = 4;
 
-/** The rows of a page: how high each stands, and where its columns begin and end. */
-interface Rows {
-  readonly heights: readonly number[];
-  readonly edges: readonly (readonly [number, number])[];
-  /** The part of its lines that hold several texts. */
-  readonly share: number;
+/** The texts of a table are shorter than this. */
+const CELL = 24;
+/** Letters wide the last column of a page may be empty on its right. */
+const ROOM = 6;
+
+/** A text of a page with its left and right end. */
+interface Cell {
+  readonly x: number;
+  readonly end: number;
+  readonly text: string;
 }
 
+/** The rows of a page: how high each stands, and what stands in it. */
+interface Rows {
+  readonly heights: readonly number[];
+  readonly lines: readonly (readonly Cell[])[];
+  /** The part of them that hold several texts. */
+  readonly share: number;
+  readonly left: number;
+  readonly right: number;
+  /** Names each text with its place across. */
+  readonly keys: ReadonlySet<string>;
+}
+
+const keyOf = ({ x, text }: Cell) => `${Math.round(x)} ${text}`;
+
 function rowsOf(runs: readonly Run[]): Rows {
-  const lines = linesOf(runs).map((line) => line.flatMap((run) => atomsOf(run)));
-  const several = lines.filter((line) => line.length > 1).length;
+  const all = linesOf(runs);
+  const lines = all.map((line) =>
+    line.flatMap((run) => atomsOf(run).map(({ x, end, text }) => ({ x, end, text }))),
+  );
+  const cells = lines.flat();
   return {
-    heights: linesOf(runs).map((line) => line[0]?.y ?? 0),
-    edges: lines.flat().map(({ x, end }) => [x, end] as const),
-    share: several / Math.max(1, lines.length),
+    heights: all.map((line) => line[0]?.y ?? 0),
+    lines,
+    share: lines.filter((line) => line.length > 1).length / Math.max(1, lines.length),
+    left: cells.reduce((least, { x }) => Math.min(least, x), Infinity),
+    right: cells.reduce((most, { end }) => Math.max(most, end), -Infinity),
+    keys: new Set(cells.map(keyOf)),
   };
 }
 
 const isNear = (one: number, other: number) => Math.abs(one - other) < 1;
 
 /** The part of the texts that begin, end or have their middle where one of the others does. */
-function placed(own: Rows["edges"], others: Rows["edges"]): number {
+function placed(own: Rows, others: Rows): number {
   const places = [
-    ([x]: readonly [number, number]) => x,
-    ([, end]: readonly [number, number]) => end,
-    ([x, end]: readonly [number, number]) => (x + end) / 2,
-  ].map((placeOf) => ({ placeOf, all: new Set(others.map((edge) => Math.round(placeOf(edge)))) }));
-  const found = own.filter((edge) =>
+    ({ x }: Cell) => x,
+    ({ end }: Cell) => end,
+    ({ x, end }: Cell) => (x + end) / 2,
+  ].map((placeOf) => ({
+    placeOf,
+    all: new Set(others.lines.flat().map((cell) => Math.round(placeOf(cell)))),
+  }));
+  const cells = own.lines.flat();
+  const found = cells.filter((cell) =>
     places.some(({ placeOf, all }) => {
-      const at = Math.round(placeOf(edge));
+      const at = Math.round(placeOf(cell));
       return all.has(at) || all.has(at - 1) || all.has(at + 1);
     }),
   );
-  return found.length / Math.max(1, own.length);
+  return found.length / Math.max(1, cells.length);
 }
 
-/** Tells one page after the other whether it goes on beside an earlier one. */
-export function splitSheets(): (runs: readonly Run[]) => boolean {
+/** Whether every line of a page is a row: several texts in most, or one short one in all, which is a last column alone. */
+const areRows = ({ lines, share }: Rows): boolean =>
+  lines.length >= ROWS &&
+  (share > 0.5 || (share === 0 && lines.every(([cell]) => (cell?.text.length ?? 0) <= CELL)));
+
+/** Tells one page after the other whether it goes on beside an earlier one. `width`: of the page. */
+export function splitSheets(): (runs: readonly Run[], width: number) => boolean {
   const before: Rows[] = [];
-  return (runs) => {
+  return (runs, width) => {
     const own = rowsOf(runs);
-    const isBeside = ({ heights, edges, share }: Rows) =>
-      share > 0.5 &&
-      own.heights.length >= ROWS &&
-      own.heights.length > 0.6 * heights.length &&
-      own.heights.every((y) => heights.some((other) => isNear(other, y))) &&
+    // How wide its first column is, or its only one.
+    const first = own.lines.reduce(
+      (most, [one, next]) =>
+        one === undefined ? most : Math.max(most, (next?.x ?? one.end) - one.x),
+      0,
+    );
+    const size = runs[0]?.size ?? 0;
+    // The title of a page is no row of a sheet, and a sheet has its own above its first part only.
+    const hasTitle = own.share > 0 && own.lines[0]?.length === 1;
+    const isBeside = (other: Rows) =>
+      other.share > 0.5 &&
+      own.heights.length > 0.6 * other.heights.length &&
+      isNear(own.left, other.left) &&
+      // The next column had no room there.
+      other.right + first + ROOM * size > width - other.left &&
+      own.heights.every((y) => other.heights.some((one) => isNear(one, y))) &&
+      // Pages made from one form say the same at the same place.
+      ![...own.keys].some((key) => other.keys.has(key)) &&
       // A table that goes on below has the same columns.
-      Math.min(placed(own.edges, edges), placed(edges, own.edges)) < 0.75;
-    const found = before.some(isBeside);
+      Math.min(placed(own, other), placed(other, own)) < 0.75;
+    const found = !hasTitle && areRows(own) && before.some(isBeside);
     before.push(own);
     if (before.length > PAGES) before.shift();
     return found;

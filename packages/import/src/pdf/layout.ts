@@ -1,5 +1,5 @@
 import { asPrinted, itemOf, joinLines, linesOf, type PdfBlock, type Run } from "./blocks";
-import { type Atom, atomsOf } from "./cells";
+import { type Atom, atomsOf, mayBeCells } from "./cells";
 import type { Box } from "./drawing";
 import { gridsOf } from "./grid";
 
@@ -91,7 +91,7 @@ const printedOf = (lines: readonly (readonly Run[])[]): PdfBlock => ({
   kind: "printed",
   lines: asPrinted(
     lines.map((line, at) => {
-      return line.flatMap((run) => atomsOf(run, at, isAligned(lines, at)));
+      return line.flatMap((run) => atomsOf(run, at, isAligned(lines, at), true));
     }),
   ),
 });
@@ -121,7 +121,9 @@ function region(runs: readonly Run[], pictures: readonly Placed[], place: Place)
       ...{ kind: "printed", y: heightOf(rows[0] ?? []), isDoubtful: true },
       lines: asPrinted(
         rows.map((line, at) =>
-          line.flatMap((run) => atomsOf(run, at, run.text.length <= 24 && isAligned(rows, at))),
+          line.flatMap((run) =>
+            atomsOf(run, at, run.text.length <= 24 && isAligned(rows, at), run.text.length <= 24),
+          ),
         ),
       ),
     };
@@ -430,8 +432,11 @@ const holesIn = ({ steps, heights, usual }: Side, other: Side): number =>
     return step > 2.4 * usual && other.heights.some(isBetween);
   }).length;
 
-/** Rows from which on cells beside each other are told from paragraphs: two may stand so by chance. */
+/** Rows from which on cells beside each other are told from paragraphs: a few may stand so by chance, short ones sooner. */
 const ROWS = 3;
+const SHORT_ROWS = 5;
+/** Lines of a cell on average, from which on it is a long one. */
+const LONG_CELL = 2;
 /** The most places where something begins on both sides at once: more are lines and no cells. */
 const CUTS_MAX = 60;
 
@@ -456,7 +461,10 @@ function areCells(left: Side, right: Side): boolean {
       return Math.min(y(own, a - 1), y(beside, b - 1)) > lower ? [[a, b]] : [];
     }),
   );
-  if (cuts.length < ROWS - 1) return false;
+  const isLong =
+    2 * Math.min(own.length, beside.length) >= LONG_CELL * (lefts.length + rights.length + 2);
+  const least = isLong ? ROWS : SHORT_ROWS;
+  if (cuts.length < least - 1) return false;
   // The first row begins at the top of one side at least, and the last one ends with one.
   const tops = [...lefts.map((a): Cut => [a, 0]), ...[0, ...rights].map((b): Cut => [0, b])];
   const ends = [
@@ -481,7 +489,7 @@ function areCells(left: Side, right: Side): boolean {
       rows.push(most > 0 ? most + 1 : tops.some((top) => isRow(top, cut)) ? 1 : 0);
     }
     return cuts.some(
-      (cut, at) => (rows[at] ?? 0) >= ROWS - 1 && ends.some((end) => isRow(cut, end)),
+      (cut, at) => (rows[at] ?? 0) >= least - 1 && ends.some((end) => isRow(cut, end)),
     );
   });
 }
@@ -618,7 +626,7 @@ function flow(runs: readonly Run[], { sizes }: Place): PdfBlock[] {
   let begin = 0;
   let beginX = 0;
   let beginSize = 0;
-  /** Two texts of that text may be cells beside each other. */
+  /** Whether one of its lines may be a row. */
   let doubt: Pick<PdfBlock, "isDoubtful"> = {};
   /** The lines of the printed block just written, to go on with it. */
   let loose: (readonly Run[])[] = [];
@@ -678,6 +686,7 @@ function flow(runs: readonly Run[], { sizes }: Place): PdfBlock[] {
       last = y;
       continue;
     }
+    const ofRow = mayBeRow(lines, at) ? ({ isDoubtful: true } as const) : {};
     // A sentence is no heading, however large it is written.
     const isSentence = /[.;,]$/.test(whole) && whole.split(" ").length > 4;
     // Nor is an entry of a list, or its next line.
@@ -708,15 +717,8 @@ function flow(runs: readonly Run[], { sizes }: Place): PdfBlock[] {
         last !== undefined &&
         last - y < 1.6 * size
       )
-        blocks[blocks.length - 1] = {
-          ...{ ...above, text: joinLines(above.text, whole) },
-          ...(line.some(isParted) ? { isDoubtful: true } : {}),
-        };
-      else
-        blocks.push({
-          ...{ kind: "heading", level, text: whole, y },
-          ...(line.some(isParted) ? { isDoubtful: true } : {}),
-        });
+        blocks[blocks.length - 1] = { ...above, text: joinLines(above.text, whole), ...ofRow };
+      else blocks.push({ kind: "heading", level, text: whole, y, ...ofRow });
       last = y;
       continue;
     }
@@ -747,7 +749,7 @@ function flow(runs: readonly Run[], { sizes }: Place): PdfBlock[] {
       flush();
     if (text === "") [begin, beginX, beginSize] = [y, line[0]?.x ?? 0, size];
     text = joinLines(text, whole);
-    if (line.some(isParted)) doubt = { isDoubtful: true };
+    doubt = { ...doubt, ...ofRow };
     last = y;
   }
   flush();
@@ -794,11 +796,15 @@ function isCells(lines: readonly (readonly Run[])[], at: number): boolean {
   return !isStretched && run.text.length <= 60;
 }
 
-/** Whether a gap without a sign parts a run in a file that has a sign for every space; the mark of an entry and the number of a heading stand apart, too. */
-const isParted = (run: Run): boolean =>
-  run.exact &&
-  atomsOf(run).length > 1 &&
-  !(run.gaps.length === 1 && /^(?:\W|\d[\d.]*[.)]?|\p{L}[.)])$/u.test(atomsOf(run)[0]?.text ?? ""));
+/** Whether a line that is read as a text may be the row of a table: a gap in it is no space, and the line above or below looks like a row as well. */
+const mayBeRow = (lines: readonly (readonly Run[])[], at: number): boolean =>
+  mayBeCells(lines[at] ?? []) &&
+  [at - 1, at + 1].some((one) => {
+    const other = lines[one] ?? [];
+    const isNear =
+      Math.abs(heightOf(lines[at] ?? []) - heightOf(other)) < 3 * (other[0]?.size ?? 0);
+    return isNear && (mayBeCells(other) || isCells(lines, one));
+  });
 
 /** Whether a file that writes signs for its spaces has none in a whole line, only gaps. */
 const hasOnlyCells = (line: readonly Run[]): boolean =>

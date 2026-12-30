@@ -109,11 +109,13 @@ export async function openWhole(
   let pdf = await openPdf(file, options);
   try {
     const first = await objectsOf(pdf);
-    if (!first.some((object) => object === undefined || object === null))
-      return { pdf, missing: new Set() };
-    const repaired = withMissingPages(await pdf.getData());
+    // An empty page is made up where none of them is there.
+    const isMadeUp = first.length === 1 && first[0] === null;
+    if (!first.includes(undefined) && !isMadeUp) return { pdf, missing: new Set() };
+    const opened = new Set(first.filter((object) => typeof object === "number"));
+    const repaired = withMissingPages(await pdf.getData(), opened);
     if (repaired === undefined) {
-      if (first.includes(undefined)) throw new PdfRefused("damaged");
+      if (!isMadeUp) throw new PdfRefused("damaged");
       return { pdf, missing: new Set() };
     }
     await pdf.loadingTask.destroy();
