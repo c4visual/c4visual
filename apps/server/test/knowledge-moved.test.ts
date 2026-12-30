@@ -51,17 +51,25 @@ async function world() {
     {
       stays = [],
       unread = [],
+      notReached = [],
       path = "https://wiki.example.com/wiki/$1",
-    }: { stays?: string[]; unread?: [title: string, pageId: number][]; path?: string } = {},
+    }: {
+      stays?: string[];
+      unread?: [title: string, pageId: number][];
+      /** Named by the list, when the reading was stopped before it came to them. */
+      notReached?: [title: string, pageId: number][];
+      path?: string;
+    } = {},
   ) => {
     now = new Date(now.getTime() + 60_000);
     const state = await w.entrance.open(id, w.by(), { uploaded: false });
     const mediaWiki = { ...WIKI, articles: path };
     const site = { state, start: at("A"), pictures: false, pause: 1, startedAt: new Date() };
     await w.server.db.insert(knowledgeSites).values({ ...site, mediaWiki });
-    if (unread.length > 0)
+    const named = [...unread, ...notReached];
+    if (named.length > 0)
       await w.server.db.insert(knowledgeSitePages).values(
-        unread.map(([title, pageId]) => ({
+        named.map(([title, pageId]) => ({
           ...{ state, key: pageKey(at(title)), address: at(title), pageId, revision: "9" },
         })),
       );
@@ -71,7 +79,7 @@ async function world() {
       unread: unread.map(([title]) => ({ reference: at(title), code: "unreadable" as const })),
     });
     expect(answer).toMatchObject({ stored: true });
-    await w.entrance.end(state, "complete");
+    await w.entrance.end(state, notReached.length > 0 ? "stopped" : "complete");
     // Whatever a test looks at: no state may say a number that its lists do not have.
     await report();
     return state;
@@ -213,6 +221,14 @@ test("an article that could not be read after its move is a new one when it come
   await w.use(id);
   expect([await read("A"), await read("B")]).toEqual(["knowledge_page_gone", "Artikel 1"]);
   expect(await w.addressOf(id, at("A"))).toBe(own);
+});
+
+test("a reading that is stopped before it comes to a moved article counts the one at its old title as new", async () => {
+  const { w, id, report, next } = await world();
+  await next([article("A", 1), article("C", 3), article("D", 4)]);
+  await w.use(id);
+  await next([article("A", 9)], { stays: ["C", "D"], notReached: [["B", 1]] });
+  expect(await report()).toMatchObject({ added: 1, changed: 0, same: 2, gone: 1, unread: {} });
 });
 
 test("the numbers fit the lists when pages leave a state with an article that could not be read", async () => {
