@@ -87,11 +87,13 @@ export function Explanation(props: {
   readonly footer?: ReactNode;
   /** How many findings of the code the version has, where that is known. */
   readonly count?: number | undefined;
+  /** How many of them the list shows of its department, where it is filtered by one. */
+  readonly countHere?: number | undefined;
   /**
-   * Set by a click: the name takes the focus once and clears it. Never by a render alone, so an explanation that
-   * moves with its row, or comes with the address, takes no focus from what somebody is typing into.
+   * Set by a click or the search of Ctrl+K: the name takes the focus once and clears it. Never by a render alone, so an
+   * explanation that moves with its row, or comes with the address, takes no focus from what somebody is typing into.
    */
-  readonly focus?: RefObject<boolean>;
+  readonly focus?: RefObject<boolean> | undefined;
   /** The level of its heading, below that of the list it stands in. */
   readonly level?: 2 | 3 | 4;
   readonly className?: string;
@@ -136,7 +138,13 @@ export function Explanation(props: {
             {props.count !== undefined && (
               <span className="text-text-3">
                 {" "}
-                · {t("review.diagnostics.findings", { count: props.count })}
+                ·{" "}
+                {props.countHere === undefined || props.countHere === props.count
+                  ? t("review.diagnostics.findings", { count: props.count })
+                  : t("review.diagnostics.findingsHere", {
+                      number: props.countHere,
+                      all: props.count,
+                    })}
               </span>
             )}
           </p>

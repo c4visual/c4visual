@@ -368,6 +368,32 @@ describe("the diagnostic codes in the palette", () => {
     ).toBeTruthy();
   });
 
+  // #814: the focus stood at the top of the page.
+  test("its explanation has the focus, also when it is chosen again; Escape leaves it at the finding", async () => {
+    const { user, router } = await renderApp({
+      session: session({ role: "expert" }),
+      workspace: await workspace(),
+    });
+    const choose = async () => {
+      await user.keyboard("{Control>}k{/Control}");
+      await user.paste("MD-003");
+      await within(palette()).findByRole("option", { name: /C4V-MD-003/ });
+      await user.keyboard("{Enter}");
+      const heading = await screen.findByRole("heading", { name: "Stammdaten ohne Schnittstelle" });
+      await waitFor(() => expect(document.activeElement).toBe(heading));
+    };
+    await choose();
+    // Used once: the entry of the history keeps no request that „Zurück“ or a reload would repeat.
+    await waitFor(() => expect(router.state.location.state.focusExplanation).toBeUndefined());
+    expect(router.state.location.search).toEqual({ code: "C4V-MD-003", explain: "C4V-MD-003" });
+    await choose();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(document.querySelector("[data-explanation]")).toBeNull());
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Stammdaten ohne Schnittstelle Erklärung" }),
+    );
+  });
+
   test("a code without a finding is found, too", async () => {
     const { user } = await renderApp({ workspace: await workspace() });
     await user.keyboard("{Control>}k{/Control}");

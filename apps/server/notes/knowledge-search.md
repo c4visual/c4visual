@@ -15,6 +15,10 @@ one that stays keeps them, and the foreign key takes them away with it; those of
 is never searched. All three tables may be emptied together at any time; „Index neu aufbauen“ does that, with `delete`, since `truncate` waits for a backup and every search behind it.
 Raise `PASSAGE_FORMAT` when the cutting or the words change: old rows are used until the new ones are there.
 
+**What an admin reads** (`progress`, #810, #834) is looked up each time, never remembered: passages of the pages in use and of the documents on `main`, how many of these have numbers, and whether one of
+these texts has none yet. So content that has just come in counts as missing at once, and a prepared state, whose passages are made early, does not count: nobody can find it. The page asks every
+15 s: 0.43 s for 160,000 passages with all their numbers (PostgreSQL 17, 2 processors). When `main` cannot be read, the pages are counted and it is not complete.
+
 **No word of a page that has gone stays:** the sweep counts `search_terms` anew when `search_totals` and the passages differ. 160,000 passages take a second.
 
 **A text from outside may be made to harm.** Each passage carries the headings above it, so a heading is cut at 200 characters there (its whole text is in one passage), the head of a table is

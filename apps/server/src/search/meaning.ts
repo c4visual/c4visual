@@ -84,10 +84,6 @@ export class Meaning {
     return this.waiting.size > 0 || this.clock() - this.lastSeen < WORKING_MS;
   }
 
-  count(): Promise<number> {
-    return this.db.$count(searchVectors, sql`${searchVectors.model} = ${SEARCH_MODEL}`);
-  }
-
   /** New passages are there. */
   wake(): void {
     for (const wake of this.waiting) wake();
