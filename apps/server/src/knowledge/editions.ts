@@ -1,6 +1,7 @@
 // Which page of a new edition is which page of the old one (#663). Pure: the server hands over both sides of one file. A manual with one page inserted at
 // the front has another page number on every page, so the reference, which carries the number, tells nothing. The order is the issue's: the text first,
-// then the title at the same place in the tree, then the place between pages that are found already.
+// then the title at the same place in the tree, then the place between pages that are found already. Before all of them goes a page of a zip that has both
+// its path and its title (#828).
 
 /** A page of an edition, in the order of the file; what it stands below comes before it. */
 export interface EditionPage {
@@ -16,6 +17,8 @@ export interface EditionPage {
   readonly contentHash?: string | null;
   /** Its reference names it in every edition, such as the path of a page in a zip; a number in it only says where it stands. */
   readonly isNamed?: boolean;
+  /** Its title only repeats the name of its file: that says nothing its reference does not say. */
+  readonly isCalledAfterFile?: boolean;
 }
 
 export interface EditionMatch {
@@ -52,6 +55,18 @@ function titled(page: EditionPage): Titled {
 /** Whether a title is still the same; one named after its place may have another number by now. */
 const hasSameTitle = (one: Titled, other: Titled) =>
   one.words === other.words || (one.placeName !== undefined && one.placeName === other.placeName);
+
+/**
+ * A title without what counts in it: „Kapitel 2“, „Teil 2.1“, „Anhang B“, „II. Teil“, also where the first one goes without („Übersicht“, „Übersicht (2)“).
+ * Two titles that differ in nothing else may both be named after their place. A word like „mild“ is taken for a number, too: then the text tells, as it does wherever a title says too little.
+ */
+const uncounted = (words: string) =>
+  words
+    .replace(/[\p{L}\p{N}]+/gu, (word) =>
+      /^(?:\p{L}|[ivxlcdm]+|\d.*)$/u.test(word) ? "#" : word.replace(/\d+/g, "#"),
+    )
+    .replace(/#(?:[^\p{L}\p{N}#]*#)+/gu, "#")
+    .replace(/^[^\p{L}#]*#[^\p{L}]*|[^\p{L}#]*#[^\p{L}]*$/gu, "");
 
 /** Those of `pages` that stand alone under what `name` says of them; without a name a page counts for nothing. */
 function alone(
@@ -93,16 +108,73 @@ export function matchEdition(
     if (before !== undefined) pair(page, before);
   }
 
-  const texts = alone(left().old, ({ textHash }) => textHash);
-  for (const [hash, page] of alone(left().fresh, ({ textHash }) => textHash)) {
-    const before = texts.get(hash);
-    if (before !== undefined) pair(page, before);
+  const byText = () => {
+    const rest = left();
+    const texts = alone(rest.old, ({ textHash }) => textHash);
+    return [...alone(rest.fresh, ({ textHash }) => textHash)].flatMap(([hash, now]) => {
+      const before = texts.get(hash);
+      return before === undefined ? [] : [{ now, before }];
+    });
+  };
+  const byName = () => {
+    const rest = left();
+    const names = new Map(rest.old.map((page) => [page.key, page]));
+    return rest.fresh.flatMap((now) => {
+      const before = now.isNamed === true ? names.get(now.key) : undefined;
+      return before === undefined ? [] : [{ now, before }];
+    });
+  };
+
+  // A page with its path and its title is the one it was, also when its text stands elsewhere now. Not when it went along with the same title, or with one
+  // that only counts further: in an export that numbers its files, both then stay at the place, and only the text tells that a chapter was put in.
+  // The same when text after text went one path further and every title stayed, whatever the titles say („Erster Teil“, „Zweiter Teil“).
+  // A title that stands there more than once may be at the same path by chance: then the pages its texts went to and came from have to be ones that stayed, too.
+  const ownTitle = (page: Titled) => (page.isCalledAfterFile === true ? null : page.words);
+  const titles = { old: alone(old, ownTitle), fresh: alone(fresh, ownTitle) };
+  const moved = byText();
+  const went = new Map(moved.map(({ now, before }) => [before.key, now]));
+  const came = new Map(moved.map(({ now, before }) => [now.key, before]));
+  const stayed = new Set(
+    byName().flatMap(({ now, before }) => (now.words === before.words ? [now.key] : [])),
+  );
+  const further = new Set<string>();
+  for (const start of stayed) {
+    // Pages that only changed places are a ring, which has no start.
+    if (stayed.has(came.get(start)?.key ?? "")) continue;
+    const way = [start];
+    for (let to = went.get(start); to !== undefined; to = went.get(to.key)) {
+      way.push(to.key);
+      if (!stayed.has(to.key)) break;
+    }
+    if (way.length > 2) for (const key of way) further.add(key);
   }
-  const rest = new Map(left().old.map((page) => [page.key, page]));
-  for (const page of left().fresh) {
-    const before = page.isNamed === true ? rest.get(page.key) : undefined;
-    if (before !== undefined) pair(page, before);
+  for (const { now, before } of byName()) {
+    if (now.isCalledAfterFile === true || !stayed.has(now.key) || further.has(now.key)) continue;
+    const others = [went.get(before.key), came.get(now.key)].filter((page) => page !== undefined);
+    const title = uncounted(now.words);
+    const isOne = titles.old.has(now.words) && titles.fresh.has(now.words);
+    if (others.every(({ key, words }) => uncounted(words) !== title && (isOne || stayed.has(key))))
+      pair(now, before);
   }
+  for (const { now, before } of moved)
+    if (!partners.has(now.key) && !taken.has(before.key)) pair(now, before);
+  // A title that stands once in each edition and waits for its page at another path goes before the path, as it goes before a place below. One that
+  // stands there more than once („Übersicht“ in every folder) says nothing against it. A page with others below it is found at once: their titles count only
+  // below a page that is found, and the page of the file has them all.
+  const above = new Set(fresh.map(({ parent }) => parent));
+  const waits = (words: string) => {
+    const [before, now] = [titles.old.get(words), titles.fresh.get(words)];
+    return (
+      before !== undefined && now !== undefined && !taken.has(before.key) && !partners.has(now.key)
+    );
+  };
+  const named = byName().filter(
+    ({ now, before }) =>
+      now.words === before.words ||
+      above.has(now.key) ||
+      !(waits(now.words) || waits(before.words)),
+  );
+  for (const { now, before } of named) pair(now, before);
 
   /** A text that stands there more than once („Diese Seite ist leer.“): right beside a page that is found, in both editions, it is the same page. */
   const byNeighbour = () => {
@@ -186,6 +258,8 @@ export function matchEdition(
     byTitle();
     byPlace();
   }
+  // What no title found after all: a path still says more than nothing.
+  for (const { now, before } of byName()) pair(now, before);
 
   const isSame = (page: Titled) => {
     const partner = old[places.get(partners.get(page.key) ?? "") ?? -1];

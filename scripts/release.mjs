@@ -122,20 +122,34 @@ export function changelogProblems(
 }
 
 /**
- * Whether what a public demo loads of the demo company changed since the newest `v*` tag reachable from HEAD; `null` when
- * the history holds no such tag (a shallow CI checkout).
+ * The tag of the last release, seen from `cwd`'s root package.json: of that version, or while it has none (a
+ * release commit) of the highest stable one below it. By its number and never by the history: a release is
+ * tagged on its pull request's commit, which the squash merge leaves outside `main` (#818).
+ */
+function lastReleaseTag(git, cwd) {
+  const { version } = JSON.parse(readFileSync(join(cwd, "package.json"), "utf8"));
+  const numbers = (text) => /^v?(\d+)\.(\d+)\.(\d+)/.exec(text)?.slice(1).map(Number) ?? [];
+  const above = (a, b) => {
+    const at = a.findIndex((part, index) => part !== b[index]);
+    return at === -1 ? 0 : a[at] - b[at];
+  };
+  return git("tag", "--list", "v*")
+    .split("\n")
+    .filter((tag) => /^v\d+\.\d+\.\d+$/.test(tag) && above(numbers(tag), numbers(version)) <= 0)
+    .sort((a, b) => above(numbers(b), numbers(a)))[0];
+}
+
+/**
+ * Whether what a public demo loads of the demo company changed since the last release; `null` when the
+ * checkout holds no tag of one (a shallow CI checkout).
  */
 export function demoCompanyChangedSinceLastTag(cwd = ROOT) {
   const git = (...args) =>
     execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
-  let tag;
-  try {
-    tag = git("describe", "--tags", "--abbrev=0", "--match", "v*", "HEAD").trim();
-  } catch {
-    return null;
-  }
+  const tag = lastReleaseTag(git, cwd);
+  if (tag === undefined) return null;
   const paths = [...DEMO_COMPANY_PATHS, ...DEMO_READMES];
-  return git("diff", "--name-only", `${tag}..HEAD`, "--", ...paths).trim() !== "";
+  return git("diff", "--name-only", tag, "HEAD", "--", ...paths).trim() !== "";
 }
 
 /** The version of `cwd`'s root package.json while it has no `v*` tag (a release commit), else `null`. */
@@ -148,8 +162,8 @@ export function untaggedVersion(cwd = ROOT) {
 /**
  * The CI jobs a release needs green on its exact commit. The Kubernetes job (deploy/kubernetes,
  * ADR-0001) runs its smoke test on every run that is not a pull request (scripts/ci-scope.mjs),
- * so on `main` its success is a real run, never a skipped step. The same holds for
- * the VS Code extension's smoke test: the release publishes the .vsix on the Marketplace, where a
+ * so on `main`, and in a run started by hand, its success is a real run, never a skipped step. The same
+ * holds for the VS Code extension's smoke test: the release publishes the .vsix on the Marketplace, where a
  * version is never replaced (ADR-0047).
  */
 export const REQUIRED_CI = [
@@ -328,8 +342,9 @@ function api(path) {
   );
 }
 /**
- * The finished green run of `workflow` on exactly `sha`, of the runs GitHub lists: for CI the one `main` got
- * from the merge, or one started by hand. A run that is still going is passed over, never waited for.
+ * The finished green run of `workflow` on exactly `sha`, of the runs GitHub lists: for CI one started by hand (a
+ * release's, on its pull request's commit) or the one `main` got from a merge, whatever the branch is.
+ * A run that is still going is passed over, never waited for.
  */
 export const acceptedRun = (runs, workflow, sha) =>
   runs.find(
