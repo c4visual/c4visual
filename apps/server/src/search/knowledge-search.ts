@@ -179,18 +179,19 @@ export class KnowledgeSearch {
   ): Promise<KnowledgeSearchResponse> {
     const main = await this.deps.models().getCompiled("main");
     if (ref === "main" && main === null) throw new ApiProblem("ref_not_found", "No ref main");
-    const complete = await this.deps.index.fill(main, FILL_MS);
-    const plans: Plan[] = [];
-    for (const [at, query] of queries.entries()) {
-      const plan = { ...(await this.plan(query)), numbers: numbers?.[at] ?? null };
-      if (plan.terms.length > 0 || plan.numbers !== null) plans.push(plan);
-    }
     const model = (version ?? main)?.result.model;
     const wants = (layer: KnowledgeLayer) => layers === undefined || layers.includes(layer);
     const all =
       wants("tables") || wants("pages")
         ? await this.sources(element, ref === undefined ? undefined : model)
         : [];
+    // After the sources are read: a state used from here on is not searched, and says nothing about what is.
+    const complete = await this.deps.index.fill(main, FILL_MS);
+    const plans: Plan[] = [];
+    for (const [at, query] of queries.entries()) {
+      const plan = { ...(await this.plan(query)), numbers: numbers?.[at] ?? null };
+      if (plan.terms.length > 0 || plan.numbers !== null) plans.push(plan);
+    }
     const isOpen = ({ source }: LiveSource) => source.ai || !asksForAi(reader);
     const open = all.filter(isOpen);
 
