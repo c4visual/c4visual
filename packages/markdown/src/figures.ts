@@ -215,6 +215,9 @@ const UNITS = group({
   chf: "chf franken",
   gbp: "gbp £",
   "%": "% prozent percent",
+  "‰": "‰ promille",
+  "′": "′",
+  "″": "″",
   st: "stück stk stücke pieces pcs piece",
   sec: "sekunde sekunden s sek seconds second",
   minute: "min minute minuten minutes",
@@ -292,9 +295,18 @@ const DATE = /^\d{1,4}(?:[./-]\d{1,4}){2}$/;
 const CODE = /(?<![\p{L}\d])\p{Lu}{2,}[-_/]?\d[\p{L}\d_/-]*/gu;
 /** „,5 mg“, "-.5 mm": the mark is part of the number. In „...5“, „§ .5“, „Abs.5“ and „.12.2025“ it is not. */
 const NO_DIGIT_IN_FRONT = /(?<![\p{L}\d.,…/\\_§]|§ )[.,](?=\d+(?![.,:/]?\d))/gu;
+/** ½, also behind a whole number: 1½, 1 ½. */
+const FRACTION = /(?:(\d)\s?)?([¼-¾⅐-⅞])/g;
 /** A sign that begins or ends a word and is none of it; the sign of a number and of a unit is. */
 const isPartOfWord = (sign: string | undefined) =>
-  sign !== undefined && /[\p{L}\d%°€$£≥≤<>±]/u.test(sign);
+  sign !== undefined && /[\p{L}\d%‰′″°€$£¥≥≤<>≠±⌀]/u.test(sign);
+
+/** „½“ as the language writes 0.5. */
+function decimalsOf(fraction: string, isGerman: boolean): string {
+  const [above, below] = fraction.normalize("NFKC").split("\u2044").map(Number) as [number, number];
+  // Four places tell a third from 0.33, and never look like thousands.
+  return (above / below).toFixed(4).replace(/^0\./, isGerman ? "," : ".");
+}
 
 function bare(token: string): string {
   let [start, end] = [0, token.length];
@@ -324,12 +336,16 @@ function read(text: string, isGerman: boolean): Said {
     .toLowerCase()
     .replace(/[\u00a0\u2009\u202f]/g, " ")
     .replace(NO_DIGIT_IN_FRONT, "0$&")
-    // 50 000, as some write it.
-    .replace(/(?<![\d.,])(\d{1,3}) (?=\d{3}(?: \d{3})*(?![\d.,]))/g, "$1\u0001")
+    // 50 000 and 50 000,50, as some write it.
+    .replace(/(?<![\d.,])(\d{1,3}) (?=\d{3}(?: \d{3})*(?:[.,]\d+)?(?![.,]?\d))/g, "$1\u0001")
     .replaceAll("\u0001", "")
+    .replace(FRACTION, (_, whole, one) => `${whole ?? "0"}${decimalsOf(one, isGerman)}`)
+    .replace(/(?<!\d\s?)[~≈]\s?(?=[-+]?\d)/g, " ca ")
+    .replaceAll("℃", "°c")
+    .replaceAll("℉", "°f")
     .replace(/°\s?([cf])(?!\p{L})/gu, " °$1 ")
-    .replace(/(\d)\s?([€$£%°])(?![cf](?!\p{L}))/gu, "$1 $2 ")
-    .replace(/(>=|<=|[€$£≥≤<>±])\s?(?=[-+]?\d)/g, " $1 ")
+    .replace(/(\d)\s?([€$£¥%‰′″°])(?![cf](?!\p{L}))/gu, "$1 $2 ")
+    .replace(/(>=|<=|[€$£¥≥≤<>≠±])\s?(?=[-+]?\d)/g, " $1 ")
     .replace(/(\d)\s?[–—]\s?(?=\d)/g, "$1 bis ")
     .replace(/(?<![\p{L}\d-])(\d[\d.,:]*)\s?-\s?(?=\d[\d.,:]*(?![\p{L}\d-]))/gu, "$1 bis ")
     // „5kg“ and „5 kg“ are one; „5x“ and „100x200“ stay what they are.
