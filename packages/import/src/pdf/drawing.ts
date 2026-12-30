@@ -1517,7 +1517,9 @@ function shownIn(word: readonly Letter[], sights: readonly Sight[]): "yes" | "no
   if (showsOneColour(seen, long / size, HUE))
     return showsStrokes(seen, step, size, CONTRAST) || isPrint() ? "perhaps" : "no";
   const text = word.map((one) => one.text).join("");
-  if (showsStrokes(seen, step, size)) return "yes";
+  // "in" and "1." have next to no strokes that could be missing, and stand in every scan.
+  const isTiny = text.length < 3 && text.replace(NARROW, "").length < 2;
+  if (isTiny || showsStrokes(seen, step, size)) return "yes";
   if (!isSharp) return "perhaps";
   // Few strokes are what "F-7" and "iii" have, too. Only a word of other letters is sure to have more.
   return /^[("\u201e\u201a\u00bb]*\p{L}{4,}[.,;:!?)"\u201c\u2018\u00ab]*$/u.test(text) &&
@@ -1526,6 +1528,9 @@ function shownIn(word: readonly Letter[], sights: readonly Sight[]): "yes" | "no
     ? "no"
     : "perhaps";
 }
+
+/** Signs of few strokes, and those that are neither letters nor digits. */
+const NARROW = /[^\p{L}\d]|[IJLTfijlrt1]/gu;
 
 /** From which difference on, of 255, the colours of a word are more than what JPEG makes of one. */
 const PRINT = 20;
