@@ -35,7 +35,7 @@ import { formatIsoDate } from "../portfolio/portfolio";
 import { ReportButton } from "../reader-reports/report-button";
 import { useCompiled } from "../views/compiled";
 import { findElement } from "../views/text";
-import { Chip, PanelMessage } from "../views/ui/panel";
+import { PanelMessage } from "../views/ui/panel";
 import { Confirm } from "./confirm";
 import { DictionaryPage } from "./dictionary-page";
 import {
@@ -48,6 +48,7 @@ import {
 } from "./knowledge-data";
 import { KnowledgeTree, type PageOnTheWay } from "./knowledge-tree";
 import { useLifecycleWord } from "./lifecycle";
+import { OriginMark, originSentence } from "./origin";
 import { originalText } from "./original";
 
 /** Not there, or an address that was cut off and can never be: trying again helps neither. */
@@ -269,6 +270,7 @@ function Reader(props: {
   const showsTree =
     chosen !== undefined && chosen.at === pageKey ? chosen.open : pageKey === undefined;
   const treeId = useId();
+  const markId = useId();
   const text = useRef<HTMLElement>(null);
   // A link in the text goes with the text, one in the tree with the tree on a phone: whoever pressed it goes on in the new page.
   const last = useRef(pageKey);
@@ -300,7 +302,6 @@ function Reader(props: {
         }
         documentTitle={page?.title ?? source.name}
         title={page === undefined ? source.name : <span lang={lang}>{page.title}</span>}
-        titleChip={<Chip>{t("knowledge.notApproved")}</Chip>}
         actions={
           page === undefined ? undefined : (
             <>
@@ -375,9 +376,13 @@ function Reader(props: {
           ref={text}
           tabIndex={-1}
           aria-label={page?.title ?? source.name}
-          className={cn(CARD, "flex-1 outline-none")}
+          // Once: a heading somebody arrives at says it instead.
+          aria-describedby={props.at === undefined ? markId : undefined}
+          // Whatever is brought into sight or gets the focus stops below the line that stays at the top.
+          className={cn(CARD, "flex-1 outline-none [&_*]:scroll-mt-14")}
           data-knowledge-page={page?.key}
         >
+          <WhoseWord id={markId} source={source} page={page} />
           <About source={source} prepared={reading.prepared} page={page} model={model} />
           {page === undefined ? (
             <div role="status" className="sm:px-1.5">
@@ -391,6 +396,7 @@ function Reader(props: {
                 reading={reading}
                 page={page}
                 at={props.at}
+                markId={markId}
                 lang={lang}
               />
             </div>
@@ -500,6 +506,34 @@ function Trail(props: {
   );
 }
 
+/**
+ * Whose text this is, first on the page and in sight for as long as somebody reads (#802): a hit opens the page at the passage, far below its top. It is one line,
+ * whatever the version is called, so that the text can keep clear of it. The name of the source is a help for the eye; it stands below in full.
+ */
+function WhoseWord(props: {
+  readonly id: string;
+  readonly source: KnowledgeSource;
+  readonly page: KnowledgePage | undefined;
+}) {
+  const { source, page } = props;
+  const { details } = source;
+  if (details === null) return null;
+  const version = page?.version ?? details.version;
+  return (
+    <div
+      data-whose-word=""
+      className="sticky top-0 z-10 flex h-10 items-center gap-2.5 rounded-t-xl border-border border-b bg-surface px-6 max-sm:px-4 print:static"
+    >
+      <span id={props.id} className="flex min-w-0 max-w-full shrink-0">
+        <OriginMark of={{ ...details, version }} isOneLine />
+      </span>
+      <span aria-hidden="true" className="min-w-0 truncate text-[13px] text-text-muted">
+        {source.name}
+      </span>
+    </div>
+  );
+}
+
 /** What ADR-0053 §7 asks of every page, in words: whose it is, how far it can be trusted, and what is missing. */
 function About(props: {
   readonly source: KnowledgeSource;
@@ -571,7 +605,7 @@ function About(props: {
       className="border-border border-b px-6 py-4 text-[13px] max-sm:px-4"
       data-knowledge-about=""
     >
-      <p className="m-0 font-semibold">{t("knowledge.page.notApproved")}</p>
+      <p className="m-0 font-semibold">{originSentence(t, details)}</p>
       {details.publisher === "vendor" && (
         <p className="m-0 mt-1">{t("knowledge.page.vendorStandard")}</p>
       )}
@@ -645,11 +679,13 @@ function PageText(props: {
   readonly reading: KnowledgeReading;
   readonly page: KnowledgePage;
   readonly at: number | undefined;
+  /** Says whose text it is: read out with the heading somebody arrives at. */
+  readonly markId: string;
   readonly lang: string | undefined;
 }) {
   const { t } = useTranslation();
   const { currentRef, reading, page } = props;
-  const at = useHeadingToReach(props.at);
+  const at = useHeadingToReach(props.at, props.markId);
   const tree = useMarkdownTree(page.text, true);
   const { links } = page;
   const PageLinkHere = useCallback<PageLink>(

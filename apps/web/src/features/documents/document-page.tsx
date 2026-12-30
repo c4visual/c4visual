@@ -42,6 +42,7 @@ import { dslPath, enumLabel, findElement, nameOf, usePlainT } from "../views/tex
 import { Chip, PanelMessage } from "../views/ui/panel";
 import { StateMessage } from "../views/view-frame";
 import { AiReviseLink } from "./ai-draft-links";
+import { AppliesChip, applies } from "./approval-mark";
 import { useHeadingToReach } from "./arrive-at-heading";
 import { CompareDialog } from "./compare-dialog";
 import { ApprovalNote, isProposed, useApprovalLine } from "./document-approval";
@@ -93,7 +94,7 @@ export function DocumentPage(props: {
       key={`${props.currentRef} ${document.key}`}
       document={document}
       compiled={compiled.data}
-      header={(buttons) => (
+      header={(buttons, isInForce) => (
         <PageHeader
           eyebrow={`${t("nav.instructions")} · ${
             document.documentKind === undefined
@@ -112,9 +113,11 @@ export function DocumentPage(props: {
               )}
             </>
           }
-          {...(document.url === undefined
-            ? {}
-            : { titleChip: <Chip>{t("documents.page.external")}</Chip> })}
+          {...(isInForce
+            ? { titleChip: <AppliesChip /> }
+            : document.url === undefined
+              ? {}
+              : { titleChip: <Chip>{t("documents.page.external")}</Chip> })}
           actions={buttons}
         />
       )}
@@ -128,7 +131,8 @@ function DocumentDetails(props: {
   readonly at?: number | undefined;
   readonly document: ModelDocument;
   readonly compiled: NonNullable<ReturnType<typeof useCompiled>["data"]>;
-  readonly header: (buttons: ReactNode) => ReactNode;
+  /** `isInForce`: the text applies in the company today. */
+  readonly header: (buttons: ReactNode, isInForce: boolean) => ReactNode;
 }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
@@ -170,6 +174,13 @@ function DocumentDetails(props: {
   const approval = answer.data?.approval ?? null;
   const proposed = isProposed(currentRef, answer.data);
   const version = versions.data?.versions[0];
+  const isInForce =
+    text !== null &&
+    approval !== null &&
+    applies(currentRef, model, document, {
+      state: approval.state,
+      changed: (answer.data?.standing.changes.length ?? 0) > 0,
+    });
   const line = useApprovalLine(currentRef, answer.data);
   const standing = useStandingSheet(document, model, answer.data);
   const department =
@@ -221,6 +232,7 @@ function DocumentDetails(props: {
               places={[{ element: document.key, label: document.name }]}
             />
           </>,
+          isInForce,
         )}
       </div>
       <ElementRow>

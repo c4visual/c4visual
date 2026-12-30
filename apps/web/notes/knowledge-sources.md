@@ -9,7 +9,8 @@
 - **Who sees the sources:** readers once there is a source, whoever maintains sources (Experts, admins) always, with the sentence that new content waits for the
   container while that is not connected (`container` of the answer). Buttons only outside Management mode, on `main` and scenarios. A source hangs on the element's key, not on a version: every version shows
   what is stored today.
-- **Never „übernehmen“ or „freigeben“:** a new state is „verwendet“ or „verworfen“, and every source says „Nicht freigegeben“ in words.
+- **Never „übernehmen“ or „freigeben“:** a new state is „verwendet“ or „verworfen“, and every text from outside says whose it is in words (`origin.tsx`, #825): „Vom Hersteller · Version 7.2“, „Aus dem Internet“, „Von außerhalb“, „Interne Unterlage“, „Aus dem Datenbankschema“, never „nicht freigegeben“, which reads like a mistake somebody has to
+  repair. „Gilt in Ihrem Unternehmen“ stands only at an approved document of the company (`documents/approval-mark.tsx`): on `main`, for its step as it is now, with its department and never a person.
 - **Open questions** get a line of their own with the way into the dialog, because nothing can come in without the answers.
 - **Saving goes step by step** (`saveSource`): name, facts, basis, AI. After a failure trying again goes on from what is stored, so nothing is named twice. An
   answer that did not change is not sent: it would carry today's day and another name.
@@ -65,6 +66,8 @@
 - **The route of the source draws the page too;** the one of the page renders nothing. So the tree stays as it was opened from page to page.
 - **Foreign text:** `MarkdownView` of the documents, never HTML. `page:` links are read only here (`pageLinks` of the worker) and become links only for a place in `links`, which says the address of the page there, else their label stays as text.
   Pictures come with the address the server gives, below the source; `GET /pictures/:hash` does not know them.
+- **Whose text it is stands in one line at the top of the card and stays there** (`WhoseWord`, #802): a hit opens the page far below its top. No second mark beside the title. It is one line high whatever the version is called, and everything in the card has a scroll margin of that height, so neither a heading
+  nor a link with the focus goes below it. It is no live region: the heading somebody arrives at names it as its description; without one the text does.
 - **The band above the text** says what ADR-0053 §7 asks for, in words. A new kind of loss or of an unread page (`KNOWLEDGE_LOST_CODES`, `KNOWLEDGE_UNREAD_CODES`) needs its text in `knowledge.page.lost` or `.unreadReason`; the
   types ask for it. Never „Stand“ for a date: the words are in `knowledge.date`, and `knowledgeDateWords` says which; the server says whether a page is `outdated`.
 - **The tree** loads a level when it is opened, 200 pages at a time. A page that is not among those loaded stands below them on its own (`apart`), instead of loading up to it. It moves its own scroll box, never the

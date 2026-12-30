@@ -189,6 +189,7 @@ function AboutDocuments(props: {
         currentRef={props.currentRef}
         kinds
         columns
+        approval
       />
     </section>
   );

@@ -84,6 +84,7 @@ test("finds a page by other forms of its words, by its codes and by parts of wor
     path: ["Bestellung freigeben", "Meldung EK-2140"],
     heading: 1,
     sourceName: "Handbuch",
+    publisher: "vendor",
     element: "element:erp",
     version: "24",
     ai: false,

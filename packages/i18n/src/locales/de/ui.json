@@ -2403,9 +2403,16 @@
       "titleRevise": "{{name}} mit KI überarbeiten"
     },
     "approval": {
+      "applies": "Gilt in Ihrem Unternehmen",
       "approved": "Freigegeben von {{person}} am {{date}}",
       "approvedOwn": "Text und Freigabe sind von derselben Person.",
       "approvedUnnamed": "Freigegeben am {{date}}",
+      "by": {
+        "approved": "Freigegeben von {{department}}",
+        "approvedIt": "Freigegeben von der IT",
+        "takenOver": "Übernommen, noch nicht freigegeben von {{department}}",
+        "takenOverIt": "Übernommen, noch nicht freigegeben von der IT"
+      },
       "git": "(per git)",
       "none": "Noch nicht freigegeben",
       "proposed": "Vorschlag, noch nicht freigegeben",
@@ -7183,7 +7190,6 @@
       "withoutPictures": "Ohne Bilder neu lesen",
       "withoutPicturesNamed": "„{{name}}“ ohne Bilder neu lesen"
     },
-    "hint": "Nicht in C4visual freigegeben",
     "incomplete": "Unvollständig: Das Lesen kam nicht bis zum Ende.",
     "kind": {
       "dictionary": "Datenlexikon",
@@ -7199,8 +7205,35 @@
     "moveText": "Die Wissensquelle hängt danach am gewählten System oder Modul, mit ihren Seiten. In jeder Version, die es hat, ist sie dort zu sehen. Seiten, die dort endgültig entfernt wurden, kommen nicht mit.",
     "moveTitle": "„{{name}}“ verschieben?",
     "none": "Noch keine Wissensquelle. Hier können Handbücher oder das Wiki des Herstellers stehen.",
-    "notApproved": "Nicht freigegeben",
     "notHere": "Nicht in dieser Version",
+    "origin": {
+      "about": {
+        "files": {
+          "other": "Eine Unterlage von {{holder}}, nicht vom Hersteller.",
+          "otherUnnamed": "Eine Unterlage von außerhalb, nicht vom Hersteller.",
+          "own": "Eine Unterlage Ihres Unternehmens. In C4visual hat sie niemand freigegeben.",
+          "vendor": "Das Handbuch von {{holder}}.",
+          "vendorUnnamed": "Ein Handbuch des Herstellers."
+        },
+        "wiki": {
+          "other": "Das Wiki von {{holder}}, nicht vom Hersteller.",
+          "otherUnnamed": "Ein Wiki aus dem Internet, nicht vom Hersteller.",
+          "own": "Ein Wiki Ihres Unternehmens. In C4visual hat es niemand freigegeben.",
+          "vendor": "Das Wiki von {{holder}}.",
+          "vendorUnnamed": "Das Wiki des Herstellers."
+        }
+      },
+      "approvedFirst": "Gibt es eine freigegebene Anleitung dazu, gilt diese.",
+      "dictionary": "Aus dem Datenbankschema",
+      "other": {
+        "files": "Von außerhalb",
+        "wiki": "Aus dem Internet"
+      },
+      "own": "Interne Unterlage",
+      "ownFirst": "Hat Ihr Unternehmen eine eigene Anleitung dazu, gilt diese.",
+      "vendor": "Vom Hersteller",
+      "withVersion": "{{origin}} · Version {{version}}"
+    },
     "page": {
       "choose": "Wählen Sie eine Seite im Inhaltsverzeichnis.",
       "date": "Datum",
@@ -7281,7 +7314,6 @@
       },
       "lostList": "Anders als im Original: {{parts}}.",
       "noText": "Diese Seite hat keinen Text.",
-      "notApproved": "Nicht freigegeben. Freigegebene Anleitungen Ihres Unternehmens gehen vor.",
       "notHere": "Diese Seite gibt es hier nicht.",
       "original": "Original",
       "otherPage": "andere Seite",
@@ -7325,7 +7357,7 @@
         "type": "Dieses Format wird nicht gelesen.",
         "unreadable": "Sie ließ sich nicht lesen."
       },
-      "vendorStandard": "Beschreibt den Standard des Herstellers, nicht unsere Anpassungen."
+      "vendorStandard": "Beschreibt den Standard des Herstellers, nicht Ihre Anpassungen."
     },
     "place": {
       "more_one": "und eine weitere Stelle",
@@ -7375,7 +7407,7 @@
       "documents": "Dokumente des Unternehmens",
       "elsewhere": "Auch in anderen Systemen gefunden",
       "everywhere": "Wissen zu Systemen",
-      "everywhereHelp": "Handbücher, Wikis und Tabellen, die an Systemen hängen. Nicht in C4visual freigegeben.",
+      "everywhereHelp": "Handbücher, Wikis und Tabellen zu Systemen. $t(knowledge.origin.approvedFirst)",
       "failed": "Die Suche hat nicht geklappt.",
       "inSystem": "In einem System suchen",
       "indexing": "Die Suche wird noch vorbereitet. Es können Treffer fehlen; sie erscheinen von selbst.",
@@ -7391,7 +7423,6 @@
       "rest_one": "Einen weiteren Treffer zeigen",
       "rest_other": "{{count}} weitere Treffer zeigen",
       "uploaded": "Hochgeladen am {{date}}",
-      "version": "Version {{version}}",
       "versionUnknown": "Version unbekannt",
       "wayTo": "Wissen zu {{name}}"
     },
@@ -7560,8 +7591,7 @@
       "key": "Schlüssel",
       "keyUnknown": "Nicht angegeben",
       "loadError": "Die Liste konnte nicht geladen werden.",
-      "mark": "Aus dem Datenbankschema, hochgeladen am {{date}}, nicht freigegeben",
-      "markNoDate": "Aus dem Datenbankschema, nicht freigegeben",
+      "mark": "Aus dem Datenbankschema, hochgeladen am {{date}}",
       "match": {
         "begins": "Beginnt so",
         "column": "Spalte",

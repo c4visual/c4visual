@@ -27,6 +27,7 @@ import { useContentLocale, useLocale } from "../../i18n/use-locale";
 import { DEFAULT_REF } from "../../lib/refs";
 import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
+import { ApprovalMark } from "../documents/approval-mark";
 import { LINK_LOOK } from "../documents/document-look";
 import { MarkedText, useDocumentPlace } from "../documents/document-search";
 import { StandingMark, useDocumentStates } from "../documents/document-standing";
@@ -390,6 +391,7 @@ function DocumentHit(props: {
           .filter((part) => part !== undefined)
           .join(" · ")}
       </span>
+      <ApprovalMark currentRef={props.currentRef} document={document} states={props.states} />
       <StandingMark document={document} states={props.states} />
       {props.hit.weak && <LooseMark />}
       {passage.length > 0 && (

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { DOCUMENT_APPROVAL_STATES, DocumentSearchPiece } from "./documents";
-import { KnowledgeOriginal, KnowledgePageKey } from "./knowledge";
+import { KNOWLEDGE_PUBLISHERS, KnowledgeOriginal, KnowledgePageKey } from "./knowledge";
 import { DictionaryHit } from "./knowledge-dictionary";
 import { DocumentKeySchema, ElementKeySchema, IsoDateTime, RefOrCommit } from "./primitives";
 
@@ -82,6 +82,8 @@ export type KnowledgeTableHit = z.infer<typeof KnowledgeTableHit>;
 /** A page from outside; never approved. */
 export const KnowledgePageHit = z.object({
   ...inSource,
+  /** Whose word it is: its mark says so. */
+  publisher: z.enum(KNOWLEDGE_PUBLISHERS),
   key: KnowledgePageKey,
   title: z.string(),
   original: KnowledgeOriginal,

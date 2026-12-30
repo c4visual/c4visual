@@ -1,5 +1,6 @@
 // The search at the top of „Wissen“ and „Wissen zu Systemen“ elsewhere (#666): the layers in their order, the place in words, and no word in an address.
 import type {
+  DocumentStatesResponse,
   KnowledgePageHit,
   KnowledgeSearchRequest,
   KnowledgeSearchResponse,
@@ -74,6 +75,7 @@ const PAGE = "a".repeat(32);
 const page = (over: Partial<KnowledgePageHit> = {}): KnowledgePageHit => ({
   ...{ source: WIKI, sourceName: "Handbuch Einkauf", element: "element:erp", lifecycle: null },
   ...{ ai: false, key: PAGE, title: "Bestellungen", version: "7.1", date: "2020-05-01" },
+  publisher: "vendor",
   original: { kind: "file", file: "einkauf.pdf", page: 12 },
   ...{ readAt: AT, outdated: true, heading: 3, weak: false },
   path: ["Bestellungen", "Freigabe", "Grenzen"],
@@ -112,6 +114,7 @@ async function open(
     readonly answers?: (request: KnowledgeSearchRequest) => KnowledgeSearchResponse;
     readonly documents?: unknown;
     readonly areasOff?: string[];
+    readonly states?: DocumentStatesResponse["documents"];
     /** Answers with an error as long as it says so. */
     readonly fails?: (url: string) => boolean;
   } = {},
@@ -127,13 +130,21 @@ async function open(
       role: "viewer",
       ...(options.areasOff && { areasOff: options.areasOff }),
     }),
-    refs: [...REFS, refInfo("snapshot/alt", "snapshot"), refInfo("demo/main", "demo")],
+    refs: [
+      ...REFS,
+      refInfo("snapshot/alt", "snapshot"),
+      refInfo("demo/main", "demo"),
+      refInfo("proposal/7", "proposal"),
+      refInfo("scenario/soll", "scenario"),
+    ],
     preferences: { audience: options.mode ?? "keyuser" },
     workspace: { result, files: FILES, commit: "2".repeat(40) },
     routes: ({ url, body }: ApiRequest) => {
       urls.push(url);
       if (options.fails?.(url) === true) return apiErrorResponse(503, "service_unavailable");
       if (url.startsWith("/api/v1/knowledge/sources?")) return json(200, { sources });
+      if (url.endsWith("/documents/states"))
+        return json(200, { commit: "2".repeat(40), documents: options.states ?? [] });
       if (url === "/api/v1/knowledge/search") {
         const request = body as KnowledgeSearchRequest;
         if (request.queries.every((query) => query === "")) {
@@ -188,13 +199,16 @@ test("the hits stand in the order of trust, each with its place in words, and le
       .slice(0, 3),
   ).toEqual(["Dokumente des Unternehmens", "Tabellen und Spalten", "Wissensquellen"]);
   const shown = hit.closest("li");
-  expect(shown?.textContent).toContain("Nicht freigegeben");
+  expect(shown?.querySelector("[data-origin]")?.textContent).toBe("Vom Hersteller · Version 7.1");
+  expect(
+    here.getByRole("link", { name: "dbo.FREIGABE" }).closest("li")?.querySelector("[data-origin]")
+      ?.textContent,
+  ).toBe("Aus dem Datenbankschema");
+  expect(section().textContent).not.toMatch(/nicht freigegeben/i);
   expect(shown?.textContent).toContain(
     "Handbuch Einkauf · Kapitel: Freigabe › Grenzen · einkauf.pdf, Seite 12",
   );
-  expect(shown?.textContent).toContain(
-    "ERP · Lebenszyklus: Aktiv · Version 7.1 · Ausgabe 01.05.2020",
-  );
+  expect(shown?.textContent).toContain("ERP · Lebenszyklus: Aktiv · Ausgabe 01.05.2020");
   expect(shown?.textContent).toContain("Möglicherweise veraltet.");
   // Text from outside is text.
   expect(shown?.textContent).toContain("Die Freigabe <b>gilt</b>");
@@ -216,6 +230,77 @@ test("the hits stand in the order of trust, each with its place in words, and le
   expect(urls.some((url) => /freigabe/i.test(url))).toBe(false);
   expect(window.location.href).not.toMatch(/freigabe/i);
 });
+
+const stateOf = (over: Partial<DocumentStatesResponse["documents"][number]>) => [
+  { document: "document:erpguide", state: "approved", changed: false, ...over } as const,
+];
+const APPLIES = "Gilt in Ihrem Unternehmen";
+
+// Never a person: a list of who approved what is nobody's business here. The guide is IT's.
+test.each([
+  ["approved", "main", stateOf({}), `${APPLIES}Freigegeben von der IT`],
+  [
+    "only taken over",
+    "main",
+    stateOf({ state: "taken-over" }),
+    "Übernommen, noch nicht freigegeben von der IT",
+  ],
+  [
+    "only proposed",
+    "proposal/7",
+    stateOf({ state: "proposed" }),
+    "Vorschlag, noch nicht freigegeben",
+  ],
+  ["approved for the go-live", "scenario/soll", stateOf({}), "Freigegeben von der IT"],
+  // Whether it still applies is what somebody has to say first.
+  ["approved for another step", "main", stateOf({ changed: true }), "Freigegeben von der IT"],
+  ["approved, in an old version", "snapshot/alt", stateOf({}), "Freigegeben von der IT"],
+] as const)(
+  "a document that is %s says so beside the hits of others",
+  async (_, ref, states, says) => {
+    const hits = [{ ...DOCUMENT }];
+    const { type } = await open({
+      ...{ ref, states: [...states] },
+      answers: () =>
+        answer({ documents: { hits, more: false }, pages: { hits: [page()], more: false } }),
+      documents: {
+        ...{ commit: "2".repeat(40), total: 1, everyWord: true },
+        hits: [{ document: DOCUMENT.document, name: [], inName: false, passage: [] }],
+      },
+    });
+    const mark = () => section().querySelector("[data-knowledge-results] [data-approval-mark]");
+    // In the section it stands as well, beside the sources.
+    await waitFor(() =>
+      expect(section().querySelector("[data-approval-mark]")?.textContent).toBe(says),
+    );
+    await type("freigabe");
+    await waitFor(() => expect(mark()?.textContent).toBe(says));
+    const vendor = await screen.findByRole("link", { name: "Bestellungen" });
+    expect(vendor.closest("li")?.textContent).not.toContain(APPLIES);
+  },
+);
+
+const WEB = { kind: "web", url: "https://wiki.example.com/a" } as const;
+test.each([
+  ["a file of somebody else", { publisher: "other", version: null }, "Von außerhalb"],
+  [
+    "a wiki of somebody else",
+    { publisher: "other", original: WEB },
+    "Aus dem Internet · Version 7.1",
+  ],
+  ["a file of the company", { publisher: "own", version: "3" }, "Interne Unterlage · Version 3"],
+] as const)(
+  "%s names its origin, and an unknown version stands in the line below",
+  async (_, over, mark) => {
+    const { type } = await open({
+      answers: () => answer({ pages: { hits: [page(over)], more: false } }),
+    });
+    await type("freigabe");
+    const item = (await screen.findByRole("link", { name: "Bestellungen" })).closest("li");
+    expect(item?.querySelector("[data-origin]")?.textContent).toBe(mark);
+    expect(item?.textContent?.includes("Version unbekannt")).toBe(!mark.includes("Version"));
+  },
+);
 
 test("the parts of the section come back with an empty field, and tables are for Experts only", async () => {
   const { asked, type, user } = await open({
@@ -422,7 +507,7 @@ test("the palette lists the systems, then the pages, below everything found in t
   const items = within(group).getAllByRole("option");
   expect(items).toHaveLength(2);
   expect(items[0]?.textContent).toBe("Wissen zu ERP");
-  expect(items[1]?.textContent).toContain("Nicht freigegeben · ERP · Handbuch Einkauf");
+  expect(items[1]?.textContent).toContain("Vom Hersteller · Version 7.1 · ERP · Handbuch");
   expect(asked[0]).toEqual({ queries: ["freigabe"], ref: "main", layers: ["pages"], limit: 20 });
   await user.click(items[0] as HTMLElement);
   const field = await screen.findByRole("searchbox", { name: "In allem Wissen zu ERP suchen" });
@@ -591,7 +676,7 @@ test("„Anleitungen“ shows loose hits with their mark, the palette only for a
   await user.paste("wer prüft das zahnrad");
   const found = await screen.findByRole("group", { name: "Wissen zu Systemen" });
   // In front, since the line is cut at its end.
-  expect(within(found).getByText(new RegExp(`^${LOOSE} · Nicht freigegeben`))).toBeDefined();
+  expect(within(found).getByText(new RegExp(`^${LOOSE} · Vom Hersteller`))).toBeDefined();
 });
 
 test("nothing by meaning means that it did not look everywhere: another language is named", async () => {
@@ -757,6 +842,6 @@ test("a module without a lifecycle has that of its system, and a system without 
   const group = await screen.findByRole("region", { name: "Wissen zu Systemen" });
   const text = (title: string) =>
     within(group).getByRole("link", { name: title }).closest("li")?.textContent;
-  expect(text("Bestellungen")).toContain("ERP · PPS · Lebenszyklus: Aktiv · Version 7.1");
-  expect(text("Terminal")).toContain("MES · Version 7.1");
+  expect(text("Bestellungen")).toContain("ERP · PPS · Lebenszyklus: Aktiv · Ausgabe 01.05.2020");
+  expect(text("Terminal")).toContain("MES · Ausgabe 01.05.2020");
 });
