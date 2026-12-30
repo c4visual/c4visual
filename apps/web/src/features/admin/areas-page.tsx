@@ -10,11 +10,12 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../com
 import { useLocale } from "../../i18n/use-locale";
 import { isForbidden } from "../../lib/auth";
 import { cn } from "../../lib/utils";
+import { formatDateTime } from "../account/api-tokens";
 import { Panel, PanelMessage } from "../views/ui/panel";
 import { AdminNote, AdminPage, useIsAdmin, useReloadSessionWhenForbidden } from "./admin-page";
 import { aiSettingsQuery } from "./ai-settings-query";
 import { areasQuery, useSwitchArea } from "./areas-query";
-import { knowledgeContainerQuery, knowledgeIndexQuery } from "./knowledge-query";
+import { knowledgeContainerQuery, knowledgeStateLabel } from "./knowledge-query";
 import { mailStatusQuery } from "./mail-query";
 import { mirrorStatusQuery } from "./mirror-query";
 
@@ -232,12 +233,12 @@ function SwitchOffQuestion(props: {
 /** Each with its state and the way there; nothing of it gets a second switch. */
 function Elsewhere() {
   const { t } = useTranslation();
+  const { locale } = useLocale();
   const ai = useQuery(aiSettingsQuery);
   const areas = useQuery(areasQuery);
   const mail = useQuery(mailStatusQuery);
   const mirror = useQuery(mirrorStatusQuery);
   const container = useQuery(knowledgeContainerQuery);
-  const index = useQuery(knowledgeIndexQuery);
   const stateOf = <Data,>(query: UseQueryResult<Data>, text: (data: Data) => string) =>
     query.data !== undefined
       ? text(query.data)
@@ -278,13 +279,25 @@ function Elsewhere() {
     },
     {
       name: "container",
-      state: stateOf(container, ({ state }) => t(`admin.knowledge.state.${state}`)),
+      state: stateOf(container, (status) => {
+        const state = t(knowledgeStateLabel(status));
+        // Not here: since when says whether it only restarts.
+        return status.lastContactAt !== null && (status.quiet || status.state === "unreachable")
+          ? t("admin.areas.elsewhere.lastContact", {
+              state,
+              at: formatDateTime(locale, status.lastContactAt),
+            })
+          : state;
+      }),
       to: "/admin/knowledge-container",
       tab: "admin.tabs.knowledge",
     },
     {
       name: "meaning",
-      state: stateOf(index, ({ meaning }) => t(`admin.areas.elsewhere.meaningState.${meaning}`)),
+      // Of the same answer as the line above, so the two never contradict each other.
+      state: stateOf(container, ({ meaning }) =>
+        t(`admin.areas.elsewhere.meaningState.${meaning}`),
+      ),
       to: "/admin/knowledge-container",
       tab: "admin.tabs.knowledge",
     },

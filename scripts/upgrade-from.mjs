@@ -54,12 +54,12 @@ export function previousReleases(version, changelog) {
 
 /**
  * Whether the registry has the image of release `version`, asked anonymously, as an install's
- * pull does. Only the registry's own "manifest unknown" means no; any other answer throws, so an
+ * pull does: the server's, or the one whose name ends in `suffix` (RELEASE_IMAGES, release.mjs). Only the registry's own "manifest unknown" means no; any other answer throws, so an
  * outage never makes the test quietly take an older release.
  */
-export async function isPublished(version, fetcher = fetch) {
+export async function isPublished(version, { fetcher = fetch, suffix = "" } = {}) {
   const [registry, ...name] = releaseImage(version).split(":")[0].split("/");
-  const repository = name.join("/");
+  const repository = `${name.join("/")}${suffix}`;
   const get = (url, headers) =>
     fetcher(url, { headers, redirect: "error", signal: AbortSignal.timeout(30_000) });
   const auth = await get(
@@ -115,8 +115,8 @@ export function testedReleases([newest, ...older]) {
 /**
  * The releases to upgrade from: the ones named; for `previous` the newest of {@link previousReleases}
  * that is published; for `tested` {@link testedReleases} from that one on. The root version is one of them as
- * soon as it is published, whatever the changelog says. It is not published yet from the merge of the
- * release commit to the end of its publication, when another change merges in between.
+ * soon as it is published, whatever the changelog says. It is not published yet on the branch of a
+ * release pull request, until its tag.
  */
 export async function resolveUpgradeVersions(
   value,

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { KnowledgeReport } from "./knowledge";
 import { SiteLicence } from "./knowledge-site";
 import { IsoDateTime } from "./primitives";
 
@@ -57,6 +58,8 @@ export const KnowledgeUpdates = z.object({
       licenceNow: SiteLicence.nullable(),
     })
     .nullable(),
+  /** What the update that is in use left out of pictures that were there before (`KnowledgeReport`); `null`: none. */
+  picturesGone: KnowledgeReport.pick({ picturesGone: true, picturesGoneFrom: true }).nullable(),
 });
 
 export type KnowledgeUpdates = z.infer<typeof KnowledgeUpdates>;

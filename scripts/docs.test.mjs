@@ -1173,7 +1173,9 @@ describe("the documentation site (apps/docs)", () => {
     const { CHANGELOG_MARKER, configureMarkdown } = await import(
       "../apps/docs/.vitepress/markdown.ts"
     );
+    const { CODE_LANGUAGES } = await import("../apps/docs/.vitepress/code-languages.ts");
     const md = await createMarkdownRenderer(fileURLToPath(url("docs")), {
+      languages: CODE_LANGUAGES,
       config: configureMarkdown,
     });
     // An empty Unreleased section, a release, the template comment and the link definitions.
@@ -1248,6 +1250,38 @@ describe("the documentation site (apps/docs)", () => {
       );
   });
 
+  // One that is not loaded before the first page is loaded in a worker while the page waits, which failed once (#877).
+  test("every language of a code block is loaded before the first page is rendered", async () => {
+    const { createMarkdownRenderer, disposeMdItInstance } = await import(
+      "../apps/docs/node_modules/vitepress/dist/node/index.js"
+    );
+    const { CODE_LANGUAGES, WITHOUT_COLOURS } = await import(
+      "../apps/docs/.vitepress/code-languages.ts"
+    );
+    disposeMdItInstance();
+    let loaded = [];
+    await createMarkdownRenderer(fileURLToPath(url("docs")), {
+      languages: CODE_LANGUAGES,
+      shikiSetup: (highlighter) => {
+        // The short names, too: `sh` of `shellscript`.
+        loaded = highlighter.getLoadedLanguages();
+      },
+    });
+    disposeMdItInstance();
+    // As VitePress reads them: without `{2}` and `:line-numbers`; none is plain text.
+    const known = new Set(["", "text", "txt", "plain", "plaintext", ...loaded, ...WITHOUT_COLOURS]);
+    const missing = [...markdownBelow("docs"), "CHANGELOG.md"].flatMap((page) =>
+      [...read(page).matchAll(/^[ \t>]*(?:`{3,}|~{3,})[ \t]*([\w+#.-]*)/gm)]
+        .map(([, language]) => language.toLowerCase())
+        .filter((language) => !known.has(language))
+        .map((language) => `${page}: ${language}`),
+    );
+    expect(
+      [...new Set(missing)],
+      "add it to apps/docs/.vitepress/code-languages.ts (COLOURED, or WITHOUT_COLOURS when shiki does not know it)",
+    ).toEqual([]);
+  });
+
   test("the German search finds the English-only pages by their sections", async () => {
     const { createMarkdownRenderer, disposeMdItInstance } = await import(
       "../apps/docs/node_modules/vitepress/dist/node/index.js"
@@ -1255,13 +1289,18 @@ describe("the documentation site (apps/docs)", () => {
     const { configureMarkdown, headingAnchors, slugify } = await import(
       "../apps/docs/.vitepress/markdown.ts"
     );
+    const { CODE_LANGUAGES } = await import("../apps/docs/.vitepress/code-languages.ts");
     const { germanFrameSections } = await import("../apps/docs/.vitepress/search.ts");
     const { englishOnlyPages } = await import("../apps/docs/.vitepress/structure.ts");
     const docs = fileURLToPath(url("docs"));
     // VitePress keeps the first renderer it made: here the site's anchors, not another test's.
     disposeMdItInstance();
     const renderer = () =>
-      createMarkdownRenderer(docs, { anchor: { slugify }, config: configureMarkdown });
+      createMarkdownRenderer(docs, {
+        anchor: { slugify },
+        languages: CODE_LANGUAGES,
+        config: configureMarkdown,
+      });
     const sections = (page) => germanFrameSections(docs, `${docs}/${page}`, renderer);
     for (const { path, text } of englishOnlyPages()) {
       const anchors = (await sections(`de/${path}.md`))?.map(({ anchor }) => anchor);

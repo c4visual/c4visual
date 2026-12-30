@@ -116,9 +116,10 @@ export type ApplyResult = AppliedOperations | RefusedOperation;
  *    operations before left it, passing the BPMN step order of every process whose `.bpmn` file
  *    parses as the hint (the `.bpmn` files as they will be, `extraChanges` included, so a step
  *    linked on a generated BPMN draft lands in its order; computed only when a planner reads it),
- *    applies the plan and relinks the changed files. The first refusal returns its index and
- *    `EditFailure`.
- * 3. Applies `extraChanges` and compiles the result once.
+ *    applies the plan and has the changed files parsed again. A reference is linked when a planner
+ *    reads it, to what it names at that moment (`updateUnlinked` of the session, #870). The first
+ *    refusal returns its index and `EditFailure`.
+ * 3. Applies `extraChanges`, links everything and compiles the result once.
  * 4. Compares the findings with those of the input (`options.base`, or the input's compile)
  *    through `diagnosticsDelta`, mapping them through the batch's renamed keys and moved paths.
  *
@@ -155,16 +156,18 @@ export async function applyOperations(
     );
     if (!planned.ok) return planned;
     let { current } = planned;
-    linked = planned.linked;
 
+    let next = current;
     if (extra !== undefined) {
       rejectPlannedPaths(extra, edits);
-      const next = new Map(current);
-      for (const path of extra.delete) next.delete(path);
-      for (const [path, content] of extra.upsert) next.set(path, content);
-      linked = (await session.update(changeBetween(current, next))).linked;
-      current = next;
+      const changed = new Map(current);
+      for (const path of extra.delete) changed.delete(path);
+      for (const [path, content] of extra.upsert) changed.set(path, content);
+      next = changed;
     }
+    // Also without a change: the operations left files unlinked.
+    linked = (await session.update(changeBetween(current, next))).linked;
+    current = next;
 
     const documents = documentsAfter(options.documents, extra, planned.deletedTexts);
     const changes = fileChanges(files, current, documents);
@@ -249,22 +252,25 @@ export async function plannedDeclarations(
 
 /**
  * Plans each operation in order with `planOperation` (`dsl`) on the workspace as the operations
- * before left it, applies the plan and relinks the changed files; `planned` sees each plan and the
- * linked workspace after it. The first refusal returns its index and `EditFailure`.
+ * before left it, applies the plan and has the changed files parsed again; `planned` sees each plan
+ * and the workspace after it. The first refusal returns its index and `EditFailure`.
+ *
+ * The files stay unlinked in between (`updateUnlinked`): most operations read few references, and
+ * linking every file that refers into the changed one after each of 500 took most of the time.
+ * The session is left that way.
  */
 async function planInOrder(
   session: WorkspaceSession,
   pipeline: Pipeline,
   files: FileSet,
-  linked: LinkedWorkspace,
+  linked: LinkedFiles,
   operations: readonly InterviewOperation[],
   options: Pick<ApplyOptions, "interview" | "documents">,
-  planned: (plan: WorkspaceEdit, linked: LinkedWorkspace) => void,
+  planned: (plan: WorkspaceEdit, linked: LinkedFiles) => void,
 ): Promise<
   | {
       readonly ok: true;
       readonly current: ReadonlyMap<string, string>;
-      readonly linked: LinkedWorkspace;
       /** The Markdown files of `options.documents` that the plans delete. */
       readonly deletedTexts: ReadonlySet<string>;
       /** See `AppliedOperations.operations`. */
@@ -307,17 +313,20 @@ async function planInOrder(
       deletes: plan.deletes.filter((path) => !deletedTexts.has(path)),
     });
     // A plan that leaves every `.c4v` file as it was (a link the step already has) keeps the
-    // linked workspace, and with it the planner hints of the next operation.
+    // workspace with its links, and with it the planner hints of the next operation.
     const change = changeBetween(current, next);
     if (change.upsert.length > 0 || change.delete.length > 0) {
-      linked = (await session.update(change)).linked;
+      linked = await session.updateUnlinked(change);
     }
     // A plan without edits, creates or deletes keeps the files, and with them the hints.
     if (plan.files.length > 0 || plan.creates.length > 0 || plan.deletes.length > 0) current = next;
     planned(plan, linked);
   }
-  return { ok: true, current, linked, deletedTexts, operations: answered };
+  return { ok: true, current, deletedTexts, operations: answered };
 }
+
+/** The files a planner reads: linked, or linked when a reference is read (`updateUnlinked`). */
+type LinkedFiles = Pick<LinkedWorkspace, "files">;
 
 interface ExtraChanges {
   readonly upsert: ReadonlyMap<string, string>;
@@ -464,7 +473,7 @@ class Pipeline {
   readonly #tasks = new WeakMap<BpmnParseResult, readonly string[]>();
   #hints:
     | {
-        readonly linked: LinkedWorkspace;
+        readonly linked: LinkedFiles;
         readonly files: ReadonlyMap<string, string>;
         readonly texts: ReadonlySet<string>;
         readonly lazy: LazyHints;
@@ -499,7 +508,7 @@ class Pipeline {
    * The keys the linked files declare: those of their merged model (`merge` keeps one element per
    * declared key and adds none), without the merge.
    */
-  declaredKeys(linked: LinkedWorkspace): ReadonlySet<string> {
+  declaredKeys(linked: LinkedFiles): ReadonlySet<string> {
     return new Set(
       this.#partialModels(linked.files).flatMap(({ elements }) => elements.map(({ key }) => key)),
     );
@@ -512,7 +521,7 @@ class Pipeline {
    * `drawnTasks`, the tasks of its drawing; the last two are computed when first read (see the class).
    */
   plannerHints(
-    linked: LinkedWorkspace,
+    linked: LinkedFiles,
     interview: PlanHints["interview"],
     files: ReadonlyMap<string, string>,
     texts: ReadonlySet<string>,
@@ -545,7 +554,7 @@ class Pipeline {
    * files (no BPMN, no rules) gives each process's file.
    */
   #drawingHint(
-    linked: LinkedWorkspace,
+    linked: LinkedFiles,
     read: (parsed: ReadBpmn) => readonly string[],
   ): Record<ProcessKey, readonly string[]> {
     const { model } = merge(this.#partialModels(linked.files));

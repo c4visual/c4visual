@@ -20,7 +20,7 @@ import {
 } from "@c4visual/model";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
-import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { useContentLocale, useLocale } from "../../i18n/use-locale";
@@ -37,6 +37,7 @@ import { ReportButton } from "../reader-reports/report-button";
 import type { Compiled } from "../views/compiled";
 import { findElement } from "../views/text";
 import { LooseMark, PageHit, SYSTEMS_SHOWN, SystemLinks, TableHit, WordsOnly } from "./hits";
+import { useKeptRoom } from "./kept-room";
 import { hasKnowledgeSources } from "./knowledge-section-id";
 import { chapterText } from "./original";
 import {
@@ -67,6 +68,8 @@ interface Props {
   readonly isLoading: boolean;
   /** They could not be loaded: tries again. */
   readonly onReload: (() => void) | undefined;
+  /** Around the card, which is its only child: it keeps the page as long as it was. */
+  readonly room: RefObject<HTMLElement | null>;
   /** The parts of the section, there while nobody searches. */
   readonly children: ReactNode;
 }
@@ -92,6 +95,8 @@ export function KnowledgeSearch(props: Props) {
     hasKnowledgeSources(props.currentRef) &&
     (pages.length > 0 || (texts.length > 0 && props.currentRef === DEFAULT_REF));
   const isSearching = hasField && isSearchable(text);
+  const below = useRef<HTMLDivElement>(null);
+  useKeptRoom(props.room, below, isSearching);
   return (
     <>
       {hasField && (
@@ -112,18 +117,20 @@ export function KnowledgeSearch(props: Props) {
           />
         </div>
       )}
-      {isSearching && (
-        <Results
-          {...props}
-          text={text}
-          asked={asked}
-          texts={texts}
-          pages={pages}
-          hasTables={hasTables}
-        />
-      )}
-      {/* In the same place with a field and without one, and while somebody searches: they stay, so that nothing that was opened in them is lost. */}
-      <div hidden={isSearching}>{children}</div>
+      <div ref={below}>
+        {isSearching && (
+          <Results
+            {...props}
+            text={text}
+            asked={asked}
+            texts={texts}
+            pages={pages}
+            hasTables={hasTables}
+          />
+        )}
+        {/* In the same place with a field and without one, and while somebody searches: they stay, so that nothing that was opened in them is lost. */}
+        <div hidden={isSearching}>{children}</div>
+      </div>
     </>
   );
 }

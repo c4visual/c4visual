@@ -60,6 +60,7 @@ export { closestAllowedValue } from "./value-checks.js";
 export { C4visualValueConverter, convertString, convertTextBlock } from "./value-converter.js";
 export {
   createWorkspaceSession,
+  type UnlinkedWorkspace,
   WORKSPACE_URI_SCHEME,
   type WorkspaceChange,
   type WorkspaceLinkListener,

@@ -94,6 +94,17 @@ export async function readTables(sql) {
   );
 }
 
+/** The tables whose rows differ in any value between two readings, in either direction, whatever the rows' order. */
+export function differingTables(before, after) {
+  const rowsOf = (tables, name) =>
+    tables[name] === undefined
+      ? null
+      : JSON.stringify(tables[name].map((row) => JSON.stringify(row)).sort());
+  return [...new Set([...Object.keys(before), ...Object.keys(after)])]
+    .filter((name) => rowsOf(before, name) !== rowsOf(after, name))
+    .sort();
+}
+
 /** The tables without a row that have no line in {@link UNSEEDED_TABLES}. */
 export const unseededTables = (tables) =>
   Object.keys(tables).filter((name) => tables[name].length === 0 && !(name in UNSEEDED_TABLES));

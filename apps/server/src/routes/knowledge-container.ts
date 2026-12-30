@@ -4,6 +4,7 @@ import { requireAuth } from "../auth/access.ts";
 import { ApiProblem } from "../errors.ts";
 import type { ContainerPresence } from "../knowledge-jobs/presence.ts";
 import type { KnowledgeJobs } from "../knowledge-jobs/service.ts";
+import type { Meaning } from "../search/meaning.ts";
 import { addContractRoute } from "./descriptors.ts";
 
 /**
@@ -15,15 +16,18 @@ export function registerKnowledgeContainerRoutes(
   deps: {
     readonly presence: ContainerPresence;
     readonly jobs: KnowledgeJobs;
+    readonly meaning: Pick<Meaning, "state">;
     readonly version: string;
   },
 ): void {
   const { presence, jobs } = deps;
 
   const answer = async (): Promise<KnowledgeContainerResponse> => {
-    const [{ state, contact }, listed] = await Promise.all([presence.state(), jobs.list()]);
+    const listed = await jobs.list();
+    // Read at one moment, so what is said of the search by meaning fits what is said of the container.
+    const { state, quiet, contact } = await presence.state();
     return {
-      state,
+      ...{ state, quiet, meaning: deps.meaning.state },
       serverVersion: deps.version,
       version: contact?.version ?? null,
       lastContactAt: contact?.at.toISOString() ?? null,

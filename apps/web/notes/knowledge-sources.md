@@ -5,7 +5,7 @@
 
 - **„Wissen“** (#666, `knowledge-section.tsx`) is the one section on the page of a system or module, in the order in which its parts can be trusted: documents about it (`documentsAbout` of views, so the card above leaves them out), those of its steps, sources. Each part
   stands only where it exists; without any the section is there for whoever may name a source, but not in Management mode. The server's list has the sources of a system's modules and of a module's system as well; those come last and name their place, and only the own ones count for the limits.
-  `#knowledge` leads to the section (`useArrival`: the router scrolls last, so an effect alone would lose; a section that comes later does it itself, unless the person has gone on). `step-knowledge.tsx` is the way there from „Anleitungen“ of a process: only for the chosen step, and only then it asks for sources.
+  `#knowledge` leads to the section (`useArrival`: the router scrolls last, so an effect alone would lose; a section that comes later does it itself, unless the person has gone on). `step-knowledge.tsx` is the way there from „Anleitungen“ of a process: for the step the page marks, also before anybody has chosen one (#806): with the step's name above it, first or among the documents of that step, and only while the tab is seen it asks for sources. „Zu diesem Prozess gibt es keine Dokumente“ waits for the answer and stands only where there is no way either.
 - **Who sees the sources:** readers once there is a source, whoever maintains sources (Experts, admins) always, with the sentence that new content waits for the
   container while that is not connected (`container` of the answer). Buttons only outside Management mode, on `main` and scenarios. A source hangs on the element's key, not on a version: every version shows
   what is stored today.
@@ -14,9 +14,13 @@
 - **Open questions** get a line of their own with the way into the dialog, because nothing can come in without the answers.
 - **Saving goes step by step** (`saveSource`): name, facts, basis, AI. After a failure trying again goes on from what is stored, so nothing is named twice. An
   answer that did not change is not sent: it would carry today's day and another name.
+- **Naming a source brings nothing in,** and the dialog says so: which button at the new source does, by its kind (`BRINGS_IN`), or that the container is missing. `required` of `Field` marks a field in words, `required` of the control says it to a screen reader.
+- **Long dialogs here have one scroll bar:** `LONG_DIALOG` and `LONG_DIALOG_BODY` of `dialog-parts.tsx`, which say why. jsdom shows none of it: `e2e/writes/knowledge-files.spec.ts` looks.
 - **A prepared state** is used with what the person saw (`changedAt`, `live`); after a 409 the list is loaded again and the question goes, since
   it was about something else; the message stands in the card, where it stays. Somebody else's
   upload can be refused, not looked into.
+- **The numbers of its report are buttons** (`knowledge-changes.tsx`, #805) that open the list of the pages behind them; those that fall away lead into the state in use. Plain text while pages come in and in the first state of a source, which has nothing to compare with. The sentence is a `Trans`: `knowledgeReport`
+  of `e2e/support/texts.ts` says how it reads on the page. The table of contents says „Neu“ and „Geändert“ in words (`change` of the server's answer).
 - **The tables of a dictionary** (#666: `dictionary-page.tsx`, `dictionary-data.ts`) are drawn by the route of the source as well, so what is typed into the search stays on the way back from a table; it is sent by `POST` and stands in no address. Only in Expert mode anything is asked for. Never write that a name does not exist: the
   list need not be complete. `described` with more than one `found`: the model's table fits several of the **list**; all are named, and no column is told. While a search runs (`isSearching`) the page says nothing about the new text, and below three letters only whole names were looked for. Half a prepared list (`filling`) is not shown.
 - **Reading it again** (#663: `site-updates.tsx`): the card asks for `knowledgeUpdates` of a wiki in use. Beside a prepared state no button can start anything, but the schedule stays. Why an update was held stands at the prepared state (`HeldUpdate`); under another
@@ -52,6 +56,7 @@
 - **A search that went by words although the install searches by meaning** says so (`WordsOnly`, `withoutMeaning`), here and on „Anleitungen“, not in the palette, which shows hits only. It is read out by `aria-live`, not `role="status"`: the page has one status, how much was found. `late`: with a button that asks again, in place of the languages. `busy`: a file is
   being read, which takes longer, so without a button and with the languages.
 - **While somebody searches the parts of the section are hidden, not taken away,** so a dialog or a running reading in them goes on.
+- **The page never gets shorter meanwhile** (`kept-room.ts`, #807, at most one window below the field, and after the search until the page can do without it; the room is around the card, never white space in it): else a short page got shorter than the window, and the browser moved it under the field at the first letter. `e2e/knowledge-search-place.spec.ts` checks it.
 - **The way to the passage** is `?at=`, the number of a heading (`documents/arrive-at-heading.ts`), for pages and documents alike. The server counts the lines of the
   text (`numberedHeadings` of `packages/markdown` counts the same), the page finds the drawn heading by its words, since it may draw one more or less. Each way there counts (`useHeadingToReach`), also one to the page that is open.
 - **The two groups elsewhere wait for nothing and nobody waits for them:** a request of their own beside that of the documents, shown only with a hit, so an install without a source sees none.
@@ -72,12 +77,12 @@
 - **The band above the text** says what ADR-0053 §7 asks for, in words. A new kind of loss or of an unread page (`KNOWLEDGE_LOST_CODES`, `KNOWLEDGE_UNREAD_CODES`) needs its text in `knowledge.page.lost` or `.unreadReason`; the
   types ask for it. Never „Stand“ for a date: the words are in `knowledge.date`, and `knowledgeDateWords` says which; the server says whether a page is `outdated`.
 - **The tree** loads a level when it is opened, 200 pages at a time. A page that is not among those loaded stands below them on its own (`apart`), instead of loading up to it. It moves its own scroll box, never the
-  window. Nested lists with buttons, as the catalog tree, and a way past it for the keyboard.
+  window. A single page at the top is the file itself and opens unfolded. Nested lists with buttons, as the catalog tree, and a way past it for the keyboard.
 - **A page that is gone meanwhile does not stay on the screen** from the cache: somebody may have taken it out for a name or a secret. The tree is loaded again then, too, and the note after taking one out names no title. What follows on taking one out hangs on the mutation itself (`onRemoved`), not beside `mutate`: TanStack drops that once the button is gone.
 - **The question before taking one out** differs by kind: a page of a file is told again by its text only (server note), so it does not promise that nothing comes back.
 - **An old address** says since when its page is gone (`knowledge_page_gone`), one that never was only that there is none. Neither says why.
 - **`?prepared=true`** shows the state nobody has decided on, to whom the server shows it; its links stay in it. Anybody else gets what a wrong address gets: neither a word that something is prepared nor a request for it. How far it is (`usePreparedProgress`, #804): „wird gerade noch vorbereitet“ only while a file is read or pages are fetched; files keep
-  the status `filling` until they are used, so it does not tell. A site that was stopped says „Unvollständig“; files nobody has sent are neither growing nor ready.
+  the status `filling` until they are used, so it does not tell. A site that was stopped says „Unvollständig“; files nobody has sent are neither growing nor ready. When a reading ends or a file is through, the open levels of the tree are loaded again (`useGrownTree`, #860), not with each page: a level may have thousands. While files are still to be sent the page asks every 10 s, since another tab may send them; TanStack asks nothing in a tab nobody looks at.
 - **On a phone** only the three sentences, the date and the original stand above the text; the other facts wait behind „Angaben zur Quelle“. The tree goes with the page chosen in it, and the focus with neither: it moves to the new page. Only a real browser shows this (`checkVisibility`; jsdom hides nothing).
 - Below `demo/*` it asks for nothing: no source belongs to the demo company.
 - Tests: `test/knowledge-page.test.tsx`. `e2e/writes/knowledge-site.spec.ts` and `knowledge-files.spec.ts` open one that the container has read.

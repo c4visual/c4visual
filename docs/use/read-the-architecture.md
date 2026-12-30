@@ -167,8 +167,8 @@ lists what still hangs on it; [See what depends on a system](kpis.md#see-what-de
 explains it. Between the two, **Knowledge** has everything there is to read about the system: the guides to it, under **Instructions
 for the steps in this system** the work instructions and test cases of every step that runs in it, and the knowledge sources, which
 others wrote, each with its origin: **From the vendor**, for example. The field at its top searches all of it at once
-([Search it](../model/knowledge-sources.md#search-it)). Where there is nothing about a system, readers do not see **Knowledge**. In a process, choose a step and open **Instructions**: the link **Knowledge about …** below
-them leads here.
+([Search it](../model/knowledge-sources.md#search-it)). Where there is nothing about a system, readers do not see **Knowledge**. In a process, open **Instructions**: the link **Knowledge about …** below
+them leads from the marked step to this place.
 
 ![Knowledge on the page of the ERP: a field to search, the company's guide to known error messages, the instructions for the steps in it, and below them the list of tables and the vendor's wiki, each marked with where it comes from](../img/system-knowledge-en.png "Knowledge about the ERP. Your company's own documents come first.")
 

@@ -543,6 +543,7 @@
           "missing_key": "The key is missing"
         },
         "hint": "These switches exist already",
+        "lastContact": "{{state}}, last heard from {{at}}",
         "loading": "loading …",
         "meaningState": {
           "broken": "Failed",
@@ -963,6 +964,7 @@
       "state": {
         "connected": "Connected",
         "off": "Not set up",
+        "quiet": "No contact right now",
         "unreachable": "Not reachable",
         "version": "Different versions",
         "waiting": "Not in touch yet"
@@ -2368,6 +2370,20 @@
         "contradictions": "Contradictions to the model",
         "contradictionsHelp": "This is how the AI sees it. Find out who is right: the file or the model.",
         "discard": "Discard draft",
+        "figures": {
+          "after": "In the draft",
+          "all": "Show all {{count}}",
+          "before": "Before",
+          "fewer": "Show the first {{count}} only",
+          "help_one": "Check that the rule still holds and is still complete.",
+          "help_other": "Check that the rules still hold and are still complete.",
+          "missing": "Missing in the draft",
+          "notCompared": "Which sentences with numbers have changed cannot be shown here. Compare them with the present text yourself.",
+          "number": "Another number or limit",
+          "title_one": "One sentence with a number has changed",
+          "title_other": "{{count}} sentences with numbers have changed",
+          "wording": "Worded differently"
+        },
         "insert": "Insert",
         "insertHint": "A picture goes where the cursor stands in the text.",
         "insertNamed": "Insert picture {{number}}",
@@ -2609,6 +2625,11 @@
       "system": {
         "approved": "System changed since the approval",
         "takenOver": "System changed since the text was taken over"
+      },
+      "unsure": {
+        "mark": "Still being looked up",
+        "note_one": "For one text C4visual is still looking in the version history for who brought it in and whether its step has changed since. The list completes itself.",
+        "note_other": "For {{count}} texts C4visual is still looking in the version history for who brought them in and whether their step has changed since. The list completes itself."
       },
       "version": "See that version",
       "yes": "yes"
@@ -6945,8 +6966,14 @@
       "basis": "On what basis may the company keep a copy?",
       "edit": "Edit the knowledge source",
       "everyone": "Everyone who signs in can read the pages of this source.",
-      "help": "Manuals, a wiki or files of your own about this system. None of it counts as approved.",
+      "help": "Manuals, a wiki or files of your own about this system. $t(knowledge.origin.approvedFirst)",
       "kindStays": "Stays as long as the source has content.",
+      "mandatory": "Required",
+      "next": {
+        "dictionary": "The details first. You bring in the list afterwards at the new source, with “{{button}}”.",
+        "files": "The details first. You choose the files afterwards at the new source, with “{{button}}”.",
+        "wiki": "The details first. You enter the address afterwards at the new source, with “{{button}}”."
+      },
       "noAdvice": "C4visual gives no legal advice. Mind contracts, confidentiality, reserved rights and personal data.",
       "outdatedHelp": "From then on the pages say so. For files the edition counts, otherwise the last reading.",
       "outdatedHelpDictionary": "From then on “To do” is a reminder to bring in a new list.",
@@ -7166,6 +7193,8 @@
         "waiting": "Waiting"
       },
       "stay": "These files stay",
+      "stayCount_one": "{{stay}} of {{all}} file stays.",
+      "stayCount_other": "{{stay}} of {{all}} files stay.",
       "stayHelp": "They are taken over as they are and need not be sent again. Without a tick they fall away. A new file of the same name replaces the old one.",
       "stayReplaced": "is replaced by the new file",
       "stayRestricted": "The PDF says: copying not allowed. If the file stays, you confirm that a licence or a contract allows copying all the same.",
@@ -7278,8 +7307,12 @@
         "layout-doubtful_other": "{{number}} pages whose order is uncertain",
         "link_one": "{{number}} link leads nowhere",
         "link_other": "{{number}} links lead nowhere",
+        "page-missing_one": "{{number}} page missing from the file",
+        "page-missing_other": "{{number}} pages missing from the file",
         "picture-animated_one": "{{number}} animated picture is missing",
         "picture-animated_other": "{{number}} animated pictures are missing",
+        "picture-covered_one": "{{number}} picture is there as a whole, on the slide something lies over it",
+        "picture-covered_other": "{{number}} pictures are there as a whole, on the slide something lies over them",
         "picture-cropped_one": "{{number}} cropped picture is there as a whole",
         "picture-cropped_other": "{{number}} cropped pictures are there as a whole",
         "picture-missing_one": "{{number}} picture is missing",
@@ -7539,6 +7572,18 @@
       "zip": "Another way is a zip file with the pages, if the company may have them."
     },
     "state": {
+      "changes": {
+        "added": "New pages",
+        "below": "below “<foreign>{{title}}</foreign>”",
+        "changed": "Changed pages",
+        "changedText": "Text, title or details of the page differ from the state in use, or a link leads somewhere else.",
+        "gone": "Pages that are gone",
+        "goneText": "The new state no longer has them. The links lead to the pages that are still in use now.",
+        "mark": {
+          "added": "New",
+          "changed": "Changed"
+        }
+      },
       "complete": "New state, prepared {{by}} on {{date}}",
       "filling": "A new state is being prepared, {{by}} since {{date}}",
       "hidden": "Only this person can open it; admins also see any pictures from it. You can refuse it all the same.",
@@ -7551,8 +7596,8 @@
       "refuseText": "What was prepared is deleted.",
       "removed_one": "{{number}} page was removed for good earlier and stays out.",
       "removed_other": "{{number}} pages were removed for good earlier and stay out.",
-      "report_one": "{{pages}} page: {{added}} new, {{changed}} changed, {{gone}} gone.",
-      "report_other": "{{pages}} pages: {{added}} new, {{changed}} changed, {{gone}} gone.",
+      "report_one": "{{pages}} page: <added>{{added}} new</added>, <changed>{{changed}} changed</changed>, <gone>{{gone}} gone</gone>.",
+      "report_other": "{{pages}} pages: <added>{{added}} new</added>, <changed>{{changed}} changed</changed>, <gone>{{gone}} gone</gone>.",
       "samePlace_one": "At one place a page was removed for good earlier, and another text stands there now. Look at the original before you use the state:",
       "samePlace_other": "At {{number}} places a page was removed for good earlier, and another text stands there now. Look at the original before you use the state:",
       "schedule": "by the schedule",
@@ -7643,6 +7688,8 @@
       "noMore": "This source cannot be read again from its site.",
       "now": "Update now",
       "nowNamed": "Update “{{name}}” now",
+      "picturesGone_one": "Since the last update, pictures are missing on one page: the wiki no longer releases them or names no licence.",
+      "picturesGone_other": "Since the last update, pictures are missing on {{number}} pages: the wiki no longer releases them or names no licence.",
       "waits": {
         "busy": "It begins once the other site that is being read has been read.",
         "container": "It begins once the knowledge container is connected.",
@@ -9287,6 +9334,7 @@
           "warning": "Warnings"
         }
       },
+      "findingsHere": "{{number}} in this department, {{all}} in total",
       "findings_one": "{{count}} finding",
       "findings_other": "{{count}} findings",
       "findings_zero": "No finding",
@@ -9841,6 +9889,7 @@
       "moreElements": "More elements",
       "notifications": "Notifications",
       "notificationsHint": "Which emails C4visual sends",
+      "page": "Page",
       "password": "Change password",
       "passwordHint": "The password of your local account",
       "people": "People",

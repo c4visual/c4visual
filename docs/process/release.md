@@ -117,6 +117,18 @@ names ghcr.io. Plain HTTP is for that address only.
 
 ## Ordered release-day checklist
 
+**A release is published first, and its pull request is merged afterwards** (#818, owner, 2026-12-30). `main` is what the quick start's
+readers download, what GitHub shows as the README and what the site is built from. So it names a version only once
+everybody can download it, also when the owner waits with the tag or decides against it.
+
+**What the owner does and sees, in order:**
+
+1. You get a list: what is new, whether every check is good, and every flaw we know of and have not repaired.
+2. You are asked "Publish now?". Nothing is out before you answer, and without a yes nothing changes for anybody.
+3. After your yes the new version is put out. That takes about 20 minutes, and you do nothing.
+4. You are told that it is out. When its last checks are good, about 20 minutes later, you get a link to one page on GitHub.
+5. On that page you press the green button "Squash and merge". From then on our own pages name the new version.
+
 1. **Owner decision.** Select the release version and date. The supported-release policy is in
    [SECURITY.md](../../SECURITY.md): the latest release only. Keyless signing sends the
    repository/workflow identity and artifact digest to Sigstore's public transparency
@@ -124,9 +136,10 @@ names ghcr.io. Plain HTTP is for that address only.
 2. **Version and notes.** The root `package.json` version is canonical. Use its version
    consistently in package manifests and the `.vsix`, and as the default image tag of
    `compose.yaml`, `compose.quickstart.yaml` and the Kubernetes base
-   (`deploy/kubernetes/base/c4visual.yaml`) (`ghcr.io/c4visual/c4visual:<version>`, which the
-   quick start's readers download from `main`), and of the knowledge container in `compose.yaml` and
-   `deploy/kubernetes/components/knowledge/knowledge.yaml`; keep the version consistency tests green.
+   (`deploy/kubernetes/base/c4visual.yaml`) (`ghcr.io/c4visual/c4visual:<version>`; the
+   quick start's readers download that file from `main`), and of the knowledge container in `compose.yaml` and
+   `deploy/kubernetes/components/knowledge/knowledge.yaml`. Name it as the released one in the README's status, in the support table of
+   [SECURITY.md](../../SECURITY.md) and in the [roadmap](../product/roadmap.md): after the tag no file can change any more. Keep the version consistency tests green.
    Add the real `## [x.y.z] - YYYY-MM-DD` section to [CHANGELOG.md](../../CHANGELOG.md), with upgrade
    steps and language compatibility notes, in the form of [Release notes](#release-notes).
    `scripts/version.test.mjs` holds the manifests, the default tags and the heading to the root
@@ -143,9 +156,15 @@ names ghcr.io. Plain HTTP is for that address only.
    About data, the startup log and MCP name this one build
    ([running build identity](../../apps/server/notes/running-build-identity.md)); that anyone can read
    the version is a deliberate trade-off ([security.md](../operate/security.md)).
-3. **Review the release commit.** Require all six CI jobs of `REQUIRED_CI`
+3. **Review the release commit.** That is the last commit of the release pull request. The pull request is a **draft** and stays one until
+   the version is out: GitHub merges no draft. Its branch holds today's `main`, and from here on nobody merges anything into
+   `main` until the release pull request is in. A draft starts no checks, so start them by hand on the branch: `gh workflow run ci.yml --ref <branch>`,
+   the same with `images.yml`, `coverage.yml` and `release.yml` (the dry run of step 4), and look that each run has this commit.
+   A new commit on the branch makes all four worthless: start them again. The check of the sign-offs does not run on a draft either:
+   `node scripts/dco.mjs origin/main HEAD`.
+   Require all six CI jobs of `REQUIRED_CI`
    (`scripts/release.mjs`, which the preflight checks) on that exact commit, including Docker smoke,
-   E2E, the Kubernetes job and the **VS Code extension smoke test**; on a push to `main`
+   E2E, the Kubernetes job and the **VS Code extension smoke test**; in a run started by hand
    the last two always run their smoke tests, never only their scope step. No missing check
    counts as success. The extension's smoke test installs the `.vsix` in a real VS Code and checks
    its findings and the preview; do the wider
@@ -161,8 +180,8 @@ names ghcr.io. Plain HTTP is for that address only.
    both images started on a native arm64 runner through the compose smoke test, then on the volumes of each tested release. The no-cache image build applies
    Debian security updates even when the Node base digest has not been refreshed. Review the
    per-architecture rehearsal scan as well; it deliberately catches previously invisible npm CVEs.
-   Start the **Workspace coverage** workflow by hand on that commit (about 40 minutes) and have it green, so that no release goes
-   out unmeasured: `gh workflow run coverage.yml --ref main`. The preflight does not check it; what a red one means stands in
+   Start the **Workspace coverage** workflow by hand on that commit (about 10 minutes) and have it green, so that no release goes
+   out unmeasured: `gh workflow run coverage.yml --ref <branch>`. The preflight does not check it; what a red one means stands in
    [workflow.md](workflow.md#measuring-workspace-test-coverage).
 4. **Rehearse the final commit.** Complete the manual Release dry run above. Verify `SHA256SUMS`,
    both architecture inventories, labels and image attestations. Keep the actual logs/artifacts.
@@ -172,9 +191,11 @@ names ghcr.io. Plain HTTP is for that address only.
    release starts its own image and `.vsix`, publishes, and moves `latest` minutes later, so installs that
    follow `latest` have the version before step 6. Steps 6 and 7 confirm what is out; what they
    find is repaired by the next patch release.
-5. **Owner creates the tag.** Only now create the agreed `v*` tag on that reviewed commit and push
-   it. This starts the release workflow only: the gate is the finished CI run of the same
-   commit, on `main` or started by hand, and the tag starts no other. The release builds/validates its actual OCI
+5. **The owner's word, then the tag.** When CI, Images, the dry run and the coverage run are finished and green on exactly that commit, the
+   coordinating session shows the owner the result and the whole list of what is known and not repaired, and asks
+   "Publish now?". Only right after the owner's answer is the agreed `v*` tag created on that reviewed commit and pushed. No earlier and no
+   general OK counts. The tag starts the release workflow only: the gate is the finished CI run of the same
+   commit, started by hand, and the tag starts no other. The release builds/validates its actual OCI
    and assets again and starts both, the image and the `.vsix`; then the isolated publishing job rechecks the gates and hashes before it
    obtains registry credentials or requests a signature. A pre-existing GitHub release is refused
    before publication. The final publisher's existing `contents: write` token also lists releases,
@@ -230,14 +251,41 @@ names ghcr.io. Plain HTTP is for that address only.
    local tag names one image only, the last pull keeps it, and a later `docker run` or
    `docker compose up`, which does not pull an image that is already there, then starts the
    other architecture under emulation.
-7. **Rollout and announce.** Once the anonymous pull of step 6 works, check the running
+7. **Check what is out.** Once the anonymous pull of step 6 works, check the running
    version/commit, CLI `--version` and installed `.vsix`; for a stable version, check the
    `extension` job's log ("published", "already published" or a notice that it was skipped) and
-   that the Marketplace listing shows the version (it can take a few minutes). Check the
-   documentation site as in [The documentation site](#the-documentation-site): the **Docs** run
-   on the release commit is green and the site's Changelog page shows the new version.
-   Verify the signed checksums and image identity as below. Update the reference deployment and the
-   support table of [SECURITY.md](../../SECURITY.md). Then announce the tested release.
+   that the Marketplace listing shows the version (it can take a few minutes). Verify the
+   signed checksums and image identity as below.
+8. **The owner merges the pull request.** Mark it ready for review: that starts its own CI run. The step **A new version is published before it is merged**
+   (`scripts/release-order.mjs`) is red while an image of the version is missing or a file differs from the tag, and says which. When all is green,
+   **the owner merges it, and nobody else**: not the coordinating session and not a side session. Look right before the owner is asked
+   that `main` still is what it was. The same step runs once more on `main`.
+   Then check the documentation site as in [The documentation site](#the-documentation-site): the **Docs** run
+   on the merged commit is green and the site's Changelog page shows the new version. Update the reference deployment. Then announce the tested release.
+
+**The tagged commit is not in the history of `main`,** because the pull request is squashed: the merged commit has the same files and
+another number. The tag keeps the tagged one. What looks for the last release therefore goes by the version number and
+not by the history (`lastReleaseTag` in `scripts/release.mjs`); `git describe` on `main` does not find it.
+
+### Between the publication and the merge
+
+`main` still names the version before, which goes on working. Nothing is in a hurry, and **no commit is added to the pull request**: its files are those of the tag.
+
+- **A flaw that can wait or that the next patch repairs:** the owner merges as planned. The repair is a pull request of its own after that, and
+  the next patch version.
+- **A flaw that harms an install:** do not merge, also when the checks are green: they only ask for the images, and those stay on ghcr.io. The owner
+  withdraws the GitHub release ([Failed or withdrawn release](#failed-or-withdrawn-release)). The pull request
+  goes back to draft and gets the repair, the next patch version and its section in the changelog; that of the withdrawn version stays, with a word on
+  what was wrong. Then the list starts again at step 3. The quick start names the good version all the time. The image tag `latest` and the
+  VS Code extension on the Marketplace are the bad version until the next patch is out, so be quick for those who follow them.
+- **The step says that files differ:** either the pull request has a commit after the tag, then take it out again (it belongs to the next version),
+  or something else was merged into `main` meanwhile. Take that back with a pull request of its own, renew the release pull request with
+  `gh pr update-branch <n>` (its files stay those of the tag, and its checks start again), merge the release, then bring the other change in again.
+- **The step says that `main` has changed:** GitHub had put the pull request together before that. The same command renews it.
+- **The step is red on `main` after the merge:** something came in between the check and the merge. Nobody's install is harmed: the images are out.
+  Look which files it names. When they come from another change, nothing has to be repaired; a missing file of the release comes back
+  with a pull request of its own.
+- **ghcr.io does not answer:** the step says so. Run it again; it says nothing about the version.
 
 ## Which releases upgrade directly
 
@@ -385,12 +433,12 @@ Marketplace page alone.
 The site is built from `main`, so it may describe what no release has yet: a line above every page says so, and the help in the
 app, which is built with its release, has none. Every release deploys the documentation site: a release commit always changes `CHANGELOG.md`,
 one of the paths that start the **Docs** workflow (`.github/workflows/docs.yml`) on a push to
-`main`. That run starts after the release pull request is merged, so it is no check of the pull
-request, and the release preflight does not wait for it. Check it in step 7 with the release
+`main`. That run starts after the release pull request is merged, so after the publication, and
+the release does not wait for it. Check it in step 8 with the merged
 commit's full SHA (`gh run list` does not match a short one):
 
 ```sh
-gh run list --workflow Docs --commit "$(git rev-parse <release-commit>)"
+gh run list --workflow Docs --commit "$(git rev-parse <merged commit>)"
 gh api repos/c4visual/c4visual/pages --jq .html_url
 ```
 
@@ -404,7 +452,7 @@ GitHub's side), deploy again:
   keeps for one day by default.
 - **Later:** the artifact is gone, and re-running the deploy job alone fails with
   `No artifacts named "github-pages" were found`. Re-run the whole run (*Re-run all jobs*), which
-  builds the site again from the release commit. Starting Docs by hand on `main` (*Run workflow*)
+  builds the site again from the merged commit. Starting Docs by hand on `main` (*Run workflow*)
   works too, but it builds `main`'s current head, so use it only when `main` has not moved past
   the release in a way that changes the site.
 
@@ -439,8 +487,8 @@ No signing service is contacted during a manual rehearsal.
 ## Failed or withdrawn release
 
 A failed preparation/pre-publication gate starts no external publication. When a fault in the
-tagged commit itself stops it (a rerun runs the same code), fix it on `main` and release the next
-patch version; the tag stays where it is, without a release. The publishing job's
+tagged commit itself stops it (a rerun runs the same code), fix it in the release pull request, which is still a draft, and give it the next
+patch version; the tag stays where it is, without a release, and `main` never named that version. The publishing job's
 log shows the last stage it reached; an external registry/release operation cannot be an atomic
 transaction, so stop, inspect the exact digest and report what was written before retrying:
 

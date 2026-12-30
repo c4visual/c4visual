@@ -307,6 +307,21 @@ describe("the footer's one line (sectionDeltaLine)", () => {
     }
   });
 
+  // The forms of section-edit-input.test.tsx get such plans too, but whether one is shown before a test ends is chance (#839).
+  test("a plan that writes no file says so, whatever findings come with it", async () => {
+    const { model } = await exampleCompiled();
+    for (const [locale, expected] of [
+      ["de", "Die Änderung ändert nichts."],
+      ["en", "The change has no effect."],
+    ] as const) {
+      const options = { t: createI18n(locale).t, locale, audience: "keyuser", model } as const;
+      for (const introduced of [[], [SHADOW_IT]]) {
+        const nothing = maintenancePreview([STOP], { files: [], introduced });
+        expect(sectionDeltaLine(editPreviewText(nothing, "main", options), options)).toBe(expected);
+      }
+    }
+  });
+
   test("names the most severe new finding, and a missing document only when there is no other", async () => {
     const { model } = await exampleCompiled();
     const options = { t: createI18n("de").t, locale: "de", audience: "keyuser", model } as const;

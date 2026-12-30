@@ -215,6 +215,53 @@ test("a name that somebody has blurred, pixelated or painted over in colour does
   expect(await scan((x, y) => [20, 30, 90 + blurry(x, y)])).toBe(false);
 });
 
+test("print as bright as its paper stays among more of it, with the mark; among black print, or as a bar, it is a name somebody has hidden", async () => {
+  const [ink, paper] = [
+    [184, 128, 72],
+    [143, 143, 143],
+  ] as const;
+  const scan = async (kind: "print" | "name" | "bar") => {
+    const dot = (x: number, y: number): Dot => {
+      const [left, up] = [x * 200, 200 - y * 200];
+      const isLetter = up > 40 && up < 46 && left > 20 && left < 140 && left % 3 < 1;
+      if (isLetter) return kind === "print" ? ink : [20, 20, 20];
+      if (kind === "bar" && !(left > 60 && left < 122 && up > 126 && up < 140))
+        return [240, 240, 240];
+      // Letters whose strokes a coarse scan or somebody has blurred into each other, or places where JPEG has mixed the colours of a bar.
+      const isInk = left > 62 && left < 118 && up > 130 && up < 137 && left % 10 < 4;
+      return isInk ? ink : paper;
+    };
+    const { text, lost } = await only(
+      `q 200 0 0 200 0 0 cm /Im Do Q 3 Tr ${line("Mustermann", 62, 130, 10)}${line("Eine zweite Zeile mit Text", 20, 40, 8)}`,
+      { objects: [picture(400, dot)], resources: "/XObject << /Im 5 0 R >>" },
+    );
+    return [text.includes("Mustermann"), lost];
+  };
+  expect(await scan("print")).toMatchObject([true, { "doubtful-text": 2 }]);
+  expect(await scan("name")).toMatchObject([false, { "unseen-text": 1 }]);
+  expect(await scan("bar")).toMatchObject([false, { "unseen-text": 1 }]);
+});
+
+test("a pixelated name of two letters stays, with the mark", async () => {
+  const scan = async (isPixelated: boolean) => {
+    const dot = (x: number, y: number): Dot => {
+      const [left, up] = [x * 200, 200 - y * 200];
+      if (isPixelated && left > 60 && left < 78 && up > 126 && up < 140)
+        return grey(80 + 120 * noise(Math.floor(left / 5), Math.floor(up / 5)));
+      const isLetter = left % 3 < 1 && left > 20 && left < 170;
+      return grey(isLetter && ((up > 130 && up < 137) || (up > 100 && up < 106)) ? 30 : 240);
+    };
+    const { text, lost } = await only(
+      `q 200 0 0 200 0 0 cm /Im Do Q 3 Tr ${line("Wu", 62, 130, 10)}${line("Protokoll der Sitzung vom Montag", 20, 100, 8)}`,
+      { objects: [picture(400, dot)], resources: "/XObject << /Im 5 0 R >>" },
+    );
+    expect(text).toContain("Wu");
+    return lost["doubtful-text"];
+  };
+  expect(await scan(false)).toBeUndefined();
+  expect(await scan(true)).toBe(1);
+});
+
 test("a dark page with a faint sheen drawn through a mask keeps its white text", async () => {
   const form = stream(
     "/Type /XObject /Subtype /Form /BBox [0 0 200 200] /Group << /S /Transparency /CS /DeviceGray >>",
@@ -285,6 +332,34 @@ test("white letters that are multiplied onto a dark ground are not there, black 
     resources: "/XObject << /F 5 0 R >> /ExtGState << /M << /BM /Multiply >> >>",
   });
   expect([page.text, page.lost]).toEqual(SEEN);
+});
+
+test("white text in a group that is multiplied onto a dark page is marked, on a bright one and on a card of its own it is not", async () => {
+  const group = async (below: string, inside: string, how = "Multiply") => {
+    const form = stream(
+      "/Type /XObject /Subtype /Form /BBox [0 0 200 200] /Group << /S /Transparency >> /Resources << /Font << /F1 3 0 R >> >>",
+      `${inside} ${line("Geheimer Satz")}`,
+    );
+    const { text, lost } = await only(`${below} /M gs /F Do`, {
+      objects: [form],
+      resources: `/XObject << /F 5 0 R >> /ExtGState << /M << /BM /${how} >> >>`,
+    });
+    return [text, lost];
+  };
+  const MARKED = ["Geheimer Satz", { "doubtful-text": 1 }];
+  const dark = "0.1 0.1 0.2 rg 0 0 200 200 re f";
+  expect(await group(dark, "1 1 1 rg")).toEqual(MARKED);
+  expect(await group(dark, "1 1 1 rg", "Darken")).toEqual(MARKED);
+  // Drawn as usual, a caption on a dark page.
+  expect(await group(dark, "1 1 1 rg", "Normal")).toEqual(SEEN);
+  // Bright text on a dark card of the group, on paper and on a grey page.
+  const card = "0 0 0.4 rg 0 60 200 80 re f 1 1 1 rg";
+  expect(await group("", card)).toEqual(SEEN);
+  expect(await group("0.7 0.7 0.7 rg 0 0 200 200 re f", card)).toEqual(SEEN);
+  expect(await group("0.9 0.9 0.6 rg 0 0 200 200 re f", "0 0 0 rg")).toEqual(SEEN);
+  // Colours in the middle that are far from what lies below them.
+  expect(await group("1 0.85 0.4 rg 0 0 200 200 re f", "0.27 0.27 0.27 rg")).toEqual(SEEN);
+  expect(await group("0.63 0.82 1 rg 0 0 200 200 re f", "0.75 0 0 rg")).toEqual(SEEN);
 });
 
 test("a value beside the end of a thick line in its colour keeps every digit", async () => {

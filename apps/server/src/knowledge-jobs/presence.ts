@@ -1,4 +1,4 @@
-import type { KnowledgeContainerState } from "@c4visual/api-contract";
+import { KNOWLEDGE_TIMES, type KnowledgeContainerState } from "@c4visual/api-contract";
 import { eq } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
 import { knowledgeContainer } from "../db/schema.ts";
@@ -6,6 +6,8 @@ import { Seldom } from "./seldom.ts";
 
 /** Without a request for so long the container counts as gone: it asks at least every 25 s, also with another version. */
 export const KNOWLEDGE_GONE_MS = 90_000;
+/** Without one for so long, two of its waits, it is not said to be here: not „connected“ without a condition, and no search by meaning. A restart is shorter. */
+export const KNOWLEDGE_QUIET_MS = 2 * KNOWLEDGE_TIMES.wait;
 /** How often the last contact is written down and a change of version is logged, at most. */
 const WRITE_MS = 60_000;
 /** How long a request without the right credential is worth mentioning; without another one it is over then. */
@@ -109,6 +111,14 @@ export class ContainerPresence {
     return this.#options.now().getTime() - contact.at.getTime() <= KNOWLEDGE_GONE_MS;
   }
 
+  /** Whether it has asked just now, in the server's version. What {@link state} calls `connected` and not `quiet`. */
+  get isHere(): boolean {
+    const { configured, now, version } = this.#options;
+    const contact = this.#contact;
+    if (!configured || contact == null || contact.version !== version) return false;
+    return now().getTime() - contact.at.getTime() <= KNOWLEDGE_QUIET_MS;
+  }
+
   /** The last such request, while it is recent and nobody has asked with the right credential since. */
   get refusedAt(): Date | null {
     const at = this.#refusedAt;
@@ -118,14 +128,18 @@ export class ContainerPresence {
 
   async state(): Promise<{
     readonly state: KnowledgeContainerState;
+    /** Connected, but not heard of for {@link KNOWLEDGE_QUIET_MS}: it may restart, or have gone. Its work is still kept for it. */
+    readonly quiet: boolean;
     readonly contact: Contact | null;
   }> {
     const contact = await this.#last();
-    if (!this.#options.configured) return { state: "off", contact };
-    if (contact === null) return { state: "waiting", contact };
+    if (!this.#options.configured) return { state: "off", quiet: false, contact };
+    if (contact === null) return { state: "waiting", quiet: false, contact };
     if (this.#options.now().getTime() - contact.at.getTime() > KNOWLEDGE_GONE_MS)
-      return { state: "unreachable", contact };
-    return { state: contact.version === this.#options.version ? "connected" : "version", contact };
+      return { state: "unreachable", quiet: false, contact };
+    if (contact.version !== this.#options.version)
+      return { state: "version", quiet: false, contact };
+    return { state: "connected", quiet: !this.isHere, contact };
   }
 
   async #last(): Promise<Contact | null> {

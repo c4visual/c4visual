@@ -52,7 +52,7 @@
   several catching events of one name (open in #148).
 
 - **Applying operations** (`applyOperations`): one workspace session (`dsl`) links the input's
-  `.c4v` files once; the input's declared keys (for composing renames) come from its partial
+  `.c4v` files once at the start and everything once before the compile; the input's declared keys (for composing renames) come from its partial
   models, without a merge, and the `.bpmn` files the hints read are parsed once, as the files will
   be (`extraChanges` included, so a step linked on a generated BPMN draft lands in its order).
   Each operation gets `PlanHints` whose `stepOrder` is lazy: an enumerable getter that, on
@@ -60,12 +60,13 @@
   every process whose `.bpmn` file parses. Only `linkStep` reads it (when it creates a step), so
   the other operations plan without building, merging or reading BPMN. The hints are retired when
   the next linked workspace gets its own and when the batch ends: a `stepOrder` not read by then
-  throws when read, since the files it would read have been relinked. `planOperation` plans,
-  `applyWorkspaceEdit` applies, and the session relinks the changed `.c4v` files. Then
+  throws when read, since the files it would read have changed. `planOperation` plans,
+  `applyWorkspaceEdit` applies, and the session parses the changed `.c4v` files again. In between nothing is linked ahead: a reference is linked when a planner or a
+  hint reads it, to what it names in the workspace as the operation before left it (`updateUnlinked`, #870). Linking every file that refers into the changed one after each operation gave the same answer and took most of the time (`test/one-by-one.ts` still does it, for the comparison). Then
   `extraChanges` are applied and `compileLinked` compiles the result on the session's workspace
   (as the incremental compiler does; without `base`, the input too). Partial models are cached by
   `ParsedFile`, BPMN parses by path and content, step orders by parse. An operation that changes
-  no `.c4v` file (a link the step already has) is not relinked: the next one gets the same linked
+  no `.c4v` file (a link the step already has) is not parsed again: the next one gets the same
   workspace and hints. The hints also carry `workspacePaths`, the paths of the files as the
   operations before left them (`.bpmn` files and the documents' texts included; a planner deletes a diagram
   or a text only when it is there), and `drawnTasks`, the tasks of each readable drawing, as lazy as `stepOrder`; a plan without edits, creates or deletes keeps the files and so the hints.

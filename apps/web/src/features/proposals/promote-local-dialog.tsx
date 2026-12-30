@@ -190,7 +190,7 @@ export function PromoteDialog(props: {
         ) : (
           <>
             <div
-              className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-[18px] py-4"
+              className="relative flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-[18px] py-4"
               data-preview-state={state.status}
             >
               <Gate

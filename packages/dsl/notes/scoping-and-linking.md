@@ -58,6 +58,16 @@
   reference of the workspace reaches its declarations, no change of it relinks a file, and
   `linkedDocuments` (rename, code actions) leaves it out. It is still linked against the
   workspace, so its buffer has hovers and completion. Called before the first build.
+- **`updateUnlinked(change)`** (#870) is only for planning a list of operations (`applyOperations` of the engine;
+  `scripts/architecture.test.mjs` holds that): it parses the changed files and leaves them and every file the change affects unlinked.
+  Langium resolves a reference of such a file when its `ref` is read, with the scopes and the index of that moment, so a reader gets
+  what `update` would have linked. The next build drops what was resolved that way (`Linker.unlink`), and the next `load` or `update` links everything.
+  - Its result holds until the next change: then `files` throws, and so does every reference of a file that was parsed anew. A reference of
+    a file that was not parsed anew answers for the new state. No listener is called.
+  - A file's `diagnostics` are only sure to hold its syntax errors. Two of them depend on links, so a file whose tree may have one is
+    checked in full (`maySyntaxErrorNeedLinks`): a document without `kind`, and a soft keyword that an unfinished statement swallowed.
+    Whoever adds a check that reports a code of `isSyntaxError` in `linkingDiagnostics` adds its case there.
+  - Read `reference.ref`, never `reference.error` or `$nodeDescription`: those do not resolve anything.
 - **What a change relinks** (`incremental-build.ts`, injected by `createC4visualServices`):
   Langium relinks a document whose references point into a changed document or do not resolve,
   and decides that before the changed documents are parsed again. Path-ordered resolution needs

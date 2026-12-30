@@ -286,6 +286,19 @@ export class C4visualDocumentBuilder extends DefaultDocumentBuilder {
     };
   }
 
+  /**
+   * While `true`, a build leaves the documents it touches unlinked: Langium resolves a reference of such a document when
+   * somebody reads its `ref`, with the scopes and the index as they are then. The next build drops what was resolved
+   * that way, and the first build with `false` links them all. Only the session's `updateUnlinked` sets it.
+   */
+  linkWhenRead = false;
+  /** The documents the last build left unlinked. */
+  readonly #unlinked = new Set<LangiumDocument>();
+
+  protected override shouldLink(document: LangiumDocument): boolean {
+    return !this.linkWhenRead && super.shouldLink(document);
+  }
+
   // Langium 4.4's `buildDocuments`, with `relinkAffected` after indexing.
   protected override async buildDocuments(
     documents: LangiumDocument[],
@@ -301,6 +314,11 @@ export class C4visualDocumentBuilder extends DefaultDocumentBuilder {
       this.indexManager.updateContent(document, cancelToken),
     );
     this.relinkAffected(building, options);
+    // References read since the last build answered for the workspace as it was then.
+    for (const document of this.#unlinked)
+      this.serviceRegistry.getServices(document.uri).references.Linker.unlink(document);
+    this.#unlinked.clear();
+    if (this.linkWhenRead) for (const document of building) this.#unlinked.add(document);
     await this.runCancelable(
       building,
       DocumentState.ComputedScopes,

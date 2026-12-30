@@ -79,68 +79,73 @@ export function KnowledgeSection(props: {
   const offersSources = maintains && audience !== "management" && (data !== undefined || isError);
   const isShown = about.length > 0 || steps.length > 0 || hasSources || offersSources;
   const title = useArrival(isShown);
+  const room = useRef<HTMLDivElement>(null);
   if (!isShown) return null;
   const kind = refDisplayKind(currentRef);
   const isOld = kind === "snapshot" || kind === "commit";
   return (
-    <section
-      id={KNOWLEDGE_ID}
-      aria-labelledby={heading}
-      data-knowledge-section=""
-      className={cn(
-        "min-w-0 scroll-mt-4 rounded-xl border border-border bg-surface",
-        // The sources are not printed.
-        about.length + steps.length === 0 && "print:hidden",
-      )}
-    >
-      <div className="px-[18px] py-3.5">
-        <h2
-          ref={title}
-          id={heading}
-          tabIndex={-1}
-          className="m-0 font-semibold text-base outline-none"
-        >
-          {t("knowledge.section.title")}
-        </h2>
-        {lifecycles.length > 0 && (
-          <p className="m-0 mt-0.5 text-[13px] text-text-3">{lifecycles.join(" · ")}</p>
+    // While somebody searches it may be higher than the card (`useKeptRoom`); on paper never.
+    <div ref={room} data-knowledge-room="" className="min-w-0 print:min-h-0!">
+      <section
+        id={KNOWLEDGE_ID}
+        aria-labelledby={heading}
+        data-knowledge-section=""
+        className={cn(
+          "min-w-0 scroll-mt-4 rounded-xl border border-border bg-surface",
+          // The sources are not printed.
+          about.length + steps.length === 0 && "print:hidden",
         )}
-        {isOld && hasSources && (
-          <p className="m-0 mt-0.5 text-[13px] text-text-3 print:hidden">
-            {t("knowledge.section.today")}
-          </p>
-        )}
-      </div>
-      <KnowledgeSearch
-        currentRef={currentRef}
-        compiled={compiled}
-        element={element}
-        documents={documents}
-        sources={data?.sources ?? NONE}
-        isLoading={isPending}
-        showsSources={showsSources}
-        onReload={isError && data === undefined ? () => void refetch() : undefined}
       >
-        {about.length > 0 && (
-          <AboutDocuments
-            documents={about}
-            title={
-              isModule
-                ? t("knowledge.section.documentsOfModule", {
-                    name: element.name,
-                    system: system.name,
-                  })
-                : t("knowledge.section.documents", { name: element.name })
-            }
-            currentRef={currentRef}
-          />
-        )}
-        {steps.length > 0 && <SystemStepDocuments groups={steps} currentRef={currentRef} />}
-        {(hasSources || offersSources) && (
-          <KnowledgeSourcesPanel currentRef={currentRef} model={model} element={element.key} />
-        )}
-      </KnowledgeSearch>
-    </section>
+        <div className="px-[18px] py-3.5">
+          <h2
+            ref={title}
+            id={heading}
+            tabIndex={-1}
+            className="m-0 font-semibold text-base outline-none"
+          >
+            {t("knowledge.section.title")}
+          </h2>
+          {lifecycles.length > 0 && (
+            <p className="m-0 mt-0.5 text-[13px] text-text-3">{lifecycles.join(" · ")}</p>
+          )}
+          {isOld && hasSources && (
+            <p className="m-0 mt-0.5 text-[13px] text-text-3 print:hidden">
+              {t("knowledge.section.today")}
+            </p>
+          )}
+        </div>
+        <KnowledgeSearch
+          currentRef={currentRef}
+          compiled={compiled}
+          element={element}
+          documents={documents}
+          room={room}
+          sources={data?.sources ?? NONE}
+          isLoading={isPending}
+          showsSources={showsSources}
+          onReload={isError && data === undefined ? () => void refetch() : undefined}
+        >
+          {about.length > 0 && (
+            <AboutDocuments
+              documents={about}
+              title={
+                isModule
+                  ? t("knowledge.section.documentsOfModule", {
+                      name: element.name,
+                      system: system.name,
+                    })
+                  : t("knowledge.section.documents", { name: element.name })
+              }
+              currentRef={currentRef}
+            />
+          )}
+          {steps.length > 0 && <SystemStepDocuments groups={steps} currentRef={currentRef} />}
+          {(hasSources || offersSources) && (
+            <KnowledgeSourcesPanel currentRef={currentRef} model={model} element={element.key} />
+          )}
+        </KnowledgeSearch>
+      </section>
+    </div>
   );
 }
 
@@ -197,10 +202,13 @@ function AboutDocuments(props: {
 
 function useDocumentsAbout(
   { model, stepSequences }: Compiled,
-  element: System | Module,
+  element: System | Module | undefined,
 ): readonly ModelDocument[] {
   return useMemo(
-    () => documentsOf(model, documentsAbout(model, element, stepSequences)),
+    () =>
+      element === undefined
+        ? []
+        : documentsOf(model, documentsAbout(model, element, stepSequences)),
     [model, element, stepSequences],
   );
 }
@@ -212,9 +220,12 @@ const documentsOf = (model: CompanyModel, keys: readonly DocumentKey[]): ModelDo
   });
 
 /** How many documents „Wissen“ of `element` has: those about it and those of its steps, each once. */
-export function useKnowledgeDocuments(compiled: Compiled, element: System | Module): number {
+export function useKnowledgeDocuments(
+  compiled: Compiled,
+  element: System | Module | undefined,
+): number {
   const about = useDocumentsAbout(compiled, element);
-  const steps = useSystemStepDocuments(compiled.model, element.key);
+  const steps = useSystemStepDocuments(compiled.model, element?.key);
   return new Set([
     ...about.map(({ key }) => key),
     ...steps.flatMap(({ documents }) => documents.map(({ document }) => document.key)),

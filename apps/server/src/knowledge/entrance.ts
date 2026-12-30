@@ -21,7 +21,7 @@ import {
   type UseKnowledgeStateRequest,
 } from "@c4visual/api-contract";
 import { cleanForeignText } from "@c4visual/markdown";
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import type { Principal, Transport } from "../auth/permissions.ts";
 import type { Database } from "../db/client.ts";
 import {
@@ -41,8 +41,9 @@ import {
 import { ApiProblem } from "../errors.ts";
 import type { PictureService } from "../pictures/service.ts";
 import type { RecordAudit } from "../write/audit.ts";
-import { compareEdition, newAddress, rememberGone, writeAddresses } from "./addresses.ts";
+import { countFiles, freshAddress, newAddress, rememberGone } from "./addresses.ts";
 import { closeReport, emptyDictionaryReport, isSeen, storeTables } from "./dictionary.ts";
+import { settleWiki } from "./moved.ts";
 import type { PageChecker } from "./page-checker.ts";
 import {
   contentHashOf,
@@ -143,6 +144,8 @@ export const EMPTY_REPORT: KnowledgeReport = {
   unreadExamples: [],
   samePlace: 0,
   samePlaces: [],
+  picturesGone: 0,
+  picturesGoneFrom: [],
 };
 
 /** A page's place in one state, made of its reference. Its address, which people use, is another thing (`addresses.ts`). */
@@ -542,6 +545,24 @@ export class KnowledgeEntrance {
           ).map((row) => [row.key, row] as const),
     );
 
+    // Places that are the address of another article since it was moved: whoever stands there now needs one of its own.
+    const foreign = new Set(
+      !isWiki || state.base === null
+        ? []
+        : (
+            await tx
+              .select({ address: knowledgeStatePages.address })
+              .from(knowledgeStatePages)
+              .where(
+                and(
+                  eq(knowledgeStatePages.state, state.base),
+                  inArray(knowledgeStatePages.address, references),
+                  ne(knowledgeStatePages.address, knowledgeStatePages.key),
+                ),
+              )
+          ).map(({ address }) => address),
+    );
+
     const report = structuredClone(state.report) as {
       -readonly [Name in keyof KnowledgeReport]: KnowledgeReport[Name];
     };
@@ -554,7 +575,9 @@ export class KnowledgeEntrance {
       page: number,
       place: { readonly parent: string | null; readonly position: number },
       readAt: Date,
-      address = newAddress(state, isWiki, key),
+      // In a wiki the place names the page, unless the numbers of its articles say otherwise in the end (`movedArticles`).
+      address = (isWiki ? inUse.get(key)?.address : undefined) ??
+        (foreign.has(key) ? freshAddress(state, key) : newAddress(state, isWiki, key)),
     ) => {
       places.push({ state: stateId, key, address, page, ...place, below: place.parent, readAt });
     };
@@ -756,16 +779,12 @@ export class KnowledgeEntrance {
   }
 
   /** What a state is against the one in use. Pages of files get back the address they had: that needs every page of a file. */
-  private async compare(tx: Database, { id, base, source }: StateRow) {
-    if (base === null) return { gone: 0 };
+  private async compare(tx: Database, state: StateRow) {
     const [of] = await tx
       .select({ kind: knowledgeSources.kind })
       .from(knowledgeSources)
-      .where(eq(knowledgeSources.id, source));
-    if (of?.kind === "wiki") return { gone: await goneOf(tx, base, id) };
-    const { addresses, counts } = await compareEdition(tx, { id, base });
-    await writeAddresses(tx, id, addresses);
-    return counts;
+      .where(eq(knowledgeSources.id, state.source));
+    return of?.kind === "wiki" ? settleWiki(tx, state) : countFiles(tx, state);
   }
 
   /**
@@ -1167,17 +1186,3 @@ const addressesOf = (tx: Database, state: string) =>
     .from(knowledgeStatePages)
     .innerJoin(knowledgePages, eq(knowledgePages.id, knowledgeStatePages.page))
     .where(eq(knowledgeStatePages.state, state));
-
-/** How many pages of `base` the state does not have. */
-async function goneOf(tx: Database, base: string, state: string): Promise<number> {
-  const [row] = await tx
-    .select({ count: sql<number>`count(*)`.mapWith(Number) })
-    .from(knowledgeStatePages)
-    .where(
-      and(
-        eq(knowledgeStatePages.state, base),
-        sql`not exists (select 1 from knowledge_state_pages n where n.state = ${state} and n.key = ${knowledgeStatePages.key})`,
-      ),
-    );
-  return row?.count ?? 0;
-}

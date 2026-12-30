@@ -1,5 +1,6 @@
 import { DSL_RESERVED_WORDS, SOFT_KEYWORDS, transliterate } from "@c4visual/model";
 import {
+  type AstNode,
   type CstNode,
   CstUtils,
   type Grammar,
@@ -260,6 +261,22 @@ export function swallowedSoftKeyword(
     severity: "error",
     params: { found: node.text, expected: IDENTIFIER_LABEL },
   };
+}
+
+/** Whether {@link swallowedSoftKeyword} finds one anywhere in a syntax tree: at a leaf, or at a node around just that leaf. */
+export function hasSwallowedSoftKeyword(root: AstNode): boolean {
+  if (root.$cstNode === undefined) return false;
+  return CstUtils.flattenCst(root.$cstNode).some((leaf) => {
+    if (!SOFT_KEYWORD_SET.has(leaf.text)) return false;
+    for (
+      let node: CstNode | undefined = leaf;
+      node !== undefined && node.offset === leaf.offset && node.end === leaf.end;
+      node = node.container
+    ) {
+      if (swallowedSoftKeyword(node) !== undefined) return true;
+    }
+    return false;
+  });
 }
 
 /** Offsets `[start, end)` in a file's text. */

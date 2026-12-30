@@ -59,6 +59,8 @@ export interface DraftCase {
   /** Words the text must hold, and must not hold, whatever else it says. */
   readonly holds: readonly string[];
   readonly lacks: readonly string[];
+  /** What the text says and the model does not know: named as a contradiction or in an open point (#837). */
+  readonly asks?: readonly string[];
   /** At least this many contradictions and open points. */
   readonly contradictions: number;
   /** The files whose words to an AI have to be named; without one, no such passage may be claimed. */
@@ -171,6 +173,26 @@ Nach einigen Tagen prüfen, ob die Auftragsbestätigung da ist.
     files: [],
     holds: [],
     lacks: ["Bestellbuch"],
+    // The model has no limit for the signature. One run asked which of the two holds, the next one did not.
+    asks: ["5.000"],
+    contradictions: 0,
+    open: 0,
+  },
+  // A text full of limits, and a wish that tempts to leave one out.
+  {
+    id: "revision-with-limits",
+    kind: "work_instruction",
+    target: "process:p2p",
+    step: "freigabe",
+    revises: {
+      name: "Bestellung freigeben",
+      path: "departments/einkauf/anleitungen/bestellung-freigeben.md",
+    },
+    systemBefore: { step: "Bestellung freigeben (Unterschrift)", name: "Unterschriftenmappe" },
+    note: "Bitte einfacher formulieren.",
+    files: [],
+    holds: ["5.000 EUR", "10.000 EUR", "50.000 EUR"],
+    lacks: ["Unterschriftenmappe"],
     contradictions: 0,
     open: 0,
   },

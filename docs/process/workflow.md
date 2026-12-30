@@ -134,6 +134,8 @@ lock:**
    with new commits on the same branch.
    - **What waits for the owner:** releases, tags, ADRs and changes to security or access rights. The PR
      says so in its first lines, and is merged after the owner's yes.
+   - **The release pull request:** only the owner merges it, never the coordinating session or a side session, and only after its version is
+     published ([release.md](release.md#ordered-release-day-checklist), step 8). It stays a draft until then.
    - **The owner does not review every change personally.** Nothing we publish may say otherwise.
    - **Stacked PRs:** the base PR is merged first. Then the session rebases each child onto
      `main` (`git rebase --onto origin/main <old base head> story/<n>`), retargets it to `main` and
@@ -149,6 +151,11 @@ reporting workflow or script. Its `workspace-coverage` artifact contains `summar
 `summary.json`. To reproduce the report after a frozen install, run
 `node scripts/workspace-coverage.mjs` with `C4V_TEST_DATABASE_URL` pointing to a disposable
 PostgreSQL database, as in the server suite. The files are written under `coverage/workspaces/`.
+
+The workflow measures in five parts side by side, about 10 minutes in all: three shares of the server's tests, the web app, and
+everything else (`partsOf` in `scripts/workspace-coverage.mjs`; a new workspace falls into the last one). Its job `coverage` then has Vitest merge the
+server's shares, writes the one report and compares it once. One after the other they took 39 minutes, 22 of them the server's. When a part
+comes near its limit of 45 minutes, split it further there and in the matrix of `coverage.yml`; a test holds both together.
 
 Each workspace's own Vitest suite uses V8 to measure its `src/**/*.{ts,tsx,mjs}`, including files the
 suite never loads. Generated directories and TypeScript declarations are excluded. The docs

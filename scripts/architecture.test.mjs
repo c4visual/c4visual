@@ -374,6 +374,12 @@ test("a method that updates a ref is found however it is written, a reader and a
   expect(() => refWriters(text, "Other")).toThrow("no class Other");
 });
 
+test("only the planning of a list leaves files unlinked: editors and the compile link at once (#870)", () => {
+  expect(filesUsing(repository.sources, "updateUnlinked")).toEqual([
+    "packages/engine/src/apply-operations.ts",
+  ]);
+});
+
 test("a call, an alias and a destructured commit function are found, a commit id is not", () => {
   const { sources } = planted({
     "apps/server/src/a.ts": "await deps.models\n  .commitFiles(request);",

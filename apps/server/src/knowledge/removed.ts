@@ -9,6 +9,8 @@ import {
   knowledgeStatePages,
   knowledgeStates,
 } from "../db/schema.ts";
+import { countFiles } from "./addresses.ts";
+import { countWiki } from "./moved.ts";
 import { dropPages, dropUnshown, type LockedState, lockState, type StateRow } from "./rows.ts";
 import { settle } from "./tree.ts";
 
@@ -170,6 +172,7 @@ export async function takeOut(
   const unshown = new Set<string>();
   const pages = new Set<number>();
   const references = new Set<string>();
+  const less = new Set<string>();
   for (const { id, isWiki } of states) {
     const state = await lockState(tx, id);
     if (state === undefined) continue;
@@ -201,6 +204,7 @@ export async function takeOut(
       (page) => (also?.state === id && page.key === also.key) || removed.has(page, isWiki),
     );
     if (out.length === 0) continue;
+    less.add(id);
     const keys = out.map(({ key }) => key);
     await tx
       .delete(knowledgeStatePages)
@@ -238,6 +242,17 @@ export async function takeOut(
         // Whoever looks at a prepared state has to look again; one in use keeps its day.
         ...(state.status === "live" ? {} : { changedAt: input.now }),
       })
+      .where(eq(knowledgeStates.id, id));
+  }
+  // Not before all of them have lost their pages: a prepared one is counted against the one in use. One of files that is being filled is counted when it ends.
+  for (const { id, status, isWiki } of states) {
+    if (status === "live" || status === "failed" || (status === "filling" && !isWiki)) continue;
+    const state = await lockState(tx, id);
+    if (state === undefined || !(less.has(id) || less.has(state.base ?? ""))) continue;
+    const counts = await (isWiki ? countWiki(tx, state) : countFiles(tx, state));
+    await tx
+      .update(knowledgeStates)
+      .set({ report: { ...state.report, ...counts } })
       .where(eq(knowledgeStates.id, id));
   }
   await input.onReferences?.([...references]);

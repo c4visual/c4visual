@@ -543,6 +543,7 @@
           "missing_key": "Es fehlt der Schlüssel"
         },
         "hint": "Diese Schalter gibt es schon",
+        "lastContact": "{{state}}, zuletzt gemeldet {{at}}",
         "loading": "wird geladen …",
         "meaningState": {
           "broken": "Fehlgeschlagen",
@@ -963,6 +964,7 @@
       "state": {
         "connected": "Verbunden",
         "off": "Nicht eingerichtet",
+        "quiet": "Gerade kein Kontakt",
         "unreachable": "Nicht erreichbar",
         "version": "Verschiedene Versionen",
         "waiting": "Noch nicht gemeldet"
@@ -2368,6 +2370,20 @@
         "contradictions": "Widersprüche zum Modell",
         "contradictionsHelp": "So sieht es die KI. Klären Sie, wer recht hat: die Datei oder das Modell.",
         "discard": "Entwurf verwerfen",
+        "figures": {
+          "after": "Im Entwurf",
+          "all": "Alle {{count}} zeigen",
+          "before": "Bisher",
+          "fewer": "Nur die ersten {{count}} zeigen",
+          "help_one": "Prüfen Sie, ob die Regel noch gilt und noch vollständig ist.",
+          "help_other": "Prüfen Sie, ob die Regeln noch gelten und noch vollständig sind.",
+          "missing": "Fehlt im Entwurf",
+          "notCompared": "Welche Sätze mit Zahlen sich geändert haben, lässt sich hier nicht zeigen. Vergleichen Sie sie selbst mit dem bisherigen Text.",
+          "number": "Andere Zahl oder Grenze",
+          "title_one": "Ein Satz mit einer Zahl hat sich geändert",
+          "title_other": "{{count}} Sätze mit Zahlen haben sich geändert",
+          "wording": "Lautet anders"
+        },
         "insert": "Einfügen",
         "insertHint": "Ein Bild kommt dorthin, wo der Cursor im Text steht.",
         "insertNamed": "Bild {{number}} einfügen",
@@ -2609,6 +2625,11 @@
       "system": {
         "approved": "System seit der Freigabe geändert",
         "takenOver": "System seit der Übernahme geändert"
+      },
+      "unsure": {
+        "mark": "Stand wird noch nachgesehen",
+        "note_one": "Bei einem Text sieht C4visual noch in der Versionsgeschichte nach, wer ihn eingebracht hat und ob sich sein Schritt seither geändert hat. Die Liste ergänzt sich von selbst.",
+        "note_other": "Bei {{count}} Texten sieht C4visual noch in der Versionsgeschichte nach, wer sie eingebracht hat und ob sich ihr Schritt seither geändert hat. Die Liste ergänzt sich von selbst."
       },
       "version": "Version ansehen",
       "yes": "ja"
@@ -6945,8 +6966,14 @@
       "basis": "Auf welcher Grundlage darf das Unternehmen eine Kopie aufbewahren?",
       "edit": "Wissensquelle bearbeiten",
       "everyone": "Alle, die sich anmelden, können die Seiten dieser Quelle lesen.",
-      "help": "Handbücher, ein Wiki oder eigene Dateien über dieses System. Nichts davon gilt als freigegeben.",
+      "help": "Handbücher, ein Wiki oder eigene Dateien über dieses System. $t(knowledge.origin.approvedFirst)",
       "kindStays": "Bleibt, solange die Quelle Inhalt hat.",
+      "mandatory": "Pflichtfeld",
+      "next": {
+        "dictionary": "Zuerst die Angaben. Die Liste bringen Sie danach bei der neuen Quelle mit „{{button}}“ ein.",
+        "files": "Zuerst die Angaben. Die Dateien wählen Sie danach bei der neuen Quelle mit „{{button}}“.",
+        "wiki": "Zuerst die Angaben. Die Adresse geben Sie danach bei der neuen Quelle mit „{{button}}“ ein."
+      },
       "noAdvice": "C4visual gibt keine Rechtsberatung. Achten Sie auf Verträge, Geheimhaltung, vorbehaltene Rechte und personenbezogene Daten.",
       "outdatedHelp": "Danach steht das als Hinweis auf den Seiten. Bei Dateien zählt die Ausgabe, sonst das letzte Einlesen.",
       "outdatedHelpDictionary": "Danach erinnert „Zu erledigen“ daran, eine neue Liste einzubringen.",
@@ -7166,6 +7193,8 @@
         "waiting": "Wartet"
       },
       "stay": "Diese Dateien bleiben",
+      "stayCount_one": "{{stay}} von {{all}} Datei bleibt.",
+      "stayCount_other": "{{stay}} von {{all}} Dateien bleiben.",
       "stayHelp": "Sie werden so übernommen, wie sie sind, und müssen nicht noch einmal gesendet werden. Ohne Haken fallen sie weg. Eine neue Datei mit demselben Namen ersetzt die alte.",
       "stayReplaced": "wird durch die neue Datei ersetzt",
       "stayRestricted": "Im PDF steht: Kopieren nicht erlaubt. Bleibt die Datei, bestätigen Sie, dass eine Lizenz oder ein Vertrag das Kopieren trotzdem erlaubt.",
@@ -7278,8 +7307,12 @@
         "layout-doubtful_other": "{{number}} Seiten mit unsicherer Reihenfolge",
         "link_one": "{{number}} Link ohne Ziel",
         "link_other": "{{number}} Links ohne Ziel",
+        "page-missing_one": "{{number}} Seite fehlt in der Datei",
+        "page-missing_other": "{{number}} Seiten fehlen in der Datei",
         "picture-animated_one": "{{number}} animiertes Bild fehlt",
         "picture-animated_other": "{{number}} animierte Bilder fehlen",
+        "picture-covered_one": "{{number}} Bild steht ganz da, auf der Folie liegt etwas darüber",
+        "picture-covered_other": "{{number}} Bilder stehen ganz da, auf der Folie liegt etwas darüber",
         "picture-cropped_one": "{{number}} zugeschnittenes Bild steht ganz da",
         "picture-cropped_other": "{{number}} zugeschnittene Bilder stehen ganz da",
         "picture-missing_one": "{{number}} Bild fehlt",
@@ -7539,6 +7572,18 @@
       "zip": "Ein anderer Weg ist eine Zip-Datei mit den Seiten, wenn das Unternehmen sie haben darf."
     },
     "state": {
+      "changes": {
+        "added": "Neue Seiten",
+        "below": "unter „<foreign>{{title}}</foreign>“",
+        "changed": "Geänderte Seiten",
+        "changedText": "Text, Titel oder Angaben zur Seite sind anders als im bisherigen Stand, oder ein Link führt woanders hin.",
+        "gone": "Weggefallene Seiten",
+        "goneText": "Im neuen Stand gibt es sie nicht mehr. Die Links führen zu den Seiten, die jetzt noch in Verwendung sind.",
+        "mark": {
+          "added": "Neu",
+          "changed": "Geändert"
+        }
+      },
       "complete": "Neuer Stand, vorbereitet {{by}} am {{date}}",
       "filling": "Ein neuer Stand wird gerade vorbereitet, {{by}} seit {{date}}",
       "hidden": "Öffnen kann ihn nur diese Person; Bilder daraus sehen auch Admins. Verwerfen können Sie ihn trotzdem.",
@@ -7551,8 +7596,8 @@
       "refuseText": "Was vorbereitet wurde, wird gelöscht.",
       "removed_one": "{{number}} Seite wurde früher endgültig entfernt und bleibt draußen.",
       "removed_other": "{{number}} Seiten wurden früher endgültig entfernt und bleiben draußen.",
-      "report_one": "{{pages}} Seite: {{added}} neu, {{changed}} geändert, {{gone}} fallen weg.",
-      "report_other": "{{pages}} Seiten: {{added}} neu, {{changed}} geändert, {{gone}} fallen weg.",
+      "report_one": "{{pages}} Seite: <added>{{added}} neu</added>, <changed>{{changed}} geändert</changed>, <gone>{{gone}} weggefallen</gone>.",
+      "report_other": "{{pages}} Seiten: <added>{{added}} neu</added>, <changed>{{changed}} geändert</changed>, <gone>{{gone}} weggefallen</gone>.",
       "samePlace_one": "An einer Stelle wurde früher eine Seite endgültig entfernt, und jetzt steht dort ein anderer Text. Sehen Sie im Original nach, bevor Sie den Stand verwenden:",
       "samePlace_other": "An {{number}} Stellen wurde früher eine Seite endgültig entfernt, und jetzt steht dort ein anderer Text. Sehen Sie im Original nach, bevor Sie den Stand verwenden:",
       "schedule": "vom Zeitplan",
@@ -7643,6 +7688,8 @@
       "noMore": "Diese Quelle lässt sich nicht noch einmal von ihrer Website lesen.",
       "now": "Jetzt aktualisieren",
       "nowNamed": "„{{name}}“ jetzt aktualisieren",
+      "picturesGone_one": "Auf einer Seite fehlen seit der letzten Aktualisierung Bilder: Das Wiki gibt sie nicht mehr frei oder nennt keine Lizenz.",
+      "picturesGone_other": "Auf {{number}} Seiten fehlen seit der letzten Aktualisierung Bilder: Das Wiki gibt sie nicht mehr frei oder nennt keine Lizenz.",
       "waits": {
         "busy": "Sie beginnt, sobald die andere Website gelesen ist, die gerade an der Reihe ist.",
         "container": "Sie beginnt, sobald der Wissens-Container verbunden ist.",
@@ -9287,6 +9334,7 @@
           "warning": "Warnungen"
         }
       },
+      "findingsHere": "{{number}} in dieser Abteilung, {{all}} insgesamt",
       "findings_one": "{{count}} Befund",
       "findings_other": "{{count}} Befunde",
       "findings_zero": "Kein Befund",
@@ -9841,6 +9889,7 @@
       "moreElements": "Weitere Elemente",
       "notifications": "Benachrichtigungen",
       "notificationsHint": "Welche E-Mails C4visual schickt",
+      "page": "Seite",
       "password": "Passwort ändern",
       "passwordHint": "Das Passwort Ihres lokalen Kontos",
       "people": "Personen",

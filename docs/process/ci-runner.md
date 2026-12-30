@@ -230,6 +230,8 @@ install does with a release, also one that skips some
   profiles, process comments, an MCP client's connection, a queue of mails that nobody sends. **Every
   table has to hold a row**, before the upgrade and after it, or is named with its reason in
   `UNSEEDED_TABLES`. What the release cannot store yet is named in the log and tried after the upgrade.
+- With the app stopped, the filled database is dumped with the backup guide's command and restored into an empty one beside it. Every row of every table has
+  to be back. The tables that had none are named in the log.
 - Then this checkout's `compose.yaml` and the image just built start on the same volumes, with only
   `C4V_IMAGE` changed in the env file. The test waits for the work of the first start (the records of
   who stands behind the texts, the search index), and one document whose records were taken away has
@@ -247,13 +249,12 @@ install does with a release, also one that skips some
   each earlier minor, down to the oldest tested release
   ([release.md](release.md#which-releases-upgrade-directly)). The newest is the root version as soon as the registry has its image, also while
   `## Unreleased` is still empty; on the commit that is tagged, whose version is not out yet, it is the newest stable
-  release below it. A version whose image the registry does not have yet (a change merged between
-  the release commit and its publication) is passed over for the one before it; any other answer of
+  release below it. A version whose image the registry does not have yet is passed over for the one before it; any other answer of
   the registry fails the step. `--upgrade-from previous` tests the newest only, `--upgrade-from
   0.4.4,0.5.0` the ones named. The step downloads the images from ghcr.io and the tags' files from the
   public repository, and removes the images it downloaded.
-- **When:** on every run that is not a pull request, so on the commit of `main` a release is
-  tagged on, and on a pull request that changes the migrations or the schema, the code
+- **When:** on every run that is not a pull request, so on the commit a release is
+  tagged on, whose run is started by hand, and on a pull request that changes the migrations or the schema, the code
   that reads stored interviews, reports, proposals, comments, mails, sessions, tokens and git refs, the schemas of
   `packages/api-contract` it checks them with, the replay of edit operations, the
   Dockerfile, `compose.yaml` or `compose.build.yaml`, the test's scripts, or the job's lines in

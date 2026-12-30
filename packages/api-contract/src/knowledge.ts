@@ -60,6 +60,8 @@ export type KnowledgeOriginal = z.infer<typeof KnowledgeOriginal>;
 
 /** What the original has and the page does not, or has only in a simpler form. New readers add codes. */
 export const KNOWLEDGE_LOST_CODES = [
+  /** The file names the page, and it or its content is not in it. */
+  "page-missing",
   "table-simplified",
   /** A table whose cells were not certain: its lines stand there as they are printed. */
   "table-printed",
@@ -96,6 +98,8 @@ export const KNOWLEDGE_LOST_CODES = [
   "picture-missing",
   /** The author cropped it, and what was cut away is there. */
   "picture-cropped",
+  /** On its slide a shape lies over a part of it, and it is there as a whole. */
+  "picture-covered",
   "text-box",
   "footnote",
   /** Files of a zip that are read only when they are chosen themselves. */
@@ -317,6 +321,19 @@ export const KnowledgeReport = z.object({
     .array(z.object({ key: z.string(), original: KnowledgeOriginal }))
     .max(KNOWLEDGE_REPORT_EXAMPLES)
     .default([]),
+  /** Of an update of a MediaWiki: pages that lost pictures the state before had, because its wiki names them as not free or without a licence by now. */
+  picturesGone: count.default(0),
+  /** The first of them. */
+  picturesGoneFrom: z
+    .array(
+      z.object({
+        ...{ key: z.string(), original: KnowledgeOriginal },
+        /** Read when somebody asks, never stored: the page may be taken out for its title. */
+        title: z.string().optional(),
+      }),
+    )
+    .max(KNOWLEDGE_REPORT_EXAMPLES)
+    .default([]),
 });
 
 export type KnowledgeReport = z.infer<typeof KnowledgeReport>;
@@ -507,10 +524,17 @@ export const KnowledgeTreeQuery = z.strictObject({
 
 export type KnowledgeTreeQuery = z.infer<typeof KnowledgeTreeQuery>;
 
+/** What is different in a prepared state: `gone` are pages of the state in use that it does not have. */
+export const KNOWLEDGE_CHANGES = ["added", "changed", "gone"] as const;
+
+export type KnowledgeChange = (typeof KNOWLEDGE_CHANGES)[number];
+
 export const KnowledgeTreePage = z.object({
   key: KnowledgePageKey,
   title: z.string(),
   children: count,
+  /** In a prepared state, of a page that is new or another one than in use. Never in the first state of a source, where all are new. */
+  change: z.enum(["added", "changed"]).optional(),
 });
 
 export type KnowledgeTreePage = z.infer<typeof KnowledgeTreePage>;
@@ -580,6 +604,27 @@ export const KnowledgeStateResponse = KnowledgeOpenState.extend({
 });
 
 export type KnowledgeStateResponse = z.infer<typeof KnowledgeStateResponse>;
+
+/** One kind of them, in the order of the source; `after` is the `next` of the answer before. */
+export const KnowledgeChangesQuery = z.strictObject({
+  what: z.enum(KNOWLEDGE_CHANGES),
+  after: z
+    .string()
+    .regex(/^\d{1,7}$/, "Expected a place in the list")
+    .optional(),
+});
+
+export type KnowledgeChangesQuery = z.infer<typeof KnowledgeChangesQuery>;
+
+export const KnowledgeChangesResponse = z.object({
+  /** Those of `gone` have their address in the state in use. `above`: the title of the page right above, since many a title stands there more than once. */
+  pages: z
+    .array(z.object({ key: KnowledgePageKey, title: z.string(), above: z.string().nullable() }))
+    .max(KNOWLEDGE_LEVEL_SIZE),
+  next: z.string().nullable(),
+});
+
+export type KnowledgeChangesResponse = z.infer<typeof KnowledgeChangesResponse>;
 
 /** Body of `useKnowledgeState`: what the person saw, so that nobody uses something else than they looked at. */
 export const UseKnowledgeStateRequest = z.strictObject({
