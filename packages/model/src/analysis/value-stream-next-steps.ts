@@ -181,13 +181,14 @@ export function valueStreamNextSteps(
     }
   }
 
+  const stageOf = new Map(facts.map(({ process, standing }) => [process, standing.stage]));
   const findings = [
     ...facts.flatMap((one) => brokenOf(model, one, input)),
     ...workProblems(
       model,
       facts.map(({ process }) => process),
       input,
-    ).map((problem) => problemOf(problem, facts)),
+    ).map((problem) => problemOf(problem, stageOf.get(problem.process) as StageKey)),
     ...facts
       .filter(({ standing }) => standing.checks.instruction === "open")
       .map((one) => findingAt("writeInstruction", one)),
@@ -258,7 +259,9 @@ function stepsOf(model: CompanyModel, findings: readonly Finding[]): NextStep[] 
     for (const finding of findings)
       if (finding.rule === rule) {
         const key = `${rule} ${finding.cause}`;
-        steps.set(key, [...(steps.get(key) ?? []), finding]);
+        const known = steps.get(key);
+        if (known === undefined) steps.set(key, [finding]);
+        else known.push(finding);
       }
   return [...steps.values()].map((all) => {
     const [{ rule, tool }] = all as [Finding];
@@ -521,9 +524,8 @@ function brokenTextsOf(model: CompanyModel, facts: Facts, stepSequences: StepSeq
   ];
 }
 
-function problemOf(problem: WorkProblem, all: readonly Facts[]): Finding {
+function problemOf(problem: WorkProblem, stage: StageKey): Finding {
   const { rule, cause, process, step, way, reads, besides, tool, basis } = problem;
-  const stage = all.find((one) => one.process === process)?.standing.stage as StageKey;
   const about = [process.key, step, way?.from, way?.data, way?.to, tool].filter(Boolean).join(" ");
   return {
     ...{ rule, cause },
