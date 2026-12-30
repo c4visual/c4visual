@@ -135,7 +135,7 @@ Das kann jeder Experte und Admin, und es gilt sofort für alle: auf den Seiten, 
 sie gedruckt ist. Wo sich die Reihenfolge des Textes auf zwei Arten lesen lässt, sagt es die Seite und nennt die Stelle im Original. Text, den auf der Seite niemand sieht, etwa ein Name unter einem schwarzen Balken, wird weggelassen und gezählt, wo C4visual sicher ist. Im Zweifel bleibt er stehen, mit einem Hinweis, und auf einer gescannten Seite können unkenntlich gemachte Namen trotzdem herauskommen ([was vorher aus der Datei heraus muss](#dateien-einbringen)).
 Eine gescannte Seite kommt als Bild; was ein Scanner erkannt hat, steht darunter mit dem Hinweis, dass es falsch sein kann. Die App sagt für jede Datei, wie viele Seiten keinen Text haben und was fehlt.
 Ausprobiert haben wir Dateien aus LibreOffice, Browsern, TeX und mehreren PDF-Programmen, nicht aber Dateien, die Microsoft Office selbst gespeichert hat. Eine Tabelle, die über die Breite von zwei Seiten geht, bleibt geteilt:
-Auf der zweiten Seite stehen Werte ohne die Namen ihrer Zeilen.
+Auf der zweiten Seite stehen Werte ohne die Namen ihrer Zeilen. C4visual kennzeichnet diese Seite, wenn es sicher ist, also nicht bei einer Tabelle mit bis zu drei Zeilen und nicht, wenn neben dem ersten Teil noch Platz war.
 
 **Was aus den anderen Dateien wird.**
 

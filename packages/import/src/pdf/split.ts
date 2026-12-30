@@ -6,15 +6,13 @@ import { atomsOf } from "./cells";
 
 /** Pages back that are compared: a long sheet comes from top to bottom first and goes on to the right then. */
 const PAGES = 64;
-/** Rows from which on it is no chance that they stand at the same heights. Two or three do so in any two short lists (#932). */
+/** Rows from which on it is no chance that they stand at the same heights. Two or three do so in any two short lists, so these get no mark by decision (#932). */
 const ROWS = 4;
 
 /** The texts of a table are shorter than this. */
 const CELL = 24;
 /** Letters wide the last column of a page may be empty on its right. */
 const ROOM = 6;
-/** Rows of their own height from which on it is no chance that two pages have the same ones. */
-const UNEVEN = 2;
 
 /** A text of a page with its left and right end. */
 interface Cell {
@@ -55,20 +53,6 @@ function rowsOf(runs: readonly Run[]): Rows {
 
 const isNear = (one: number, other: number) => Math.abs(one - other) < 1;
 
-/**
- * Whether the rows are not all as high as each other, or as several of them: one with two lines, one that was pulled larger. The step below the first one does not count,
- * for the head of every list may be higher.
- */
-function areUneven({ heights }: Rows): boolean {
-  const steps = heights.slice(2).map((y, at) => Math.abs((heights[at + 1] ?? 0) - y));
-  const usual = steps.reduce((least, step) => Math.min(least, step), Infinity);
-  const odd = steps.filter((step) => {
-    const by = Math.abs(step / usual - Math.round(step / usual));
-    return by > 0.1 && by * usual > 2;
-  });
-  return odd.length >= UNEVEN;
-}
-
 /** The part of the texts that begin, end or have their middle where one of the others does. */
 function placed(own: Rows, others: Rows): number {
   const places = [
@@ -106,15 +90,14 @@ export function splitSheets(): (runs: readonly Run[], width: number) => boolean 
       0,
     );
     const size = runs[0]?.size ?? 0;
-    const isUneven = areUneven(own);
     // The title of a page is no row of a sheet, and a sheet has its own above its first part only.
     const hasTitle = own.share > 0 && own.lines[0]?.length === 1;
     const isBeside = (other: Rows) =>
       other.share > 0.5 &&
       own.heights.length > 0.6 * other.heights.length &&
       isNear(own.left, other.left) &&
-      // The next column had no room there, or somebody has set the end of the page by hand, and the rows say themselves that they belong together.
-      (isUneven || other.right + first + ROOM * size > width - other.left) &&
+      // The next column had no room there. With room left, two lists of one workbook look exactly the same (#932).
+      other.right + first + ROOM * size > width - other.left &&
       own.heights.every((y) => other.heights.some((one) => isNear(one, y))) &&
       // Pages made from one form say the same at the same place.
       ![...own.keys].some((key) => other.keys.has(key)) &&

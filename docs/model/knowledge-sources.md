@@ -137,7 +137,7 @@ Every Expert and admin can do that, and it holds at once for everybody: on the p
 Where the order of the text on a page can be read in two ways, the page says so and names the place in the original. Text nobody sees on the page, such as a name below a black bar, is left out and counted where C4visual is certain. In doubt it stays, with a mark, and on a scanned page names that somebody made unreadable can still come out ([what has to be out of the file before](#bring-in-files)).
 A scanned page comes as a picture; what a scanner has recognised stands below it and says that it may be wrong. For each file the app says how many pages have no text and what is missing. We tried
 files from LibreOffice, browsers, TeX and several PDF programs, not files saved by Microsoft Office itself. A sheet whose table goes over the width of two pages stays split: the second page has values without
-the names of their rows.
+the names of their rows. C4visual marks that page when it is certain, so not for a table of up to three rows, and not when there was room left beside its first part.
 
 **What comes out of the other files.**
 

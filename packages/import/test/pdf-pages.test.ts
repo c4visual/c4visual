@@ -269,41 +269,38 @@ test("a sheet that goes on beside the page before is marked there, one that goes
     expect(await marksOf(one, other)).toEqual([undefined, undefined]);
 });
 
-test("a sheet with room beside its first part is marked when its rows are not all as high, and only then", async () => {
+test("two lists of different things get no mark, short ones and ones with room beside them (#932)", async () => {
   type Column = readonly [x: number, name: string];
-  const sheet = (heights: readonly number[], ...columns: readonly Column[]) => ({
+  const list = (heights: readonly number[], ...columns: readonly Column[]) => ({
     draw: heights
       .flatMap((y, row) => columns.map(([x, name]) => line(`${name}${row}`, x, y, 8)))
       .join(""),
   });
-  const marksOf = async (heights: readonly number[], others = heights) => {
-    const first = sheet(heights, [20, "Teil"], [50, "Ort"]);
-    const second = sheet(others, [20, "Menge"], [70, "Preis"]);
-    const { pages } = await readAll(pdfFile([first, second]));
-    expect(pages[0]?.lost["layout-doubtful"]).toBeUndefined();
-    return pages[1]?.lost["layout-doubtful"];
-  };
-  const uneven = [180, 166, 146, 132, 112, 98];
-  expect(await marksOf(uneven)).toBe(1);
-  // One row of it is empty in the second part.
-  expect(await marksOf(uneven, [180, 166, 146, 132, 98])).toBe(1);
-  // Lists that are not the same: all rows as high, a higher head, some rows left empty, a single one that is higher, and rows of another height.
-  for (const [heights, others] of [
-    [[180, 166, 152, 138, 124, 110]],
-    [[180, 158, 144, 130, 116, 102]],
-    [[180, 158, 144, 116, 102, 60]],
-    [[180, 166, 146, 132, 118, 104]],
-    [uneven, [180, 166, 152, 132, 112, 98]],
-  ] as const)
-    expect(await marksOf(heights, others)).toBeUndefined();
+  const wide: readonly Column[] = [
+    [20, "Teil"],
+    [90, "Ort"],
+    [150, "Halle"],
+  ];
+  const narrow: readonly Column[] = [
+    [20, "Teil"],
+    [50, "Ort"],
+  ];
+  const other: readonly Column[] = [
+    [20, "Kunde"],
+    [70, "Rang"],
+  ];
+  // Data sheets in groups, as one template makes them, stand at the same uneven heights.
+  const groups = [180, 168, 156, 136, 124, 112, 92, 80, 68];
+  for (const [heights, first] of [
+    [[180, 166, 152], wide],
+    [[180, 166], wide],
+    [[180, 166, 152, 138, 124, 110], narrow],
+    [groups, narrow],
+  ] as const) {
+    const { pages } = await readAll(pdfFile([list(heights, ...first), list(heights, ...other)]));
+    expect(pages.map(({ lost }) => lost["layout-doubtful"])).toEqual([undefined, undefined]);
+  }
 });
-
-test("two short lists of up to three rows get no mark, for nobody can tell them from one sheet", async () => {
-  const list = (...columns: readonly (readonly [number, string])[]) => ({
-    draw: [180, 166, 152]
-      .flatMap((y, row) => columns.map(([x, name]) => line(`${name}${row}`, x, y, 8)))
-      .join(""),
-  });
   const { pages } = await readAll(
     pdfFile([list([20, "Teil"], [90, "Ort"], [150, "Halle"]), list([20, "Kunde"], [60, "Rang"])]),
   );
