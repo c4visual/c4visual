@@ -42,7 +42,7 @@ Key users see what waits for them under **To do** in **My area**. With email set
 when a text waits, and a summary on Mondays
 ([who gets which mail, and when the first one comes](email-notifications.md#what-changes-with-release-061)).
 
-If the list says that the texts of a version cannot be read just now, the server tries again by itself. If it stays like this, `docker compose logs c4visual` has the
+If the list says that not everything in a version can be read just now, the server tries again by itself. If it stays like this, `docker compose logs c4visual` has the
 reason in the lines `texts of a version not looked up`.
 
 ### Who approved a text is visible to everyone

@@ -296,14 +296,14 @@ describe("Mein Bereich", () => {
   test.each([
     [
       "de",
-      /^Von dieser Version lassen sich die Texte gerade nicht lesen\..* findet ein Admin den Grund im Protokoll des Servers\.$/,
-      "Von scenario/a und scenario/b lassen sich die Texte gerade nicht lesen. Dort kann mehr warten, als hier steht. Es wird in einigen Minuten wieder versucht.",
+      /^Von dieser Version lässt sich gerade nicht alles lesen\..* findet ein Admin den Grund im Protokoll des Servers\.$/,
+      "Von scenario/a und scenario/b lässt sich gerade nicht alles lesen. Dort kann mehr warten, als hier steht. Es wird in einigen Minuten wieder versucht.",
       "Nichts wartet.",
     ],
     [
       "en",
-      /^The texts of this version cannot be read just now, .* finds the reason in the server log\.$/,
-      "The texts of scenario/a and scenario/b cannot be read just now. More may wait there than is shown here. It is tried again in a few minutes.",
+      /^Not everything in this version can be read just now\. .* finds the reason in the server log\.$/,
+      "Not everything in scenario/a and scenario/b can be read just now. More may wait there than is shown here. It is tried again in a few minutes.",
       "Nothing is waiting.",
     ],
   ] as const)(
