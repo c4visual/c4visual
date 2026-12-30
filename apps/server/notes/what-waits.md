@@ -30,7 +30,8 @@ requests, and keeps what may wait. A request waits at most `TEXTS_WAIT_MS`, then
 - What is kept counts for its head and `DocumentApprovals.recordsAt(head)`: an update of one branch does not make the others old. After a click on „Gilt weiterhin“
   the other versions follow within `ELSEWHERE_MS`.
 - A look that failed is no answer (`failed`): `complete` stays `false`, and it is tried again after a minute. After `MAX_FAILURES` in a row the
-  version is left out, and the reports likewise, or one broken scenario would keep every list and mail waiting.
+  version is left out, or one broken scenario would keep every list and mail waiting: older texts, which may help until then, go with it, unless they were read for this very head and
+  these records (#948). Reports are not left out: an open one stays open whatever the version, only its place may be an older one.
 - A state that is only a guess, right after a repository was adopted (`unsure`, #823), makes the version open as well (#912): `complete` stays `false`, and it is looked at again: the open one once a record was stored or after ten seconds, the others after half a minute. It does not stay so: a sweep that
   fails again and again counts as done after some tries.
 - `textsAt` uses `compiledAside` and keeps no history, so twenty scenarios do not push out what the open pages need.

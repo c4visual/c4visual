@@ -25,11 +25,14 @@ const reportWorld = useReportWorld();
 
 const MAIN = "/api/v1/refs/main/waiting";
 const at = (ref: string) => `/api/v1/refs/${encodeURIComponent(ref)}/waiting`;
+const MINUTE = 60_000;
 /** The step buys another system in: the mark of every text about it. */
 const withSystem = lager.replace("{ manual }", "{ system erp }");
 
 async function world() {
-  const w = await reportWorld({ deps: { documentApprovals: { settleMs: 0 } } });
+  let later = 0;
+  const now = () => new Date(Date.now() + later);
+  const w = await reportWorld({ deps: { now, documentApprovals: { settleMs: 0 } } });
   await w.server.app.documentApprovals.sweep(undefined, 0);
   const settled = () => w.server.app.proposals.approvalsSettled();
   const list = async (who: Person, scope = "org:lager", ref = "main") => {
@@ -51,7 +54,10 @@ async function world() {
     const answer = await w.call(who, "GET", "/api/v1/proposals/activity");
     return ProposalActivity.parse(answer.body).awaitingReview;
   };
-  return { ...w, list, count, activity, settled };
+  const wait = (ms: number) => {
+    later += ms;
+  };
+  return { ...w, list, count, activity, settled, wait };
 }
 
 const kinds = (entries: readonly WaitingEntry[]) => entries.map(({ kind }) => kind);
@@ -438,6 +444,28 @@ describe("for the weekly mail", () => {
     expect(after).toMatchObject({ complete: true, open: { ref: "main", experts: false } });
     expect([...after.counts]).toEqual([["changed", 1]]);
     expect(after.ids).toEqual(before.ids);
+  });
+
+  test("a version left out after three failures counts with nothing, not with the texts it had before", async () => {
+    const w = await world();
+    await w.merge(w.keyuser, await w.propose(w.keyuser, { [SCAN]: "# Geprüft\n" }));
+    await w.commit(w.expert, { [LAGER]: withSystem });
+    await w.list(w.keyuser);
+    const mail = async () => {
+      const person = { role: "keyuser", departments: ["lager"], via: "session" } as const;
+      const { counts, complete } = (await w.server.app.waiting.everything())(person);
+      return { counts: [...counts], complete };
+    };
+    expect(await mail()).toEqual({ counts: [["changed", 1]], complete: true });
+    await w.commit(w.expert, { "departments/lager/neu.c4v": "// neu\n" });
+    vi.spyOn(w.server.app.documentApprovals, "textsAt").mockRejectedValue(new Error("no compile"));
+    // No mail goes out while the list is not complete.
+    const waits = { counts: [["changed", 1]], complete: false };
+    expect(await mail()).toEqual(waits);
+    w.wait(MINUTE);
+    expect(await mail()).toEqual(waits);
+    w.wait(MINUTE);
+    expect(await mail()).toEqual({ counts: [], complete: true });
   });
 
   test("a version that cannot be read keeps its own last reports and costs the others nothing", async () => {
