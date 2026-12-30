@@ -55,6 +55,7 @@ import { ApiProblem } from "../errors.ts";
 import type { PictureService, StoredPicture } from "../pictures/service.ts";
 import type { RecordAudit } from "../write/audit.ts";
 import { compareEdition, compareWiki, type Differences } from "./addresses.ts";
+import { notAside } from "./aside.ts";
 import { differencesOf, matchState } from "./dictionary-match.ts";
 import { findTables } from "./dictionary-search.ts";
 import { holdingAnswers, openStateOf, seesState } from "./entrance.ts";
@@ -80,8 +81,6 @@ export interface KnowledgeSourceServiceDeps {
   readonly hasRef: (ref: string) => Promise<boolean>;
   readonly pictures: Pick<PictureService, "read" | "stateOf" | "drop" | "describe">;
   readonly recordAudit: RecordAudit;
-  /** The states a job fills right now, as {@link KnowledgeFiles} asks for them; without it none. */
-  readonly held?: () => Promise<ReadonlySet<string>>;
   readonly now?: () => Date;
 }
 
@@ -519,9 +518,7 @@ export class KnowledgeSourceService {
         .from(knowledgeStateFiles)
         .where(eq(knowledgeStateFiles.state, id));
       if (files.length === 0) return undefined;
-      // One that says so without a job was left behind: that counts as failed, here as in the list of files.
-      const isRead = files.some(({ status }) => status === "reading");
-      if (isRead && (await this.deps.held?.())?.has(id)) return undefined;
+      if (files.some(({ status }) => status === "reading")) return undefined;
     }
     const name = `${id} ${base} ${state.changedAt.toISOString()} ${JSON.stringify(state.report)}`;
     const known = this.comparisons.get(name);
@@ -608,6 +605,7 @@ export class KnowledgeSourceService {
       .where(
         and(
           eq(knowledgeStatePages.state, state.id),
+          notAside,
           parent === undefined
             ? isNull(knowledgeStatePages.below)
             : eq(knowledgeStatePages.below, this.placeAt(state.id, parent)),

@@ -392,6 +392,8 @@ export class KnowledgeEntrance {
     within?: Within,
     ending?: Ending | "stays-open",
     oldTexts: OldTexts = new Map(),
+    /** Bytes of texts that go as soon as the file is read: they do not count towards the limit of all texts. */
+    leaving = 0,
   ): Promise<BatchAnswer> {
     const parsed = KnowledgeBatch.safeParse(input);
     if (!parsed.success) return { refused: { code: "schema" } };
@@ -430,7 +432,7 @@ export class KnowledgeEntrance {
     }
     try {
       const status = await this.db.transaction(async (tx) => {
-        const answer = await this.store(tx, stateId, number, batch, pages, slow, oldTexts);
+        const answer = await this.store(tx, stateId, number, batch, pages, slow, oldTexts, leaving);
         if (answer.isNew) await within?.(tx);
         return answer.status;
       });
@@ -509,6 +511,7 @@ export class KnowledgeEntrance {
     pages: readonly { input: KnowledgePageInput; pictures: readonly string[]; index: number }[],
     slow: readonly KnowledgeUnread[],
     oldTexts: OldTexts = new Map(),
+    leaving = 0,
   ): Promise<{ readonly status: StateRow["status"]; readonly isNew: boolean }> {
     // The source, its system, the state: in this order, as everybody. The source keeps its element until the batch is stored.
     const [source] = await tx
@@ -755,7 +758,7 @@ export class KnowledgeEntrance {
       .where(eq(knowledgeStates.id, stateId));
     // Last, because everybody who adds pages waits for this one row.
     const added = fresh.reduce((sum, { row }) => sum + row.bytes, 0);
-    if (added > 0 && (await addToTexts(tx, added)) > this.deps.limits.textBytes)
+    if (added > 0 && (await addToTexts(tx, added)) - leaving > this.deps.limits.textBytes)
       throw new Refused({ code: "limit-text" });
     return { status: state.status, isNew: true };
   }
@@ -847,6 +850,8 @@ export class KnowledgeEntrance {
     transport: Transport,
     sourceId: string,
     seen: UseKnowledgeStateRequest,
+    /** The file that has been given a place to come through and has not come yet. */
+    expected: () => string | undefined = () => undefined,
   ): Promise<void> {
     const shownNoMore = await this.db.transaction(async (tx) => {
       const source = await lockSource(tx, sourceId);
@@ -857,7 +862,8 @@ export class KnowledgeEntrance {
       if (state === undefined || state.id !== seen.state) throw changed();
       if (!seesState(state, principal)) throw notFound();
       // Files are corrected and left out until this moment, so their state is completed now.
-      const files = state.status === "filling" ? await readFiles(tx, state.id) : undefined;
+      const files =
+        state.status === "filling" ? await readFiles(tx, state.id, expected()) : undefined;
       if (
         (state.status === "filling" && files === undefined) ||
         state.changedAt.toISOString() !== seen.changedAt ||
@@ -1103,15 +1109,21 @@ export class KnowledgeEntrance {
 
 // ------------------------------------------------------------------------------------------------------- a batch
 
-/** The files of a state that may be used: one at least is there, and none is being read. */
-async function readFiles(tx: Database, state: string): Promise<ConfirmedFiles | undefined> {
+/** The files of a state that may be used: one at least is there, none is being read, and none that is read waits for the one `expected` in its place. */
+async function readFiles(
+  tx: Database,
+  state: string,
+  expected: string | undefined,
+): Promise<ConfirmedFiles | undefined> {
   const rows = await tx
     .select()
     .from(knowledgeStateFiles)
     .where(eq(knowledgeStateFiles.state, state))
     .orderBy(knowledgeStateFiles.position);
   const read = rows.filter(({ status }) => status === "read");
-  if (read.length === 0 || rows.some(({ status }) => status === "reading")) return undefined;
+  if (rows.some(({ status }) => status === "reading") || read.some(({ id }) => id === expected))
+    return undefined;
+  if (read.length === 0) return undefined;
   return read.map(({ name, version, edition, restricted, copyConfirmed }) => ({
     ...{ name, version, edition },
     copyConfirmed: restricted && copyConfirmed,

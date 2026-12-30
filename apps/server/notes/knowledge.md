@@ -41,9 +41,9 @@ One source can be read by its id (`knowledgeSource`): the address of a page in t
 **Persons** as for approvals: the account's id, `null` once the account is gone, beside the name of that day, which stays. So it can still be said
 who answered on what basis a copy is kept.
 
-**The files of an upload** (`files.ts`, #661): one prepared state with a row for each file (`knowledge_state_files`), one of which is read at a time.
+**The files of an upload** (`files.ts`, #661): one prepared state with a row for each file (`knowledge_state_files`), one of which is read at a time. What becomes of a file, and of the one it replaces: [knowledge-files.md](knowledge-files.md).
 
-- **A file is there as a whole or not at all.** `begin` remembers what the state counted before it (`before`); when its job fails, its pages, its pictures and what it brought into the report go in the transaction that ends the job. Leaving out is the same step
+- **A file is there as a whole or not at all.** `begin` remembers what the state counted before it (`before`); when its job fails, its pages, its pictures and what it brought into the report go in the transaction that ends the job, and the file it should have replaced is there again. Leaving out is the same step
   (`takeAway`), with what the file itself had counted (`report`). A limit of the install ends the file, not the state (`"stays-open"`).
 - **The state stays `filling` until somebody uses it.** `use` completes it in its own transaction (`complete`), so until then everything can be corrected, and „seen“ refuses whoever looked at something older. The numbers before that are `compareEdition`, which only reads.
 - **A place for a file is older than the file that comes** (#901): it may have been left out in between. So `sending` remembers whether it was left out when the place was asked for, and `begin` looks again in its own transaction; one that was left out since is refused (`conflict`). A page that shows it as not left out says so (`leftOut`), or its
@@ -54,7 +54,7 @@ who answered on what basis a copy is kept.
 - **A file in use is corrected in place** (`correctInUse`, #803), at once for everybody, by whoever maintains sources: version and day on the rows themselves, since the search makes nothing of them and a manual need not be indexed again; a new title makes a new row, and that is how the search
   learns of it. A prepared state that keeps the file gets the correction, too, but for what was changed there; one that has the file anew does not: a row both share is copied for it first (`apart`), and the one in use keeps its passages. The pages are locked by their id before the first is written (`lockPagesOf`), beside `KnowledgeTidy`. `was` says what the person saw: whoever comes second is told (`conflict`). `knowledge_confirmations` stays as it was confirmed.
 - **A correction keeps to the limit of all texts,** by what it adds once `dropPages` has let go of the old rows: the pages of a file that stays are needed twice until the state is used. Over it `knowledge_texts_full` takes the whole change back.
-- **A row that says `reading` without a job** (a stop between the two) is shown as `needed-again` and tidied by whatever is done next (`tidyLeftBehind`).
+- **A row that says `reading` without a job** (a stop between the two) is ended as `needed-again` by the next look at the files or the next change (`tidyLeftBehind`).
 - **`knowledge_confirmations`** says who used which files on what answers, one row for each use, for as long as the source is there.
 - **What holds, is shown and is written down is one thing** (#943): `holdingAnswers` (`entrance.ts`), the newer of what was said for the files and for the source since. `GET …/state` names it (`answers`, also of a dictionary), `use` gets back what the person saw and refuses with `knowledge_answers_changed`
   when others hold by then, or when the page says none, as one of 0.6.5 does. The holder of the rights has no time of its own: a change at the source goes into the open state's answers (`nameHolder`). A wiki brings no answers.

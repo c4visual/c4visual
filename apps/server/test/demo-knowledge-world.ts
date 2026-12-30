@@ -30,7 +30,7 @@ export async function demoKnowledgeWorld(
     ...{
       pictures: { drop: async () => {} },
       recordAudit: async () => {},
-      limits: { files: 200, fileBytes: 1024 * 1024, textBytes: 1024 * 1024 },
+      limits: { files: 200, fileBytes: 1024 * 1024, textBytes: 1024 * 1024, pictureBytes: 1024 * 1024 },
     },
   });
   const failed: unknown[] = [];
