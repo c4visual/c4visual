@@ -54,7 +54,7 @@ import {
 import { ApiProblem } from "../errors.ts";
 import type { PictureService, StoredPicture } from "../pictures/service.ts";
 import type { RecordAudit } from "../write/audit.ts";
-import { compareEdition, type Differences, wikiDifferences } from "./addresses.ts";
+import { compareEdition, compareWiki, type Differences } from "./addresses.ts";
 import { differencesOf, matchState } from "./dictionary-match.ts";
 import { findTables } from "./dictionary-search.ts";
 import { openStateOf, seesState } from "./entrance.ts";
@@ -467,10 +467,21 @@ export class KnowledgeSourceService {
   /** The open state with its report, for whom it is visible. */
   async openState(reader: KnowledgeReader, id: string): Promise<KnowledgeStateResponse> {
     const { source, state } = await this.readable(reader, id, true);
+    // The very lists somebody opens from these numbers: a state that 0.6.4 prepared may have others written down (#909).
+    const lists = source.kind === "wiki" ? await this.compared(source, state) : undefined;
     return {
       ...openStateOf(state, reader.principal),
       pages: state.pages,
-      report: await this.addressed(state),
+      report: {
+        ...(await this.addressed(state)),
+        ...(lists === undefined
+          ? {}
+          : {
+              added: lists.added.length,
+              changed: lists.changed.length,
+              gone: lists.gone.length,
+            }),
+      },
       dictionary: state.dictionary,
       live: source.liveState,
     };
@@ -499,9 +510,9 @@ export class KnowledgeSourceService {
     if (known !== undefined && now < known.until) return known.answer;
     const found =
       source.kind === "wiki"
-        ? wikiDifferences(this.db, { id, base })
-        : compareEdition(this.db, { id, base }).then(({ differences }) => differences);
-    const answer = found.then((of) => ({
+        ? compareWiki(this.db, { id, base })
+        : compareEdition(this.db, { id, base });
+    const answer = found.then(({ differences: of }) => ({
       ...of,
       at: new Map([
         ...of.added.map((key) => [key, "added"] as const),

@@ -1,6 +1,7 @@
 // An article of a MediaWiki that moved to another title, and so to another web address, keeps the address people have linked to; its number tells it (#836).
+import { eq } from "drizzle-orm";
 import { expect, test } from "vitest";
-import { knowledgeSitePages, knowledgeSites } from "../src/db/schema.ts";
+import { knowledgeSitePages, knowledgeSites, knowledgeStates } from "../src/db/schema.ts";
 import { pageKey } from "../src/knowledge/entrance.ts";
 import { useTestServer } from "./helpers.ts";
 import { knowledgeWorld, page } from "./knowledge-world.ts";
@@ -71,8 +72,16 @@ async function world() {
     });
     expect(answer).toMatchObject({ stored: true });
     await w.entrance.end(state, "complete");
+    // Whatever a test looks at: no state may say a number that its lists do not have.
+    await report();
+    return state;
   };
-  return { w, id, report, read, next };
+  const takeOut = async (title: string, prepared = true) => {
+    const url = `${id}/pages/${await w.addressOf(id, at(title), prepared)}`;
+    const answer = await w.call(w.expert, "DELETE", `${url}${prepared ? "?prepared=true" : ""}`);
+    expect(answer.status).toBe(204);
+  };
+  return { w, id, report, read, next, takeOut };
 }
 
 test("its old address leads to it, before the update is used and after; it counts as changed", async () => {
@@ -180,13 +189,70 @@ test("an article that is there twice, as before an update saw its move, keeps it
 });
 
 test("when a moved article cannot be read, its address leads nowhere rather than to the one that took its title", async () => {
-  const { w, id, read, next } = await world();
+  const { w, id, report, read, next } = await world();
+  await next([article("A", 1), article("C", 3), article("D", 4)]);
+  await w.use(id);
+  await next([article("A", 9)], { stays: ["C", "D"], unread: [["B", 1]] });
+  // Two articles: the new one, and the one nobody could read, which is there under neither title (#909).
+  const numbers = { added: 1, changed: 0, same: 2, gone: 1, unread: { unreadable: 1 } };
+  expect(await report()).toMatchObject(numbers);
+  await w.use(id);
+  expect(await read("A")).toBe("knowledge_page_gone");
+  expect(await w.addressOf(id, at("A"))).not.toBe(pageKey(at("A")));
+});
+
+test("an article that could not be read after its move is a new one when it comes back", async () => {
+  const { w, id, report, read, next } = await world();
   await next([article("A", 1), article("C", 3), article("D", 4)]);
   await w.use(id);
   await next([article("A", 9)], { stays: ["C", "D"], unread: [["B", 1]] });
   await w.use(id);
-  expect(await read("A")).toBe("knowledge_page_gone");
-  expect(await w.addressOf(id, at("A"))).not.toBe(pageKey(at("A")));
+  const own = await w.addressOf(id, at("A"));
+  await next([article("B", 1)], { stays: ["A", "C", "D"] });
+  expect(await report()).toMatchObject({ added: 1, changed: 0, same: 3, gone: 0, unread: {} });
+  await w.use(id);
+  expect([await read("A"), await read("B")]).toEqual(["knowledge_page_gone", "Artikel 1"]);
+  expect(await w.addressOf(id, at("A"))).toBe(own);
+});
+
+test("the numbers fit the lists when pages leave a state with an article that could not be read", async () => {
+  const { w, id, report, next, takeOut } = await world();
+  const others = ["G", "H"].map((title, at) => article(title, 7 + at));
+  const six = ["A", "B", "C", "D", "E", "F"].map((title, at) => article(title, 1 + at));
+  await next([...six.filter(({ title }) => title !== "B"), ...others]);
+  await w.use(id);
+  // Two change their titles besides, and most stay.
+  const now = [article("A", 9), article("E", 6), article("F", 5)];
+  await next(now, { stays: ["C", "D", "G", "H"], unread: [["B", 1]] });
+  const unread = { unreadable: 1 };
+  expect(await report()).toMatchObject({ added: 1, changed: 2, same: 4, gone: 1, unread });
+  await takeOut("C");
+  expect(await report()).toMatchObject({ added: 1, changed: 2, same: 3, gone: 1, unread });
+  // Its title goes out of the state in use as well, where the other of the two stood: that one has nothing to be compared with any more.
+  await takeOut("E");
+  expect(await report()).toMatchObject({ added: 2, changed: 0, same: 3, gone: 1, unread });
+  // The same with the article nobody could read, which stood at this title.
+  await takeOut("A");
+  expect(await report()).toMatchObject({ added: 1, changed: 0, same: 3, gone: 0 });
+});
+
+test("a state that was prepared by 0.6.4 says what its lists say, and is right after a page has left it", async () => {
+  const { w, id, report, next, takeOut } = await world();
+  await next([article("A", 1), article("C", 3), article("D", 4)]);
+  await w.use(id);
+  const state = await next([article("A", 9)], { stays: ["C", "D"], unread: [["B", 1]] });
+  const { db } = w.server;
+  const stored = async () =>
+    (await db.select().from(knowledgeStates).where(eq(knowledgeStates.id, state)))[0]?.report;
+  const right = await stored();
+  if (right === undefined) throw new Error("no state");
+  // The numbers of that version.
+  const wrong = { ...right, added: 0, changed: 1, gone: 0 };
+  await db.update(knowledgeStates).set({ report: wrong }).where(eq(knowledgeStates.id, state));
+  expect(await report()).toMatchObject({ added: 1, changed: 0, same: 2, gone: 1 });
+  await takeOut("C");
+  expect(await stored()).toMatchObject({ added: 1, changed: 0, same: 1, gone: 1 });
+  expect((await w.use(id)).status).toBe(200);
 });
 
 test("a text that has not changed leads to an article under its old title, until another one has that", async () => {
@@ -219,14 +285,12 @@ test("a page without a number keeps its address at the old title of a moved arti
 });
 
 test("a page that is taken out of the prepared state changes no other number, also beside a moved article", async () => {
-  const { w, id, report, next } = await world();
+  const { w, id, report, next, takeOut } = await world();
   await next([article("A", 1), article("B", 2), article("C", 3)]);
   await w.use(id);
   await next([article("A_neu", 1), article("Neu", 5)], { stays: ["B", "C"] });
   expect(await report()).toMatchObject({ added: 1, changed: 1, same: 2, gone: 0 });
-  const key = await w.addressOf(id, at("Neu"), true);
-  const removed = await w.call(w.expert, "DELETE", `${id}/pages/${key}?prepared=true`);
-  expect(removed.status).toBe(204);
+  await takeOut("Neu");
   expect(await report()).toMatchObject({ added: 0, changed: 1, same: 2, gone: 0 });
 });
 
