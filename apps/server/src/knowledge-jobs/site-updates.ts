@@ -10,6 +10,7 @@ import type { Principal, Transport } from "../auth/permissions.ts";
 import type { Database } from "../db/client.ts";
 import {
   knowledgeJobs,
+  knowledgePages,
   knowledgeSites,
   knowledgeSources,
   knowledgeStatePages,
@@ -84,8 +85,12 @@ export class SiteUpdates {
     const { picturesGone = 0, picturesGoneFrom = [] } = live?.report ?? {};
     if (picturesGone === 0) return null;
     const rows = await this.db
-      .select({ key: knowledgeStatePages.key, address: knowledgeStatePages.address })
+      .select({
+        ...{ key: knowledgeStatePages.key, address: knowledgeStatePages.address },
+        title: knowledgePages.title,
+      })
       .from(knowledgeStatePages)
+      .innerJoin(knowledgePages, eq(knowledgePages.id, knowledgeStatePages.page))
       .where(
         and(
           eq(knowledgeStatePages.state, liveState),
@@ -95,10 +100,10 @@ export class SiteUpdates {
           ),
         ),
       );
-    const addresses = new Map(rows.map(({ key, address }) => [key, address]));
+    const pages = new Map(rows.map((row) => [row.key, row]));
     const there = picturesGoneFrom.flatMap(({ key, original }) => {
-      const address = addresses.get(key);
-      return address === undefined ? [] : [{ key: address, original }];
+      const page = pages.get(key);
+      return page === undefined ? [] : [{ key: page.address, original, title: page.title }];
     });
     const left = picturesGone - (picturesGoneFrom.length - there.length);
     return left <= 0 ? null : { picturesGone: left, picturesGoneFrom: there };

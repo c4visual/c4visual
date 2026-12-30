@@ -129,18 +129,23 @@ test("pictures an update left out for their licence are told with the way to the
   });
   const picturesGone = {
     picturesGone: 3,
-    picturesGoneFrom: [page("a", "Bestellung"), page("b", "Rechnung")],
+    picturesGoneFrom: [
+      { ...page("a", "Bestellung"), title: "Bestellung anlegen" },
+      page("b", "Rechnung"),
+    ],
   };
   const { region } = await open(server({ updates: { byRevision: true, picturesGone } }));
-  expect(region.textContent).toContain("sind auf 3 Seiten Bilder weggefallen");
+  expect(region.textContent).toContain(
+    "Auf 3 Seiten fehlen seit der letzten Aktualisierung Bilder",
+  );
   expect(region.textContent).toContain("und eine weitere Stelle");
-  const link = within(region).getByRole("link", { name: /wiki\/Bestellung/ });
+  const link = within(region).getByRole("link", { name: "Bestellung anlegen" });
   expect(link.getAttribute("href")).toBe(`/r/main/e/knowledge/${ID}/${"a".repeat(32)}`);
 });
 
 test("without such pictures nothing is said of them", async () => {
   const { region } = await open(server({}));
-  expect(region.textContent).not.toContain("weggefallen");
+  expect(region.textContent).not.toContain("fehlen seit");
 });
 
 test.each([

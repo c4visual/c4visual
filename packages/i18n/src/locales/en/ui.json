@@ -7617,8 +7617,8 @@
       "noMore": "This source cannot be read again from its site.",
       "now": "Update now",
       "nowNamed": "Update “{{name}}” now",
-      "picturesGone_one": "In the last update pictures were left out on one page, because the wiki does not call them free any more or names no licence for them any more:",
-      "picturesGone_other": "In the last update pictures were left out on {{number}} pages, because the wiki does not call them free any more or names no licence for them any more:",
+      "picturesGone_one": "Since the last update, pictures are missing on one page: the wiki no longer releases them or names no licence.",
+      "picturesGone_other": "Since the last update, pictures are missing on {{number}} pages: the wiki no longer releases them or names no licence.",
       "waits": {
         "busy": "It begins once the other site that is being read has been read.",
         "container": "It begins once the knowledge container is connected.",

@@ -712,7 +712,8 @@ describe("a MediaWiki over its interface", () => {
       const pages = [{ listed: address, page: { ...one, lost }, barred }];
       expect(await update.batch({ ...NOTHING, pages, stays: [at("Rechnung")] })).toBe("stored");
       await update.end();
-      const from = [{ key: pageKey(address), original: { kind: "web", url: address } }];
+      const original = { kind: "web", url: address };
+      const from = [{ key: pageKey(address), original, title: "Bestellung" }];
       const gone = { picturesGone: 1, picturesGoneFrom: from };
       expect((await w.state()).report).toMatchObject({ same: 2, changed: 1, ...gone });
       const updates = async () => (await w.call(w.expert, "GET", `${w.id}/updates`)).json;

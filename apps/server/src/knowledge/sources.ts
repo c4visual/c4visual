@@ -700,18 +700,30 @@ export class KnowledgeSourceService {
   /** The report with the addresses of the pages it names, for a person to open them. */
   private async addressed({ id, report }: StateRow): Promise<StateRow["report"]> {
     const { samePlaces = [], picturesGoneFrom = [] } = report;
-    const found = await this.addressesOf(
-      id,
-      [...samePlaces, ...picturesGoneFrom].map(({ key }) => key),
-    );
-    const at = (place: (typeof samePlaces)[number]) => ({
-      ...place,
-      key: found.get(place.key) ?? place.key,
-    });
+    const keys = [...samePlaces, ...picturesGoneFrom].map(({ key }) => key);
+    const rows =
+      keys.length === 0
+        ? []
+        : await this.db
+            .select({
+              ...{ key: knowledgeStatePages.key, address: knowledgeStatePages.address },
+              title: knowledgePages.title,
+            })
+            .from(knowledgeStatePages)
+            .innerJoin(knowledgePages, eq(knowledgePages.id, knowledgeStatePages.page))
+            .where(and(eq(knowledgeStatePages.state, id), inArray(knowledgeStatePages.key, keys)));
+    const pages = new Map(rows.map((row) => [row.key, row]));
     return {
       ...report,
-      samePlaces: samePlaces.map(at),
-      picturesGoneFrom: picturesGoneFrom.map(at),
+      // Without the title: another page was taken out there once, perhaps for its own.
+      samePlaces: samePlaces.map((place) => ({
+        ...place,
+        key: pages.get(place.key)?.address ?? place.key,
+      })),
+      picturesGoneFrom: picturesGoneFrom.flatMap(({ key, original }) => {
+        const page = pages.get(key);
+        return page === undefined ? [] : [{ key: page.address, original, title: page.title }];
+      }),
     };
   }
 

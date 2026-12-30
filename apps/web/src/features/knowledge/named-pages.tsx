@@ -13,7 +13,8 @@ export function NamedPages(props: {
   readonly text: "knowledge.state.samePlace" | "knowledge.updates.picturesGone";
   /** What the text counts. */
   readonly count: number;
-  readonly pages: KnowledgeReport["samePlaces"];
+  /** By their title where it may be told, else by where they come from. */
+  readonly pages: KnowledgeReport["picturesGoneFrom"];
   /** Pages the report counts and does not name. */
   readonly more?: number;
   /** They stand in the state nobody has decided on. */
@@ -27,7 +28,7 @@ export function NamedPages(props: {
     <DialogNote className="mt-2">
       <p className="m-0">{t(props.text, { count, number: number.format(count) })}</p>
       <ul className="m-0 mt-1 max-h-40 list-disc overflow-y-auto pl-5">
-        {pages.map(({ key, original }) => (
+        {pages.map(({ key, original, title }) => (
           <li key={key} className="break-words">
             <Link
               to="/r/$ref/e/knowledge/$source/$page"
@@ -35,7 +36,7 @@ export function NamedPages(props: {
               search={prepared ? { prepared: true } : {}}
               className={LINK_LOOK}
             >
-              {originalText(t, original)}
+              {title ?? originalText(t, original)}
             </Link>
           </li>
         ))}

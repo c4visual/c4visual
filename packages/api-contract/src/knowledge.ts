@@ -321,7 +321,13 @@ export const KnowledgeReport = z.object({
   picturesGone: count.default(0),
   /** The first of them. */
   picturesGoneFrom: z
-    .array(z.object({ key: z.string(), original: KnowledgeOriginal }))
+    .array(
+      z.object({
+        ...{ key: z.string(), original: KnowledgeOriginal },
+        /** Read when somebody asks, never stored: the page may be taken out for its title. */
+        title: z.string().optional(),
+      }),
+    )
     .max(KNOWLEDGE_REPORT_EXAMPLES)
     .default([]),
 });

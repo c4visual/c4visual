@@ -544,7 +544,7 @@ const siteAt = (status: "reading" | "paused"): KnowledgeSiteResponse => ({
   ...{ hosts: ["wiki.example.com:443"], container: true, mostPages: 1000 },
   progress: {
     ...{ start: "https://wiki.example.com/", pictures: false, status, byPerson: false },
-    ...{ closed: null, left: 3, pause: 1, startedAt: AT },
+    ...{ closed: null, left: 3, questions: 3, pause: 1, startedAt: AT },
   },
 });
 const NONE = { added: 0, changed: 0, same: 0, gone: 0 };
