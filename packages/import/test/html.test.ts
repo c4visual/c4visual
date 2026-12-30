@@ -231,6 +231,7 @@ describe("addresses", () => {
       `<p>${a}${b}</p>`,
       `<p>${b}${a}${b}</p><p>x</p>`,
       `<p>x<br>${a}<br>y</p><p>x<br>${a}</p><p>${a}<br>y</p>`,
+      `<p>x<br>= ${a}</p><p>--- ${a}</p><p>-${a} x</p><p>1.${a} x</p><p>#${a}</p><ul><li>- ${a}</li><li>y</li></ul>`,
       `<p>Mit ${a} speichern, ${a}</p><p>${a} 1. zuerst</p><p>${a} # Nummer</p><p>${a}- weg</p>`,
       `<p><a href="https://y.example/z">${a}</a> und <a href="https://y.example/z">${b}</a></p>`,
       `<ul><li>${a}</li><li>x</li></ul>`,

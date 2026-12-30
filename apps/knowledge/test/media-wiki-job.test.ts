@@ -841,6 +841,73 @@ describe("the licences of pictures that are there already (#822)", () => {
       expect(gone.w.batches.every(({ without }) => without === undefined)).toBe(true);
     });
 
+    /** The pictures the server is told to take out, by their names, each with the reason. */
+    const outs = (w: Awaited<ReturnType<typeof update>>["w"]) =>
+      w.batches.flatMap(({ without }) =>
+        (without?.files ?? []).map(({ address, code }) => [address.split(":").at(-1), code]),
+      );
+    const alone = [articleOf(0, ["A.png"])];
+    const wiki = (...all: [string, InventedFile["about"]][]) => ({
+      files: all.map(([name, about]) => ({ name, about })),
+    });
+
+    test("the only picture of an article is named as well when nobody could ask for its pictures", async () => {
+      const { w } = await update(
+        { articles: alone, ...wiki(["A.png", FREE]) },
+        wiki(["A.png", { NonFree: "1" }]),
+        isAway("generator=images"),
+      );
+      expect(w.pagesRead()).toEqual([]);
+      expect(outs(w)).toEqual([["A.png", "picture-not-free"]]);
+    });
+
+    test("one the wiki has deleted goes once the article was read, whatever became of the others", async () => {
+      const { w } = await update(before, wiki(["D.png", FREE]), isAway("/D.png/"));
+      expect(outs(w)).toEqual([["A.png", "picture-no-licence"]]);
+    });
+
+    test("one that has a new name stays until it came under that, and is never lost", async () => {
+      const free = wiki(["A.png", FREE], ["D.png", FREE]);
+      const later = {
+        articles: [articleOf(0, ["Neu.png", "D.png"])],
+        ...wiki(["Neu.png", FREE], ["D.png", FREE]),
+      };
+      const old = { articles: [articleOf(0, ["A.png", "D.png"])], ...free };
+      const failed = await update(old, later, isAway("/Neu.png/"));
+      expect(failed.stays).toBe(1);
+      expect(outs(failed.w)).toEqual([]);
+      const { w } = await update(old, later);
+      expect(w.pagesRead()[0]?.text).toContain("Datei:Neu.png");
+      const unasked = await update(old, later, isAway("generator=images"));
+      expect(unasked.stays).toBe(1);
+    });
+
+    test("what only the question for the article calls not free goes, too", async () => {
+      // The question for all of them is not answered for D, and says another licence of A.
+      const long = Array.from({ length: 60 }, (_, at) => `${"Prüfmaß_".repeat(12)}${at}.png`);
+      const names = ["A.png", ...long, "D.png"];
+      const all = (a: InventedFile["about"], d: InventedFile["about"]) =>
+        wiki(
+          ...names.map(
+            (name) =>
+              [name, name === "A.png" ? a : name === "D.png" ? d : FREE] as [
+                string,
+                InventedFile["about"],
+              ],
+          ),
+        );
+      const articles = [articleOf(0, names)];
+      const { w } = await update(
+        { articles, ...all(FREE, FREE) },
+        all({ LicenseShortName: "CC0" }, { NonFree: "1" }),
+        (path) =>
+          (path.includes("titles=") && path.includes("D.png")) || path.includes("/A.png/")
+            ? { status: 500 }
+            : undefined,
+      );
+      expect(outs(w)).toEqual([["D.png", "picture-not-free"]]);
+    });
+
     test("when the server does not take that, the article counts as not read and the run goes on", async () => {
       const { w } = await update(
         before,

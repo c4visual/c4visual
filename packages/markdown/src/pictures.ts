@@ -41,9 +41,14 @@ export function creditsOf(text: string): PictureCredit[] | undefined {
 
 /** The marks at the begin of a line, before its own text: of quotes and entries of lists, and what is indented below them. */
 const ONLY_MARKS = /^(?:[ >]|[-+*] |\d{1,9}[.)] )*$/;
+const MARKS = /^(?:[ >]|[-+*] |\d{1,9}[.)] )*/;
 const BREAK = /\\\n[ >]*/y;
 const BREAK_BEFORE = /\\\n[ >]*$/;
 const NEXT_BLOCK = /\n\n( *)([-+*] |\d{1,9}[.)] )?/y;
+/** A text that is read as the begin of a heading or an entry, or as a line across, once nothing stands behind it. */
+const WOULD_BE_MARK = /^(?:#{1,6}|[-+]|=+|-[-\s]*|:?-+:?|\d{1,9}[.)])\s*$/;
+/** So much of what was written is looked at again. Marks at the begin of a line are far shorter. */
+const TAIL = 400;
 /** Nothing to be seen, but a line: what the readers write for an empty entry of a list, too. */
 const NOTHING = "\u00A0";
 
@@ -58,9 +63,14 @@ const matchAt = (pattern: RegExp, text: string, at: number) => {
  */
 export function withoutPicturesOf(text: string, addresses: ReadonlySet<string>): string {
   const done: string[] = [];
-  /** The end of what was written, which may still lose a break or a space. */
+  /** The end of what was written, which may still lose a break or a space, and never more than {@link TAIL}: a line can be a megabyte long. */
   let before = "";
   let from = 0;
+  const cut = () => {
+    if (before.length <= TAIL) return;
+    done.push(before.slice(0, -TAIL));
+    before = before.slice(-TAIL);
+  };
   for (const picture of text.matchAll(PICTURE)) {
     const end = picture.index + picture[0].length;
     const [credit = "", , written = ""] = matchAt(CREDIT, text, end) ?? [];
@@ -68,26 +78,32 @@ export function withoutPicturesOf(text: string, addresses: ReadonlySet<string>):
     // Around the picture there may be a link of its own.
     const isInLink = credit.startsWith("](") && text[picture.index - 1] === "[";
     before += text.slice(from, isInLink ? picture.index - 1 : picture.index);
+    cut();
     [before, from] = takenOut(before, text, end + credit.length);
-    const isDone = Math.max(0, before.lastIndexOf("\n", before.length - 200));
-    done.push(before.slice(0, isDone));
-    before = before.slice(isDone);
+    cut();
   }
   const left = done.join("") + before + text.slice(from);
   return left.trim() === "" ? "" : left;
 }
 
-/** What is written `before` a place in `text` where something was taken out, and where the text goes on. */
+/** What is written `before` a place in `text` where something was taken out, its last {@link TAIL} signs, and where the text goes on. */
 function takenOut(before: string, text: string, at: number): [string, number] {
   const line = before.slice(before.lastIndexOf("\n") + 1);
   const isEnd = at >= text.length || text[at] === "\n";
   const after = matchAt(BREAK, text, at);
-  if (!ONLY_MARKS.test(line)) {
-    const isSpace = /\s$/.test(before);
+  // Without its begin the line is longer than any marks.
+  if (line.length === TAIL || !ONLY_MARKS.test(line)) {
+    const own = line.replace(MARKS, "");
+    // The picture kept it from being a mark, so nobody has escaped it.
+    const left =
+      line.length < TAIL && WOULD_BE_MARK.test(own)
+        ? before.slice(0, before.length - own.length) + own.replace(/(?=[^\d])/, "\\")
+        : before;
+    const isSpace = /\s$/.test(left);
     // A cell of a table keeps the space behind its line.
-    if (isEnd || after !== null) return [line.endsWith("| ") ? before : before.trimEnd(), at];
-    if (text[at] === " ") return [before, isSpace ? at + 1 : at];
-    return [isSpace ? before : `${before} `, at];
+    if (isEnd || after !== null) return [line.endsWith("| ") ? left : left.trimEnd(), at];
+    if (text[at] === " ") return [left, isSpace ? at + 1 : at];
+    return [isSpace ? left : `${left} `, at];
   }
   if (after !== null) return [before, at + after[0].length];
   if (!isEnd) {
