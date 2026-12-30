@@ -86,8 +86,16 @@ export function workProblems(
   );
 
   const related = relatedData(model);
-  const isHandedOver = (process: Process, step: string, data: DataKey) =>
-    byHand.some((one) => one.process === process && one.step === step && one.way?.data === data);
+  const isObject = (data: DataKey) => model.elements[data]?.kind === "masterData";
+  // At this very step, or a line with its header anywhere in the process.
+  const isHandedOver = (process: Process, step: string, data: DataKey, to: LandscapeKey) =>
+    byHand.some(
+      ({ process: of, step: at, way }) =>
+        of === process &&
+        way !== undefined &&
+        ((at === step && way.data === data) ||
+          (way.to === to && factChain(model, data).slice(1).includes(way.data))),
+    );
   const lineages = masterDataLineage(model);
   const receives = (system: LandscapeKey, data: DataKey) =>
     lineages.some(({ receivers }) =>
@@ -129,12 +137,13 @@ export function workProblems(
       // What a local tool lacks is part of its review.
       if (to === undefined || isLocalElement(model, to)) return [];
       const missing = [...new Set(reads)].flatMap((data) => {
-        if (isHandedOver(process, step, data)) return [];
+        if (isHandedOver(process, step, data, to)) return [];
         // Each part that is known to be missing by itself: that another one is entered there does not bring it.
         const parts = gapsAt(to, data);
         const open =
           parts.length > 0 || !unexplained.has(`${process.key} ${step} ${data}`) ? parts : [data];
-        return open.filter((one) => !answers(entered.get(to), one));
+        // Whoever reads one part needs that one, also where the system is entered as a user of the whole object.
+        return open.filter((one) => !answers(entered.get(to), isObject(data) ? one : data));
       });
       return [...new Set(missing)].flatMap((data): WorkProblem[] => {
         const [from, ...others] = homesOf(model, lineages, data);
@@ -150,17 +159,19 @@ export function workProblems(
     }),
   );
 
-  // What a system never gets is said where somebody carries data into or out of it by hand anyway, once, and not again where a step of its own says it. Of an
-  // object that is read, only the part somebody has written is carried over.
+  // What a system never gets is said where somebody carries data into or out of it by hand anyway, once, and not again where a step of its own says it. Carried
+  // over is what is read; of a whole object the parts that are written where it comes from.
   const said = bySystem([
     ...journeys.flatMap(({ handovers, steps }) =>
       handovers
         .filter(({ medienbruch }) => medienbruch)
-        .flatMap(({ data, fromIndex, toSystem }) => {
-          const writes = steps[fromIndex]?.writes ?? [];
-          const carried = writes.includes(data)
-            ? [data]
-            : writes.filter((key) => related(data).includes(key));
+        .flatMap(({ data, fromSystem, toSystem }) => {
+          const written = steps.flatMap(({ system, writes }) =>
+            system === fromSystem ? writes : [],
+          );
+          const carried = isObject(data)
+            ? written.filter((key) => related(data).includes(key))
+            : [data];
           return carried.map((key) => [toSystem, key] as const);
         }),
     ),

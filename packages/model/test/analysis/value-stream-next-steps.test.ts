@@ -450,6 +450,38 @@ describe("what the model knows about the work", () => {
       ]);
     });
 
+    test("whoever reads one part needs that one, also where the system is a user of the whole object", () => {
+      const ofObject = [
+        masterData("ware", { consumers: ["wms"] }),
+        ...["a", "b"].map((id) => group(`ware.${id}`, { leading: "erp" })),
+      ];
+      const WARE = [["undelivered", ["data:ware"], []]];
+      expect(named(...ofObject, reads("ware.b"))).toEqual(WARE);
+      expect(named(...ofObject, reads("ware.b"), enters(["ware.a"]))).toEqual(WARE);
+      expect(named(...ofObject, reads("ware.b"), enters(["ware.b"]))).toEqual([]);
+      expect(named(...ofObject, reads("ware"), enters(["ware.a"]))).toEqual([]);
+    });
+
+    test("of a whole object that is written, only the part that is read is carried over", () => {
+      const carried = (read: string, ...writes: readonly (readonly string[])[]) =>
+        named(
+          system("crm"),
+          work(
+            "p",
+            "auftrag",
+            ...writes.map((all, at) => ({ id: `pflegen${at}`, system: "crm", writes: all })),
+            { id: "lesen", system: "wms", reads: [read] },
+          ),
+        );
+      expect(carried("teil.stamm", ["teil"])).toEqual([
+        ["handover", ["data:teil.stamm"], ["data:teil.preise"]],
+      ]);
+      // Both are written where the object comes from, in one step or in two.
+      expect(carried("teil", ["teil.preise"], ["teil.stamm"])).toEqual([
+        ["handover", ["data:teil"], []],
+      ]);
+    });
+
     test("one part carried over by hand does not hide that the other never arrives", () => {
       const carried = (writes: string) =>
         work(
@@ -494,6 +526,20 @@ describe("what the model knows about the work", () => {
       );
     expect(steps(built())).toEqual([["undelivered", "p"]]);
     expect(steps(built("auftrag"))).toEqual([]);
+    // Carried over by hand, the line comes along as well, whichever step reads it.
+    const byHand = worked(
+      transactionData("position", { partOf: "auftrag" }),
+      work(
+        "p",
+        "auftrag",
+        sells,
+        { id: "holen", system: "wms", reads: ["auftrag"] },
+        { id: "lesen", system: "wms", reads: ["position"] },
+      ),
+    );
+    expect(next(byHand).steps.map(({ rule, ways }) => [rule, ways.length])).toEqual([
+      ["handover", 1],
+    ]);
   });
 
   test("the order of the rules, at most three, and how many more there are", () => {
