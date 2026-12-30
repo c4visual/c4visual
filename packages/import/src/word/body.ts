@@ -712,7 +712,8 @@ class BodyReader {
     let shift: CharacterFormat["shifted"] = false;
     if (visible) {
       const styled = this.styled(run);
-      if (run.struck ?? styled.struck) this.lost.addAt("strikethrough", paragraph);
+      if ((run.struck ?? styled.struck) || (run.struckTwice ?? styled.struckTwice))
+        this.lost.addAt("strikethrough", paragraph);
       shift = run.shifted ?? styled.shifted ?? false;
       if (shift !== false) this.lost.addAt("raised_lowered", paragraph);
     }
@@ -951,8 +952,9 @@ class BodyReader {
       open: (name, attrs) => {
         if (name === "w:docPartGallery") {
           if (wordAttribute(attrs(), "val") === "Table of Contents") left = "table_of_contents";
-        } else if (name === "w:showingPlcHdr") left ??= "hint";
-        else if (name === "w:dataBinding") {
+        } else if (name === "w:showingPlcHdr") {
+          if (onOff(attrs())) left ??= "hint";
+        } else if (name === "w:dataBinding") {
           const path = wordAttribute(attrs(), "xpath") ?? "";
           if (/properties/i.test(path) && PERSON_PROPERTY.test(path)) left = "property_field";
         }
