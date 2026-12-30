@@ -8,6 +8,12 @@ import { Seldom } from "./seldom.ts";
 export const KNOWLEDGE_GONE_MS = 90_000;
 /** Without one for so long, two of its waits, it is not said to be here: not „connected“ without a condition, and no search by meaning. A restart is shorter. */
 export const KNOWLEDGE_QUIET_MS = 2 * KNOWLEDGE_TIMES.wait;
+/**
+ * So long after the server's start nothing is said of a container that has not asked yet. One that is there needs less: it pauses 15 s at
+ * most while the server is away, 20 s after a refusal (`PAUSES` in `apps/knowledge/src/lane.ts`). Only when the server went without closing its
+ * connections, as with its host, may a request hang a few seconds longer.
+ */
+export const KNOWLEDGE_AWAITED_MS = 30_000;
 /** How often the last contact is written down and a change of version is logged, at most. */
 const WRITE_MS = 60_000;
 /** How long a request without the right credential is worth mentioning; without another one it is over then. */
@@ -41,6 +47,10 @@ export class ContainerPresence {
   readonly #log: Seldom;
   readonly #writes: Seldom;
   #contact: Contact | null | undefined;
+  /** Whether it has asked this server, and `#contact` is not only what the one before wrote down. */
+  #heard = false;
+  /** Since when it can ask. */
+  #open: Date;
   #writing = false;
   #refusedAt: Date | null = null;
   /** Requests without the right credential since the last quiet time. */
@@ -48,9 +58,15 @@ export class ContainerPresence {
 
   constructor(options: ContainerPresenceOptions) {
     this.#options = options;
+    this.#open = options.now();
     const now = () => options.now().getTime();
     this.#log = new Seldom(WRITE_MS, now);
     this.#writes = new Seldom(WRITE_MS, now);
+  }
+
+  /** The server takes requests from now on: waiting for the database and its migrations may have taken long. */
+  opened(): void {
+    this.#open = this.#options.now();
   }
 
   /** A request with the right credential. Answers whether the version is the server's. */
@@ -69,6 +85,7 @@ export class ContainerPresence {
         );
     }
     this.#contact = { version, at };
+    this.#heard = true;
     if (!this.#writing && this.#writes.may()) void this.#write({ version, at });
     return same;
   }
@@ -115,8 +132,17 @@ export class ContainerPresence {
   get isHere(): boolean {
     const { configured, now, version } = this.#options;
     const contact = this.#contact;
-    if (!configured || contact == null || contact.version !== version) return false;
+    if (!configured || !this.#heard || contact == null || contact.version !== version) return false;
     return now().getTime() - contact.at.getTime() <= KNOWLEDGE_QUIET_MS;
+  }
+
+  /** Whether the server has just started and waits for it. Over as soon as somebody asks, also with a wrong credential: that says more. */
+  get isAwaited(): boolean {
+    const { configured, now } = this.#options;
+    if (!configured || this.#heard || this.refusedAt !== null) return false;
+    const since = now().getTime() - this.#open.getTime();
+    // Below zero: the clock was set back, and the wait would last as much longer.
+    return since >= 0 && since < KNOWLEDGE_AWAITED_MS;
   }
 
   /** The last such request, while it is recent and nobody has asked with the right credential since. */
@@ -130,16 +156,20 @@ export class ContainerPresence {
     readonly state: KnowledgeContainerState;
     /** Connected, but not heard of for {@link KNOWLEDGE_QUIET_MS}: it may restart, or have gone. Its work is still kept for it. */
     readonly quiet: boolean;
+    /** {@link isAwaited} */
+    readonly awaited: boolean;
     readonly contact: Contact | null;
   }> {
     const contact = await this.#last();
-    if (!this.#options.configured) return { state: "off", quiet: false, contact };
-    if (contact === null) return { state: "waiting", quiet: false, contact };
+    const about = { quiet: false, awaited: this.isAwaited, contact };
+    if (!this.#options.configured) return { ...about, state: "off" };
+    if (contact === null) return { ...about, state: "waiting" };
     if (this.#options.now().getTime() - contact.at.getTime() > KNOWLEDGE_GONE_MS)
-      return { state: "unreachable", quiet: false, contact };
+      return { ...about, state: "unreachable" };
+    // Another version that was only written down: the container may have been updated since, and not come back.
     if (contact.version !== this.#options.version)
-      return { state: "version", quiet: false, contact };
-    return { state: "connected", quiet: !this.isHere, contact };
+      return { ...about, state: this.#heard || about.awaited ? "version" : "unreachable" };
+    return { ...about, state: "connected", quiet: !this.isHere };
   }
 
   async #last(): Promise<Contact | null> {

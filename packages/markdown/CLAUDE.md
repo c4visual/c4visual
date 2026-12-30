@@ -45,7 +45,7 @@ Two entries, so that a page that only draws a tree does not load the parser (38 
 
 ## Sentences with numbers
 
-`changedFigures` (`figures.ts`, #837) is for whoever revises a text or has it revised by the AI, in the web app and in the measurement of the drafts. Fixed rules for German and English, no AI, no parser.
+`changedFigures` (`figures.ts`, #837) is for whoever revises a text or has it revised by the AI, in the web app and in the measurement of the drafts. Fixed rules for German and English, no AI, no parser. In doubt two numbers are different: a hint too many costs a glance. Beside it `units.ts` (the ways to write a unit, and those only the size of a letter tells apart: mW, MW) and `heading-numbers.ts` (the number of a heading or an amount).
 
 - **No change:** the same sentence at any place, whatever its marks, articles, endings, the way its number is written, „max.“ for „höchstens“, „Sie“, or the order of the words within one of its parts (between commas and „und“). With two amounts of one kind the order counts, since it says which
   belongs to what. A sentence that only stands inside a longer one is a change: what was added may turn it round („nicht“, „nur auf Anfrage“).
@@ -54,7 +54,7 @@ Two entries, so that a page that only draws a tree does not load the parser (38 
 - **How a number is written:** „,5“ is 0.5; with two different marks the last one is the decimal mark („1.200,500“ is 1200.5), and the same mark all along is for thousands. A space for the thousands is their mark, „½“ is 0.5, „~“ is „ca.“, and ‰, ′, ″ and ⌀ stay beside their number. A straight " or ' behind a number is a quotation mark, never inches or feet. A number whose marks fit neither („1234.500“) stays as it is written: in doubt two are different, a hint too many costs a glance.
 - **What is quoted:** one sentence of the new text, or two that stand beside each other there, also as two steps of a list. Never two with a sentence, an open point or a heading between them: that reads as if nothing stood there. Of two halves the one with an amount of the same kind is shown.
 - **What a new text leaves open** („Offen:“) took no rule's place.
-- **What it cannot find:** a rule without a number, a new sentence that is wrong, and two limits that changed places under two headings. No page and no guide may say that nothing was lost, or that every change is shown.
+- **What it cannot find:** a rule without a number, a new sentence that is wrong, and two limits that changed places under two headings; a unit that stands only in the head of a table; „3 Schrauben lösen“ as the third counted section, changed to 5; and two places that changed sides when only their codes differ (LA-01, LA-02). No page and no guide may say that nothing was lost, or that every change is shown.
 - **Time:** each changed sentence is held against at most 44 others, those with its rare words and those about where it stood. Above 4,000 changed ones the answer is `undefined`, and the page says that nothing is compared.
 - `test/revisions.ts` holds the measured revisions with what a person wants to see, written before the rule ran. A change of the rule is measured there: entries nobody wants stay below one in three.
 

@@ -1,4 +1,6 @@
+import { ownNumbers } from "./heading-numbers";
 import type { Block, Inline } from "./tree";
+import { markCases, unitNamed } from "./units";
 
 // Which sentences of an old text that hold a number, an amount or a limit are gone or read differently in a new one (#837). By fixed rules, for German and English: whoever revises
 // a text, or has it revised, sees at a glance where a rule may have changed. It says where to look, never that a rule is wrong, and never that none has changed: it does not find all.
@@ -32,9 +34,18 @@ export function changedFigures(
   const open = new Set(old);
   for (const key of ["exact", "loose"] as const) {
     const there = Map.groupBy(left, (one) => one[key]);
+    const without = new Set<string>();
     for (const one of [...open]) {
-      const same = there.get(one[key])?.shift();
-      if (same === undefined) continue;
+      const all = there.get(one[key]) ?? [];
+      // A copy of a sentence that found none finds none either: a long text of one sentence is looked through once.
+      const copy = `${one.exact}\n${one[key]}`;
+      if (without.has(copy)) continue;
+      const at = all.findIndex((other) => !isOtherWay(one.way, other.way));
+      const [same] = at < 0 ? [] : all.splice(at, 1);
+      if (same === undefined) {
+        without.add(copy);
+        continue;
+      }
       open.delete(one);
       left.delete(same);
     }
@@ -67,6 +78,7 @@ interface Sentence {
   readonly exact: string;
   /** The same but for articles, endings and the order of the words in each of its parts. */
   readonly loose: string;
+  readonly way: Way | undefined;
   /** It holds a number, or hangs on the sentence before it that does. */
   readonly isRule: boolean;
   /** It leaves something open: „Offen: …“. */
@@ -89,29 +101,39 @@ const plain = (nodes: readonly Inline[]): string =>
     })
     .join("");
 
-/** The lines of a text; a row of a table is one, since a cell alone says nothing. */
+/** Between two cells, in place of the dash that is shown: that one could be a minus. */
+const CELL = "\uE000";
+
+/** The lines of a text, the headings without their own numbers. */
 function linesOf(blocks: readonly Block[]): Line[] {
+  const lines = allLinesOf(blocks);
+  const numbers = ownNumbers(lines.flatMap(({ text, isHeading }) => (isHeading ? [text] : [])));
+  let at = 0;
+  return lines.map((line) =>
+    line.isHeading ? { ...line, text: line.text.slice(numbers[at++]) } : line,
+  );
+}
+
+/** A row of a table is one line, since a cell alone says nothing. */
+function allLinesOf(blocks: readonly Block[]): Line[] {
   const lines = (all: readonly string[]) => all.map((text) => ({ text, isHeading: false }));
   return blocks.flatMap((block): Line[] => {
     switch (block.kind) {
-      case "heading": {
-        // „2.1 Waage einschalten“: its own number says nothing.
-        const text = plain(block.children).replace(/^\s*\d+(?:\.\d+)*\.?\s+(?=\p{L})/u, "");
-        return [{ text, isHeading: true }];
-      }
+      case "heading":
+        return [{ text: plain(block.children), isHeading: true }];
       case "paragraph":
         return lines(plain(block.children).split("\n"));
       case "list":
-        return block.items.flatMap((item) => linesOf(item.blocks));
+        return block.items.flatMap((item) => allLinesOf(item.blocks));
       case "quote":
-        return linesOf(block.blocks);
+        return allLinesOf(block.blocks);
       case "table":
         return lines(
           [block.head, ...block.rows].map((row) =>
             row
               .map((cell) => plain(cell).replace(/\s+/g, " ").trim())
               .filter((cell) => cell !== "")
-              .join(" – "),
+              .join(` ${CELL} `),
           ),
         );
       case "code":
@@ -165,7 +187,7 @@ function sentencesOf(lines: readonly Line[], isGerman: boolean): Sentence[] {
     return partsOf(line).map((text) => {
       const said = read(text, isGerman);
       isRule = said.figures.length > 0 || (isRule && HANGS_ON.test(text));
-      return { ...said, text, isRule, isOpen, isHeading };
+      return { ...said, text: text.replaceAll(CELL, "–"), isRule, isOpen, isHeading };
     });
   });
   return all.map(({ clauses, ...one }, at) => {
@@ -180,7 +202,60 @@ function sentencesOf(lines: readonly Line[], isGerman: boolean): Sentence[] {
       words: words.filter((word) => !SMALL.has(word)).map(stemOf),
       // Which part stands first does not matter, but what stands in which part does: „A schließen und B öffnen“.
       loose: parts.sort().join(" | "),
+      way: wayOf(clauses),
     };
+  });
+}
+
+/** Places by their first word, „tank“, and by their first two, „tank rot“. */
+type Places = readonly [ReadonlySet<string>, ReadonlySet<string>];
+/** Where something comes from and where it goes. */
+interface Way {
+  readonly source: Places;
+  readonly target: Places;
+}
+
+const FROM = new Set("from aus von vom".split(" "));
+const TO = new Set("in ins nach zu zum zur an ans auf to into onto".split(" "));
+/** More places than this in one sentence, and it is no longer told which changed. */
+const MOST_PLACES = 10;
+
+function wayOf(clauses: readonly (readonly string[])[]): Way | undefined {
+  const behind = (names: ReadonlySet<string>): Places => {
+    const places = [new Set<string>(), new Set<string>()] as const;
+    for (const clause of clauses)
+      for (const [at, name] of clause.entries()) {
+        if (!names.has(name)) continue;
+        if (places[1].size === MOST_PLACES) return places;
+        const words: string[] = [];
+        for (const [index, word] of clause.slice(at + 1, at + 6).entries()) {
+          if (/\d/.test(word) || FROM.has(word) || TO.has(word) || words.length === 2) break;
+          // „in a tank“, but „in Tank A“.
+          if (!SMALL.has(word) || (word === "a" && index > 0)) words.push(stemOf(word));
+        }
+        if (words[0] === undefined) continue;
+        places[0].add(words[0]);
+        places[1].add(words.join(" "));
+      }
+    return places;
+  };
+  const way = { source: behind(FROM), target: behind(TO) };
+  return way.source[0].size === 0 || way.target[0].size === 0 ? undefined : way;
+}
+
+/**
+ * With the same words, whether two places changed sides: „aus Tank Rot in Tank Blau“ and „aus Tank Blau in Tank Rot“. One must have gone from „aus“ to „in“ and another one back: a
+ * sentence that was only turned round has every place on its side.
+ */
+function isOtherWay(one: Way | undefined, other: Way | undefined): boolean {
+  if (one === undefined || other === undefined) return false;
+  return ([0, 1] as const).some((at) => {
+    const hasMoved = (side: keyof Way, back: keyof Way) =>
+      [...one[side][at]].some(
+        (name) =>
+          !one[back][at].has(name) && other[back][at].has(name) && !other[side][at].has(name),
+      );
+    return hasMoved("source", "target") && hasMoved("target", "source");
   });
 }
 
@@ -209,45 +284,6 @@ const BETWEEN = new Set("zu zum als von einem einer den dem der to than at of a 
 /** Behind the number: „5.000 EUR oder mehr“. */
 const BEHIND = /^(?:oder|und|or|and) (mehr|höher|darüber|more|above|weniger|darunter|less|below)$/;
 
-const UNITS = group({
-  eur: "eur euro euros €",
-  usd: "usd $ dollar dollars",
-  chf: "chf franken",
-  gbp: "gbp £",
-  "%": "% prozent percent",
-  "‰": "‰ promille",
-  "′": "′",
-  "″": "″",
-  st: "stück stk stücke pieces pcs piece",
-  sec: "sekunde sekunden s sek seconds second",
-  minute: "min minute minuten minutes",
-  hour: "stunde stunden h std hours hour",
-  day: "tag tage tagen tages day days",
-  workday: "arbeitstag arbeitstage arbeitstagen werktag werktage werktagen workday workdays",
-  week: "woche wochen week weeks",
-  month: "monat monate monaten months month",
-  year: "jahr jahre jahren years year",
-  clock: "uhr o'clock",
-  kg: "kg kilo kilogramm",
-  g: "g gramm",
-  t: "t tonnen tonne",
-  mm: "mm millimeter",
-  cm: "cm zentimeter",
-  m: "m meter metern",
-  l: "l liter litern",
-  ml: "ml milliliter",
-  "°c": "°c",
-  "°f": "°f",
-  "°": "° grad",
-  // Two people, two signatures: a rule as good as an amount.
-  person: "person personen persons people",
-  signature: "unterschrift unterschriften signature signatures",
-  bar: "bar",
-  v: "v volt",
-  ampere: "ampere",
-  kw: "kw",
-  nm: "nm",
-});
 const MONEY = new Set(["eur", "usd", "chf", "gbp"]);
 /** What there may be one of, as a rule: „nach einer Stunde“. */
 const ONE_OF = new Set("sec minute hour day workday week month year person signature".split(" "));
@@ -295,6 +331,21 @@ const DATE = /^\d{1,4}(?:[./-]\d{1,4}){2}$/;
 const CODE = /(?<![\p{L}\d])\p{Lu}{2,}[-_/]?\d[\p{L}\d_/-]*/gu;
 /** „,5 mg“, "-.5 mm": the mark is part of the number. In „...5“, „§ .5“, „Abs.5“ and „.12.2025“ it is not. */
 const NO_DIGIT_IN_FRONT = /(?<![\p{L}\d.,…/\\_§]|§ )[.,](?=\d+(?![.,:/]?\d))/gu;
+/**
+ * A minus that is not the plain sign at its number. The sign itself is one unless a number stands before it. So is a dash at its number, „Kühlraum –18 °C“, and one with a space behind it
+ * after a word that waits for a number, „bei – 18 °C“, or before degrees no oven has, „Kühlraum – 18 °C“. Any other dash stands between two parts of a sentence, „Ofen vorheizen –
+ * 180 °C“, and one between two numbers, also „2 °C – 8 °C“, is a range.
+ */
+const MINUS = new RegExp(
+  [
+    // No number and no short unit before it; „Halle 3 bei“ ends with a word.
+    String.raw`(?<!\d\s?(?:[%°‰]\s?)?(?:(?!(?:bis|und|and|or|to|bei|auf|von|ab|um|mit|zu|at|of|is)(?!\p{L}))\p{L}{1,3})?\s?)`,
+    String.raw`(?:[−‑]\s*|(?<=\S\s|[(])[–—]`,
+    String.raw`|(?<=(?<!\p{L})(?:bei|auf|von|bis|ab|über|unter|zu|um|mit|zwischen|at|to|from|below|above|of|with|between|=|≥|≤|<|>)\s)[–—-]\s+`,
+    String.raw`|(?<=\S\s|[(])[–—-]\s+(?=(?:[0-3]?\d|40)(?:[.,]\d+)?\s?(?:°\s?[cf]|℃|℉|grad)(?!\p{L})))(?=\d)`,
+  ].join(""),
+  "gu",
+);
 /** ½, also behind a whole number: 1½, 1 ½. */
 const FRACTION = /(?:(\d)\s?)?([¼-¾⅐-⅞])/g;
 /** A sign that begins or ends a word and is none of it; the sign of a number and of a unit is. */
@@ -325,16 +376,21 @@ interface Said {
 }
 
 function read(text: string, isGerman: boolean): Said {
-  const tokens = text
-    .replace(
-      CODE,
-      (code) => ` ${code.replace(/\d/g, (digit) => String.fromCodePoint(0x2460 + Number(digit)))} `,
-    )
-    .replaceAll("²", "2")
-    .replaceAll("³", "3")
-    .replaceAll("−", "-")
+  const tokens = markCases(
+    text
+      .replace(
+        CODE,
+        (code) =>
+          ` ${code.replace(/\d/g, (digit) => String.fromCodePoint(0x2460 + Number(digit)))} `,
+      )
+      .replaceAll("²", "2")
+      .replaceAll("³", "3"),
+  )
     .toLowerCase()
     .replace(/[\u00a0\u2009\u202f]/g, " ")
+    .replace(MINUS, "-")
+    .replace(/[−‑]/g, "-")
+    .replaceAll(CELL, ",")
     .replace(NO_DIGIT_IN_FRONT, "0$&")
     // 50 000 and 50 000,50, as some write it.
     .replace(/(?<![\d.,])(\d{1,3}) (?=\d{3}(?: \d{3})*(?:[.,]\d+)?(?![.,]?\d))/g, "$1\u0001")
@@ -383,13 +439,12 @@ function read(text: string, isGerman: boolean): Said {
     const { value } = found;
     // Its currency may stand before it.
     let start = clause.length;
-    let unit = UNITS.get(tokens[at + 1] ?? "");
+    let unit = unitNamed(tokens[at + 1]);
     if (unit !== undefined) at++;
-    else if (MONEY.has(UNITS.get(clause[start - 1] ?? "") ?? ""))
-      unit = UNITS.get(clause[--start] as string);
+    else if (MONEY.has(unitNamed(clause[start - 1]) ?? "")) unit = unitNamed(clause[--start]);
     // „5 bis 10 °C“: the first one is in degrees as well.
     else if (JOINS.has(tokens[at + 1] ?? "") && startsNumber(tokens, at + 2))
-      unit = UNITS.get(tokens[at + 3] ?? "");
+      unit = unitNamed(tokens[at + 3]);
     let limitAt = start - 1;
     while (limitAt >= start - 2 && BETWEEN.has(clause[limitAt] ?? "")) limitAt--;
     let limit = LIMITS.get(clause[limitAt] ?? "") ?? "";
@@ -431,7 +486,7 @@ function numberAt(
 ): { readonly value: string } | "place" | undefined {
   const token = tokens[at] as string;
   const [before = "", next = ""] = [tokens[at - 1], tokens[at + 1]];
-  const unit = UNITS.get(next);
+  const unit = unitNamed(next);
   const isLimited = LIMITS.has(before) || (BETWEEN.has(before) && LIMITS.has(tokens[at - 2] ?? ""));
   if (ONE.has(token)) return unit !== undefined && ONE_OF.has(unit) ? { value: "1" } : undefined;
   const word = WORDS.get(token);

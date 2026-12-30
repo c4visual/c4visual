@@ -965,6 +965,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     now: deps.now ?? (() => new Date()),
     log: app.log,
   });
+  app.addHook("onListen", async () => knowledgePresence.opened());
   const onSiteRest: OnSiteRest = (state, how) => siteUpdates.onRest(state, how);
   const knowledgeJobs = new KnowledgeJobs({
     db,

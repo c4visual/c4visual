@@ -429,7 +429,7 @@ docker compose --profile knowledge rm --stop --force knowledge
 docker compose up -d
 ```
 
-Lassen Sie die Zugangsdaten in `.env`, wenn es nur für eine Weile ist: Bis zu 50 Sekunden lang steht auf der Seite noch „Verbunden“, dann „Gerade kein Kontakt“ und nach 90 Sekunden, dass der Container nicht erreichbar ist. Ohne Zugangsdaten sagt sie, dass er nicht
+Lassen Sie die Zugangsdaten in `.env`, wenn es nur für eine Weile ist: Bis zu 50 Sekunden lang steht auf der Seite noch „Verbunden“, dann „Gerade kein Kontakt“ und nach 90 Sekunden, dass der Container nicht erreichbar ist. Nach einem Neustart des Servers steht dort zuerst bis zu einer halben Minute lang „Wartet auf den Container“. Ohne Zugangsdaten sagt sie, dass er nicht
 eingerichtet ist. Was eingebracht wurde, bleibt in beiden Fällen. Die leeren Docker-Netze `c4visual_knowledge` und `c4visual_knowledge-out` bleiben übrig und tun nichts.
 
 ## Beide zusammen aktualisieren
