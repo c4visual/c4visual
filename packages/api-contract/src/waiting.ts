@@ -191,9 +191,9 @@ export const WaitingResponse = z.object({
   elsewhere: z.array(WaitingElsewhere),
   /**
    * The versions, `ref` too, whose texts could not be read again and again: nobody waits for them (`complete`), and what is to do about
-   * their texts is not known. They are tried again.
+   * their texts is not known. They are tried again. Left out by an older server.
    */
-  unread: z.array(WritableRef),
+  unread: z.array(WritableRef).default([]),
   complete: z.boolean(),
 });
 

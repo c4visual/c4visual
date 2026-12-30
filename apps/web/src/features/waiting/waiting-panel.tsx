@@ -57,8 +57,9 @@ export function WaitingPanel(props: {
       : (number?.departments ?? []).filter(({ department }) => department !== scope);
   const count = answer?.entries.length ?? 0;
   const unread = answer?.unread ?? [];
-  // Then „Nichts wartet.“ and a 0 would say more than anybody knows.
   const isUnread = unread.some((ref) => ref === currentRef);
+  // Else „Nichts wartet.“ and a 0 would say more than anybody knows.
+  const isKnown = answer?.complete === true && !isUnread;
   const unreadElsewhere = unread.filter((ref) => ref !== currentRef);
   const title = useRef<HTMLHeadingElement>(null);
   // A click on „Gilt weiterhin“ takes its row along: the focus then goes to the heading, not to the top of the page.
@@ -72,7 +73,7 @@ export function WaitingPanel(props: {
     >
       <h2 ref={title} tabIndex={-1} className="m-0 font-semibold text-base outline-none">
         {t("waiting.title")}
-        {answer !== undefined && !(isUnread && count === 0) && (
+        {answer !== undefined && (count > 0 || isKnown) && (
           <span className="font-normal text-text-muted"> · {count}</span>
         )}
       </h2>
@@ -84,7 +85,7 @@ export function WaitingPanel(props: {
         )
       ) : (
         <>
-          {count === 0 && answer.complete && !isUnread && <Quiet>{t("waiting.empty")}</Quiet>}
+          {count === 0 && isKnown && <Quiet>{t("waiting.empty")}</Quiet>}
           {WAITING_KINDS.map((kind) => {
             const entries = answer.entries.filter((entry) => entry.kind === kind);
             return entries.length === 0 ? null : (

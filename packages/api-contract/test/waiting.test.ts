@@ -44,5 +44,8 @@ describe("what waits (#573)", () => {
       complete: true,
     };
     expect(WaitingResponse.parse(empty)).toEqual(empty);
+    // The page of a newer version, still open after the server went back to an older one.
+    const { unread: _, ...older } = empty;
+    expect(WaitingResponse.parse(older)).toEqual(empty);
   });
 });

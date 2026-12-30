@@ -297,13 +297,13 @@ describe("Mein Bereich", () => {
     [
       "de",
       /^Von dieser Version lassen sich die Texte gerade nicht lesen\..* findet ein Admin den Grund im Protokoll des Servers\.$/,
-      "Von scenario/a und scenario/b lassen sich die Texte gerade nicht lesen. Dort kann mehr warten, als hier steht.",
+      "Von scenario/a und scenario/b lassen sich die Texte gerade nicht lesen. Dort kann mehr warten, als hier steht. Es wird in einigen Minuten wieder versucht.",
       "Nichts wartet.",
     ],
     [
       "en",
-      /^The texts of this version cannot be read just now, .* finds the reason in the server's log\.$/,
-      "The texts of scenario/a and scenario/b cannot be read just now. More may wait there than is shown here.",
+      /^The texts of this version cannot be read just now, .* finds the reason in the server log\.$/,
+      "The texts of scenario/a and scenario/b cannot be read just now. More may wait there than is shown here. It is tried again in a few minutes.",
       "Nothing is waiting.",
     ],
   ] as const)(
@@ -342,6 +342,13 @@ describe("Mein Bereich", () => {
       });
     },
   );
+
+  test("while something is still being checked, no 0 stands in the title", async () => {
+    await open("/r/main/my-area", keyuser(), server({ answer: { complete: false } }));
+    const list = await panel();
+    expect(await list.findByText(/^Einiges wird noch geprüft/)).toBeTruthy();
+    expect(list.getByRole("heading", { level: 2 }).textContent).toBe("Zu erledigen");
+  });
 
   test("says in which other department of the viewer something waits, and names no step by its id", async () => {
     const [, , , report] = EVERYTHING;

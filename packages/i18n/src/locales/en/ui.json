@@ -10760,8 +10760,8 @@
       }
     },
     "unread": {
-      "here": "The texts of this version cannot be read just now, so the list does not say whether one of them needs checking. It is tried again in a few minutes. If it stays like this, an admin finds the reason in the server's log.",
-      "there": "The texts of {{refs}} cannot be read just now. More may wait there than is shown here."
+      "here": "The texts of this version cannot be read just now, so the list does not say whether one of them needs checking. It is tried again in a few minutes. If it stays like this, an admin finds the reason in the server log.",
+      "there": "The texts of {{refs}} cannot be read just now. More may wait there than is shown here. It is tried again in a few minutes."
     },
     "update": {
       "decide": "A new state has been waiting for a decision since {{date}}.",
