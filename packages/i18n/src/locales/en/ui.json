@@ -7295,6 +7295,7 @@
       "original": "Original",
       "otherPage": "another page",
       "prepared": "This state is only prepared and not in use yet. Only those who decide on it see it.",
+      "ready": "This state is ready and not in use yet. Only those who decide on it see it.",
       "recognised": "In the original this page is a picture. The text below it was recognised automatically: letters and numbers may be wrong. If in doubt, the picture counts.",
       "remove": "Remove page for good",
       "removeError": "The page could not be removed. Please try again.",
@@ -9262,6 +9263,7 @@
           "warning": "Warnings"
         }
       },
+      "findingsHere": "{{number}} in this department, {{all}} in total",
       "findings_one": "{{count}} finding",
       "findings_other": "{{count}} findings",
       "findings_zero": "No finding",
@@ -9816,6 +9818,7 @@
       "moreElements": "More elements",
       "notifications": "Notifications",
       "notificationsHint": "Which emails C4visual sends",
+      "page": "Page",
       "password": "Change password",
       "passwordHint": "The password of your local account",
       "people": "People",

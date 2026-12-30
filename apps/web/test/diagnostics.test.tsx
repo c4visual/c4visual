@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { compiledExample, EXAMPLE_COMMIT, EXAMPLE_FILES } from "./example";
 import { apiCalls, currentPath, json, renderApp, session } from "./helpers";
-import { DIAGNOSTICS, reviewRoutes } from "./review-fixtures";
+import { DIAGNOSTICS, MEDIENBRUCH, reviewRoutes } from "./review-fixtures";
 
 const EXPERT = session({ role: "expert" });
 
@@ -531,6 +531,41 @@ describe("the explanation of a finding", () => {
     await user.click(within(aside).getByRole("button", { name: "Erklärung schließen" }));
     await waitFor(() => expect(explanation()).toBeNull());
   });
+
+  // #815: „15 Befunde“ beside a button „(2)“, with a department chosen, and nothing said why.
+  test.each([
+    ["de", "Nur diese Befunde zeigen (1)", "2 Befunde", "1 in dieser Abteilung, 2 insgesamt"],
+    ["en", "Show only these findings (1)", "2 findings", "1 in this department, 2 in total"],
+  ] as const)(
+    "it says how many findings the department has of all, in %s",
+    async (locale, button, all, ofDepartment) => {
+      const second = { ...MEDIENBRUCH, target: "element:erp" } as const;
+      const open = (search: string) =>
+        openList({
+          locale,
+          url: `/r/main/diagnostics?explain=C4V-PR-003${search}`,
+          session: EXPERT,
+          workspace: {
+            result: { ...result, diagnostics: [MEDIENBRUCH, second] },
+            files: EXAMPLE_FILES,
+            commit: EXAMPLE_COMMIT,
+          },
+          routes: reviewRoutes({ diagnostics: [MEDIENBRUCH, second] }),
+        });
+      const result = await compiledExample();
+      const count = () => document.querySelector("[data-explanation] p")?.textContent;
+
+      const { unmount } = await open("");
+      await waitFor(() => expect(count()).toContain(all));
+      expect(count()).not.toContain(ofDepartment);
+      expect(screen.getByRole("button", { name: button.replace("1", "2") })).toBeTruthy();
+      unmount();
+
+      await open("&department=org%3Avertrieb");
+      await waitFor(() => expect(count()).toContain(ofDepartment));
+      expect(screen.getByRole("button", { name: button })).toBeTruthy();
+    },
+  );
 
   test("in a narrow window it stands below its row", async () => {
     windowIs(true);

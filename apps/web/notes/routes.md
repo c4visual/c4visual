@@ -136,7 +136,11 @@ search icon), its hint the key `editor.quickOpen.shortcut` ("Strg P" / "Ctrl P")
 page registers it with `usePaletteOpenFile` (`command-palette-context.tsx`) while its working
 copy is loaded and removes it on unmount, so no other page lists it.
 
-The palette's first group "Elemente" (`ElementCommandGroup`, Main design) lists
+The very first group is „Seite“ (`NamedPagesGroup` in `components/shell/page-command.tsx`, #813), only while the search
+is exactly the name of a page the person may open, in any case: its title in the palette, its name in the sidebar, its
+tab or its heading. The entry then leaves its own group. Two pages with one name („Reports“ in English) both stand there.
+
+Below it the group "Elemente" (`ElementCommandGroup`, Main design) lists
 all kinds of the compiled model at the current ref: company, legal entities, sites,
 departments, roles, actors, systems and modules, interfaces, transaction/master data and attribute
 groups, capabilities, processes, zones and assets, KPIs, reports and fields. Containers/components appear only in Expert

@@ -35,14 +35,12 @@ export const knowledgeSourcesQuery = (ref: string, element: ElementKey) =>
     queryFn: ({ signal }) => callApi(ROUTES.knowledgeSources, { query: { ref, element }, signal }),
     // While something comes in, its numbers grow and its end shows without a reload.
     refetchInterval: ({ state }) =>
-      state.data?.sources.some(
-        // Files wait for a person for hours; their own query looks after them.
-        ({ details }) =>
-          details?.kind !== "files" && details?.maintenance?.open?.status === "filling",
-      ) === true
-        ? FILLING_MS
-        : false,
+      state.data?.sources.some(isGrowing) === true ? FILLING_MS : false,
   });
+
+/** Whether a new state of it still grows by itself. Files wait for a person for hours; their own query looks after them. */
+const isGrowing = ({ details }: KnowledgeSource) =>
+  details?.kind !== "files" && details?.maintenance?.open?.status === "filling";
 
 /** The files of a prepared state. While one is read its numbers grow. */
 export const knowledgeFilesQuery = (id: string) =>
@@ -66,6 +64,9 @@ export const knowledgeSourceQuery = (id: string) =>
   queryOptions({
     queryKey: [...KNOWLEDGE_KEY, "one", id],
     queryFn: ({ signal }) => callApi(ROUTES.knowledgeSource, { params: { id }, signal }),
+    // Whoever looks into a state that grows sees its end without a reload.
+    refetchInterval: ({ state }) =>
+      state.data !== undefined && isGrowing(state.data) ? FILLING_MS : false,
   });
 
 /** What is read of a source: the state in use, or with `prepared` the one nobody has decided on. */

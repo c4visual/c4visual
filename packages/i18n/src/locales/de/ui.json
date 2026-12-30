@@ -7295,6 +7295,7 @@
       "original": "Original",
       "otherPage": "andere Seite",
       "prepared": "Dieser Stand ist nur vorbereitet und noch nicht in Verwendung. Nur wer über ihn entscheidet, sieht ihn.",
+      "ready": "Dieser Stand ist fertig vorbereitet und noch nicht in Verwendung. Nur wer über ihn entscheidet, sieht ihn.",
       "recognised": "Diese Seite ist im Original ein Bild. Der Text darunter wurde automatisch erkannt: Buchstaben und Zahlen können falsch sein. Im Zweifel gilt das Bild.",
       "remove": "Seite endgültig entfernen",
       "removeError": "Die Seite konnte nicht entfernt werden. Bitte versuchen Sie es noch einmal.",
@@ -9262,6 +9263,7 @@
           "warning": "Warnungen"
         }
       },
+      "findingsHere": "{{number}} in dieser Abteilung, {{all}} insgesamt",
       "findings_one": "{{count}} Befund",
       "findings_other": "{{count}} Befunde",
       "findings_zero": "Kein Befund",
@@ -9816,6 +9818,7 @@
       "moreElements": "Weitere Elemente",
       "notifications": "Benachrichtigungen",
       "notificationsHint": "Welche E-Mails C4visual schickt",
+      "page": "Seite",
       "password": "Passwort ändern",
       "passwordHint": "Das Passwort Ihres lokalen Kontos",
       "people": "Personen",
