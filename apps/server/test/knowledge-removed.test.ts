@@ -444,41 +444,103 @@ test("the number of pages that were not read goes down with each of them that is
   expect(last.unread).toEqual({ unreadable: 1 });
 });
 
-test("the number of pages that were not read goes down with each of them that is taken out: files", async () => {
+test("pages that were not read and leave together all go from their number, named or not", async () => {
+  const w = await knowledgeWorld(startServer);
+  const { id } = await w.source();
+  const twin = { text: "Baustelle" };
+  await w.prepare(id, [batch([page("a", twin), page("b", twin), page("c")])]);
+  await w.use(id);
+  const unread = ["a", "b", "c"].map((reference) => ({ reference, code: "unreadable" as const }));
+  const state = await w.prepare(id, [batch([], { unread })]);
+  // As with more than a hundred: of the two that go the second one is the only one that is not named.
+  const [row] = await w.server.db
+    .select()
+    .from(knowledgeStates)
+    .where(eq(knowledgeStates.id, state));
+  if (row === undefined) throw new Error("no state");
+  await w.server.db
+    .update(knowledgeStates)
+    .set({
+      report: {
+        ...row.report,
+        unreadExamples: unread.filter(({ reference }) => reference !== "b"),
+      },
+    })
+    .where(eq(knowledgeStates.id, state));
+  const url = `${id}/pages/${pageKey("a")}?prepared=true`;
+  expect((await w.call(w.expert, "DELETE", url)).status).toBe(204);
+  const { report } = (await w.call(w.expert, "GET", `${id}/state`)).json;
+  expect(report.unread).toEqual({ unreadable: 1 });
+});
+
+/** Two files of which the second page could not be read, uploaded and with what each brought into the report. */
+async function twoFiles(own: readonly [number, number]) {
   const w = await knowledgeWorld(startServer);
   const { db } = w.server;
   const { id } = await w.source("Handbuch", "element:erp", "files");
-  const of = (file: string, at: number) =>
-    page(`${file}#${at}`, {
-      ...{ title: `${file} ${at}`, text: `${file} ${at}`, position: at },
-      original: { kind: "file", file, page: at },
-    });
-  const missing = (file: string, at: number) => {
-    const { reference, text: _, lost: __, ...known } = of(file, at);
-    const { title, parent, position, original } = known;
-    return { reference, code: "too-slow" as const, page: { title, parent, position, original } };
+  const of = (file: string, at: number) => ({
+    ...{ reference: `${file}#${at}`, parent: null, position: at, title: `${file} ${at}` },
+    original: { kind: "file" as const, file, page: at },
+  });
+  const missing = (file: string) => {
+    const { reference, ...known } = of(file, 2);
+    return { reference, code: "too-slow" as const, page: known };
   };
   const state = await w.entrance.open(id, w.by(), { uploaded: true });
-  const filled = batch([of("a.pdf", 1), of("b.pdf", 1)], {
-    unread: [missing("a.pdf", 2), missing("b.pdf", 2)],
-  });
+  const filled = batch(
+    ["a.pdf", "b.pdf"].map((file) => page(`${file}#1`, { ...of(file, 1), text: file })),
+    { unread: [missing("a.pdf"), missing("b.pdf")] },
+  );
   expect(await w.entrance.addBatch(state, 1, filled)).toMatchObject({ stored: true });
-  // What each file brought, so that leaving one out takes its own part away.
   const [row] = await db.select().from(knowledgeStates).where(eq(knowledgeStates.id, state));
   if (row === undefined) throw new Error("no state");
-  const file = (name: string, position: number) => ({
-    ...{ state, name, position, bytes: 1, title: name, pictures: false, status: "read" as const },
-    report: { ...row.report, unread: { "too-slow": 1 }, unreadExamples: [] },
-  });
-  await db.insert(knowledgeStateFiles).values([file("a.pdf", 0), file("b.pdf", 1)]);
+  // A file that stays as it is in use brought nothing that could not be read now.
+  const sum = own[0] + own[1];
+  const report = { ...row.report, unread: sum === 0 ? {} : { "too-slow": sum } };
+  await db.update(knowledgeStates).set({ report }).where(eq(knowledgeStates.id, state));
+  await db.insert(knowledgeStateFiles).values(
+    ["a.pdf", "b.pdf"].map((name, position) => ({
+      ...{ state, name, position, bytes: 1, title: name, pictures: false, status: "read" as const },
+      report: { ...report, unread: own[position] === 0 ? {} : { "too-slow": own[position] } },
+    })),
+  );
+  const takeOut = async (reference: string) => {
+    const url = `${id}/pages/${await w.addressOf(id, reference, true)}?prepared=true`;
+    expect((await w.call(w.expert, "DELETE", url)).status).toBe(204);
+  };
+  const unread = async () => (await w.call(w.expert, "GET", `${id}/state`)).json.report.unread;
+  const files = () => db.select().from(knowledgeStateFiles).orderBy(knowledgeStateFiles.position);
+  return { db, report, takeOut, unread, files };
+}
 
-  const address = await w.addressOf(id, "a.pdf#2", true);
-  const url = `${id}/pages/${address}?prepared=true`;
-  expect((await w.call(w.expert, "DELETE", url)).status).toBe(204);
-  const { report } = (await w.call(w.expert, "GET", `${id}/state`)).json;
-  expect(report.unread).toEqual({ "too-slow": 1 });
-  const files = await db.select().from(knowledgeStateFiles).orderBy(knowledgeStateFiles.position);
-  expect(files.map((one) => one.report?.unread)).toEqual([{}, { "too-slow": 1 }]);
+test("in files it goes down as well, also in what the file itself brought", async () => {
+  const { takeOut, unread, files } = await twoFiles([1, 1]);
+  await takeOut("a.pdf#2");
+  expect(await unread()).toEqual({ "too-slow": 1 });
+  expect((await files()).map(({ report }) => report?.unread)).toEqual([{}, { "too-slow": 1 }]);
+});
+
+test("a page of a file that stays was not counted, so it does not take away the one of another file", async () => {
+  const { takeOut, unread } = await twoFiles([0, 1]);
+  await takeOut("a.pdf#2");
+  expect(await unread()).toEqual({ "too-slow": 1 });
+});
+
+test("a page taken out while another file is read does not come back with the numbers from before", async () => {
+  const { db, report, takeOut, unread, files } = await twoFiles([1, 1]);
+  // As it is written down when a file begins to be read, for the case that it fails.
+  await db
+    .update(knowledgeStateFiles)
+    .set({ status: "reading", report: null, before: { lastBatch: 1, slowPages: 0, report } })
+    .where(eq(knowledgeStateFiles.name, "b.pdf"));
+  await takeOut("a.pdf#2");
+  const before = async () => (await files())[1]?.before?.report;
+  expect(await before()).toMatchObject({ unread: { "too-slow": 1 }, removed: 1 });
+  // One of the file that is being read was counted by now, and has no part in what was there before.
+  expect(await unread()).toEqual({ "too-slow": 1 });
+  await takeOut("b.pdf#2");
+  expect(await unread()).toEqual({});
+  expect(await before()).toMatchObject({ unread: { "too-slow": 1 }, removed: 1 });
 });
 
 test("what somebody uploaded, only that person takes apart", async () => {

@@ -212,7 +212,10 @@ export async function takeOut(
     );
     if (out.length === 0) continue;
     lost.set(id, new Set(out.map(({ reference }) => reference)));
-    const unread = state.status === "live" ? [] : await unreadOf(tx, state, isWiki, out);
+    const unread =
+      state.status === "live"
+        ? []
+        : await (isWiki ? unreadOfWiki(tx, state, out) : unreadOfFiles(tx, state, out));
     const keys = out.map(({ key }) => key);
     await tx
       .delete(knowledgeStatePages)
@@ -251,7 +254,6 @@ export async function takeOut(
         ...(state.status === "live" ? {} : { changedAt: input.now }),
       })
       .where(eq(knowledgeStates.id, id));
-    if (!isWiki) await uncountInFiles(tx, id, unread);
   }
   // Not before all of them have lost their pages: a prepared one is counted against the one in use. One of files that is being filled is counted when it ends.
   for (const { id, status, isWiki } of states) {
@@ -288,49 +290,90 @@ export async function takeOut(
 interface UnreadPage {
   readonly reference: string;
   readonly code?: keyof Report["unread"] | undefined;
-  /** The file it belongs to. */
-  readonly file?: string | undefined;
 }
 
-/** Those of `pages`, which leave a prepared state, that its report counts as not read. */
-async function unreadOf(
+/** A page that leaves a state. */
+interface Leaving extends Pick<Page, "original" | "reference"> {
+  readonly key: string;
+  readonly id: number;
+  readonly unread: keyof Report["unread"] | null;
+  readonly readAt: Date;
+}
+
+/** Those of `pages`, which leave a prepared state of a wiki, that its report counts as not read: such a page stands there as it is in use, with its day. */
+async function unreadOfWiki(
   tx: Database,
   { base, report }: StateRow,
-  isWiki: boolean,
-  pages: readonly (Pick<Page, "original" | "reference"> & {
-    readonly key: string;
-    readonly id: number;
-    readonly unread: UnreadPage["code"] | null;
-    readonly readAt: Date;
-  })[],
+  pages: readonly Leaving[],
 ): Promise<UnreadPage[]> {
-  if (Object.keys(report.unread).length === 0) return [];
-  const inUse =
-    base === null
-      ? []
-      : await tx
-          .select({
-            key: knowledgeStatePages.key,
-            page: knowledgeStatePages.page,
-            readAt: knowledgeStatePages.readAt,
-          })
-          .from(knowledgeStatePages)
-          .where(
-            and(
-              eq(knowledgeStatePages.state, base),
-              sql`${knowledgeStatePages.page} = any(${sql.param(pages.map(({ id }) => id))}::bigint[])`,
-            ),
-          );
-  return pages.flatMap(({ key, id, reference, original, unread, readAt }) => {
-    const same = inUse.filter(({ page }) => page === id);
-    // In a wiki it stands there as it was, with its day. Of a file it has no text, unless it was taken over with the file: then nobody tried to read it now.
-    const isUnread = isWiki
-      ? same.some((one) => one.key === key && one.readAt.getTime() === readAt.getTime())
-      : unread !== null && same.length === 0;
-    if (!isUnread) return [];
-    const code = unread ?? namedIn(report, new Set([reference]))[0]?.code;
-    return [{ reference, code, file: original.kind === "file" ? original.file : undefined }];
+  if (base === null || Object.keys(report.unread).length === 0) return [];
+  const inUse = await tx
+    .select({
+      key: knowledgeStatePages.key,
+      page: knowledgeStatePages.page,
+      readAt: knowledgeStatePages.readAt,
+    })
+    .from(knowledgeStatePages)
+    .where(
+      and(
+        eq(knowledgeStatePages.state, base),
+        sql`${knowledgeStatePages.key} = any(${sql.param(pages.map(({ key }) => key))}::text[])`,
+      ),
+    );
+  const before = new Map(inUse.map((one) => [one.key, one]));
+  const codes = new Map(report.unreadExamples.map(({ reference, code }) => [reference, code]));
+  return pages.flatMap(({ key, id, reference, readAt }) => {
+    const old = before.get(key);
+    const isUnread = old?.page === id && old.readAt.getTime() === readAt.getTime();
+    return isUnread ? [{ reference, code: codes.get(reference) }] : [];
   });
+}
+
+/**
+ * The same for a state of files. Each file has the part of the report that it brought, and only what stands there was counted: a file that stays as it is in use
+ * brought nothing. The page goes from that part, too, which leaves with its file, and from what is written down for a file that is being read, to go back to
+ * when that fails.
+ */
+async function unreadOfFiles(
+  tx: Database,
+  state: StateRow,
+  pages: readonly Leaving[],
+): Promise<UnreadPage[]> {
+  const rows = await tx
+    .select()
+    .from(knowledgeStateFiles)
+    .where(eq(knowledgeStateFiles.state, state.id));
+  const found = pages.flatMap(({ reference, unread, original }) =>
+    unread === null || original.kind !== "file" ? [] : [{ reference, code: unread, original }],
+  );
+  const counted = found.filter(({ code, original }) => {
+    const row = rows.find(({ name }) => name === original.file);
+    // Without a row of its own nobody uploaded it, and nothing stays by itself; one that is being read has its part only at the end.
+    return row == null || row.report === null || (row.report.unread[code] ?? 0) > 0;
+  });
+  for (const { id, name, report, before } of rows) {
+    const own = counted.filter(({ original }) => original.file === name);
+    // What was there before the file was read has nothing of the file itself.
+    const others = pages.filter(
+      ({ original }) => original.kind !== "file" || original.file !== name,
+    );
+    if (own.length === 0 && (before === null || others.length === 0)) continue;
+    await tx
+      .update(knowledgeStateFiles)
+      .set({
+        report: report && { ...report, ...withoutUnread(report, own) },
+        before: before && {
+          ...before,
+          report: reportWithout(
+            { ...state, report: before.report },
+            others.map(({ key }) => key),
+            counted.filter(({ original }) => original.file !== name),
+          ),
+        },
+      })
+      .where(eq(knowledgeStateFiles.id, id));
+  }
+  return counted;
 }
 
 const namedIn = ({ unreadExamples }: Report, references: ReadonlySet<string> = new Set()) =>
@@ -346,12 +389,16 @@ function withoutUnread(
 ): Pick<Report, "unread" | "unreadExamples"> {
   const left = new Set(pages.map(({ reference }) => reference));
   const counts = new Map(Object.entries(unread) as [keyof Report["unread"], number][]);
-  const unnamed = (code: keyof Report["unread"]) =>
-    (counts.get(code) ?? 0) - unreadExamples.filter((one) => one.code === code).length;
+  const unnamed = new Map(counts);
+  for (const { code } of unreadExamples) unnamed.set(code, (unnamed.get(code) ?? 0) - 1);
+  const take = (from: typeof counts, code: keyof Report["unread"]) =>
+    from.set(code, (from.get(code) ?? 0) - 1);
   for (const page of pages) {
-    const [most] = [...counts.keys()].sort((a, b) => unnamed(b) - unnamed(a));
-    const code = page.code ?? (most !== undefined && unnamed(most) > 0 ? most : undefined);
-    if (code !== undefined) counts.set(code, (counts.get(code) ?? 0) - 1);
+    const [most] = [...unnamed].sort(([, a], [, b]) => b - a);
+    const code = page.code ?? (most !== undefined && most[1] > 0 ? most[0] : undefined);
+    if (code === undefined) continue;
+    take(counts, code);
+    if (page.code === undefined) take(unnamed, code);
   }
   return {
     unread: Object.fromEntries([...counts].filter(([, count]) => count > 0)),
@@ -359,27 +406,9 @@ function withoutUnread(
   };
 }
 
-/** Each file has its own part of the report, which goes with it when it is left out: a page that is gone must not go a second time. */
-async function uncountInFiles(
-  tx: Database,
-  state: string,
-  pages: readonly UnreadPage[],
-): Promise<void> {
-  for (const [name, own] of Map.groupBy(pages, ({ file }) => file)) {
-    if (name === undefined) continue;
-    const ofFile = and(eq(knowledgeStateFiles.state, state), eq(knowledgeStateFiles.name, name));
-    const [row] = await tx.select().from(knowledgeStateFiles).where(ofFile);
-    if (row?.report == null) continue;
-    await tx
-      .update(knowledgeStateFiles)
-      .set({ report: { ...row.report, ...withoutUnread(row.report, own) } })
-      .where(ofFile);
-  }
-}
-
 /** The report of a state that `keys` have left: a prepared one counts them, and none names their place any more. */
 function reportWithout(
-  { report, status }: StateRow,
+  { report, status }: Pick<StateRow, "report" | "status">,
   keys: readonly string[],
   unread: readonly UnreadPage[],
 ): Report {
