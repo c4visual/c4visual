@@ -6789,7 +6789,8 @@
         "processArchived": "Der Prozess ist archiviert. Zu ihm wird kein Interview angelegt.",
         "processNotInDepartment": "Der Prozess gehört im Hauptstand nicht zu dieser Abteilung. Wählen Sie ihn erneut.",
         "stateChanged": "Der Interviewstatus hat sich geändert. Der Zugang wurde nicht widerrufen. Laden Sie den aktuellen Stand erneut.",
-        "unavailable": "Der Interview-Assistent ist derzeit nicht verfügbar. Es wurde kein Interview gestartet."
+        "unavailable": "Der Interview-Assistent ist derzeit nicht verfügbar. Es wurde kein Interview gestartet.",
+        "unknown": "Ob das angekommen ist, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. Laden Sie die Seite neu und sehen Sie bei den Interviews nach, bevor Sie es noch einmal versuchen."
       },
       "expires": "Gültig bis",
       "invite": "Einladen",
@@ -8334,6 +8335,7 @@
         "proposalChanged": "<b>Der Vorschlag hat sich geändert.</b> Seit Sie ihn geöffnet haben, kamen neue Commits dazu. Die Seite zeigt jetzt den neuen Stand; bitte prüfen Sie ihn erneut.",
         "targetChanged": "<b>{{target}} hat sich geändert.</b> Die Seite zeigt jetzt die Prüfung gegen den neuen Stand; bitte prüfen Sie erneut.",
         "targetGone": "<b>Das Ziel {{target}} gibt es nicht mehr.</b> Der Vorschlag lässt sich nicht übernehmen.",
+        "unknown": "<b>Ob das angekommen ist, ist nicht bekannt.</b> Die Verbindung zum Server ist abgebrochen. Laden Sie die Seite neu und sehen Sie nach, wie der Vorschlag steht, bevor Sie es noch einmal versuchen.",
         "unrelatedHistories": "<b>Keine gemeinsame Geschichte mit {{target}}.</b> Der Vorschlag lässt sich nicht übernehmen, auch nicht nach einer Aktualisierung.",
         "unsafePath": "Der Pfad {{path}} ist nicht erlaubt: kein / am Anfang, kein \\, kein :, keine leeren, . oder .. Teile und kein .git. Außerdem muss sich jeder Name unter Windows auschecken lassen: kein Gerätename (con, prn, aux, nul, com1–9, lpt1–9), keines der Zeichen < > \" | ? *, kein Punkt oder Leerzeichen am Ende und kein Name, der sich von einem anderen nur in der Groß- und Kleinschreibung unterscheidet."
       },
@@ -8369,7 +8371,8 @@
         "newErrors_other": "Die Gegenänderung brächte {{count}} neue Fehler auf {{target}}; nichts wurde angelegt. Spätere Änderungen verwenden, was #{{number}} hinzugefügt hat:",
         "notFound": "Den Stand {{target}} gibt es nicht mehr.",
         "notOnTarget": "Der Merge-Commit von #{{number}} liegt nicht in der Historie von {{target}}. Machen Sie die Gegenänderung von Hand.",
-        "tooLarge": "Die Gegenänderung ist zu groß für einen Vorschlag. Machen Sie sie von Hand."
+        "tooLarge": "Die Gegenänderung ist zu groß für einen Vorschlag. Machen Sie sie von Hand.",
+        "unknown": "Ob der Vorschlag angelegt wurde, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. Sehen Sie in der Prüfung nach, ob er dort steht, bevor Sie es noch einmal versuchen."
       },
       "filesList": "Dateien der Gegenänderung",
       "files_one": "{{count}} Datei ändert sich:",
@@ -8466,7 +8469,8 @@
       "refused": "Offen geblieben:",
       "take_one": "{{count}} Vorschlag übernehmen",
       "take_other": "{{count}} Vorschläge übernehmen",
-      "title": "Vorschläge eines Word-Imports"
+      "title": "Vorschläge eines Word-Imports",
+      "unknown": "Die Verbindung zum Server ist abgebrochen. Welche Vorschläge noch übernommen wurden, ist nicht bekannt; die Liste zeigt es, sobald sie neu geladen ist."
     },
     "interview": {
       "evidenceUnavailable": "Die ursprünglichen Interview-Belege können nicht verifiziert werden. Daraus werden keine Ablaufdetails abgeleitet.",
@@ -9611,6 +9615,7 @@
     },
     "errors": {
       "archiveConflict": "Der Archivname des Szenarios war gerade belegt. Bitte erneut versuchen.",
+      "archiveUnknown": "Ob das Szenario archiviert wurde, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. Laden Sie die Seite neu und sehen Sie in der Stand-Auswahl nach, bevor Sie es noch einmal versuchen.",
       "busy": "Gerade läuft noch ein git push auf dieses Szenario. Bitte in einigen Sekunden erneut versuchen.",
       "failed": "Das hat nicht geklappt. Bitte erneut versuchen.",
       "forbidden": "Dafür fehlt Ihnen die Berechtigung.",
@@ -9632,6 +9637,7 @@
         "forbidden": "Sie dürfen diesen Vorschlag nicht nachziehen.",
         "moved": "Szenario oder Vorschlag haben sich inzwischen geändert. Der Stand ist neu geladen.",
         "notFound": "Das Szenario oder sein offener Vorschlag existiert nicht mehr.",
+        "unknown": "Ob der Vorschlag nachgezogen wurde, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. Der Hinweis zeigt jetzt den aktuellen Stand.",
         "upToDate": "Der Vorschlag enthält das Szenario schon."
       },
       "merged": "Mit Vorschlag #{{number}} in main übernommen.",
@@ -9715,6 +9721,7 @@
         "conflict": "<b>Inzwischen gibt es einen Konflikt mit {{target}}.</b> Aktualisieren Sie noch einmal und entscheiden Sie die Konflikte.",
         "moved": "<b>Das Szenario oder {{target}} hat sich inzwischen geändert.</b> Der Hinweis zeigt jetzt den aktuellen Stand; bitte aktualisieren Sie noch einmal.",
         "notFound": "<b>Dieses Szenario oder {{target}} gibt es nicht mehr.</b> Die Stand-Auswahl wird neu geladen.",
+        "unknown": "<b>Ob das angekommen ist, ist nicht bekannt.</b> Die Verbindung zum Server ist abgebrochen. Laden Sie die Seite neu und sehen Sie nach, wie das Szenario steht, bevor Sie es noch einmal versuchen.",
         "unrelatedHistories": "<b>Keine gemeinsame Geschichte mit {{target}}.</b> Das Szenario lässt sich nicht aktualisieren.",
         "upToDate": "<b>Schon aktuell.</b> Das Szenario enthält den Stand von {{target}} bereits."
       }

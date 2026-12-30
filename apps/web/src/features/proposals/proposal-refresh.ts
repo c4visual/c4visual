@@ -425,7 +425,13 @@ export type RefreshProblemKey =
  * `network`, `failed`), which name no subject.
  */
 export type ScenarioRefreshProblemKey =
-  "moved" | "conflict" | "unrelatedHistories" | "upToDate" | "notFound" | "compileErrors";
+  | "moved"
+  | "conflict"
+  | "unrelatedHistories"
+  | "upToDate"
+  | "notFound"
+  | "unknown"
+  | "compileErrors";
 
 /** The texts a refresh shares with the header's actions. */
 type SharedProblemKey =
@@ -438,6 +444,7 @@ type SharedProblemKey =
   | "targetGone"
   | ForbiddenProblemKey
   | "network"
+  | "unknown"
   | "failed";
 
 /**
@@ -584,6 +591,9 @@ export function refreshProblem(error: unknown, target: string): RefreshProblem {
     }
     case "network_error":
       return shared("network", target, false);
+    // The decisions of a conflict stay.
+    case "outcome_unknown":
+      return shared("unknown", target, false);
     default:
       return shared("failed", target, false);
   }

@@ -188,6 +188,7 @@ export type WriteProblem =
         | "busy"
         | "forbidden"
         | "unknown"
+        | "archiveUnknown"
         | "failed";
     };
 
@@ -213,7 +214,7 @@ export function writeProblem(error: unknown, action: "create" | "archive"): Writ
     case "forbidden":
       return { kind: "note", key: "forbidden" };
     case "outcome_unknown":
-      return { kind: "note", key: "unknown" };
+      return { kind: "note", key: action === "create" ? "unknown" : "archiveUnknown" };
     default:
       return { kind: "note", key: "failed" };
   }

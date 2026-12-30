@@ -6789,7 +6789,8 @@
         "processArchived": "The process is archived. No interview is created for it.",
         "processNotInDepartment": "On main, the process does not belong to this department. Choose it again.",
         "stateChanged": "The interview status changed. Access was not revoked. Reload the current state.",
-        "unavailable": "The interview assistant is currently unavailable. No interview was started."
+        "unavailable": "The interview assistant is currently unavailable. No interview was started.",
+        "unknown": "It is not known whether this arrived: the connection to the server broke off. Reload the page and look among the interviews before you try again."
       },
       "expires": "Expires",
       "invite": "Invite",
@@ -8334,6 +8335,7 @@
         "proposalChanged": "<b>The proposal has changed.</b> New commits arrived since you opened it. The page now shows the new state; please review it again.",
         "targetChanged": "<b>{{target}} has changed.</b> The page now shows the check against the new state; please review again.",
         "targetGone": "<b>The target {{target}} no longer exists.</b> The proposal cannot be merged.",
+        "unknown": "<b>It is not known whether this arrived.</b> The connection to the server broke off. Reload the page and look at the state of the proposal before you try again.",
         "unrelatedHistories": "<b>No shared history with {{target}}.</b> The proposal cannot be merged, not even after an update.",
         "unsafePath": "The path {{path}} is not allowed: no leading /, no \\, no :, no empty, . or .. parts and no .git. Windows must also be able to check out every name: no device name (con, prn, aux, nul, com1–9, lpt1–9), none of < > \" | ? *, no dot or space at the end, and no name that differs from another only in upper and lower case."
       },
@@ -8369,7 +8371,8 @@
         "newErrors_other": "The counter-change would bring {{count}} new errors to {{target}}; nothing was created. Later changes use what #{{number}} added:",
         "notFound": "{{target}} no longer exists.",
         "notOnTarget": "The merge commit of #{{number}} is not in the history of {{target}}. Make the counter-change by hand.",
-        "tooLarge": "The counter-change is too large for one proposal. Make it by hand."
+        "tooLarge": "The counter-change is too large for one proposal. Make it by hand.",
+        "unknown": "It is not known whether the proposal was created: the connection to the server broke off. Look under Review whether it is there before you try again."
       },
       "filesList": "Files of the counter-change",
       "files_one": "{{count}} file changes:",
@@ -8466,7 +8469,8 @@
       "refused": "Still open:",
       "take_one": "Accept {{count}} proposal",
       "take_other": "Accept {{count}} proposals",
-      "title": "Proposals of a Word import"
+      "title": "Proposals of a Word import",
+      "unknown": "The connection to the server broke off. It is not known which proposals were still merged; the list shows it once it has reloaded."
     },
     "interview": {
       "evidenceUnavailable": "The original interview evidence cannot be verified. No process details are inferred from it.",
@@ -9611,6 +9615,7 @@
     },
     "errors": {
       "archiveConflict": "The scenario's archive name was just taken. Please try again.",
+      "archiveUnknown": "It is not known whether the scenario was archived: the connection to the server broke off. Reload the page and look in the ref switcher before you try again.",
       "busy": "A git push to this scenario is still running. Please try again in a few seconds.",
       "failed": "That did not work. Please try again.",
       "forbidden": "You do not have permission for this.",
@@ -9632,6 +9637,7 @@
         "forbidden": "You may not bring this proposal up to date.",
         "moved": "The scenario or the proposal changed meanwhile. It has been reloaded.",
         "notFound": "The scenario or its open proposal no longer exists.",
+        "unknown": "It is not known whether the proposal was updated: the connection to the server broke off. The note now shows the current state.",
         "upToDate": "The proposal already contains the scenario."
       },
       "merged": "Merged into main with proposal #{{number}}.",
@@ -9715,6 +9721,7 @@
         "conflict": "<b>There is a conflict with {{target}} now.</b> Update again and resolve the conflicts.",
         "moved": "<b>The scenario or {{target}} has changed meanwhile.</b> The notice now shows the current state; please update again.",
         "notFound": "<b>This scenario or {{target}} no longer exists.</b> The ref switcher is being reloaded.",
+        "unknown": "<b>It is not known whether this arrived.</b> The connection to the server broke off. Reload the page and look at the state of the scenario before you try again.",
         "unrelatedHistories": "<b>No shared history with {{target}}.</b> The scenario cannot be updated.",
         "upToDate": "<b>Already up to date.</b> The scenario already contains the state of {{target}}."
       }

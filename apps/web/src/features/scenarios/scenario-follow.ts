@@ -32,7 +32,7 @@ export function followRequest(follow: ScenarioProposalFollow): FollowScenarioPro
  * scenario's proposal is fetched again.
  */
 export interface FollowProblem {
-  readonly key: "moved" | "diverged" | "upToDate" | "notFound" | "forbidden" | "failed";
+  readonly key: "moved" | "diverged" | "upToDate" | "notFound" | "forbidden" | "unknown" | "failed";
   readonly reload: boolean;
 }
 
@@ -52,6 +52,8 @@ export function followProblem(error: unknown): FollowProblem {
       return { key: "notFound", reload: true };
     case "forbidden":
       return { key: "forbidden", reload: false };
+    case "outcome_unknown":
+      return { key: "unknown", reload: true };
     default:
       return { key: "failed", reload: false };
   }

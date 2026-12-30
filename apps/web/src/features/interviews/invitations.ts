@@ -9,7 +9,7 @@ import {
   roleAllows,
   type Session,
 } from "@c4visual/api-contract";
-import { ApiRequestError } from "../../lib/api";
+import { ApiRequestError, isOutcomeUnknown } from "../../lib/api";
 import { showsEditEntries } from "../../preferences/audience";
 
 export const canManageInvitations = (session: Session | undefined): boolean =>
@@ -106,6 +106,8 @@ export function knownAccountLabels(
   return labels;
 }
 export function invitationProblem(error: unknown) {
+  // Never kept by the server (#979): the answer names the invited person. So nobody can be asked.
+  if (isOutcomeUnknown(error)) return "interview.invitations.error.unknown" as const;
   if (error instanceof ApiRequestError) {
     if (error.code === "conflict") return "interview.invitations.error.conflict" as const;
     if (error.code === "not_found") return "interview.invitations.error.notFound" as const;

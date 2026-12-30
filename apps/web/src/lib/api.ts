@@ -112,7 +112,8 @@ export async function callApi<R extends RouteDescriptor>(
     if (!(error instanceof ApiRequestError && error.answerLost)) throw error;
     const { message, sentAt } = error;
     const end = await endOfSave(id, input?.signal);
-    if (end === undefined) {
+    // Also when it came in and its answer was too large to keep.
+    if (end === undefined || (end.status < 300 && end.body === undefined)) {
       throw new ApiRequestError("outcome_unknown", 0, message, undefined, sentAt);
     }
     return answerOf(route, end.status, end.body, message, sentAt);
@@ -209,11 +210,11 @@ function answerOf<R extends RouteDescriptor>(
 }
 
 /**
- * Nobody could say whether the save came in (`outcome_unknown`). Say that, never that it failed, keep what was typed, and
- * name the place to look (`shell.unknown.*`).
+ * Nobody could say whether the save came in: `outcome_unknown`, or for a route that is not `once` an answer that got lost.
+ * Say that, never that it failed, keep what was typed, and name the place to look (`shell.unknown.*`).
  */
 export function isOutcomeUnknown(error: unknown): boolean {
-  return error instanceof ApiRequestError && error.code === "outcome_unknown";
+  return error instanceof ApiRequestError && (error.code === "outcome_unknown" || error.answerLost);
 }
 
 /** True for answers that will not change on retry (4xx), so queries do not repeat them. */

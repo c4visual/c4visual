@@ -8,7 +8,7 @@ import { describe, expect, onTestFinished, test } from "vitest";
 import { compiledQuery } from "../src/features/views/compiled";
 import { refQueryKey } from "../src/lib/api";
 import { saveAudience } from "../src/preferences/audience";
-import { apiCalls } from "./helpers";
+import { apiCalls, apiErrorResponse } from "./helpers";
 import {
   ADMIN,
   button,
@@ -517,20 +517,30 @@ describe("Zurückziehen", () => {
     expect(headerButtons()).toEqual([]);
   });
 
-  test("a network failure stays in the dialog", async () => {
-    const { user, fetchMock } = await open(SABINE_KEYUSER);
-    const original = fetchMock.getMockImplementation();
+  test("nobody knows whether a decline came in: it says so, and the typed reason stays (#979)", async () => {
+    const { user, fetchMock } = await open(EXPERT);
+    const original = fetchMock.getMockImplementation() as NonNullable<
+      ReturnType<typeof fetchMock.getMockImplementation>
+    >;
+    let sent = 0;
     fetchMock.mockImplementation(async (input, init) => {
-      if (init?.method === "POST") throw new TypeError("offline");
-      return (original as NonNullable<typeof original>)(input, init);
+      if (String(input).startsWith("/api/v1/requests/")) return apiErrorResponse(404, "not_found");
+      if (init?.method !== "POST") return original(input, init);
+      sent++;
+      throw new TypeError("offline");
     });
 
-    await user.click(button("Zurückziehen") as HTMLButtonElement);
+    await user.click(button("Ablehnen") as HTMLButtonElement);
     const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByRole("button", { name: "Zurückziehen" }));
+    const reason = within(dialog).getByRole<HTMLTextAreaElement>("textbox");
+    await user.click(reason);
+    await user.paste("Passt nicht zum Einkauf");
+    await user.click(within(dialog).getByRole("button", { name: "Ablehnen" }));
 
     expect((await within(dialog).findByRole("alert")).textContent).toBe(
-      "Keine Verbindung zum Server. Bitte versuchen Sie es noch einmal.",
+      "Ob das angekommen ist, ist nicht bekannt. Die Verbindung zum Server ist abgebrochen. Laden Sie die Seite neu und sehen Sie nach, wie der Vorschlag steht, bevor Sie es noch einmal versuchen.",
     );
+    expect(reason.value).toBe("Passt nicht zum Einkauf");
+    expect(sent).toBe(1);
   });
 });
