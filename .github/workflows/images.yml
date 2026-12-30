@@ -13,7 +13,7 @@ run-name: Image checks on ${{ github.ref_name }}
 #   whose findings only a new digest of the image fixes.
 # The job `arm64` then starts what no other run starts: both images built on a native arm64 machine,
 # through the smoke test of compose.yaml and the quick start (scripts/docker-smoke.mjs), then on the
-# volumes of the newest release. Only on the
+# volumes of each tested release. Only on the
 # public repository, where GitHub's arm64 runners are free. A release needs both jobs green on its
 # commit (scripts/release.mjs, REQUIRED_IMAGES).
 # Both reports are kept for 30 days as the artifact `trivy-reports`. It runs where the
@@ -106,7 +106,7 @@ jobs:
           test "$(docker version --format '{{.Server.Arch}}')" = arm64
           node scripts/docker-smoke.mjs --keep-image
 
-      # An install on arm64 that upgrades: the newest release's own arm64 image, filled, then the one built above on its volumes.
-      # The other starting releases are tested on x86-64 only (ci.yml, "Upgrade an install of each tested release").
-      - name: Upgrade an install of the newest release
-        run: node scripts/docker-smoke.mjs --upgrade-from previous --no-build
+      # An install on arm64 that upgrades, from the same releases as on x86-64 (ci.yml, the step of this name): each release's
+      # own arm64 image, filled, then the one built above on its volumes.
+      - name: Upgrade an install of each tested release
+        run: node scripts/docker-smoke.mjs --upgrade-from tested --no-build
