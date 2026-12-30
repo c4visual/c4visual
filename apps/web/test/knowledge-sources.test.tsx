@@ -319,11 +319,11 @@ test("naming a source says when its content comes, by its kind, and which fields
   const form = await add();
   const says = (text: string) => expect(form.getByText(text)).toBeTruthy();
   says(
-    "Hier geht es erst um die Angaben. Die Dateien wählen Sie nach dem Speichern: mit „Dateien einbringen“ bei der neuen Quelle.",
+    "Zuerst die Angaben. Die Dateien wählen Sie danach bei der neuen Quelle mit „Dateien einbringen“.",
   );
   await user.selectOptions(form.getByLabelText("Art"), "wiki");
   says(
-    "Hier geht es erst um die Angaben. Die Adresse geben Sie nach dem Speichern ein: mit „Seiten aus dem Internet lesen“ bei der neuen Quelle.",
+    "Zuerst die Angaben. Die Adresse geben Sie danach bei der neuen Quelle mit „Seiten aus dem Internet lesen“ ein.",
   );
   const required = [...document.querySelectorAll<HTMLInputElement>("[role=dialog] [required]")];
   expect(required.map(({ labels }) => labels?.[0]?.textContent)).toEqual([
@@ -336,7 +336,7 @@ test("naming a source says when its content comes, by its kind, and which fields
   // Without the container no button follows.
   await open(server([]));
   const waits = await add();
-  expect(waits.queryByText(/nach dem Speichern/)).toBeNull();
+  expect(waits.queryByText(/Zuerst die Angaben/)).toBeNull();
   expect(waits.getByText(/Neuer Inhalt kommt über den Wissens-Container/)).toBeTruthy();
 });
 

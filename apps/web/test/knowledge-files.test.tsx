@@ -206,6 +206,30 @@ test("files in use stay unless somebody unticks them or chooses a new one of the
   expect(asked[0]?.body).toMatchObject({ files: [{ name: "a.pdf" }] });
 });
 
+test("many files in use are one line that says how many stay, and opens", async () => {
+  const names = Array.from({ length: 11 }, (_, n) => `buch-${n + 1}.pdf`);
+  const { user, region } = await open(null, {
+    inUse: names.map((name) => ({
+      ...{ name, title: name, version: null, edition: null, restricted: false },
+    })),
+    confirmed: {
+      ...{ by: "Eva Beispiel", at: AT, files: [] },
+      answers: { basis: "contract", text: "x", ai: false, rightsHolder: "y" },
+    },
+  });
+  await user.click(await within(region).findByRole("button", { name: "Neue Dateien einbringen" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  const line = dialog.getByText(/11 von 11 Dateien bleiben\./);
+  expect(line.closest("details")?.open).toBe(false);
+  // A new one of the same name takes the place of the old one, and the line counts on.
+  await user.upload(dialog.getByLabelText("Dateien wählen"), [pdf("buch-3.pdf")]);
+  expect(line.textContent).toContain("10 von 11 Dateien bleiben.");
+  await user.click(line);
+  expect(line.closest("details")?.open).toBe(true);
+  await user.click(dialog.getByRole("checkbox", { name: /buch-1\.pdf/ }));
+  expect(line.textContent).toContain("9 von 11 Dateien bleiben.");
+});
+
 test("files that stay count for the most a source holds, and the message says how many", async () => {
   const one = (name: string) => ({
     ...{ name, title: name, version: null, edition: null, restricted: false },

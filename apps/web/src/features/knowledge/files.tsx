@@ -31,6 +31,8 @@ import { knowledgeFilesQuery, useFileQueue, useKnowledgeFileWrites } from "./kno
 import { answersOf, Field, givenAnswers, KnowledgeQuestions, useFirstMissing } from "./questions";
 
 const ACCEPT = ".pdf,.pptx,.docx,.zip";
+/** More files than these in use are folded into one line, or the questions stand below a hundred ticks. */
+const MANY = 10;
 const TITLE_MAX = 300;
 const LABEL_MAX = 255;
 
@@ -127,6 +129,42 @@ export function FilesDialog(props: {
       },
     );
   };
+  const staying = (
+    <fieldset className="m-0 min-w-0 border-0 p-0" aria-describedby={`${id}-stay-help`}>
+      <legend className="mb-1 p-0 font-medium text-[13px]">{t("knowledge.files.stay")}</legend>
+      <p id={`${id}-stay-help`} className="m-0 mb-1.5 text-[12px] text-text-2">
+        {t("knowledge.files.stayHelp")}
+      </p>
+      <ul className="m-0 list-none p-0">
+        {inUse.map(({ name, restricted, ...file }) => (
+          <li key={name} className="py-0.5 text-[13px]">
+            <label className="flex min-h-6 items-start gap-2">
+              <input
+                type="checkbox"
+                checked={stay.includes(name)}
+                disabled={busy || names.has(name)}
+                onChange={(event) => {
+                  const next = new Set(dropped);
+                  if (event.currentTarget.checked) next.delete(name);
+                  else next.add(name);
+                  setDropped(next);
+                }}
+                className="mt-0.5"
+              />
+              <span className="min-w-0 break-words">
+                {name}
+                <Named file={file} />
+                {names.has(name) && ` (${t("knowledge.files.stayReplaced")})`}
+                {restricted && stay.includes(name) && (
+                  <span className="block text-text-2">{t("knowledge.files.stayRestricted")}</span>
+                )}
+              </span>
+            </label>
+          </li>
+        ))}
+      </ul>
+    </fieldset>
+  );
   return (
     <Dialog open onOpenChange={(isOpen) => !isOpen && !busy && props.onClose()}>
       <DialogContent className={cn(LONG_DIALOG, "w-[640px]")}>
@@ -169,45 +207,22 @@ export function FilesDialog(props: {
               />
               {t("knowledge.files.withPictures")}
             </label>
-            {inUse.length > 0 && (
-              <fieldset className="m-0 min-w-0 border-0 p-0" aria-describedby={`${id}-stay-help`}>
-                <legend className="mb-1 p-0 font-medium text-[13px]">
-                  {t("knowledge.files.stay")}
-                </legend>
-                <p id={`${id}-stay-help`} className="m-0 mb-1.5 text-[12px] text-text-2">
-                  {t("knowledge.files.stayHelp")}
-                </p>
-                <ul className="m-0 list-none p-0">
-                  {inUse.map(({ name, restricted, ...file }) => (
-                    <li key={name} className="py-0.5 text-[13px]">
-                      <label className="flex min-h-6 items-start gap-2">
-                        <input
-                          type="checkbox"
-                          checked={stay.includes(name)}
-                          disabled={busy || names.has(name)}
-                          onChange={(event) => {
-                            const next = new Set(dropped);
-                            if (event.currentTarget.checked) next.delete(name);
-                            else next.add(name);
-                            setDropped(next);
-                          }}
-                          className="mt-0.5"
-                        />
-                        <span className="min-w-0 break-words">
-                          {name}
-                          <Named file={file} />
-                          {names.has(name) && ` (${t("knowledge.files.stayReplaced")})`}
-                          {restricted && stay.includes(name) && (
-                            <span className="block text-text-2">
-                              {t("knowledge.files.stayRestricted")}
-                            </span>
-                          )}
-                        </span>
-                      </label>
-                    </li>
-                  ))}
-                </ul>
-              </fieldset>
+            {inUse.length > MANY ? (
+              <details className="group text-[13px]" data-knowledge-stay="">
+                <summary className="min-h-6 cursor-pointer">
+                  {t("knowledge.files.stayCount", {
+                    count: inUse.length,
+                    stay: number.format(stay.length),
+                    all: number.format(inUse.length),
+                  })}{" "}
+                  <span className="text-accent underline group-open:hidden">
+                    {t("knowledge.files.stayShow")}
+                  </span>
+                </summary>
+                <div className="mt-2">{staying}</div>
+              </details>
+            ) : (
+              inUse.length > 0 && staying
             )}
           </DialogSection>
           <DialogNote>

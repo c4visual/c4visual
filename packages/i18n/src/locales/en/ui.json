@@ -6942,13 +6942,13 @@
       "basis": "On what basis may the company keep a copy?",
       "edit": "Edit the knowledge source",
       "everyone": "Everyone who signs in can read the pages of this source.",
-      "help": "Manuals, a wiki or files of your own about this system. None of it counts as approved.",
+      "help": "Manuals, a wiki or files of your own about this system. If there is an approved instruction for this, that one applies.",
       "kindStays": "Stays as long as the source has content.",
       "mandatory": "Required",
       "next": {
-        "dictionary": "This is about the details first. You bring in the list after saving, with “{{button}}” at the new source.",
-        "files": "This is about the details first. You choose the files after saving, with “{{button}}” at the new source.",
-        "wiki": "This is about the details first. You enter the address after saving, with “{{button}}” at the new source."
+        "dictionary": "The details first. You bring in the list afterwards at the new source, with “{{button}}”.",
+        "files": "The details first. You choose the files afterwards at the new source, with “{{button}}”.",
+        "wiki": "The details first. You enter the address afterwards at the new source, with “{{button}}”."
       },
       "noAdvice": "C4visual gives no legal advice. Mind contracts, confidentiality, reserved rights and personal data.",
       "outdatedHelp": "From then on the pages say so. For files the edition counts, otherwise the last reading.",
@@ -7169,9 +7169,12 @@
         "waiting": "Waiting"
       },
       "stay": "These files stay",
+      "stayCount_one": "{{stay}} of {{all}} file stays.",
+      "stayCount_other": "{{stay}} of {{all}} files stay.",
       "stayHelp": "They are taken over as they are and need not be sent again. Without a tick they fall away. A new file of the same name replaces the old one.",
       "stayReplaced": "is replaced by the new file",
       "stayRestricted": "The PDF says: copying not allowed. If the file stays, you confirm that a licence or a contract allows copying all the same.",
+      "stayShow": "Show",
       "stuck": "How far the files are could not be loaded, so nothing is being sent right now. This page still has your files: please do not close it.",
       "tables_one": "{{number}} table",
       "tables_other": "{{number}} tables",
