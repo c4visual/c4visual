@@ -637,7 +637,7 @@ describe("a MediaWiki over its interface", () => {
   describe("the licences of pictures that are there already (#822)", () => {
     const file = (name: string) => at(`Datei:${name}`);
     const shows = (hash: string, name: string, licence = "CC BY 4.0") =>
-      `![Maske](picture:${hash})\\\n[${licence}](${file(name).replace("(", "%28").replace(")", "%29")})`;
+      `![Maske](picture:${hash})\\\n[${licence}](${file(name).replaceAll("(", "%28").replaceAll(")", "%29")})`;
 
     /** Two articles with pictures and one without are in use; an update is told the same list. */
     const updateOf = async () => {
