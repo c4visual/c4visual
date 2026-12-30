@@ -7619,6 +7619,8 @@
       "noMore": "Diese Quelle lässt sich nicht noch einmal von ihrer Website lesen.",
       "now": "Jetzt aktualisieren",
       "nowNamed": "„{{name}}“ jetzt aktualisieren",
+      "picturesGone_one": "Auf einer Seite fehlen seit der letzten Aktualisierung Bilder: Das Wiki gibt sie nicht mehr frei oder nennt keine Lizenz.",
+      "picturesGone_other": "Auf {{number}} Seiten fehlen seit der letzten Aktualisierung Bilder: Das Wiki gibt sie nicht mehr frei oder nennt keine Lizenz.",
       "waits": {
         "busy": "Sie beginnt, sobald die andere Website gelesen ist, die gerade an der Reihe ist.",
         "container": "Sie beginnt, sobald der Wissens-Container verbunden ist.",

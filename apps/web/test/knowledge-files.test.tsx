@@ -127,7 +127,14 @@ async function open(
           ...{ ...prepared, pages: 241, live: null, dictionary: null },
           report: {
             ...{ added: 241, changed: 0, same: 0, gone: 0, removed: 0, samePlace: 0 },
-            ...{ lost: {}, unread: {}, unreadExamples: [], samePlaces: [] },
+            ...{
+              lost: {},
+              unread: {},
+              unreadExamples: [],
+              samePlaces: [],
+              picturesGone: 0,
+              picturesGoneFrom: [],
+            },
           },
         });
       return undefined;
