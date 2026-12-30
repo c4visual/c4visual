@@ -383,6 +383,23 @@ test("the numbers of a prepared state are those of the pages it still has: a wik
   expect(await report()).toMatchObject({ added: 0, changed: 1, same: 0, gone: 0, removed: 4 });
 });
 
+test("a page that leaves the state in use as well is a new one in the prepared state from then on", async () => {
+  const w = await knowledgeWorld(startServer);
+  const { id } = await w.source();
+  const report = async () => (await w.call(w.expert, "GET", `${id}/state`)).json.report;
+  await w.prepare(id, [
+    batch([page("x", { text: "gleich" }), page("k", { text: "gleich" }), page("z")]),
+  ]);
+  await w.use(id);
+  await w.prepare(id, [batch([page("k", { text: "neu" }), page("z")])]);
+  expect(await report()).toMatchObject({ added: 0, changed: 1, same: 1, gone: 1 });
+  // Its text takes the other one out of the state in use, too.
+  await w.call(w.expert, "DELETE", `${id}/pages/${pageKey("x")}`);
+  expect(await report()).toMatchObject({ added: 1, changed: 0, same: 1, gone: 0 });
+  await w.call(w.expert, "DELETE", `${id}/pages/${pageKey("k")}?prepared=true`);
+  expect(await report()).toMatchObject({ added: 0, changed: 0, same: 1, gone: 0 });
+});
+
 test("what somebody uploaded, only that person takes apart", async () => {
   const w = await knowledgeWorld(startServer);
   const { id } = await w.source("Handbuch", "element:erp", "files");

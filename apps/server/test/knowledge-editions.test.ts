@@ -335,6 +335,15 @@ test.each<[string, (title: string, at: number) => string]>([
   ["with the title of the whole manual on each", (title) => `Handbuch | Text ${title}`],
   ["with titles that count", (title, at) => `Kapitel ${at} | Text ${title}`],
   ["with titles that count in steps", (title, at) => `Teil 2.${at}: | Text ${title}`],
+  [
+    "with a number from the second one on",
+    (title, at) => `Übersicht${at > 1 ? ` (${at})` : ""} | Text ${title}`,
+  ],
+  [
+    "with titles that count in words",
+    (title, at) =>
+      `${["Erster", "Zweiter", "Dritter", "Vierter", "Fünfter"][at - 1]} Teil | Text ${title}`,
+  ],
   ["with letters", (title, at) => `Anhang ${"ABCDE"[at - 1]} | Text ${title}`],
   [
     "with Roman numbers",
@@ -404,6 +413,30 @@ test("a title that stands there twice is at the same path by chance when everyth
   expect(partnersOf(old, { ...old, "2": "Übersicht | neu", "3": "Lager | b" })).toEqual(
     itself("1", "2", "3"),
   );
+});
+
+test("words that stood on several pages find nobody, also when all but one of them are found", () => {
+  const old = { a: "Buchen | leer", b: "Prüfen | leer", c: "Senden | c" };
+  const now = { a: "Buchen | leer", c: "Senden | c", z: "Ablegen | leer" };
+  expect(partnersOf(old, now)).toEqual(itself("a", "c"));
+});
+
+test("the page of the file is found first, whatever it is called now: the titles below it count only then", () => {
+  const manual = (title: string, below: readonly string[], text: string): EditionPage[] => [
+    { key: "h.pdf", parent: null, title, textHash: null, isNamed: true },
+    ...below.map((name, at) => ({
+      ...{ key: `h.pdf#${at + 1}`, parent: "h.pdf", title: name, number: at + 1 },
+      textHash: `${text} ${name}`,
+    })),
+  ];
+  // The file is called as its first page was before.
+  const { partners } = matchEdition(
+    manual("m", ["Anleitung ERP", "Buchen", "Prüfen", "Senden"], "alt"),
+    manual("Anleitung ERP", ["Titel", "Neu", "Buchen", "Prüfen", "Auch neu", "Senden"], "neu"),
+  );
+  expect(Object.fromEntries(partners)).toMatchObject({
+    ...{ "h.pdf": "h.pdf", "h.pdf#3": "h.pdf#2", "h.pdf#4": "h.pdf#3", "h.pdf#6": "h.pdf#4" },
+  });
 });
 
 test("a renamed file keeps its address, also when a new one has its old name", () => {

@@ -111,7 +111,7 @@ hundreds of thousands of pages.
 - **A new page** gets its place as address in a wiki and in the first state; later an address made of the state's id, which nobody ever had. So the address of a page that is gone never leads to another one.
 - **When a state of files ends**, `compareEdition` finds each page of a file again, file by file by their names, and gives it its old address; the report counts from that. It only reads, so the numbers can be shown before (#661). Until then a page of a file somebody brought in again
   has an address of its own.
-- **A page taken out of a prepared state** changes its numbers (`countAgain`, #836): files are compared once more, a wiki takes off what it had counted the page as.
+- **A page taken out of a prepared state** changes its numbers (`takeOut`, #836), and so does one that leaves the state in use: files are compared once more (`countFiles`), a wiki is counted from its pages (`countWiki`).
 - **A reference that ends with `#` and a number** (`handbuch.docx#3`), or a page with a page number, only says where the page stands. Whoever sends pages gives every other one a reference that stays the same from edition to edition.
 - **Same is the same to the letter** (`content_hash`): „5 mW“ and „5 MW“ are two texts, although `text_hash`, which only finds pages again, takes them for one. Neither hash knows the targets of links, which carry the name of the file. So when every page has its
   address, `compareEdition` compares where the links lead (#830): to another page, or to none any more, is a change; to a page that only moved is none. A page that was not read is counted as such and nowhere else.
@@ -123,15 +123,16 @@ hundreds of thousands of pages.
 **Finding a page again** (`editions.ts`, pure), in this order:
 
 1. By its path **and** its title, in a zip, also when its old text stands elsewhere now (#828). Not when the text went along with the same title or one that only counts further („Kapitel 2“, „Anhang B“): an export numbers its files, and with a chapter put in at the front path and title
-   both stay where they are and only the text tells. And a title that stands there more than once counts only when the pages its texts went to and came from kept their path and title, too. A title that only repeats the name of the file (`isCalledAfterFile`) is none here.
+   both stay where they are and only the text tells. Nor when text after text went one path further and every title stayed („Erster Teil“, „Zweiter Teil“). And a title that stands there more than once counts only when the pages its texts went to and came from kept their path and title, too. A title that only repeats the name of the file (`isCalledAfterFile`) is none here.
 2. By its text where that stands alone.
-3. By its reference where that names it in every edition (the page of the file itself, a page of a zip by its path), unless a title that stands once in each edition waits for its page at another path.
+3. By its reference where that names it in every edition (the page of the file itself, a page of a zip by its path), unless a title that stands once in each edition waits for its page at another path. A page with others below it is found here in any case: without it no title
+   below it counts.
 4. By its title below the same page, by its place where as many pages are left on both sides between two neighbours that are found, unless a title says otherwise; what is left then, by its reference after all.
 
 A title that ends with the page's own number („Seite 12“) finds nobody, since after an insertion it is another page's.
 **Its limits:** one page taken out and another one put in at the same place count as one page that changed, as the issue asks; and a page is new when nothing finds it, so its old address is gone. Tried with 2,000 random editions of 60 pages: with
 ordinary changes none to 4 wrong pairs in 30,000 pages, with every text new and pages put in and taken out 115 in 28,500. Files of a zip that are numbered and have no titles of their own, or one title for all, are told by their text only: with every text new more than half of them are
-wrong once a page is put in. Titles that say in words where they stand („Erster Teil“, „Januar“) count as titles. A new edition of 20,000 pages takes 1.5 seconds on PostgreSQL when its state ends.
+wrong once a page is put in. A new edition of 20,000 pages takes 1.5 seconds on PostgreSQL when its state ends.
 
 **How old a page is** decides `packages/api-contract/src/knowledge-age.ts` for the page, a hit and an AI client alike: `isPossiblyOutdated` (after the months its source says, `outdated_months`, 12 without a word; `outdated` of a page) and `knowledgeDateWords`. The words
 stand in `ui:knowledge.date`, never „Stand“.

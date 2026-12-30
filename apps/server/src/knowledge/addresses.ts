@@ -47,12 +47,16 @@ const pagesOf = (tx: Database, state: string) =>
 
 type Row = Awaited<ReturnType<typeof pagesOf>>[number];
 
-/** Where the links of each page lead, by the places its text names. In their order, so that two equal texts can be compared link by link. */
-async function linksOf(tx: Database, state: string): Promise<Map<string, readonly string[]>> {
+/** Where the links of these pages lead, by the places their texts name. In their order, so that two equal texts can be compared link by link. */
+async function linksOf(
+  tx: Database,
+  state: string,
+  keys: readonly string[],
+): Promise<Map<string, readonly string[]>> {
   const { rows } = (await tx.execute(sql`
     select p.key, array(select m[1] from regexp_matches(k.text, '\\]\\(page:([0-9a-f]{32})', 'g') m) as links
     from knowledge_state_pages p join knowledge_pages k on k.id = p.page
-    where p.state = ${state} and strpos(k.text, '](page:') > 0`)) as unknown as {
+    where p.state = ${state} and p.key = any(${sql.param(keys)}::text[]) and strpos(k.text, '](page:') > 0`)) as unknown as {
     rows: { key: string; links: string[] }[];
   };
   return new Map(rows.map(({ key, links }) => [key, links]));
@@ -135,19 +139,33 @@ export async function compareEdition(
     counts.gone += match.gone.length;
   }
   // Only now every page has its address, and the same words may lead to another page (#830).
-  if (same.length > 0) {
-    const [ledTo, leadsTo] = [await linksOf(tx, base), await linksOf(tx, id)];
-    const addressBefore = new Map(old.map(({ key, address }) => [key, address]));
-    const addressNow = new Map(
-      fresh.map(({ key, address }) => [key, addresses.get(key) ?? address]),
+  const addressBefore = new Map(old.map(({ key, address }) => [key, address]));
+  const addressNow = new Map(fresh.map(({ key, address }) => [key, addresses.get(key) ?? address]));
+  // In parts: a page may have hundreds of links, and a file tens of thousands of pages.
+  for (let at = 0; at < same.length; at += 1000) {
+    const part = same.slice(at, at + 1000);
+    const leadsTo = await linksOf(
+      tx,
+      id,
+      part.map(({ key }) => key),
     );
-    for (const { key, partner } of same) {
+    const linked = part.filter(({ key }) => leadsTo.has(key));
+    const ledTo =
+      linked.length === 0
+        ? new Map<string, readonly string[]>()
+        : await linksOf(
+            tx,
+            base,
+            linked.map(({ partner }) => partner),
+          );
+    const changed = linked.filter(({ key, partner }) => {
       const before = ledTo.get(partner) ?? [];
-      const isSame = (leadsTo.get(key) ?? []).every(
-        (place, at) => addressNow.get(place) === addressBefore.get(before[at] ?? ""),
-      );
-      counts[isSame ? "same" : "changed"]++;
-    }
+      return leadsTo
+        .get(key)
+        ?.some((place, link) => addressNow.get(place) !== addressBefore.get(before[link] ?? ""));
+    }).length;
+    counts.changed += changed;
+    counts.same += part.length - changed;
   }
   return { addresses, counts };
 }
@@ -177,20 +195,36 @@ async function writeAddresses(
   }
 }
 
-/**
- * The numbers of a report that are made of the pages themselves, for a state that has ended or loses pages afterwards. Pages of files get back the address they
- * had with it: that needs every page of a file. A wiki counts the others while it is read.
- */
-export async function countAgain(
+type Counts = Partial<EditionComparison["counts"]>;
+
+/** The numbers of a state of files when it ends or loses a page afterwards. Its pages get back the address they had with it: that needs every page of a file. */
+export async function countFiles(
   tx: Database,
   { id, base }: Pick<StateRow, "id" | "base">,
-  isWiki: boolean,
-): Promise<Partial<EditionComparison["counts"]>> {
-  if (isWiki) return { gone: base === null ? 0 : await goneOf(tx, base, id) };
+): Promise<Counts> {
   if (base === null) return { added: await readIn(tx, id), changed: 0, same: 0, gone: 0 };
   const { addresses, counts } = await compareEdition(tx, { id, base });
   await writeAddresses(tx, id, addresses);
   return counts;
+}
+
+/**
+ * The numbers of a prepared state of a wiki from its pages, as `store` counts them while they come in: for one that lost pages. A page that could not be read
+ * stands there as it was, with its day, and is none of them.
+ */
+export async function countWiki(
+  tx: Database,
+  { id, base, status }: Pick<StateRow, "id" | "base" | "status">,
+): Promise<Counts> {
+  const { rows } = (await tx.execute(sql`
+    select count(*) filter (where b.key is null)::int as added,
+      count(*) filter (where b.page <> p.page)::int as changed,
+      count(*) filter (where b.page = p.page and b.read_at <> p.read_at)::int as same
+    from knowledge_state_pages p
+    left join knowledge_state_pages b on b.state = ${base}::uuid and b.key = p.key
+    where p.state = ${id}`)) as unknown as { rows: Counts[] };
+  // What is gone is known when it has ended.
+  return { ...rows[0], ...(status === "filling" ? {} : { gone: await goneOf(tx, base, id) }) };
 }
 
 /** How many pages of the state were read. */
@@ -204,7 +238,8 @@ async function readIn(tx: Database, state: string): Promise<number> {
 }
 
 /** How many pages of `base` the state does not have. */
-async function goneOf(tx: Database, base: string, state: string): Promise<number> {
+export async function goneOf(tx: Database, base: string | null, state: string): Promise<number> {
+  if (base === null) return 0;
   const [row] = await tx
     .select({ count: sql<number>`count(*)`.mapWith(Number) })
     .from(knowledgeStatePages)

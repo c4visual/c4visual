@@ -41,7 +41,7 @@ import {
 import { ApiProblem } from "../errors.ts";
 import type { PictureService } from "../pictures/service.ts";
 import type { RecordAudit } from "../write/audit.ts";
-import { countAgain, newAddress, rememberGone } from "./addresses.ts";
+import { countFiles, goneOf, newAddress, rememberGone } from "./addresses.ts";
 import { closeReport, emptyDictionaryReport, isSeen, storeTables } from "./dictionary.ts";
 import type { PageChecker } from "./page-checker.ts";
 import {
@@ -761,7 +761,9 @@ export class KnowledgeEntrance {
       .select({ kind: knowledgeSources.kind })
       .from(knowledgeSources)
       .where(eq(knowledgeSources.id, state.source));
-    return countAgain(tx, state, of?.kind === "wiki");
+    return of?.kind === "wiki"
+      ? { gone: await goneOf(tx, state.base, state.id) }
+      : countFiles(tx, state);
   }
 
   /**
