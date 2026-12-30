@@ -66,6 +66,8 @@ more. **The file is hostile: call this only in a process that can be ended** (`a
 - **Repeated headers** are left out and counted ([documents.md](documents.md)). They are texts at the edge that stand at the same place on most of the four pages before and behind; a number in them counts as the same when it
   grows with the pages. Whatever else stands on that line stays. A header stands clearly apart from the text (`apartFromText`): the rows of a table at the edge of the
   page do not, and a head that does is told by its columns (`isLikeHead`) or by the lines around it. A line that stands as far from the next one as rows do, with two texts above or below theirs, is a row and stays (`rowsAtEdge`). What tags name is never a header.
+- **Annotations are asked for by their kind, not by `page.getAnnotations()`** (`annotationsOf`): that one collects the text below each link and mark as well, and 2,000 links over a full page took more than 2 GB (#817). None is left out: a remark without a look of its own covers what lies below it.
+  `intent: "print"` is no way either: it leaves out the remarks that are seen and not printed.
 - **Memory does not grow with the pages:** at most nine are held, without their pixels. The sizes that make a heading come from forty pages spread over the file.
 - **Whoever takes the pages is waited for,** or they pile up in the memory of the process.
 

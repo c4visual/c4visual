@@ -7070,6 +7070,7 @@
       "chooseBetter": "Choose a corrected file with the name “{{name}}”:",
       "chooseHelp": "At most {{number}} files, each up to {{size}} MB. PDF, PowerPoint (.pptx), Word (.docx) or a zip file with HTML or Markdown pages.",
       "chooseOne": "This page does not have “{{name}}” any more. Choose the file once more:",
+      "chooseOther": "Choose another file with the name “{{name}}”:",
       "confirmed_one": "{{number}} file, confirmed by {{by}} on {{date}}",
       "confirmed_other": "{{number}} files, confirmed by {{by}} on {{date}}",
       "copyConfirmed": "You confirmed that your company may copy the text.",
@@ -7110,8 +7111,8 @@
       "problem": {
         "lost": "The file did not arrive whole three times. Please check the connection.",
         "other": "The file could not be sent.",
-        "proxy": "The file is larger than the way to the server allows. An admin can change that in the web server in front of it.",
-        "too-large": "The file is larger than allowed."
+        "proxy": "The file is larger than the way to the server allows. An admin can change that in the web server in front of it. Or choose a smaller one with the same name, or leave it out.",
+        "too-large": "The file is larger than allowed. Choose a smaller one with the same name, or leave it out."
       },
       "read": "Read it all the same",
       "readNamed": "Read “{{name}}” all the same",
@@ -7140,12 +7141,17 @@
         "unsafe-zip": "The zip file contains another zip file, a link or a path that leads out of its folder. Please pack only the pages and their pictures.",
         "zip-without-pages": "There are no HTML or Markdown pages in the zip file. Please choose PDF, PowerPoint and Word files directly, without a zip."
       },
+      "refused_one": "{{number}} file could not be sent. Its line says what you can do.",
+      "refused_other": "{{number}} files could not be sent. The line of each says what you can do.",
       "replace": "Bring in new files",
+      "replaced": "Another new state has been prepared meanwhile. The files you had chosen here before were not sent for it.",
       "restricted": "The PDF says: copying not allowed.",
       "rightsHolder": "Who holds the rights to these files?",
       "sameName": "Two files have the same name. Please rename one.",
       "sameRights": "Files with other rights belong in a knowledge source of their own.",
       "send": "Read",
+      "sendAgain": "Send once more",
+      "sendAgainNamed": "Send “{{name}}” once more",
       "sending": "Being sent",
       "status": {
         "failed": "Not read",
@@ -7155,6 +7161,7 @@
         "notSent": "Not sent yet",
         "read": "Read",
         "reading": "Being read",
+        "refused": "Not sent",
         "waiting": "Waiting"
       },
       "stay": "These files stay",

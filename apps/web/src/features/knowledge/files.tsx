@@ -111,9 +111,9 @@ export function FilesDialog(props: {
         })),
       },
       {
-        onSuccess: () => {
+        onSuccess: ({ open: opened }) => {
           queue.end();
-          queue.add(files);
+          if (opened !== null) queue.add(files, opened.state);
           props.onClose();
         },
       },
@@ -257,8 +257,8 @@ export function PreparedFiles(props: {
   const { locale } = useLocale();
   const id = useId();
   const { source, open } = props;
-  const queue = useFileQueue(source);
-  const { here, sending, wait, stuck } = queue.state;
+  const queue = useFileQueue(source, open.state);
+  const { here, sending, wait, stuck, problems } = queue.state;
   const number = new Intl.NumberFormat(locale);
   const { files } = open;
   const missing = files.filter(
@@ -266,9 +266,20 @@ export function PreparedFiles(props: {
       !here.has(name) &&
       (status === "waiting" || (status === "failed" && reason === "needed-again")),
   );
-  const isUnderWay = files.some(
-    ({ name, status }) => status === "reading" || (status === "waiting" && here.has(name)),
+  // One the server refused goes nowhere before a person does something about it.
+  const refused = files.filter(
+    ({ name, status }) => problems.has(name) && (status === "waiting" || status === "failed"),
   );
+  const isUnderWay =
+    sending !== null ||
+    wait !== null ||
+    files.some(
+      ({ name, status, reason }) =>
+        status === "reading" ||
+        (here.has(name) &&
+          !problems.has(name) &&
+          (status === "waiting" || (status === "failed" && reason === "needed-again"))),
+    );
   // The page has the files, nobody else: closing it now would leave the rest unsent.
   useEffect(() => {
     if (!isUnderWay) return;
@@ -285,7 +296,15 @@ export function PreparedFiles(props: {
               done: number.format(done),
               all: number.format(files.length),
             })
-          : t("knowledge.files.done", { count: files.length, number: number.format(files.length) })}
+          : refused.length > 0
+            ? t("knowledge.files.refused", {
+                count: refused.length,
+                number: number.format(refused.length),
+              })
+            : t("knowledge.files.done", {
+                count: files.length,
+                number: number.format(files.length),
+              })}
         {wait !== null && ` ${t(`knowledge.files.wait.${wait}`)}`}
       </p>
       {stuck && (
@@ -298,6 +317,7 @@ export function PreparedFiles(props: {
       )}
       {missing.length > 0 && (
         <div className="flex flex-col gap-1.5">
+          {queue.isOther && <DialogNote>{t("knowledge.files.replaced")}</DialogNote>}
           <label htmlFor={`${id}-more`} className="font-medium">
             {t("knowledge.files.chooseAgain", {
               count: missing.length,
@@ -314,6 +334,7 @@ export function PreparedFiles(props: {
               const known = new Set(files.map(({ name }) => name));
               queue.add(
                 [...(event.currentTarget.files ?? [])].filter(({ name }) => known.has(name)),
+                open.state,
               );
               event.currentTarget.value = "";
             }}
@@ -324,7 +345,9 @@ export function PreparedFiles(props: {
         {files.map((file) => (
           <FileRow
             key={file.id}
-            {...props}
+            currentRef={props.currentRef}
+            source={source}
+            state={open.state}
             file={file}
             isSending={sending === file.name}
             isLocked={files.some(({ status }) => status === "reading")}
@@ -338,6 +361,8 @@ export function PreparedFiles(props: {
 function FileRow(props: {
   readonly currentRef: string;
   readonly source: string;
+  /** The prepared state the file belongs to. */
+  readonly state: string;
   readonly file: KnowledgeFile;
   readonly isSending: boolean;
   /** A file is being read: nothing of the state can be changed meanwhile. */
@@ -345,14 +370,16 @@ function FileRow(props: {
 }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
-  const { source, file, isSending, isLocked } = props;
-  const queue = useFileQueue(source);
+  const { source, state, file, isSending, isLocked } = props;
+  const queue = useFileQueue(source, state);
   const { change } = useKnowledgeFileWrites(source);
   const [editing, setEditing] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const { name, status, reason } = file;
   const isHere = queue.state.here.has(name);
   const problem = queue.state.problems.get(name);
+  const isTooLarge = problem === "too-large" || problem === "proxy";
+  const needsBetter = status === "failed" && reason !== null && NEEDS_ANOTHER.has(reason);
   const number = new Intl.NumberFormat(locale);
   const isRead = status === "read" || status === "no-text" || status === "kept";
   const facts = [
@@ -389,8 +416,8 @@ function FileRow(props: {
         <span className="text-text-2">
           {isSending
             ? t("knowledge.files.sending")
-            : status === "waiting" && !isHere
-              ? t("knowledge.files.status.notSent")
+            : status === "waiting" && (!isHere || problem !== undefined)
+              ? t(`knowledge.files.status.${isHere ? "refused" : "notSent"}`)
               : t(`knowledge.files.status.${status}`)}
         </span>
       </div>
@@ -453,18 +480,22 @@ function FileRow(props: {
             ) : (
               <ChooseOne
                 source={source}
+                state={state}
                 name={name}
                 label={t("knowledge.files.chooseOne", { name })}
               />
             ))}
         </div>
       )}
-      {status === "failed" && reason !== null && NEEDS_ANOTHER.has(reason) && !isLocked && (
+      {(needsBetter || isTooLarge) && !isLocked && (
         <div className="mt-1">
           <ChooseOne
             source={source}
+            state={state}
             name={name}
-            label={t("knowledge.files.chooseBetter", { name })}
+            label={t(needsBetter ? "knowledge.files.chooseBetter" : "knowledge.files.chooseOther", {
+              name,
+            })}
             onChosen={() =>
               queue.again(name, { pictures: file.pictures, copyConfirmed: file.copyConfirmed })
             }
@@ -517,21 +548,31 @@ function FileRow(props: {
             {t("knowledge.files.again")}
           </Button>
         )}
+        {status === "waiting" && problem !== undefined && problem !== "too-large" && (
+          <Button
+            className="min-h-9"
+            disabled={isLocked}
+            aria-label={t("knowledge.files.sendAgainNamed", { name })}
+            onClick={() =>
+              queue.again(name, { pictures: file.pictures, copyConfirmed: file.copyConfirmed })
+            }
+          >
+            {t("knowledge.files.sendAgain")}
+          </Button>
+        )}
         {status !== "left-out" && status !== "reading" && (
           <Button
             className="min-h-9"
             disabled={isLocked || change.isPending}
             aria-label={t("knowledge.files.leaveOutNamed", { name })}
             onClick={() =>
-              change.mutate({
-                ...{
-                  file: file.id,
-                  title: file.title,
-                  version: file.version,
-                  edition: file.edition,
+              change.mutate(
+                {
+                  ...{ file: file.id, title: file.title, leftOut: true },
+                  ...{ version: file.version, edition: file.edition },
                 },
-                leftOut: true,
-              })
+                { onSuccess: () => queue.leaveOut(name) },
+              )
             }
           >
             {t("knowledge.files.leaveOut")}
@@ -551,6 +592,7 @@ function FileRow(props: {
 /** The page does not have this file any more, or another version of it is needed: the person chooses it. */
 function ChooseOne(props: {
   readonly source: string;
+  readonly state: string;
   readonly name: string;
   readonly label: string;
   readonly onChosen?: () => void;
@@ -575,7 +617,7 @@ function ChooseOne(props: {
           if (file === undefined) return;
           setOther(file.name !== name);
           if (file.name !== name) return;
-          queue.add([file]);
+          queue.add([file], props.state);
           props.onChosen?.();
         }}
       />

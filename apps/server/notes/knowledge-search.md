@@ -44,7 +44,8 @@ that one had a hit: how long a search takes would tell of it. **Nothing may depe
 always looked for, not only when the whole code stands nowhere. What remains: how rare a word is counts over everything, so a closed source can change the order of two open pages.
 
 **Tables: all dictionaries are asked at once, one list for each name** (`findTablesIn`), never one after another until enough is found: then the name of a source decided, and a longer name took
-the place of the exact one. A table called exactly like one of the names stands before everything else, then comes name after name, each by how well it fits, a shorter name first; tables of one name stand in the order of the sources. Of one name at most
+the place of the exact one. A table called exactly like one of the names stands before everything else, then comes name after name, each by how well it fits, a shorter name first; tables of one name stand in the order of the sources. A hit shows three columns,
+those called exactly like the text or a word of it first, then for each word the one that fits best (`columnsFor`, #832); one that several names found shows columns of each (`joined`). Of one name at most
 50 come with how many there are, which `more` needs. Ten dictionaries with 2,000,000 columns and five names take 0.75 s, one after another it was 2.3 s (PostgreSQL 17, 2 processors).
 
 **The index has to be used.** PostgreSQL takes the comparison of two lists of words (`&&`) for as cheap as that of two numbers and would rather read all passages, which takes seconds. So the
@@ -62,7 +63,7 @@ What the container says of its model (`ready`, `memory`, `busy`, `broken`) is wh
 **The vectors are compared in a worker thread,** all of them in memory (256 bytes each), read at the first search and added to as they come. After passages have gone they are read anew beside the old ones, which answer meanwhile; when that fails, the next search tries again. Only owners the reader may
 see are compared, so nothing about a closed source shows.
 
-**One list of the two:** pages with a code first, then by turns one found by meaning and one found by words, meaning first. Several queries are joined after that. The passage with the words is shown when a page has both. `weak`
+**One list of the two:** pages with a code first, then by turns one found by meaning and one found by words, meaning first. Several queries are joined after that, and the passage shown is one of a good hit when any query has one (#831). The passage with the words is shown when a page has both. `weak`
 is a hit that only meaning found, with a nearness below 0.40: 2 of 77 right first hits, and 8 of 10 questions that nothing answered. Weak hits count for no system, since something is always the nearest. While many passages still lack
 their numbers `by` is "meaning" all the same: the rest is found by words.
 

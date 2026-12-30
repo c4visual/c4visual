@@ -221,8 +221,8 @@ const queueApi: FileQueueApi = {
   isLost: (place, file) => isLost(place, file, BROKEN_MS),
 };
 
-/** What this page sends for a source, and the ways to give it files. */
-export function useFileQueue(source: string) {
+/** What this page sends for a source, and the ways to give it files. `prepared`: the state on the screen; what the queue has for another one is not shown for it. */
+export function useFileQueue(source: string, prepared?: string) {
   const client = useQueryClient();
   const subscribe = useCallback((listener: () => void) => {
     listeners.add(listener);
@@ -239,10 +239,15 @@ export function useFileQueue(source: string) {
     queues.set(source, made);
     return made;
   };
+  const isOther =
+    prepared !== undefined && state.prepared !== undefined && state.prepared !== prepared;
   return {
-    state,
-    add: (files: Iterable<File>) => queue().add(files),
+    state: isOther ? NO_QUEUE : state,
+    /** Files were chosen here for a state that is not the one on the screen any more. */
+    isOther,
+    add: (...args: Parameters<FileQueue["add"]>) => queue().add(...args),
     again: (...args: Parameters<FileQueue["again"]>) => queue().again(...args),
+    leaveOut: (name: string) => queues.get(source)?.leaveOut(name),
     goOn: () => queue().goOn(),
     /** The state was used or refused: its files are nobody's any more. */
     end: () => {

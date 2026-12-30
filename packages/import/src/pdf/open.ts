@@ -1,4 +1,5 @@
 import { getDocumentProxy, getResolvedPDFJS } from "unpdf";
+import type { Annotation } from "./drawing";
 
 /**
  * Why a PDF file is not read at all. `restricted`: it opens without a password and says that its text must not be copied; whoever has the right to do
@@ -20,7 +21,7 @@ export class PdfRefused extends Error {
 /** Pictures with more pixels are left out before anything is unpacked. */
 export const PDF_PICTURE_MAX_PIXELS = 50_000_000;
 
-type PdfDocument = Awaited<ReturnType<typeof getDocumentProxy>>;
+export type PdfDocument = Awaited<ReturnType<typeof getDocumentProxy>>;
 
 /** The mark stands within the first bytes: some programs write a line of their own before it. */
 function isPdf(file: Uint8Array): boolean {
@@ -73,4 +74,22 @@ export async function openPdf(
     await pdf.loadingTask.destroy();
     throw error;
   }
+}
+
+/**
+ * Gets the annotations of one page after the other. `page.getAnnotations()` collects the text below each link, highlight and underline as well: thousands of
+ * links over a full page took more than 2 GB (#817). Asked by their kind, they come without it.
+ */
+export function annotationsOf(pdf: PdfDocument): (page: number) => Promise<readonly Annotation[]> {
+  const others = new Set(Array.from({ length: pdf.numPages }, (_, index) => index));
+  return async (page) => {
+    others.delete(page - 1);
+    try {
+      // Of every kind, also of one that pdf.js has no number for. It answers `null` where the file has no usable catalog.
+      const kinds = undefined as unknown as Set<number>;
+      return ((await pdf.getAnnotationsByType(kinds, others)) ?? []) as readonly Annotation[];
+    } finally {
+      others.add(page - 1);
+    }
+  };
 }

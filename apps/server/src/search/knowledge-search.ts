@@ -1,4 +1,5 @@
 import {
+  DICTIONARY_FOUND,
   isPossiblyOutdated,
   type KnowledgeLayer,
   type KnowledgePageHit,
@@ -33,6 +34,7 @@ import {
   searchWords,
 } from "../documents/search-text.ts";
 import { ApiProblem } from "../errors.ts";
+import { foldName } from "../knowledge/dictionary.ts";
 import { findTablesIn } from "../knowledge/dictionary-search.ts";
 import type { SourceRow, StateRow } from "../knowledge/rows.ts";
 import { asksForAi, type KnowledgeReader } from "../knowledge/sources.ts";
@@ -318,14 +320,11 @@ export class KnowledgeSearch {
       for (const [place, hit] of list.entries()) {
         const known = best.get(hit.owner);
         const worth = (known?.worth ?? 0) + 1 / (61 + place);
-        const isBetter = known === undefined || place < known.place;
-        const weak = hit.weak && (known?.hit.weak ?? true);
-        const shown = isBetter ? hit : known.hit;
-        best.set(hit.owner, {
-          hit: { ...shown, weak },
-          place: isBetter ? place : known.place,
-          worth,
-        });
+        // Its passage is shown: one of a good hit, whatever place a weak one has.
+        const isBetter =
+          known === undefined ||
+          (hit.weak === known.hit.weak ? place < known.place : known.hit.weak);
+        best.set(hit.owner, isBetter ? { hit, place, worth } : { ...known, worth });
       }
     return [...best.values()]
       .sort((a, b) => b.worth - a.worth || compareStrings(a.hit.owner, b.hit.owner))
@@ -486,17 +485,24 @@ export class KnowledgeSearch {
     );
     if (dictionaries.size === 0) return NO_HITS;
     const lists = [];
-    for (const name of namesOf(queries))
+    const names = namesOf(queries);
+    for (const name of names)
       lists.push(await findTablesIn(this.db, [...dictionaries.keys()], name));
     const all = lists.flatMap(({ hits }) => hits);
     const isExact = ({ table }: (typeof all)[number]) => table.match === "table";
     const hits = new Map<string, KnowledgeTableHit>();
+    const found = new Map<string, KnowledgeTableHit["table"]["found"][]>();
+    for (const { state, table } of all) {
+      const key = `${state} ${table.key}`;
+      found.set(key, [...(found.get(key) ?? []), table.found]);
+    }
     for (const hit of [...all.filter(isExact), ...all]) {
       const { source, state } = dictionaries.get(hit.state) ?? {};
       const key = `${hit.state} ${hit.table.key}`;
       if (source === undefined || state === undefined || hits.has(key)) continue;
       const uploadedAt = state.createdAt.toISOString();
-      hits.set(key, { ...factsOf(source, model), uploadedAt, table: hit.table });
+      const table = { ...hit.table, found: joined(found.get(key) ?? [], names) };
+      hits.set(key, { ...factsOf(source, model), uploadedAt, table });
     }
     // Of one name no more than a page of hits comes, and how many there are.
     const isCut = lists.some(({ hits, total }) => total > hits.length);
@@ -698,6 +704,23 @@ export function namesOf(queries: readonly string[]): string[] {
     names.flatMap((all) => (turn === 0 ? all.slice(0, 1) : all.slice(1))),
   );
   return [...new Set(inTurn)].slice(0, Math.max(NAMES_MAX, queries.length));
+}
+
+/** The columns of a table that several names found: those called exactly like one of the names, then the best for each name before a second one for any. */
+function joined(
+  lists: readonly KnowledgeTableHit["table"]["found"][],
+  names: readonly string[],
+): KnowledgeTableHit["table"]["found"] {
+  const exact = new Set(names.map(foldName));
+  const inTurn = Array.from({ length: DICTIONARY_FOUND }, (_, turn) =>
+    lists.flatMap((list) => list.slice(turn, turn + 1)),
+  ).flat();
+  const isExact = ({ name }: (typeof inTurn)[number]) => exact.has(foldName(name));
+  const all = [...inTurn.filter(isExact), ...inTurn];
+  return [...new Map(all.map((column) => [column.name, column])).values()].slice(
+    0,
+    DICTIONARY_FOUND,
+  );
 }
 
 function excerptOf(plain: string): SearchPiece[] {
