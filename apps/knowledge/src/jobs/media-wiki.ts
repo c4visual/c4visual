@@ -253,12 +253,11 @@ export async function readMediaWiki(
     return stays;
   };
 
-  /** The pictures the wiki has denied, in whichever of its two answers: when it was asked for those of all articles, or for those of this one. */
+  /** The pictures the wiki does not allow, by its last word on each: that of the answer for this very article, also when it broke off later, else that of the answer for all of them. */
   const deniedOf = (listed: string, credits: readonly PictureCredit[]): Without =>
     credits.flatMap((credit) => {
       const { address } = credit;
-      const later = told.get(listed)?.says.get(nameOfFilePage(address) ?? "");
-      const code = [later, saidOf(credit)].find((one) => one === NOT_FREE || one === NO_LICENCE);
+      const code = told.get(listed)?.says.get(nameOfFilePage(address) ?? "") ?? saidOf(credit);
       return code === NOT_FREE || code === NO_LICENCE ? [{ address, code }] : [];
     });
 
@@ -300,12 +299,10 @@ export async function readMediaWiki(
     const others = credits.filter(
       ({ address }) => !isDenied.has(address) && nameOfFilePage(address) !== undefined,
     );
-    // Deleted, or not there any more under this name, and no answer has it.
-    const gone = others.filter((credit) => {
-      const said = saidOf(credit);
-      const isThere = says.has(nameOfFilePage(credit.address) ?? "");
-      return !isThere && (said === "gone" || (said === undefined && !isElsewhere(credit.address)));
-    });
+    // Deleted, or not there any more under this name. When only this answer lacks it, the wiki has said nothing of it yet.
+    const gone = others.filter(
+      (credit) => saidOf(credit) === "gone" && !says.has(nameOfFilePage(credit.address) ?? ""),
+    );
     const names = new Set(credits.map(({ address }) => nameOfFilePage(address)));
     const shown = new Set(
       (creditsOf(answer.text) ?? []).map(({ address }) => nameOfFilePage(address)),
@@ -315,8 +312,7 @@ export async function readMediaWiki(
     const isThere = others.every(
       (credit) => gone.includes(credit) || shown.has(nameOfFilePage(credit.address)),
     );
-    const isClean = denied.every(({ address }) => !shown.has(nameOfFilePage(address)));
-    if (isThere && isClean && !isRenamed) {
+    if (isThere && !isRenamed) {
       // Also one that only the first answer denied is named as gone.
       if (denied.length > 0) step.bar(listed, [...isDenied]);
       return answer;

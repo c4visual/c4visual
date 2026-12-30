@@ -1245,10 +1245,11 @@ describe("what the wiki says last of a picture counts, in every pair of its two 
     const isRead = article === "read" && (kind !== "same" || !["free", "silent"].includes(first));
     // The second answer came as far as A.
     const later = isRead && (comes === "whole" || comes === "up to A") ? second : "silent";
-    // A denial counts, whichever of the two it stands in, and it is told.
-    if ([first, later].some((one) => one === "barred" || one === "none")) return "denied";
-    // Deleted, or under another name by now: only the whole answer for an article that was read tells. A wiki that has it in one of its answers has not deleted it.
-    const isDeleted = later === "gone" && comes === "whole" && ["gone", "silent"].includes(first);
+    // What was said last of this very picture counts. An answer that did not come as far says nothing of it, and one that has all others but not this one neither.
+    const last = later === "silent" || later === "gone" ? first : later;
+    if (last === "barred" || last === "none") return "denied";
+    // Deleted, or under another name by now: only the whole answer for an article that was read tells.
+    const isDeleted = first === "gone" && later === "gone" && comes === "whole";
     return isDeleted ? "deleted" : "stays";
   };
 
