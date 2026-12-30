@@ -6,6 +6,11 @@ import type { Credentials } from "../auth/local-accounts.ts";
 import type { LoginThrottle } from "../auth/login-throttle.ts";
 import type { Database } from "../db/client.ts";
 import {
+  type DemoApprovalDependencies,
+  loadDemoApprovals,
+  readDemoApprovals,
+} from "../demo/demo-approvals.ts";
+import {
   type DemoKnowledgeDependencies,
   loadDemoKnowledge,
   readDemoKnowledge,
@@ -40,6 +45,8 @@ export interface DemoRouteDependencies extends DemoDependencies {
   readonly publicDemoCommits: PublicDemoCommits | null;
   /** Where the demo company's knowledge sources go in. */
   readonly knowledge: DemoKnowledgeDependencies;
+  /** Where the approvals of its texts go in. */
+  readonly records: DemoApprovalDependencies["records"];
 }
 
 /**
@@ -58,11 +65,17 @@ export function registerDemoRoutes(app: FastifyInstance, deps: DemoRouteDependen
   addContractRoute(app, API.loadDemo, async (_input, request) => {
     const principal = principalOf(request);
     request.log.info({ demoDir: deps.demoDir }, "demo load started");
-    const refs = await load(
+    const { refs, main } = await load(
       { principal, author: await authorOf(deps.db, principal.userId) },
       request.log,
     );
     request.log.info({ refs: refs.map((ref) => ref.name) }, "demo loaded");
+    try {
+      if (main !== null)
+        await loadDemoApprovals(deps, await readDemoApprovals(deps.demoDir), main, request.log);
+    } catch (error) {
+      request.log.error({ err: error }, "demo approvals not loaded");
+    }
     // Only now that `main` has the systems. Never a reason to call the load failed: the company is there and loads only once.
     try {
       const knowledge = await readDemoKnowledge(deps.demoDir);

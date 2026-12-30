@@ -427,14 +427,27 @@ describe("enum params (diagnosticEnumParams)", () => {
         "phase_out, end_of_life. A value scale (propertyScale) declares your own values. " +
         "Did you mean “active”?",
     );
-    expect(
+    const contract = {
+      element: "element:erp",
+      date: "2027-03-31",
+      months: 6,
+      lastDay: "2026-09-30",
+    };
+    const notice = (state: "open" | "missed", locale: "de" | "en") =>
       renderDiagnostic(
-        { code: "C4V-VAL-009", params: { element: "element:erp", date: "2027-03-31", months: 6 } },
-        "en",
+        { code: "C4V-VAL-009", params: { ...contract, notice: state } },
+        locale,
         dslPath,
-      ),
-    ).toBe(
-      "The contract for “erp” ends on 2027-03-31, which is within its notice period (months: 6).",
+      );
+    expect(notice("open", "en")).toBe(
+      "The contract for “erp” ends on 2027-03-31. You can give notice until 2026-09-30.",
+    );
+    expect(notice("missed", "en")).toContain("The time to give notice ended on 2026-09-30.");
+    expect(notice("open", "de")).toBe(
+      "Der Vertrag für „erp“ endet am 2027-03-31. Kündigen können Sie bis zum 2026-09-30.",
+    );
+    expect(notice("missed", "de")).toContain(
+      "Die Frist zum Kündigen ist am 2026-09-30 abgelaufen.",
     );
   });
 
@@ -517,6 +530,7 @@ describe("enum params (diagnosticEnumParams)", () => {
         "documentTextProblem",
         "documentUnreadable",
         "fieldType",
+        "noticeDay",
         "propertyFormat",
         "tableRole",
         "targetMiss",

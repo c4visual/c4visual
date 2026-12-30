@@ -203,6 +203,33 @@ describe("„Anleitungen“", () => {
     ]);
   });
 
+  test("an approval that came with the demo company says so wherever a list names a department", async () => {
+    const states = [
+      { document: "document:lager.eingang", state: "approved", changed: false, demo: true },
+      { document: "document:stoerungen", state: "approved", changed: false },
+    ];
+    const marks = () =>
+      [...document.querySelectorAll("[data-approval-mark]")].map(({ textContent }) => textContent);
+    const both = answerOf([EINGANG, FEHLER]);
+    const demo = "Gilt in Ihrem UnternehmenFreigegeben von Lager (Beispielunternehmen)";
+    const { user } = await open("/r/main/instructions", both, false, { states });
+    // By its name on the list, and among the hits.
+    await pasteInto(user, await field(), "Wareneingang");
+    await waitFor(() =>
+      expect(new Set(marks())).toEqual(
+        new Set([demo, "Gilt in Ihrem UnternehmenFreigegeben von der IT"]),
+      ),
+    );
+    await user.clear(await field());
+    await waitFor(() => expect(marks()).toEqual([]));
+    // In the palette.
+    await user.keyboard("{Control>}k{/Control}");
+    await user.click(await screen.findByRole("combobox"));
+    // A word of the texts: by its name a document stands further up in the palette.
+    await user.paste("ORA-00942");
+    await waitFor(() => expect(marks()).toContain(demo));
+  });
+
   test("another list asks again, and what was found stays until the answer is there", async () => {
     const { user, asked } = await open("/r/main/instructions", ({ without }) =>
       answerOf(without === undefined ? [EINGANG, FEHLER] : [FEHLER]),

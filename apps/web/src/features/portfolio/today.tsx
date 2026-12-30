@@ -1,6 +1,6 @@
 /**
- * The reference date of the date-relative findings (spec §5: vendor support ended, a
- * contract end within its notice period). A compile never reads a clock, so the web app passes
+ * The reference date of the date-relative findings (spec §5: vendor support ended, the
+ * last day to give notice near or past). A compile never reads a clock, so the web app passes
  * the viewer's current day into `portfolioDateFindings` explicitly: this context is the one place
  * that reads it. `<App today="…">` fixes it (tests); without one it is the browser's local date,
  * read when a component renders.

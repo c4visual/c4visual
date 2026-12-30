@@ -38,7 +38,7 @@ Mit `C4V_PUBLIC_DEMO=true` startet der Server nicht, und sagt warum, wenn:
 |---|---|
 | Ein Repository, das nicht das Beispielunternehmen ist: ein anderer Branch, Tag oder eine andere Ref, eine geänderte oder hinzugefügte Datei, ein Commit über den der Demo hinaus oder eine Historie, die von ihr abweicht | Nichts außer der Demo darf öffentlich sein. Das Repository wird mit dem Beispielunternehmen der laufenden Version verglichen, Ref für Ref, Commit für Commit und Datei für Datei |
 | Ein leeres Repository, ohne `C4V_PUBLIC_DEMO_ADMIN_LOGIN=true` | Niemand könnte das Beispielunternehmen laden |
-| Eine Datenbank, die Änderungsvorschläge, Kommentare zu Prozessen, Hinweise von Lesern, Bestätigungen von Dokumenten, KI-Berichte zu Wertströmen oder andere Wissensquellen oder Bilder von Dokumenten als die des Beispielunternehmens enthält | Nichts davon stammt vom Beispielunternehmen, es gehört also zu einer anderen Installation, und Besucher könnten es lesen. [Beginnen Sie neu](#upgrades), mit beiden Volumes leer: Mit einer leeren Datenbank allein hätten die Dokumente keine Bilder |
+| Eine Datenbank, die Änderungsvorschläge, Kommentare zu Prozessen, Hinweise von Lesern, KI-Berichte zu Wertströmen oder andere Wissensquellen, Bilder oder Bestätigungen von Dokumenten als die des Beispielunternehmens enthält | Nichts davon stammt vom Beispielunternehmen, es gehört also zu einer anderen Installation, und Besucher könnten es lesen. [Beginnen Sie neu](#upgrades), mit beiden Volumes leer: Mit einer leeren Datenbank allein hätten die Dokumente keine Bilder |
 | Irgendeine `C4V_OIDC_*`-Variable | In einer öffentlichen Demo meldet sich niemand über einen Identity Provider an |
 | Irgendeine `C4V_MIRROR_*`-Variable | Eine Demo wird nicht auf einen git-Host gespiegelt |
 | `ANTHROPIC_API_KEY` oder `ANTHROPIC_API_KEY_FILE` | Die Interview-KI kostet pro Aufruf Geld |
@@ -160,6 +160,9 @@ behalten lohnt, also führen Sie das Upgrade durch, indem Sie neu beginnen:
 docker compose down -v      # removes the repository and the database
 docker compose up -d        # with C4V_PUBLIC_DEMO_ADMIN_LOGIN=true, then steps 2 and 3 above
 ```
+
+Auch zurück geht es nur mit einem Neubeginn: Eine Demo, die mit 0.6.4 oder später geladen wurde, startet mit 0.6.3 nicht mehr, weil das
+Beispielunternehmen seither vier Freigaben mitbringt.
 
 Ein Neustart beendet die Sitzungen der Besucher; ihre offenen Seiten holen sich von selbst neue.
 

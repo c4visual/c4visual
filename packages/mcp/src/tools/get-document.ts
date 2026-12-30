@@ -8,7 +8,7 @@ import {
 } from "@c4visual/model";
 import { z } from "zod";
 import type { McpCompiled } from "../context";
-import { appPage, documentKind, documentState, textState } from "../format/documents";
+import { appPage, demoApproval, documentKind, documentState, textState } from "../format/documents";
 import { namesOf } from "../format/names";
 import { partOf } from "../format/parts";
 import { resolveElement } from "../search";
@@ -34,6 +34,7 @@ export const GetDocumentOutputSchema = z.strictObject({
     "approved: by the department that owns it (IT for a guide to a system); taken-over: in use, not approved by it; proposed: only a proposal has this text; elsewhere: kept in another system, at `url`; no-text: its file is missing or unreadable; unknown: this host has no records of it, or is still looking them up after a repository was adopted (ask again later).",
   ),
   at: z.string().optional().describe("When the text was approved or taken over."),
+  demo: demoApproval,
   confirmedAt: z
     .string()
     .optional()
@@ -113,7 +114,7 @@ export const getDocumentTool = defineTool({
     "Returns the text of a document (a work instruction or a test case of a department, a guide to a system) and whether it can be relied on: approved or not, what of the steps and systems it describes has changed since, and how many reports of readers are open.",
     "`document` is a document key or id, e.g. 'document:einkauf.bestellen'. Find it at the step: get_process_journey names the documents of a process and its steps. For the documents of a step's system or module call get_element with that key, for those of a called process (`calls`) get_process_journey with it; by name, search_elements kinds=['document'].",
     `${DOCUMENT_TEXT_NOTE} Tell your user first, before any advice, when \`state\` is not \`approved\`, when there are \`changes\` and when \`openReports\` counts any or is unknown. You cannot report a mistake or a gap yourself: give your user \`page\`, where a person reports it.`,
-    "Returns { ref, commit?, document, kind?, department?, state, at?, confirmedAt?, version?, describes, changes?, openReports?, page?, url?, length?, text?, nextCursor?, names }: state = see its schema; for elsewhere give your user the address `url`, for no-text list_diagnostics says why, a local folder knows neither state nor reports (unknown); a long text comes in parts, get the next one with `cursor`.",
+    "Returns { ref, commit?, document, kind?, department?, state, at?, demo?, confirmedAt?, version?, describes, changes?, openReports?, page?, url?, length?, text?, nextCursor?, names }: state = see its schema; for elsewhere give your user the address `url`, for no-text list_diagnostics says why, a local folder knows neither state nor reports (unknown); a long text comes in parts, get the next one with `cursor`.",
     'Example: get_document {"document":"einkauf.bestellen"} -> {"document":"document:einkauf.bestellen","kind":"work_instruction","department":"org:einkauf","state":"approved","at":"2027-03-01T08:00:00.000Z","describes":[{"target":"process:p2p","step":"bestellen","changed":true}],"changes":[{"target":"process:p2p","step":"bestellen","parts":[{"step":"bestellen","name":"Bestellen","state":"changed","facts":[{"fact":"system","before":["Altes ERP"],"after":["ERP"]}]}]}],"openReports":{"count":0},"text":"# Bestellen\\n…",…}',
   ].join("\n"),
   input: {
@@ -150,6 +151,7 @@ export const getDocumentTool = defineTool({
       ...(document.department === undefined ? {} : { department: document.department }),
       state: textState(document) ?? record?.state ?? ("unknown" as const),
       ...(record?.at === undefined ? {} : { at: record.at }),
+      ...(record?.demo === true ? { demo: true as const } : {}),
       ...(record?.confirmedAt === undefined ? {} : { confirmedAt: record.confirmedAt }),
       ...(record?.version === undefined
         ? {}

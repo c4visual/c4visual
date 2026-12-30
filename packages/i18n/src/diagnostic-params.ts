@@ -28,7 +28,8 @@
  *   or `duplicate`, labelled with `enums:dbtNameProblem`. `fieldType` (C4V-KPI-015): a field's
  *   `type`, labelled with `enums:fieldType`. `targetMiss` (C4V-VS-010): `outside` or `avoided`,
  *   labelled with `enums:targetMiss`. `textProblem` (C4V-DOC-001) with `enums:documentTextProblem` and
- *   `unreadable` (C4V-DOC-005) with `enums:documentUnreadable`. A label may itself interpolate params.
+ *   `unreadable` (C4V-DOC-005) with `enums:documentUnreadable`. `notice` (C4V-VAL-009): `open` or
+ *   `missed`, labelled with `enums:noticeDay`. A label may itself interpolate params.
  * - `value` (C4V-VAL-001, C4V-VAL-002) is source text: the value as written. The `value` and `property` of
  *   C4V-VAL-003 are a property's value and key (unquoted), its `expected` the scale's values.
  * - Lists may arrive as `readonly string[]`: the renderer joins them with `", "`, and `cycle` with
@@ -450,9 +451,11 @@ export const diagnosticParams = {
   "C4V-VAL-008": ["system", "date"],
   /**
    * Date-relative: `element` (a system or asset); `date`: its `contract_end` (ISO date);
-   * `months`: its `notice_period_months` (number). The reference date lies within that period.
+   * `months`: its `notice_period_months` (number, not in the text); `lastDay`: the last day to give notice, the first
+   * minus the second (ISO date); `notice`: `open` up to that day, `missed` after it (an enum param,
+   * labelled with `enums:noticeDay`). The reference date is at most 90 days before `lastDay`.
    */
-  "C4V-VAL-009": ["element", "date", "months"],
+  "C4V-VAL-009": ["element", "date", "months", "lastDay", "notice"],
   /**
    * Value streams (spec 1.3, ADR-0043). `stage`: a later stage of the value stream `valueStream`
    * whose display name equals that of the earlier `otherStage`.
@@ -544,6 +547,7 @@ export const diagnosticKeyParams = [
 export const diagnosticEnumParams = {
   dbtProblem: "dbtNameProblem",
   fieldType: "fieldType",
+  notice: "noticeDay",
   reason: "bpmnParseError",
   tableRole: "tableRole",
   targetMiss: "targetMiss",

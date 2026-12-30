@@ -12,6 +12,9 @@ In jeder bringt das Beispielunternehmen seine Dokumente mit: Arbeitsanweisungen,
 und Bildern. Zu drei Systemen hat es auch [Wissensquellen](customization.md#wissensquellen), alle erfunden: zum ERP das Wiki des Herstellers und die Liste aller Tabellen, zum MES ein Handbuch als PDF, zum CRM Schulungsfolien. Das Laden legt
 Bilder, Seiten und Tabellen in die Datenbank, ohne den Wissens-Container. Die schreibgeschützte Demo neben echten Daten hat keine Wissensquellen.
 
+Vier der Anweisungen sind freigegeben, damit Sie beides sehen: **Freigegeben von Einkauf (Beispielunternehmen)**. Hinter diesen Freigaben steht kein Mensch. Es gibt sie nur in einem
+Beispielunternehmen, das mit 0.6.4 oder später geladen wurde, und nie in der schreibgeschützten Demo neben echten Daten.
+
 ## Eine eigene, vorbereitete Demo aus einem Checkout
 
 Diese Variante liefert die benannten Demonstrationskonten, vorbereitete Vorschläge und ein

@@ -41,7 +41,7 @@ next. It is a direction, not a promise of dates.
   scenario or a proposal C4visual lists the instructions, test cases and guides it touches and which are ready. What waits for a
   department, or for the Experts, stands in one list, and a weekly mail says when something is new.
 - **Knowledge about the systems.** What others wrote about a system, a vendor's wiki or manuals, and the list of its tables and columns stand
-  beside the company's own documents, marked as not approved, with their source, version and licence; an optional second container reads them. One search goes through all of it, by words and,
+  beside the company's own documents, marked with whose they are, with their source, version and licence; an optional second container reads them. One search goes through all of it, by words and,
   with that container, by meaning, inside the install. AI clients read these sources over MCP only when an Expert allows it ([guide](../model/knowledge-sources.md)).
 - **Findings that explain themselves.** Each has a name in plain words and says what it means, why it matters and how to fix it, in German and
   English ([diagnostics](../reference/diagnostics.md)).

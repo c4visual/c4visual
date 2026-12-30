@@ -114,12 +114,32 @@ Antworten lässt den Hinweis verschwinden.
 
 ## Sehen, was als Nächstes hilft
 
-Ein Klick auf das Abzeichen mit dem Reifegrad öffnet das Panel unter der Karte. Ganz oben nennt **Was hilft als Nächstes?** höchstens drei Schritte, die einen Prozess
-nach dem anderen so weit bringen, dass man sich darauf verlassen kann. Jeder sagt, was zu tun ist, welche Abteilung oder ob die IT es tut und wofür es gut ist.
+Ein Klick auf das Abzeichen mit dem Reifegrad öffnet das Panel unter der Karte. Ganz oben nennt **Was hilft als Nächstes?** höchstens drei wirkliche Probleme des Wertstroms: was passiert,
+in welchem Prozess und Schritt, was helfen würde und wer es lösen kann. Wo Daten von Hand übertragen werden, steht auch der Weg da: System, Daten, System.
 
-![Was hilft als Nächstes: drei Schritte für den Maschinenauftrag, jeder mit dem Link zum Zurückstellen, darunter die Tabelle, wo die Prozesse stehen](../../img/process-map-next-steps-de.png "Drei Schritte, jeder für einen anderen Prozess. Eine Schaltfläche führt dorthin, wo er getan wird. Die Tabelle darunter zeigt, wo jeder Prozess steht.")
+![Was hilft als Nächstes: drei Probleme des Aftermarket-Auftrags. Zweimal werden Daten von Hand übertragen, jeweils mit dem Weg von System zu System, und zu einem Prozess fehlt die Anleitung. Darunter die fehlenden Angaben und die Tabelle, wo die Prozesse stehen](../../img/process-map-next-steps-de.png "Drei Probleme, das wichtigste zuerst. Eine Schaltfläche führt genau zu dem Schritt. Die Tabelle darunter zeigt, wo jeder Prozess steht.")
 
-So weit ist ein Prozess, wenn er sechs Punkte erfüllt. **Wo die Prozesse stehen** zeigt sie für jeden Prozess, in der Reihenfolge des Ablaufs:
+Die Reihenfolge folgt festen Regeln: erst was gestimmt hat und nicht mehr stimmt, dann Handarbeit, dann Werkzeuge und Daten, um die sich noch niemand gekümmert hat, dann was es noch nicht gibt.
+
+1. *Was gestimmt hat und nicht mehr stimmt:* Ein Schritt ist seit der Freigabe seiner Anleitung ein anderer, ein Leser hat einen Fehler gemeldet, ein Prozess muss überarbeitet werden.
+2. *Daten werden von Hand übertragen:* Ein Schritt braucht Daten aus einem anderen System, und keine Schnittstelle überträgt sie. Unter **Diagnosen** steht dasselbe als C4V-PR-003 (Medienbruch).
+3. *Ein eigenes Werkzeug einer Abteilung wartet auf die Prüfung*, oder ein Schritt braucht Daten in einem System, in das keine Schnittstelle sie bringt.
+4. *Zu einem Prozess gibt es keine Anleitung.*
+5. *Zu einem Abschnitt gehört kein Prozess.*
+
+Innerhalb einer Regel kommt zuerst, was im Ablauf früher steht, und was dieselbe Ursache hat, ist ein Problem. **Noch … weitere Probleme** klappt die übrigen auf. C4visual sagt nur, was im gezeigten Stand steht: nicht, wie oft etwas
+vorkommt oder was es kostet. Gibt es eine Schnittstelle schon und ist sie nur nicht eingetragen, verschwindet das Problem, sobald sie es ist.
+
+Angaben, die fehlen, sind kein Problem der Arbeit. Eine Zeile darunter sagt, wie viele es sind, etwa Prozesse ohne Verantwortliche, und **In der Tabelle zeigen** führt dorthin.
+
+**Zurückstellen** blendet ein Problem für Sie aus, in diesem Browser und für diesen Wertstrom, und das nächste rückt nach. Es kommt wieder, wenn sich etwas daran ändert; **Wieder zeigen** holt alle auf einmal zurück.
+Der Modus **Management**, Snapshots und Vorschläge zeigen die Probleme und die Tabelle ohne Schaltflächen zum Bearbeiten.
+
+Die Probleme sind keine Note: Es gibt keine Zahl für eine Abteilung oder das Unternehmen, und der Reifegrad darunter bleibt, wie er ist.
+
+**Wo die Prozesse stehen**
+
+Die Tabelle zeigt für jeden Prozess, in der Reihenfolge des Ablaufs, welche von sechs Punkten er erfüllt:
 
 | Punkt | Erfüllt, wenn |
 |---|---|
@@ -138,21 +158,7 @@ Ein grüner Haken sagt, dass ein Punkt erfüllt ist, und **offen** fällt auf. W
 - **Eigene Statuswörter**: Das Unternehmen hat eigene Wörter für den Status, und niemand kann sagen, welches davon **Abgestimmt** entspricht.
 
 Ein Punkt ist **nicht bekannt**, wenn sich der Stand nicht laden ließ oder ein Text nicht lesbar ist. Er zählt nicht als offen, und die Punkte mit einem Grund auch nicht, außer der Freigabe, die noch aussteht.
-**Nichts mehr offen** unter dem Namen eines Prozesses sagt, dass jeder Punkt erfüllt ist oder einen solchen Grund hat.
-
-**Warum die Schritte in dieser Reihenfolge kommen**
-
-1. *Was gestimmt hat und nicht mehr stimmt:* ein geänderter Schritt, ein Hinweis eines Lesers, ein Prozess, der überarbeitet werden muss. Danach arbeitet vielleicht gerade jemand.
-2. *Was fast fertig ist:* der Prozess mit den wenigsten offenen Punkten, bei zwei gleichen der frühere im Ablauf. Einer, auf den man sich verlassen kann, hilft mehr als fünf halbe.
-3. *Ein Abschnitt ohne Prozess.*
-
-**Worum geht es gerade?** ändert nur die Reihenfolge innerhalb dieser Regeln. **Ein System wird abgelöst** stellt die Prozesse mit einem Schritt in dem System nach vorn, das Sie unter **Welches System?**
-wählen, **Wissen steckt bei Einzelnen** die mit einem Schritt einer Rolle, die nur eine Person hat. Die Wahl steht in der Adresse, ein Link zeigt anderen also dasselbe.
-
-**Zurückstellen** blendet einen Schritt für Sie aus, in diesem Browser und für diesen Wertstrom, und der nächste rückt nach. Er kommt wieder, wenn sich etwas daran ändert; **Wieder zeigen** holt alle auf einmal zurück. Wer einen Schritt
-nicht tun darf, liest, wer es kann. Der Modus **Management**, Snapshots und Vorschläge zeigen die Schritte und die Tabelle ohne Schaltflächen.
-
-Die Schritte sind keine Note: Es gibt keine Zahl für eine Abteilung oder das Unternehmen, und der Reifegrad darunter bleibt, wie er ist.
+**Angaben vollständig** unter dem Namen eines Prozesses sagt, dass jeder Punkt erfüllt ist oder einen solchen Grund hat. Ein Problem kann der Prozess trotzdem haben.
 
 ## Den Reifegrad lesen
 

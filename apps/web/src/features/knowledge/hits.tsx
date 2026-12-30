@@ -19,10 +19,10 @@ import { MarkedText } from "../documents/document-search";
 import { formatIsoDate } from "../portfolio/portfolio";
 import type { Compiled } from "../views/compiled";
 import { findElement } from "../views/text";
-import { Chip } from "../views/ui/panel";
 import { tableName } from "./dictionary-data";
 import { KNOWLEDGE_ID } from "./knowledge-section-id";
 import { useLifecycleText } from "./lifecycle";
+import { OF_DICTIONARY, OriginMark, originOfHit } from "./origin";
 import { placeText } from "./original";
 import { elementName, type KnowledgeFound, type WordsOnlyState } from "./search-data";
 
@@ -117,15 +117,14 @@ export function PageHit(props: {
         >
           {hit.title}
         </Link>
-        <Chip className="whitespace-nowrap">{t("knowledge.notApproved")}</Chip>
+        <OriginMark of={originOfHit(hit)} />
       </div>
       <span className={LINE}>{placeText(t, hit)}</span>
       <span className={LINE}>
         {[
           words(hit.element),
-          hit.version === null
-            ? t("knowledge.search.versionUnknown")
-            : t("knowledge.search.version", { version: hit.version }),
+          // A known one stands in the mark.
+          hit.version === null ? t("knowledge.search.versionUnknown") : undefined,
           date,
         ]
           .filter((part) => part !== undefined)
@@ -163,7 +162,7 @@ export function TableHit(props: {
         >
           {tableName(table)}
         </Link>
-        <Chip className="whitespace-nowrap">{t("knowledge.notApproved")}</Chip>
+        <OriginMark of={OF_DICTIONARY} />
       </div>
       <span className={LINE}>
         {[

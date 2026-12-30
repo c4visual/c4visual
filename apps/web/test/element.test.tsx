@@ -53,6 +53,20 @@ describe("element facts", () => {
 });
 
 describe("element page", () => {
+  test.each([
+    ["de", "Auftragsannahme per Fax (archiviert)"],
+    ["en", "Auftragsannahme per Fax (archived)"],
+  ] as const)("an archived process among its users says so, in %s (#784)", async (locale, text) => {
+    await renderApp({
+      locale,
+      url: "/r/main/e/data%3Akundenauftrag",
+      workspace: await workspace(),
+    });
+    const link = await screen.findByRole("link", { name: "Auftragsannahme per Fax" });
+    expect(link.closest("dd")?.textContent).toContain(text);
+    expect(link.closest("dd")?.textContent?.match(/\(arch/g)).toHaveLength(1);
+  });
+
   test("shows the element's details, usage, findings and its view", async () => {
     await renderApp({
       url: "/r/main/e/element%3Aeinkauf.lieferantenbewertung",

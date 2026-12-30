@@ -782,8 +782,8 @@ candidate. The file holds no SQL of a model, no records, no samples and no count
   ([Warnings about missing work instructions](../operate/customization.md#warnings-about-missing-work-instructions));
   a command line before 0.6.1 ignores it.
 - `--today <YYYY-MM-DD>` (validate) is the reference date of the two findings that depend on the
-  day: vendor support that has ended for a system processes still use (C4V-VAL-008) and a
-  contract end within its notice period (C4V-VAL-009), both infos about the well-known properties
+  day: vendor support that has ended for a system processes still use (C4V-VAL-008) and
+  the last day to give notice for a contract, from 90 days before it (C4V-VAL-009), both infos about the well-known properties
   ([spec §5](../reference/language-specification.md#5-common-attributes)). Without the option it is the current date,
   so the same commit can print one more info next month; pass a fixed date where the output must
   not change (a test, a comparison). `build` prints the compile's findings alone. For `export`,
@@ -1144,6 +1144,8 @@ Each document comes with its state in the version that was read:
 | `elsewhere` | Kept in another system: the answer gives its address, no text |
 | `no-text` | Its file is missing or cannot be read (`list_diagnostics` says which) |
 | `unknown` | Not known here: a local folder or clone has neither approvals nor reports |
+
+`demo` stands beside an approval that came with the demo company: no person gave it.
 
 `changed` says that something the document describes is no longer what it was when the text was approved, and `get_document` says
 what: the system of the step before and now, for example. The tools ask the client to tell you first, before any advice, when a text is not approved, when its

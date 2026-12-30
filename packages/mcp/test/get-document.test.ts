@@ -226,6 +226,24 @@ describe("get_document", () => {
     expect(json.describes).toEqual([{ target: "element:erp" }, { target: "interface:crm_erp" }]);
   });
 
+  test("an approval that came with the demo company is named as such, at the document and at its step", async () => {
+    const { ctx } = host({
+      documentRecord: async () => ({ state: "approved", demo: true, changes: [] }),
+      documentStates: async () =>
+        new Map([["document:einkauf.lang", { state: "approved", changed: false, demo: true }]]),
+    });
+    const { json } = await ask(ctx, "get_document", { document: "einkauf.lang" });
+    expect(json).toMatchObject({ state: "approved", demo: true });
+    const journey = await ask(ctx, "get_process_journey", { process: "p2p" });
+    const marked = journey.json.documents.filter((one: { demo?: true }) => one.demo === true);
+    expect(marked.map((one: { document: string }) => one.document)).toEqual([
+      "document:einkauf.lang",
+    ]);
+    expect(
+      (await ask(host().ctx, "get_document", { document: "stoerungen" })).json,
+    ).not.toHaveProperty("demo");
+  });
+
   test("a host without records returns the text and says that neither state nor reports are known", async () => {
     const { json } = await ask(host(null).ctx, "get_document", {
       document: "einkauf.bestellen",

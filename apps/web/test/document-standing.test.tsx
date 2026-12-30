@@ -224,6 +224,31 @@ test("the mark names each change in plain words, and since when with the way the
   expect(head).toContain("Bestellung anlegen – System: vorher Altes ERP, jetzt ERP");
 });
 
+/** The mark beside the title; the sheet that is printed has none, since it hangs there for longer. */
+const applies = () => screen.queryByText("Gilt in Ihrem Unternehmen");
+
+test("an approved text says beside its title that it applies, for its step as it is now", async () => {
+  await open({ standing: {} });
+  await waitFor(() => expect(applies()).not.toBeNull());
+  expect(document.querySelector("[data-print-head]")?.textContent).not.toContain("Gilt in Ihrem");
+});
+
+test("an approval that came with the demo company says so on the page and on the printed sheet", async () => {
+  await open({ approval: approval({ person: "Einkauf (Beispielunternehmen)" }) });
+  const line = "Freigegeben von Einkauf (Beispielunternehmen) am 12.12.2026";
+  await waitFor(() => expect(document.querySelector("[data-approval]")?.textContent).toBe(line));
+  expect(document.querySelector("[data-print-head]")?.textContent).toContain(line);
+});
+
+test.each([
+  ["taken over", { approval: approval({ state: "taken-over" }) }],
+  ["approved for another step", { standing: { changes: SYSTEM } }],
+] as const)("a text that is only %s does not say that it applies", async (_, options) => {
+  await open(options);
+  await waitFor(() => expect(standing()).not.toBeNull());
+  expect(applies()).toBeNull();
+});
+
 test("a step that is new or gone, a process and a system that are gone", async () => {
   await open({
     approval: approval({ state: "taken-over" }),

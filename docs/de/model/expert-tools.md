@@ -879,8 +879,8 @@ Datensätze, keine Stichproben und keine Anzahlen.
   ([Warnungen bei fehlenden Arbeitsanweisungen](../operate/customization.md#warnungen-bei-fehlenden-arbeitsanweisungen));
   eine Kommandozeile vor 0.6.1 beachtet sie nicht.
 - `--today <YYYY-MM-DD>` (validate) ist das Bezugsdatum der beiden Befunde, die vom Tag abhängen:
-  beendeter Herstellersupport für ein System, das Prozesse noch nutzen (C4V-VAL-008), und ein
-  Vertragsende innerhalb seiner Kündigungsfrist (C4V-VAL-009), beides Hinweise zu den bekannten
+  beendeter Herstellersupport für ein System, das Prozesse noch nutzen (C4V-VAL-008), und der
+  letzte Tag zum Kündigen eines Vertrags, ab 90 Tage vorher (C4V-VAL-009), beides Hinweise zu den bekannten
   Eigenschaften ([Spezifikation §5](../../reference/language-specification.md#5-common-attributes)).
   Ohne die Option ist es das aktuelle Datum, sodass derselbe Commit im nächsten Monat einen Hinweis
   mehr ausgeben kann; geben Sie ein festes Datum an, wo sich die Ausgabe nicht ändern darf (ein
@@ -1256,6 +1256,8 @@ Zu jedem Dokument gehört sein Stand in der gelesenen Version:
 | `elsewhere` | Liegt in einem anderen System: Die Antwort nennt die Adresse, keinen Text |
 | `no-text` | Seine Datei fehlt oder ist nicht lesbar (`list_diagnostics` sagt, welche) |
 | `unknown` | Hier nicht bekannt: Ein lokaler Ordner oder Klon kennt weder Freigaben noch Hinweise |
+
+`demo` steht bei einer Freigabe, die mit dem Beispielunternehmen kam: Kein Mensch hat sie gegeben.
 
 `changed` sagt, dass etwas, das das Dokument beschreibt, nicht mehr so ist wie bei der Freigabe des Textes, und `get_document` sagt, was:
 zum Beispiel das System des Schritts vorher und jetzt. Die Werkzeuge verlangen vom Client, Ihnen zuerst, noch vor jedem Rat, zu sagen, wenn ein Text nicht

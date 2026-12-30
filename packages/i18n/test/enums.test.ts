@@ -48,6 +48,8 @@ const valueSets: Record<string, readonly string[]> = {
   // §15: the `textProblem` of C4V-DOC-001 and the `unreadable` of C4V-DOC-005 (enum params)
   documentTextProblem: ["missing", "outside", "neither", "both"],
   documentUnreadable: ["encoding", "size", "name"],
+  // C4V-VAL-009: whether the last day to give notice has passed
+  noticeDay: ["open", "missed"],
   // §4: declarations per namespace
   elementKind: [
     "company",

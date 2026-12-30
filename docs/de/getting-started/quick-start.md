@@ -126,7 +126,7 @@ aber nichts vor.
   Schritt er gehört. **Drucken** setzt einen QR-Code dazu; auf dem Server Ihres Unternehmens öffnet er die Fassung,
   die an dem Tag gilt.
 - *Was andere geschrieben haben.* <kbd>Strg K</kbd>, dann ERP: Unter **Wissen** stehen auf seiner Seite die eigene Anleitung des
-  Unternehmens und, nicht freigegeben, das Wiki eines erfundenen Herstellers.
+  Unternehmens und darunter, **Vom Hersteller**, das Wiki eines erfundenen Herstellers.
 - *Suche.* <kbd>Strg K</kbd> (<kbd>⌘ K</kbd> auf dem Mac) findet jedes System, jeden Prozess und jedes
   Stammdaten-Objekt, Wörter in den Anleitungen und den Code eines Befunds.
 

@@ -1,0 +1,22 @@
+[
+  {
+    "document": "document:auftragsabwicklung.kundenauftrag_anlegen",
+    "file": "departments/auftragsabwicklung/anleitungen/kundenauftrag-anlegen.md",
+    "department": "Auftragszentrum"
+  },
+  {
+    "document": "document:einkauf.bestellung_freigeben",
+    "file": "departments/einkauf/anleitungen/bestellung-freigeben.md",
+    "department": "Einkauf"
+  },
+  {
+    "document": "document:logistik.lieferung_annehmen",
+    "file": "departments/logistik/anleitungen/lieferung-annehmen.md",
+    "department": "Lager und Logistik"
+  },
+  {
+    "document": "document:qualitaet.endpruefung_am_pruefstand",
+    "file": "departments/qualitaet/anleitungen/endpruefung-am-pruefstand.md",
+    "department": "Qualitätsmanagement"
+  }
+]

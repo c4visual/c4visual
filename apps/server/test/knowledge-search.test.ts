@@ -84,6 +84,7 @@ test("finds a page by other forms of its words, by its codes and by parts of wor
     path: ["Bestellung freigeben", "Meldung EK-2140"],
     heading: 1,
     sourceName: "Handbuch",
+    publisher: "vendor",
     element: "element:erp",
     version: "24",
     ai: false,
@@ -532,6 +533,27 @@ describe("what an admin reads of the index", () => {
     expect((await w.call(w.expert, "DELETE", id)).status).toBe(204);
     expect(await w.index()).toEqual([0, "complete"]);
   });
+});
+
+test("while nothing has changed a search asks the index with one small query", async () => {
+  const w = await world();
+  const id = await w.inUse("Handbuch", { A: "Lager" });
+  const { passageIndex } = w.server.app;
+  const { db } = passageIndex as unknown as { db: { execute: () => Promise<unknown> } };
+  const main = await w.server.app.models.getCompiled("main");
+  const queries = async () => {
+    const execute = vi.spyOn(db, "execute");
+    expect(await passageIndex.fill(main)).toBe(true);
+    const { length } = execute.mock.calls;
+    execute.mockRestore();
+    return length;
+  };
+  expect(await queries()).toBeGreaterThan(1);
+  expect(await queries()).toBe(1);
+  // A prepared state is looked through once.
+  await w.prepare(id, [batch([page("B", { title: "B", text: "Halle" })])]);
+  expect(await queries()).toBe(3);
+  expect(await queries()).toBe(1);
 });
 
 describe("while a state is only prepared", () => {

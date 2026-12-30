@@ -90,6 +90,7 @@ const inSource = (source: string, element: string) => ({
 const page = (change: Partial<KnowledgePageHit> = {}): KnowledgePageHit => ({
   ...inSource(MANUAL, "element:erp.einkauf"),
   ...{ key: PAGE, title: "Reverse a receipt", version: null, date: "2014-05-01" },
+  publisher: "vendor",
   original: { kind: "file", file: "einkauf.pdf", page: 12 },
   ...{ readAt: DAY, outdated: true, heading: 2, weak: false },
   path: ["Reverse a receipt", "After the invoice"],
@@ -209,6 +210,18 @@ test("documents, tables and pages stand in this order, each with its trust, its 
   });
   expect(json).not.toHaveProperty("note");
   expect(text).not.toContain(CLOSED);
+});
+
+test("an approval that came with the demo company says so, any other does not", async () => {
+  const of = async (demo: { demo?: true }) => {
+    const { search } = await world(EVERYTHING, {
+      documentStates: async () =>
+        new Map([[guide.document, { state: "approved", changed: false, ...demo }]]),
+    });
+    return (await search()).json.documents[0];
+  };
+  expect(await of({ demo: true })).toMatchObject({ state: "approved", demo: true });
+  expect(await of({})).not.toHaveProperty("demo");
 });
 
 test("only a document is ever called approved, and one without records says so", async () => {

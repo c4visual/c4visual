@@ -5,7 +5,7 @@ import { finding, type Rule } from "../rule";
 /**
  * C4V-SYS-002 (info): system not used by any role, actor, department or process (spec §15).
  * Using a part (`uses erp.pps`, `system erp.pps` in a step) uses its system; see `systemUsers`.
- * Being an interface endpoint, middleware or leading system is not usage.
+ * A process that is archived does not use it. Being an interface endpoint, middleware or leading system is not usage.
  */
 export const sys002: Rule = {
   code: "C4V-SYS-002",

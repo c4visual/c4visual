@@ -3,7 +3,8 @@
 - **Status:** Accepted (2026-12-28)
 - **Date:** 2026-12-28
 - **Updated:** 2026-12-28 ([what #658 measured and what was chosen](#update-2026-12-28-what-658-measured-and-what-was-chosen)),
-  2026-12-29 ([what readers see without a source](#update-2026-12-29-what-readers-see-without-a-source))
+  2026-12-29 ([what readers see without a source](#update-2026-12-29-what-readers-see-without-a-source)),
+  2026-12-30 ([a text from outside names its origin](#update-2026-12-30-a-text-from-outside-names-its-origin))
 - **Builds on:** [ADR-0008](0008-roles-department-scope-oidc.md) (who reads and who maintains),
   [ADR-0024](0024-api-tokens-and-git-access.md) (login session or API token; its dated update of the same day narrows
   the scope `read`), [ADR-0040](0040-business-data-model.md) §9 (never records, samples or row counts),
@@ -97,7 +98,7 @@ The security overview and the guides say this too, without playing it down:
 - **What a harmful file that took over the container could do:** send out what the container works on, which is files,
   pages and, with search by meaning, published documents and questions. It could try to reach other machines of the
   company where no firewall rule stops it. It could also hand back false pages, and a wiki update that takes itself over
-  would show them. They would still stand under their source and as not approved.
+  would show them. They would still stand under their source, with its origin as their mark.
 - **What it does not reach from inside the container:** the database, the repository and the AI key. Only a flaw that
   breaks the container itself, for example in the kernel, opens the way to them.
 - **Text can hold instructions for an AI.** C4visual marks foreign text as foreign for every AI client. No marking stops
@@ -115,7 +116,9 @@ The security overview and the guides say this too, without playing it down:
 - **The company's own documents win over the vendor's standard.** Where both answer a question, the company's document
   stands first, and a weak hit there hides no strong one below: each layer has places of its own.
 - **Nothing external is ever called approved.** „Freigegeben“ and „Übernommen“ stay words for documents. An external
-  page is „nicht freigegeben“ however carefully somebody looked at it before taking it over.
+  page says whose it is, however carefully somebody looked at it before taking it over, and there is no way to approve
+  it. **Only an approved document of the company says „Gilt in Ihrem Unternehmen“**
+  ([update](#update-2026-12-30-a-text-from-outside-names-its-origin)).
 - A page from outside is never edited in C4visual. What is different in the company belongs in a document of its own.
 
 ### 6. Two questions before the first content
@@ -146,7 +149,8 @@ Both are asked before the first content of a source or a dictionary, and stored 
 ### 7. What every page shows
 
 - The system and its lifecycle; the source; the holder of the rights; the licence or terms; the version covered, or that
-  it is unknown; the date; the way to the original; „nicht freigegeben“.
+  it is unknown; the date; the way to the original; and first of all whose text it is, in sight for as long as somebody
+  reads ([update](#update-2026-12-30-a-text-from-outside-names-its-origin)).
 - **The date says what it means.** A file shows its edition and the day it was brought in, never „Stand“, because an old
   manual brought in today is not of today. A dictionary says „hochgeladen am <Datum>“, for the same reason. A wiki page
   shows the day it was last read or found unchanged (#663).
@@ -432,3 +436,37 @@ knowledge base. An upgrade from 0.6.2, tried before the release, showed that thi
 a system stand in a section „Wissen“ on its page, with one search field for everything about the system, and a step
 leads there. Every role sees that, with or without a knowledge source. The rest held: no second image, no second
 container, no new connection.
+
+## Update 2026-12-30 (a text from outside names its origin)
+
+What is decided stays: nobody approves a text from outside, the company's own documents come first, and no page from
+outside may look approved. **Only the words of its mark change** (#825), and where the mark stands (#802).
+
+- **Before,** every page, hit and card of a source said „Nicht freigegeben“. The maintainer's first look at 0.6.3 showed
+  that this reads like a mistake: as if somebody had forgotten something, or as if the manual must not be used. People
+  look for a button to approve it, and there is none, on purpose. The mark said what is missing instead of what the text
+  is.
+- **Now the mark names the origin,** with the version where it is known:
+
+  | Text | Mark |
+  |---|---|
+  | Of the vendor | „Vom Hersteller · Version 7.2“ |
+  | A wiki of somebody else on the internet | „Aus dem Internet“ |
+  | A file of somebody else | „Von außerhalb“ |
+  | Of the company itself, brought in as a source | „Interne Unterlage“; the page adds that nobody has approved it in C4visual |
+  | The data dictionary | „Aus dem Datenbankschema“ |
+
+- **At the top of a page stands what follows from it:** „Das Handbuch von Beispiel Leittechnik GmbH. Hat Ihr Unternehmen
+  eine eigene Anleitung dazu, gilt diese.“
+- **The positive mark is the company's alone.** „Gilt in Ihrem Unternehmen“, with the department that approved it, stands
+  only at a document (ADR-0049) that is approved for its step or system as it is now, on `main`, and not when all its
+  processes are archived. Lists name no person; the page of the document does, as before.
+- **A document that was only taken over has no such mark, and no line in a list says that its approval is missing:** beside
+  a vendor's page that would make the company's own word look like the weaker one, and whoever searches can do nothing
+  about it. Its place says whose it is, „Dokumente des Unternehmens“, above everything from outside. Its own page says
+  „Übernommen von …“, as before.
+- **The mark stays in sight** while somebody reads a page of a source. A hit opens the page at the passage, far below its
+  top, and until now the mark was above the window there.
+- **For AI clients nothing changes.** They still get a text from outside with `not-approved`, as a quotation, and are
+  told to say first that nobody in the company approved it. An AI passes on a sentence without the page around it, so it
+  needs the stricter word.

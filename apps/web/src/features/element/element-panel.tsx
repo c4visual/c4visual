@@ -155,14 +155,19 @@ function Value(props: {
   if (element === undefined || !areas.isOn(areaOfKind(element.kind)))
     return <span lang={content}>{name}</span>;
   return (
-    <Link
-      to="/r/$ref/e/$key"
-      params={{ ref: props.currentRef, key: value.key }}
-      lang={content}
-      className="no-underline hover:underline"
-    >
-      {name}
-    </Link>
+    <>
+      <Link
+        to="/r/$ref/e/$key"
+        params={{ ref: props.currentRef, key: value.key }}
+        lang={content}
+        className="no-underline hover:underline"
+      >
+        {name}
+      </Link>
+      {value.archived === true && (
+        <span className="text-text-muted"> {props.t("explore.element.archived")}</span>
+      )}
+    </>
   );
 }
 

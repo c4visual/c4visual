@@ -28,6 +28,11 @@ export const documentState = z.enum([
 
 export const documentKind = z.enum(DOCUMENT_KINDS);
 
+/** Beside an approval that nobody gave (ADR-0049, update 2026-12-30). */
+export const demoApproval = out.flag.describe(
+  "The approval came with the demo company (Beispielunternehmen): no person gave it, so say that when you name it.",
+);
+
 /** The address of a page of the app. */
 export const appPage = z.string().optional();
 
@@ -45,6 +50,7 @@ export const DocumentsOutputSchema = z
         "approved: by its department; every other state is something to tell your user (get_document explains them).",
       ),
       changed: out.flag.describe("Something it describes has changed since (get_document: what)."),
+      demo: demoApproval,
       url: z.string().optional().describe("Where it is kept, for `elsewhere`."),
       page: appPage.describe("Its page in the app, where a person reads it and reports a mistake."),
     }),
@@ -90,6 +96,7 @@ export async function statesOf(
 export const standingOutput = (document: ModelDocument, standing?: McpDocumentStanding) => ({
   state: textState(document) ?? standing?.state ?? ("unknown" as const),
   ...(standing?.changed === true ? { changed: true as const } : {}),
+  ...(standing?.demo === true ? { demo: true as const } : {}),
 });
 
 /**

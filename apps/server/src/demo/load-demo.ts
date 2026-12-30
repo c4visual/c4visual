@@ -49,6 +49,12 @@ export interface LoadDemoInput {
   readonly author: Signature;
 }
 
+export interface DemoLoaded {
+  readonly refs: RefInfo[];
+  /** `null` for a layer that commits nothing onto `main`. */
+  readonly main: string | null;
+}
+
 /** Info lines of each step (the route's request log). */
 export interface DemoLog extends ErrorLog {
   info(object: object, message: string): void;
@@ -86,7 +92,7 @@ function refuse(reason: DemoRefusalReason, message: string): never {
  *    refuse one now, and the steps before it stay. A snapshot or scenario that exists already was
  *    created meanwhile by another write: `ref_changed`, not `conflict`.
  *
- * Returns the ref list after the load. The caller runs one load at a time
+ * Returns the ref list after the load, and the commit it left on `main`, wherever `main` stands by now. The caller runs one load at a time
  * ({@link createDemoLoader}).
  *
  * @throws ApiProblem `conflict` (only the refusals before the first write, `DemoRefusedDetails`);
@@ -100,7 +106,7 @@ export async function loadDemo(
   deps: DemoDependencies,
   input: LoadDemoInput,
   log: DemoLog,
-): Promise<RefInfo[]> {
+): Promise<DemoLoaded> {
   if (deps.mirrorConfigured) {
     refuse("mirror-configured", "A push mirror is configured; the demo is not loaded");
   }
@@ -143,7 +149,7 @@ export async function loadDemo(
       log.info({ ref: created.name, from: step.from, commit: created.commit }, "demo scenario");
     }
   }
-  return deps.models.listRefs();
+  return { refs: await deps.models.listRefs(), main: loadedHead(heads, "main") };
 }
 
 /**
@@ -335,7 +341,7 @@ async function snapshotStep(
  */
 export function createDemoLoader(
   deps: DemoDependencies,
-): (input: LoadDemoInput, log: DemoLog) => Promise<RefInfo[]> {
+): (input: LoadDemoInput, log: DemoLog) => Promise<DemoLoaded> {
   let running: Promise<unknown> = Promise.resolve();
   return (input, log) => {
     const load = running.then(() => loadDemo(deps, input, log));

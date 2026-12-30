@@ -100,7 +100,7 @@ is off says so. Findings, scores, the editor, git, the API and MCP stay as they 
   numbers in the language's format, „Kosten pro Jahr“ with the workspace's currency. A value the
   check warns about, and a company's own scale word, read as written. Properties with other
   keys stay below, listed by key as before. „Befunde“ also lists the date-relative findings of
-  the viewer's current day (vendor support ended, a contract end within its notice period). The
+  the viewer's current day (vendor support ended, the last day to give notice near or past). The
   Architektur overview („Überblick“) has the same section for the whole catalog: the table
   „Systeme nach Lebenszyklus“ (each phase opens the landscape filtered by it; „Ohne Angabe“ last),
   the total of „Kosten pro Jahr“ with „n von m Systemen mit Angabe“, and „Hinweise zu Terminen“,
@@ -605,11 +605,10 @@ is off says so. Findings, scores, the editor, git, the API and MCP stay as they 
   list shows each process's status, filters by it and its count line names how many are
   approved. The scenario diff and the proposal review show a change as one line („Status:
   Entwurf → Abgestimmt“).
-- **„Was hilft als Nächstes?“** (#727), at the top of the maturity badge's panel, also without a score: at most three steps by fixed rules (what was right and is no longer, then the
-  process with the fewest open checks along the flow, then a stage without a process), each a sentence with who does it and what for, and a button to the place, or who can do it. Three alike
-  steps of one department are one sentence. A table shows six checks per process: a tick when met, „offen“ as a badge, „nicht bekannt“, and where checks cannot be judged by themselves the reason, once across their columns. „Worum geht es gerade?“ (in general, a system is replaced, knowledge
-  sits with single people) changes the order within the rules and stands in the address. „Zurückstellen“ is kept in the browser. No grade, no share, no comparison of departments; Management
-  mode and snapshots have no buttons.
+- **„Was hilft als Nächstes?“** (#727, #826), at the top of the maturity badge's panel, also without a score: at most three real problems by fixed rules (what was right and is no longer; data entered by hand,
+  as C4V-PR-003; local tools that wait for a review and data no interface delivers; a missing instruction; a stage without a process), each with its place, the way of the data (system, data, system), what would help, who can solve it and a
+  button to the very step. The same cause is one problem; the others unfold as a list. Missing entries are one line, which leads to the table. The table shows six checks per process: a tick when met, „offen“ as a badge, „nicht bekannt“, and where
+  checks cannot be judged by themselves the reason, once across their columns. „Zurückstellen“ is kept in the browser. No grade, no share, no comparison of departments; Management mode and snapshots have no buttons to act.
 - **Who answers for a process** (#727): below the name the process page says „Fachlich verantwortlich:“ with the role or function
   (`business_owner`), or „nicht angegeben“ outside Management mode. Who may change the process here states it in a dialog that asks for a role
   and no person's name and suggests those other processes name; a KeyUser sends a proposal for the own department.
@@ -1299,7 +1298,7 @@ ref compares (`compare` in the address, a scenario from its branch point); a pro
 - „Anleitungen zu den Schritten in diesem System“ lists the documents of the steps that
   run in it, by process, below the documents about it; archived processes are left out.
 - **Below them „Wissensquellen“** (#660, [ADR-0053](../adr/0053-knowledge-base-about-the-systems.md)): documentation about the system that others wrote, each source
-  with „Nicht freigegeben“, its publisher, holder of the rights, licence, version, language, who answers for it,
+  with its origin („Vom Hersteller · Version 7.2“, „Aus dem Internet“, „Von außerhalb“, „Interne Unterlage“, „Aus dem Datenbankschema“), its publisher, holder of the rights, licence, version, language, who answers for it,
   whether excerpts may go to an AI, and since when how many pages are in use. On what basis the company keeps a copy only Experts and admins see. Readers see the panel once there is a source; Experts and admins always, with
   the sentence that new content waits for the knowledge container while it is not connected. They add up to 20 sources („Wissensquelle anlegen“), where the dialog asks the two questions with
   „Nein“ chosen for the AI, and change or delete them. A prepared new state says who prepared it, what is new, changed and gone and what
@@ -1319,12 +1318,14 @@ ref compares (`compare` in the address, a scenario from its branch point); a pro
   answers for this very file; they hold once the list is in use, only a „Nein“ on AI at once. The preview counts new, changed and gone tables and columns and names the rows that were not kept, why, and the columns of the file nobody kept. In use, the panel says how many tables and columns
   there are, in which databases and schemas, and the day of the upload: the list need not be complete. An attempt that failed says why until the next one.
 - **The pages of a source** (#666, `/r/<ref>/e/knowledge/<source>/<page>`), in all three modes: the name of a source leads to its table of contents, loaded by level, with the page beside it; on a phone
-  the table of contents waits behind a button, and so does most of what is said about the source. Above the text stands in words that the page is not approved, that it is an excerpt and what was lost, that a vendor's page describes the standard and not the
+  the table of contents waits behind a button, and so does most of what is said about the source. At the top of the text one line says whose it is, and stays in sight while somebody reads (#802). Below it stands in words that the company's own instruction applies where there is one, that the page is an excerpt and what was lost, that a vendor's page describes the standard and not the
   company's adaptations, and whose it is: system with lifecycle, source, holder of the rights, licence, version, date, original. A file shows its edition and the day it was brought in, a wiki page the day it was last read, never „Stand“. A file whose edition is more than 12 months old, or that was brought in so long ago without one, and a wiki page not read for as long say „Möglicherweise veraltet“ (#663); an Expert chooses the time per source.
   A scanned page shows its picture and says so, one that was not read says why and where the original has it. „Zum Original“ opens a new tab. Experts take a page out for good, after a question. „Stimmt nicht oder fehlt?“ reports about the system, with title and address of the page in the text already; not in a snapshot.
   The address names source and page only, so it survives an update, a rename and a move; a page that is gone says since when and leads to its source. Those who decide on a prepared state can look into it first. It says whether pages are still being read or fetched, or that it is ready and not yet in use (#804).
+- **Only an approved document of the company says that it applies** (#825): „Gilt in Ihrem Unternehmen“ with the department that approved it, never a person, in the section „Wissen“, among the hits there, on „Anleitungen“ and in the palette, and beside the title of its page. Only on `main`, for its step or
+  system as it is now, and not when all its processes are archived. Every other document has no line about its approval in a list; its own page says „Übernommen von …“. The printed sheet has no such mark: it hangs there for longer than it may be true.
 - **The tables and columns** (#666, `/r/<ref>/e/knowledge/<source>` of a „Datenlexikon“), in Expert mode: a search by names, parts of names and words of the descriptions, each hit with why it is one, and a table (`…/tables/<table>`, an address that survives a new upload) with type, key and description of its columns. Where
-  the open version describes the table, it links to it and names the field each column stores; where several fit, all are named and none is picked. Above it stands „Aus dem Datenbankschema, hochgeladen am <Datum>, nicht freigegeben“ and that the list need not be complete: a name nobody finds is „nicht in der
+  the open version describes the table, it links to it and names the field each column stores; where several fit, all are named and none is picked. Above it stands „Aus dem Datenbankschema, hochgeladen am <Datum>“ and that the list need not be complete: a name nobody finds is „nicht in der
   hochgeladenen Liste“, never missing in the database. Experts and admins open „Abweichungen zum Modell“: what is not in the list, fits several or differs in type or key, both values side by side. It is no finding. The other modes read one line that there is a list, also at a table's address.
 - **A knowledge source follows its system.** Renamed in the app on `main`, or in a scenario while no other open version has the system, the source goes along. One whose
   system or module is neither on `main` nor in a scenario any more waits for the Experts under [Zu erledigen](#zu-erledigen).

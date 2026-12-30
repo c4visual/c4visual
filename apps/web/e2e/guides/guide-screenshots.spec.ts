@@ -282,7 +282,7 @@ for (const locale of LOCALES) {
 
     test(`process map: what helps next (${locale})`, async ({ page }) => {
       await showMode(page, "keyuser");
-      await page.goto("/r/main/process?stream=maschinenauftrag");
+      await page.goto("/r/main/process?stream=aftermarket");
       await page.locator("[data-maturity-badge]").click();
       const section = page.locator("[data-next-steps]");
       await expect(section.locator("[data-next-step]")).toHaveCount(3);
@@ -493,7 +493,7 @@ for (const locale of LOCALES) {
       // The BI platform's page compared with the scenario: what stays first, the
       // moved ones folded; the panel in the middle of the window, below the system's details.
       // The rail's contract-end hint (C4V-VAL-009) is date-relative: due for the BI platform from
-      // 2026-09-30 until its contract end 2027-09-30. Pin the browser's day the committed images
+      // 2026-07-02 until its contract end 2027-09-30. Pin the browser's day the committed images
       // show, so the screen stays the same after that date; timers keep running.
       await page.clock.setFixedTime(new Date("2026-11-30T12:00:00Z"));
       await page.goto(`/r/main/e/element%3Abi?compare=${encodeURIComponent(SCENARIO)}`);

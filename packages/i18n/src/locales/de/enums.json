@@ -158,6 +158,10 @@
     "down": "Niedriger ist besser",
     "up": "Höher ist besser"
   },
+  "noticeDay": {
+    "missed": "Die Frist zum Kündigen ist am {{lastDay}} abgelaufen.",
+    "open": "Kündigen können Sie bis zum {{lastDay}}."
+  },
   "overTimeAggregation": {
     "average": "Durchschnitt der Periode",
     "first": "Erster Wert der Periode",

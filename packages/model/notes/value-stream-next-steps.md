@@ -1,14 +1,20 @@
-# What helps a value stream next (#727)
+# What helps a value stream next (#727, #826)
 
-`valueStreamNextSteps(model, valueStream, input)` in `src/analysis/value-stream-next-steps.ts`: where each process of a stream stands in six checks, and at most three steps by fixed rules. It stands beside the maturity
+`valueStreamNextSteps(model, valueStream, input)` in `src/analysis/value-stream-next-steps.ts`: at most three real problems of a stream by fixed rules, and where each of its processes stands in six checks. It stands beside the maturity
 score: it reads no score and changes no finding.
 
 - **Input from outside the model** is handed in: how the texts of the documents stand and the open reports of readers. What is left out is `unknown`, which counts as neither met nor open and makes no step.
+- **The rules, in their order** (`NEXT_STEP_RULES`): what was right and is no longer (`instructionChanged` or `reportOpen`, of which a process has one, and `rework`), `handover`, `localTool`, `undelivered`, `writeInstruction`, `placeProcess`. Within one,
+  along the flow: stages in order, within one a predecessor before its follow-up.
+- **A missing entry is no step.** `missing` counts them for the one line below the steps; a process to be reworked and an approval that is open because there is no instruction are not counted again.
+- **The same cause is one step** (`stepsOf`): between the same two systems, around the same local tool, into the same system; every other rule is one step with all its places. So no two steps are the same sentence with another name.
+- **What the model knows about the work** is `workProblems` in `value-stream-problems.ts`. Handovers are those of `processJourney` with `medienbruch`, as in C4V-PR-003. A handover into or out of a local tool is that tool's problem, and the tool does not
+  come again as `localTool`. What one of the two systems of a handover never gets (C4V-MD-003) is `besides`, one more sentence there, said once. `undelivered` is C4V-PR-005 and C4V-MD-003, but only where a step of the stream reads the data in that system, and never when an interface brings it, a step of any
+  process enters it there, or nobody has entered where it is kept: then only an entry is missing. Of master data with groups it names the group that is missing.
 - **Six checks** (`NEXT_STEP_CHECKS`), in the order in which a process gets there. An instruction counts as in `processesWithoutInstruction`: of the process, of a step, of a process a step calls. One with a `url` is not judged; a
   department set to `never` (ADR-0050) has no checks on instructions. `ProcessStanding.reasons` says why beside each `notApplicable`, and beside an approval
   that is `open` because there is no instruction yet; the page joins checks with the same reason and never guesses it. An open report counts in every case; with a `propertyScale review_status` nobody can say which word means agreed.
-- **One step per process:** what is wrong again (`instructionChanged`, `reportOpen`, `rework`), else its first open check. Then the order: wrong again, open, a stage without a process; within each what the goal asks for first, then the fewest open
-  checks, then the flow (stages in order, within one a predecessor before its follow-up).
 - **The order is an assumption.** Nobody measures what people do with it (C4visual sends no usage data), so it has to be asked for.
-- **`mark`** names a step and what it rests on, by keys and a digest. A step about a text is the same for all processes the text serves, so it is shown and put aside once. It changes when that does, so a step that was put aside comes back.
-- No texts: a rule is a code, its sentence stands in `packages/i18n` (`explore.processMap.nextSteps`).
+- **`marks`** name what a step rests on, one per finding, by keys and a digest. A finding about a text is the same for all processes the text serves. A mark changes when its finding does, so a step that was put aside comes back, and one that has got
+  more to it comes back with what is new.
+- No texts: a rule is a code, its sentences stand in `packages/i18n` (`explore.processMap.nextSteps`), put together in the web's `next-steps-text.ts`.

@@ -7,7 +7,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import type { FastifyInstance } from "fastify";
 import { describe, expect, test } from "vitest";
 import { createApiToken } from "../src/auth/api-tokens.ts";
-import { pictures } from "../src/db/schema.ts";
+import { documentConfirmations, pictures } from "../src/db/schema.ts";
 import { readDemoPictures } from "../src/demo/demo-pictures.ts";
 import { demoRefName } from "../src/demo/load-demo-refs.ts";
 import type { RefUpdateEvent } from "../src/write/audit.ts";
@@ -314,6 +314,9 @@ describe("POST /api/v1/admin/demo-refs beside real data", () => {
       ),
     });
     expect(document.json).not.toHaveProperty("openReports");
+    // The approvals of the demo company stay out of a company's own records (#853).
+    expect(document.json).not.toHaveProperty("demo");
+    expect(await server.db.select().from(documentConfirmations)).toEqual([]);
     const proposed = await call("propose_change", {
       title: "In die Demo",
       ref: "demo/main",

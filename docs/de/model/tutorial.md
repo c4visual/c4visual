@@ -194,8 +194,8 @@ c4visual validate valves
 <!-- tutorial: output -->
 
 ```text
-valves/catalog/systems.c4v:3:8  Info  C4V-SYS-002  The system “erp” is not used by any role, actor, department or process.
-valves/catalog/systems.c4v:12:8  Info  C4V-SYS-002  The system “crm” is not used by any role, actor, department or process.
+valves/catalog/systems.c4v:3:8  Info  C4V-SYS-002  The system “erp” is not used by any role, actor, department or active process.
+valves/catalog/systems.c4v:12:8  Info  C4V-SYS-002  The system “crm” is not used by any role, actor, department or active process.
 
 0 errors, 0 warnings, 2 infos
 ```

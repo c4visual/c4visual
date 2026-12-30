@@ -252,6 +252,55 @@ describe("„Was hängt an diesem System?“ on the ERP", () => {
   });
 });
 
+describe("archived processes (#851)", () => {
+  const FILES: FileSet = new Map([
+    ["c4visual.json", '{ "dslVersion": "0" }\n'],
+    ["catalog/c.c4v", 'company m "M" {}\nsystem erp "ERP" {}\nsystem fax "Fax" {}\n'],
+    [
+      "departments/v/v.c4v",
+      `department v "Vertrieb" {
+  process neu "Auftrag" { step a "Erfassen" { system erp } }
+  process alt "Auftrag per Fax" {
+    properties { lifecycle "end_of_life" }
+    step b "Abtippen" { system erp }
+    step c "Empfangen" { system fax }
+  }
+}
+`,
+    ],
+  ]);
+  const open = async (id: string, locale: "de" | "en" = "de") => {
+    const small = { result: await compile(FILES), files: FILES, commit: "4".repeat(40) };
+    await renderApp({
+      locale,
+      url: `/r/main/e/element%3A${id}`,
+      workspace: small,
+      session: VIEWER,
+    });
+    await shown(() => document.querySelector("[data-archived-processes]"));
+    return panel();
+  };
+
+  test("beside a process in use they do not count, and one line names them", async () => {
+    const section = await open("erp");
+    expect(marks()).toEqual(["step"]);
+    expect(section.textContent).toContain("1 abhängiges Element");
+    const line = section.querySelector<HTMLElement>("[data-archived-processes]") as HTMLElement;
+    expect(line.textContent).toBe(
+      "Nicht mitgezählt sind archivierte Prozesse, die das System noch nennen: Auftrag per Fax",
+    );
+    expect(within(line).getByRole("link").getAttribute("href")).toContain("process");
+  });
+
+  test("where only an archived process names the system, nothing hangs on it, and the line says why", async () => {
+    const section = await open("fax", "en");
+    expect(section.querySelector("table")).toBeNull();
+    expect(section.textContent).toContain(
+      "Not counted: archived processes that still name the system: Auftrag per Fax",
+    );
+  });
+});
+
 describe("Architektur › Überblick", () => {
   test("the contract-end hint links to the BI platform's section, Berichtswesen counts its reports", async () => {
     await renderApp({ url: "/r/main/e", workspace, refs: REFS, session: VIEWER });

@@ -311,7 +311,7 @@
       "term": "Modul"
     },
     "nextSteps": {
-      "description": "Höchstens drei Schritte, die einem Wertstrom am meisten helfen, nach festen Regeln gewählt; nicht Teil des Reifegrads",
+      "description": "Höchstens drei wirkliche Probleme eines Wertstroms, nach festen Regeln gewählt, mit dem, was helfen würde und wer sie lösen kann; nicht Teil des Reifegrads",
       "term": "Was hilft als Nächstes?"
     },
     "plc": {

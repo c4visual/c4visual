@@ -23,6 +23,7 @@ companies, places, vendors and URLs are fictional.
 | `scenario.patch` | Unified diff on the demo company: the scenario's overlay |
 | `pictures/` | The pictures the company's documents name, see [below](#the-pictures) |
 | `knowledge/` | The knowledge sources of the company's ERP, MES and CRM, see [below](#the-knowledge-sources) |
+| `approvals.json` | The texts that come approved, see [below](#the-approvals) |
 | `import/` | Excel/CSV samples for the import: `systeminventar.xlsx` (three sheets) and `systeme.csv` (`;`, Windows-1252), saved by Excel; [its README](import/README.md) lists what each row does |
 
 ## The manifest
@@ -130,6 +131,17 @@ They are drawn: `pictures/pictures.html` holds one `<figure>` per picture, with 
 person in it. After a change there, run `node scripts/demo-pictures.mjs`: it takes the pictures again and
 corrects their addresses in the texts of the demo company. `apps/server/test/demo-pictures.test.ts` checks that
 each text finds its pictures and that no picture is left over.
+
+## The approvals
+
+Four texts of departments come approved, so that the demo shows both: `kundenauftrag_anlegen`, `bestellung_freigeben`,
+`lieferung_annehmen` and `endpruefung_am_pruefstand`. They read „Freigegeben von Einkauf (Beispielunternehmen)“: no person gave them
+([ADR-0049](../../docs/adr/0049-documents-belong-to-processes-and-steps.md#update-2026-12-30-the-demo-company-brings-approvals-of-its-own)).
+`approvals.json` names the document, its text and the department; only a load onto an empty repository stores them. The guide
+`erp_fehlermeldungen` is approved by the admin who loads the demo, as every guide to a system an Expert brings in.
+
+**`bestellung_anlegen` has to stay open:** the tour and `apps/web/e2e/demo-case/work-instructions.spec.ts` let the Key-User approve it.
+Whoever changes a text or the name of a department here is told by `apps/server/test/demo-approvals.test.ts`.
 
 ## Expected diagnostics
 

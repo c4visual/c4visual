@@ -202,7 +202,9 @@ const panel = () => screen.findByRole("region", { name: "Wissensquellen" });
 test("a reader sees what is there and nothing to press; without a source nothing at all", async () => {
   await open(server([forReaders(source({ ended: true }))]), "viewer");
   const region = await panel();
-  expect(region.textContent).toContain("Nicht freigegeben");
+  expect(region.querySelector("[data-origin]")?.textContent).toMatch(/^Vom Hersteller/);
+  expect(region.textContent).toContain("Gibt es eine freigegebene Anleitung dazu, gilt diese.");
+  expect(region.textContent).not.toMatch(/nicht freigegeben/i);
   expect(region.textContent).toContain("Gibt es nicht mehr");
   expect(region.textContent).toContain("1.200 Seiten, in Verwendung seit");
   expect(region.textContent).toContain("CC BY 4.0");
