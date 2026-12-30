@@ -168,7 +168,10 @@ async function endOrTime(running: Promise<unknown>, waitMs: number): Promise<voi
   clearTimeout(timer);
 }
 
-/** What the caller may do now, as one text to compare. */
+/**
+ * What the caller may do now, as one text to compare. Without the grants of an invitation (ADR-0021): only `grantAware`
+ * routes load them, and what the memory answers is the person's own text.
+ */
 export function rightsOf(request: FastifyRequest): string {
   const { role, departments, scopes, tokenId } = requireAuth(request);
   return JSON.stringify([role, departments, scopes, tokenId]);

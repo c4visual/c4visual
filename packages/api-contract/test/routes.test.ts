@@ -91,16 +91,41 @@ describe("route table", () => {
 
   test("a save that runs once changes something, and answers a second content with `conflict`", () => {
     const once = Object.entries<RouteDescriptor>(ROUTES).filter(([, route]) => route.once === true);
-    expect(once.map(([name]) => name)).toEqual([
+    expect(once.map(([name]) => name).sort()).toEqual([
+      "commitChanges",
+      "commitEdits",
       "commitImport",
+      "commitToProposal",
+      "createAndMergeProposal",
+      "createColourProfile",
+      "createComment",
+      "createDocumentDraft",
+      "createInterviewProposalComment",
+      "createKnowledgeSource",
+      "createProcessComment",
+      "createProposal",
+      "createRoleAssignment",
+      "createRoleMapping",
+      "createScenario",
+      "createSnapshot",
+      "createWordImport",
       "proposeImport",
       "proposeLocalImport",
+      "proposeScenario",
+      "replyToProcessComment",
     ]);
+    // Never these (#961): a report of a reader names no person (ADR-0052), and the answers of the others are secrets.
+    for (const route of [
+      ROUTES.createReaderReport,
+      ROUTES.createApiToken,
+      ROUTES.createLocalAccount,
+      ROUTES.resetLocalAccountPassword,
+    ])
+      expect(route).not.toHaveProperty("once");
     for (const [name, route] of once) {
       expect(route.method, name).not.toBe("GET");
       // The answer is kept in memory and told again: one body, and somebody it belongs to.
       expect(route.role, name).not.toBe("public");
-      expect(route.grantAware, name).not.toBe(true);
       expect(routeErrorCodes(route), name).toContain("conflict");
     }
     expect(routeErrorCodes(ROUTES.previewImport)).not.toContain("conflict");
