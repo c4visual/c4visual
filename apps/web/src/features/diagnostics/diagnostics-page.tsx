@@ -2,7 +2,16 @@ import { DiagnosticCodeSchema, OrgKeySchema, SeveritySchema } from "@c4visual/ap
 import type { DiagnosticCode } from "@c4visual/i18n";
 import { compareDiagnostics, type OrgKey, type Severity } from "@c4visual/model";
 import { useQuery } from "@tanstack/react-query";
-import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useLocation, useNavigate } from "@tanstack/react-router";
+import {
+  type ReactNode,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { PageHeader } from "../../components/shell/page-header";
@@ -63,6 +72,13 @@ export function parseDiagnosticsSearch(search: Record<string, unknown>): Diagnos
   return DiagnosticsSearch.parse(search);
 }
 
+declare module "@tanstack/react-router" {
+  interface HistoryState {
+    /** The search of Ctrl+K opened the explanation (#814): it takes the focus, as after a click on its name. */
+    readonly focusExplanation?: boolean | undefined;
+  }
+}
+
 /**
  * The diagnostics of a ref as a read-only list: count chips, filters by severity (segmented
  * control) and department (select), and one row per finding with a link to its element. Experts
@@ -88,6 +104,25 @@ export function DiagnosticsPage(props: {
   const page = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const focusName = useRef(false);
+  // Another key for each choice in the palette, so the same code chosen again takes the focus again.
+  const asksForFocus = useLocation({
+    select: ({ state }) => (state.focusExplanation === true ? state.__TSR_key : undefined),
+  });
+  // Before the effect of the explanation, which takes the focus.
+  useLayoutEffect(() => {
+    if (asksForFocus === undefined) return;
+    focusName.current = true;
+    // The list may take a while: whoever has gone on by then keeps the focus.
+    const goOn = () => {
+      focusName.current = false;
+    };
+    window.addEventListener("pointerdown", goOn, true);
+    window.addEventListener("keydown", goOn, true);
+    return () => {
+      window.removeEventListener("pointerdown", goOn, true);
+      window.removeEventListener("keydown", goOn, true);
+    };
+  }, [asksForFocus]);
   // The row whose name was clicked: a code may have many findings.
   const [openRow, setOpenRow] = useState<number>();
   const below = useExplanationBelow();
@@ -192,6 +227,21 @@ export function DiagnosticsPage(props: {
     opener.current = null;
   };
   useCloseWithEscape(explained !== undefined, page, close, true);
+  const loading = diagnostics.isPending || (compiled.isPending && audience !== "expert");
+  // Asked for once: „Zurück“ to this page or a reload finds the entry without it.
+  const navigate = useNavigate();
+  const isFocusDone = asksForFocus !== undefined && explained !== undefined && !loading;
+  useEffect(() => {
+    if (!isFocusDone) return;
+    void navigate({
+      to: ".",
+      search: true,
+      hash: true,
+      state: {},
+      replace: true,
+      resetScroll: false,
+    });
+  }, [isFocusDone, navigate]);
   const ofCode = (diagnostics.data?.diagnostics ?? []).filter((item) => item.code === explained);
   const explanation =
     explained === undefined ? undefined : (
@@ -200,9 +250,11 @@ export function DiagnosticsPage(props: {
         code={explained}
         severity={(shown[explainedRow] ?? ofCode[0])?.severity}
         onClose={close}
-        focus={focusName}
-        // All of the version, whatever the list is filtered by.
+        // Not while the list loads: in a narrow window the explanation then moves below its row and would lose it.
+        focus={loading ? undefined : focusName}
+        // All of the version, and those of the department the list is filtered by: the number of the button.
         count={compiled.data?.diagnostics.filter((item) => item.code === explained).length}
+        countHere={department !== undefined && diagnostics.isSuccess ? ofCode.length : undefined}
         className={below ? undefined : "sticky top-3 max-h-[calc(100dvh-88px)] overflow-y-auto"}
         footer={
           ofCode.length > 0 &&
@@ -223,7 +275,7 @@ export function DiagnosticsPage(props: {
     );
 
   let body: ReactNode;
-  if (diagnostics.isPending || (compiled.isPending && audience !== "expert")) {
+  if (loading) {
     body = <Message role="status">{t("review.diagnostics.loading")}</Message>;
   } else if (diagnostics.isError) {
     body = isRefMissing(diagnostics.error) ? (

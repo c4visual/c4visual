@@ -106,6 +106,7 @@ export function DiagnosticCodeGroup(props: {
                 explain: code,
                 ...(audience === "keyuser" ? { department: "all" } : {}),
               },
+              state: { focusExplanation: true },
             });
           })}
         >
