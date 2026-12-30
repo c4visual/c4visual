@@ -21,4 +21,5 @@ ausgelöst" (kind "Spiegelung"). Texts: `admin.mirror.*`, `admin.tabs.mirror`. T
 at all without a container. A note under the tabs says what is wrong and what to do: not set up, not in touch yet, not
 reachable since, another version, and, from `refusedAt`, somebody who asks with a wrong credential. Connected: no note, and
 „Selbsttest starten“ is the header's primary action, disabled while one is open. A new kind of job needs its name under
-`admin.knowledge.kind.*`, a new reason one in `REASON_LABELS`. Tests: `test/admin-knowledge.test.tsx`.
+`admin.knowledge.kind.*`, a new reason one in `REASON_LABELS`. „Suche“ asks for
+`knowledgeIndexQuery` every 15 s for as long as the page is open, also when everything is there and without a container: content comes in meanwhile. Tests: `test/admin-knowledge.test.tsx`.
