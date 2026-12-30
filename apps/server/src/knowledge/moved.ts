@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
 import {
   knowledgePages,
@@ -6,7 +6,14 @@ import {
   knowledgeSites,
   knowledgeStatePages,
 } from "../db/schema.ts";
-import { type EditionComparison, freshAddress } from "./addresses.ts";
+import {
+  type Counts,
+  type EditionComparison,
+  freshAddress,
+  goneOf,
+  writeAddresses,
+} from "./addresses.ts";
+import type { StateRow } from "./rows.ts";
 
 // Articles of a MediaWiki that were moved (#836). An article keeps its number for good, whatever its title and so its web address become: by it a moved one is told from one that is
 // gone and another that is new, and keeps the address people have linked to.
@@ -117,4 +124,42 @@ export async function movedArticles(
     }
   }
   return { addresses, counts: { added, changed, gone: old.length - stayed.size } };
+}
+
+/** At the end of a state of a wiki: gives its pages their addresses, and answers what its report has to say then. */
+export async function settleWiki(
+  tx: Database,
+  { id, base, report }: Pick<StateRow, "id" | "base" | "report">,
+): Promise<Partial<Counts>> {
+  const moved = base === null ? undefined : await movedArticles(tx, { id, base });
+  if (moved === undefined) return { gone: await goneOf(tx, base, id) };
+  const { addresses, counts } = moved;
+  // First out of the way: two articles may have changed places, and no address may be there twice.
+  await writeAddresses(tx, id, new Map([...addresses.keys()].map((key) => [key, `- ${key}`])));
+  await writeAddresses(tx, id, addresses);
+  return { ...counts, changed: Math.max(0, report.changed + counts.changed) };
+}
+
+/**
+ * The numbers of a prepared state of a wiki from its pages, as `store` counts them while they come in: for one that lost pages. A page that could not be read
+ * stands there as it was, with its day, and is none of them.
+ */
+export async function countWiki(
+  tx: Database,
+  { id, base, status }: Pick<StateRow, "id" | "base" | "status">,
+): Promise<Counts> {
+  const { rows } = (await tx.execute(sql`
+    select count(*) filter (where b.key is null)::int as added,
+      count(*) filter (where b.page <> p.page)::int as changed,
+      count(*) filter (where b.page = p.page and b.read_at <> p.read_at)::int as same
+    from knowledge_state_pages p
+    left join knowledge_state_pages b on b.state = ${base}::uuid and b.key = p.key
+    where p.state = ${id}`)) as unknown as { rows: Counts[] };
+  const byPlace = rows[0] ?? {};
+  // What is gone, and what was moved, is known when it has ended.
+  if (status === "filling" || base === null) return byPlace;
+  const moved = await movedArticles(tx, { id, base });
+  if (moved === undefined) return { ...byPlace, gone: await goneOf(tx, base, id) };
+  const { added, changed, gone } = moved.counts;
+  return { ...byPlace, added, changed: Math.max(0, (byPlace.changed ?? 0) + changed), gone };
 }

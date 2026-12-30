@@ -63,6 +63,13 @@ jobs:
         id: scope
         run: node scripts/ci-scope.mjs "$GITHUB_EVENT_NAME" | tee -a "$GITHUB_OUTPUT"
 
+      # A release is published first and merged afterwards (scripts/release-order.mjs, docs/process/release.md): a
+      # pull request that sets a new version stays red until its images are there, and brings the files of the
+      # tag. Not in a run started by hand: that is the one a release needs green before its tag.
+      - name: A new version is published before it is merged
+        if: github.event_name != 'workflow_dispatch' && github.repository == 'c4visual/c4visual'
+        run: node scripts/release-order.mjs
+
       - name: Enable corepack (pnpm version from package.json)
         run: corepack enable
 

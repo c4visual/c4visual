@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { knowledgeSitePages, knowledgeSites } from "../src/db/schema.ts";
 import { pageKey } from "../src/knowledge/entrance.ts";
 import { useTestServer } from "./helpers.ts";
-import { batch, knowledgeWorld, page } from "./knowledge-world.ts";
+import { knowledgeWorld, page } from "./knowledge-world.ts";
 
 const startServer = useTestServer({ warm: true, compiles: true });
 
@@ -27,7 +27,8 @@ const WIKI = {
 };
 
 async function world() {
-  const w = await knowledgeWorld(startServer);
+  let now = new Date("2026-01-10T09:00:00.000Z");
+  const w = await knowledgeWorld(startServer, { now: () => now });
   const { id } = await w.source();
   const report = async () => (await w.call(w.expert, "GET", `${id}/state`)).json.report;
   /** What stands at the address the article with this title once had. */
@@ -44,6 +45,7 @@ async function world() {
       path = "https://wiki.example.com/wiki/$1",
     }: { stays?: string[]; unread?: [title: string, pageId: number][]; path?: string } = {},
   ) => {
+    now = new Date(now.getTime() + 60_000);
     const state = await w.entrance.open(id, w.by(), { uploaded: false });
     const mediaWiki = { ...WIKI, articles: path };
     const site = { state, start: at("A"), pictures: false, pause: 1, startedAt: new Date() };
@@ -206,4 +208,16 @@ test("a page without a number keeps its address at the old title of a moved arti
   await next([noNumber("zwei")], { stays: ["B", "C"] });
   await w.use(id);
   expect(await w.addressOf(id, at("A"))).toBe(address);
+});
+
+test("a page that is taken out of the prepared state changes no other number, also beside a moved article", async () => {
+  const { w, id, report, next } = await world();
+  await next([article("A", 1), article("B", 2), article("C", 3)]);
+  await w.use(id);
+  await next([article("A_neu", 1), article("Neu", 5)], { stays: ["B", "C"] });
+  expect(await report()).toMatchObject({ added: 1, changed: 1, same: 2, gone: 0 });
+  const key = await w.addressOf(id, at("Neu"), true);
+  const removed = await w.call(w.expert, "DELETE", `${id}/pages/${key}?prepared=true`);
+  expect(removed.status).toBe(204);
+  expect(await report()).toMatchObject({ added: 0, changed: 1, same: 2, gone: 0 });
 });

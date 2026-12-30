@@ -114,17 +114,28 @@ hundreds of thousands of pages.
   (`foreign` in `store`). A wiki that gives no numbers has none of this.
 - **When a state of files ends**, `compareEdition` finds each page of a file again, file by file by their names, and gives it its old address; the report counts from that. It only reads, so the numbers can be shown before (#661). Until then a page of a file somebody brought in again
   has an address of its own.
+- **A page taken out of a prepared state** changes its numbers (`takeOut`, #836), and so does one that leaves the state in use: files are compared once more (`countFiles`), a wiki is counted from its pages (`countWiki`).
 - **A reference that ends with `#` and a number** (`handbuch.docx#3`), or a page with a page number, only says where the page stands. Whoever sends pages gives every other one a reference that stays the same from edition to edition.
-- **Same is the same to the letter** (`content_hash`), but for where its links lead: „5 mW“ and „5 MW“ are two texts, although `text_hash`, which only finds pages again, takes them for one. A page that was not read is counted as such and nowhere else.
+- **Same is the same to the letter** (`content_hash`): „5 mW“ and „5 MW“ are two texts, although `text_hash`, which only finds pages again, takes them for one. Neither hash knows the targets of links, which carry the name of the file. So when every page has its
+  address, `compareEdition` compares where the links lead (#830): to another page, or to none any more, is a change; to a page that only moved is none. A page that was not read is counted as such and nowhere else.
 - **A source with content keeps its kind** (`conflict`), since the addresses hang on it.
 - **An address without a page** says since when, if it had one (`knowledge_gone_pages`, `knowledge_page_gone`): `rememberGone` when a state is replaced, `takeOut` when a page is taken out of the state in use. The table holds the address and the day, nothing that says what the page was
   or why it went. (Whoever compares the day with the one the pages in use came in can tell that a page went by itself.) Only after `readable`, and never for a prepared state. A page of a wiki that comes back is forgotten there.
 - **Links are never rewritten in the text,** which is compared and hashed: a page answers `links`, what is written and the address it leads to in this state. A link over a redirect of a wiki read page by page names an address that has no page: the list of the reading keeps such an address with the number of the article it led to (#836), and so does the old place of an article that has moved, which is its address.
 
-**Finding a page again** (`editions.ts`, pure): by its text where that stands alone; by its reference where that names it in every edition (the page of the file itself, a page of a zip by its path); by its title below the same page, by its place where as many pages are left on both sides between two
-neighbours that are found, unless a title says otherwise. A title that ends with the page's own number („Seite 12“) finds nobody, since after an insertion it is another page's.
+**Finding a page again** (`editions.ts`, pure), in this order:
+
+1. By its path **and** its title, in a zip, also when its old text stands elsewhere now (#828). Not when the text went along with the same title or one that only counts further („Kapitel 2“, „Anhang B“): an export numbers its files, and with a chapter put in at the front path and title
+   both stay where they are and only the text tells. Nor when text after text went one path further and every title stayed („Erster Teil“, „Zweiter Teil“). And a title that stands there more than once counts only when the pages its texts went to and came from kept their path and title, too. A title that only repeats the name of the file (`isCalledAfterFile`) is none here.
+2. By its text where that stands alone.
+3. By its reference where that names it in every edition (the page of the file itself, a page of a zip by its path), unless a title that stands once in each edition waits for its page at another path. A page with others below it is found here in any case: without it no title
+   below it counts.
+4. By its title below the same page, by its place where as many pages are left on both sides between two neighbours that are found, unless a title says otherwise; what is left then, by its reference after all.
+
+A title that ends with the page's own number („Seite 12“) finds nobody, since after an insertion it is another page's.
 **Its limits:** one page taken out and another one put in at the same place count as one page that changed, as the issue asks; and a page is new when nothing finds it, so its old address is gone. Tried with 2,000 random editions of 60 pages: with
-ordinary changes none to 4 wrong pairs in 30,000 pages, with every text new and pages put in and taken out 115 in 28,500. A new edition of 20,000 pages takes 1.5 seconds on PostgreSQL when its state ends.
+ordinary changes none to 4 wrong pairs in 30,000 pages, with every text new and pages put in and taken out 115 in 28,500. Files of a zip that are numbered and have no titles of their own, or one title for all, are told by their text only: with every text new more than half of them are
+wrong once a page is put in. A new edition of 20,000 pages takes 1.5 seconds on PostgreSQL when its state ends.
 
 **How old a page is** decides `packages/api-contract/src/knowledge-age.ts` for the page, a hit and an AI client alike: `isPossiblyOutdated` (after the months its source says, `outdated_months`, 12 without a word; `outdated` of a page) and `knowledgeDateWords`. The words
 stand in `ui:knowledge.date`, never „Stand“.
