@@ -164,7 +164,7 @@ Read the note before changing what its line names.
 - [Error log privacy](notes/error-log-privacy.md): `logging.ts` or database error codes and startup hints.
 - [Tests](notes/tests.md): before writing or changing server tests, fixtures, timeouts or test databases.
 - [Edits (ADR-0022)](notes/edits.md): `write/edits.ts`, its routes.
-- [Spreadsheet import (ADR-0032)](notes/spreadsheet-import.md).
+- [Spreadsheet import](notes/spreadsheet-import.md), [lost answers](notes/lost-answers.md).
 - [Word files](notes/word-imports.md): `word-imports/`.
 - [Proposals (ADR-0023)](notes/proposals.md): `proposals/` or the proposal routes.
 - [Process comments (ADR-0044)](notes/process-comments.md): `comments/`, its routes or the rename listeners.
@@ -175,9 +175,9 @@ Read the note before changing what its line names.
 - [What waits](notes/what-waits.md): `waiting/`.
 - [Jobs of the knowledge container (ADR-0053)](notes/knowledge-jobs.md): `knowledge-jobs/` or its routes.
 - Search [in documents](notes/document-search.md) (`documents/search*`), [in knowledge](notes/knowledge-search.md) (`search/`).
-- [Snapshots (ADR-0004)](notes/snapshots.md).
+- [Snapshots](notes/snapshots.md).
 - [Email notifications (ADR-0036)](notes/email-notifications.md): `mail/`.
-- [Colour profiles (ADR-0039)](notes/colour-profiles.md): `routes/colour-profiles.ts` or the profile preference.
+- [Colour profiles (ADR-0039)](notes/colour-profiles.md): its routes or the profile preference.
 - [Push mirror (ADR-0031)](notes/push-mirror.md).
 - [Comparing refs](notes/comparing-refs.md).
 - [Company branding](notes/company-branding.md): `C4V_BRAND_*` or `branding/`.

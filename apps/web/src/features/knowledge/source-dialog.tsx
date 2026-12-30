@@ -13,6 +13,7 @@ import { type CompanyModel, type ElementKey, elementsOfKind } from "@c4visual/mo
 import { type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  DialogAnswer,
   DialogNote,
   DialogSection,
   LONG_DIALOG,
@@ -310,7 +311,9 @@ export function SourceDialog(props: {
             busy={busy}
             onChange={setAnswers}
           />
-          {save.isError && (
+        </div>
+        {save.isError && (
+          <DialogAnswer>
             <DialogNote role="alert">
               {t(
                 isOutcomeUnknown(save.error)
@@ -320,8 +323,8 @@ export function SourceDialog(props: {
                     : "knowledge.error.save",
               )}
             </DialogNote>
-          )}
-        </div>
+          </DialogAnswer>
+        )}
         <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
           <Button onClick={props.onClose} disabled={busy}>
             {t("knowledge.cancel")}

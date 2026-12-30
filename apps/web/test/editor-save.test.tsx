@@ -672,7 +672,10 @@ describe("saving", () => {
       const dialog = await openDialog();
       await inDialog(dialog, "Keine neuen Fehler");
       fireEvent.click(within(dialog).getByRole("button", { name }));
-      expect((await within(dialog).findByRole("alert")).textContent).toBe(text);
+      const note = await within(dialog).findByRole("alert");
+      expect(note.textContent).toBe(text);
+      // Not at the end of the scrolled list, where nobody sees it.
+      expect(dialog.querySelector(".overflow-y-auto")?.contains(note)).toBe(false);
       expect(editorProps().files.get(SYSTEMS)).toBe(CRM);
       expect([...server.commits, ...server.proposals]).toHaveLength(1);
     },

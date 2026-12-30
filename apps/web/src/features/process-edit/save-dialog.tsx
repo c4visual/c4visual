@@ -25,7 +25,7 @@ import {
 import { useMutation, useMutationState, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
-import { DialogNote, DialogSection } from "../../components/dialog-parts";
+import { DialogAnswer, DialogNote, DialogSection } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
@@ -398,12 +398,14 @@ function SaveFlow(props: ProcessSaveDialogProps & { readonly title: string }) {
             {t("editor.save.errors.noChanges", { ref })}
           </DialogNote>
         )}
-        {problem !== null && (
+      </div>
+      {problem !== null && (
+        <DialogAnswer>
           <DialogNote className="leading-normal" role="alert">
             {t(problem.key, saveProblemParams(problem, t))}
           </DialogNote>
-        )}
-      </div>
+        </DialogAnswer>
+      )}
       <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
         <Button onClick={props.onClose}>{t("editor.save.cancel")}</Button>
         {mode.kind === "propose" ? (
