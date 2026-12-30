@@ -22,7 +22,7 @@ import {
   SiteNext,
   type StartKnowledgeSiteRequest,
 } from "@c4visual/api-contract";
-import { creditsOf } from "@c4visual/markdown";
+import { creditsOf, withoutPicturesOf } from "@c4visual/markdown";
 import { and, asc, count, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Principal, Transport } from "../auth/permissions.ts";
 import type { Database } from "../db/client.ts";
@@ -178,9 +178,10 @@ export const siteJob = (
       .innerJoin(knowledgeStates, eq(knowledgeStates.id, knowledgeSites.state))
       .where(eq(knowledgeSites.state, id));
     if (run === undefined) return "ended";
-    const step = await stepOf(db, id, run, parsed.data);
+    const batch = await withTextInUse(db, id, run.base, parsed.data);
+    const step = await stepOf(db, id, run, batch);
     if (step === undefined) return "refused";
-    const gone = await picturesGone(db, run.base, parsed.data.pages);
+    const gone = await picturesGone(db, run.base, batch.pages);
     // Told again after a stop at the very end: the list that is whole stays the one that counts.
     const isNewList = parsed.data.beginsList === true && !run.isListed;
     let number = run.lastBatch + 1;
@@ -463,6 +464,43 @@ async function mayStay(
   if (base === null) return false;
   const there = and(eq(knowledgeStatePages.state, base), inArray(knowledgeStatePages.key, others));
   return (await db.$count(knowledgeStatePages, there)) === 0;
+}
+
+/**
+ * What a batch says `without` pictures, as the page it means: the text in use as its reader would write it without them, or as one that stays when there is nothing to take out. Whether the
+ * article was given out as unchanged is asked where every other one that stays is ({@link mayStay}).
+ */
+async function withTextInUse(
+  db: Database,
+  state: string,
+  base: string | null,
+  { without, ...batch }: SiteBatch,
+): Promise<SiteBatch> {
+  if (without === undefined) return batch;
+  const { listed, files } = without;
+  const [kept] = base === null ? [] : await keptAt(db, state, [listed]);
+  const barred = files.map(({ address }) => address);
+  const text = withoutPicturesOf(kept?.text ?? "", new Set(barred));
+  if (base === null || kept === undefined || text === kept.text)
+    return { ...batch, stays: [...(batch.stays ?? []), listed] };
+  const [old] = await db
+    .select()
+    .from(knowledgePages)
+    .innerJoin(knowledgeStatePages, eq(knowledgeStatePages.page, knowledgePages.id))
+    .where(and(eq(knowledgeStatePages.state, base), eq(knowledgeStatePages.key, pageKey(listed))));
+  if (old === undefined) throw new Error("the text in use has no page");
+  const { reference, pageId, title, original, version, date, revision, lost } = old.knowledge_pages;
+  const counts = new Map(lost.map(({ code, count }) => [code, count]));
+  for (const { code } of files) counts.set(code, (counts.get(code) ?? 0) + 1);
+  const page = {
+    ...{ reference, parent: null, position: 0, title, text, original },
+    ...(pageId === null ? {} : { pageId }),
+    ...(version === null ? {} : { version }),
+    ...(date === null ? {} : { date }),
+    ...(revision === null ? {} : { revision }),
+    lost: [...counts].map(([code, count]) => ({ code, count })),
+  };
+  return { ...batch, pages: [...batch.pages, { listed, page, barred }] };
 }
 
 /** An address in one form: the text in use has brackets as `%28`, and the wiki may name them as they are. */

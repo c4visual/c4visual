@@ -620,8 +620,13 @@ export class KnowledgeEntrance {
         put(key, old.page, placeOf(input), now);
         continue;
       }
-      if (shown.some((hash) => !there.has(hash)))
-        throw new Refused({ code: "unknown-picture", page: index });
+      for (const hash of shown) {
+        if (there.has(hash)) continue;
+        // One of this very page in the state in use comes along with its text.
+        if (old?.pictures.includes(hash) !== true)
+          throw new Refused({ code: "unknown-picture", page: index });
+        brought.add(hash);
+      }
       if (old === undefined) report.added++;
       else report.changed++;
       if (removed.hadAt(input.reference))

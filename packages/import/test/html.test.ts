@@ -1,6 +1,12 @@
 // One page from outside, read into the closed subset (#661, #662): what comes through, what is left out and counted, and pages that mean harm.
-import { cleanForeignText, creditsOf } from "@c4visual/markdown";
-import { checkMarkdown } from "@c4visual/markdown/parse";
+import {
+  type Block,
+  cleanForeignText,
+  creditsOf,
+  type Inline,
+  withoutPicturesOf,
+} from "@c4visual/markdown";
+import { checkMarkdown, parseMarkdown } from "@c4visual/markdown/parse";
 import { describe, expect, test } from "vitest";
 import { type HtmlOptions, type HtmlPage, HtmlRefused, readHtml } from "../src/html";
 
@@ -161,6 +167,115 @@ describe("addresses", () => {
         ]),
       }).text,
     ).toBe("B\n");
+  });
+
+  describe("a picture taken out of a finished text leaves it as if it had never come (#902)", () => {
+    const img = (name: string) => `<img src="/${name}.png" alt="Bild ${name}">`;
+    const file = (name: string) => `https://x.example/Datei:${name}.png`;
+    const of = (html: string, names: readonly string[]) =>
+      body(html, {
+        pictures: new Map(names.map((name) => [`https://wiki.example.com/${name}.png`, HASH])),
+        credits: new Map(
+          names.map((name) => [
+            `https://wiki.example.com/${name}.png`,
+            { text: "CC BY 4.0", address: file(name) },
+          ]),
+        ),
+      }).text;
+
+    /** What a person sees of a text: an empty line, an empty entry and a space more are nothing. */
+    const line = (nodes: readonly Inline[]): string =>
+      nodes
+        .map((node) =>
+          "children" in node
+            ? `<${node.kind}>${line(node.children)}</>`
+            : node.kind === "break"
+              ? "|"
+              : node.kind === "picture"
+                ? `(${node.alt})`
+                : node.text,
+        )
+        .join("")
+        .replace(/\s+/g, " ")
+        .trim();
+    const seen = (blocks: readonly Block[]): unknown[] =>
+      blocks.flatMap((block): unknown[] => {
+        switch (block.kind) {
+          case "list": {
+            const items = block.items.map((item) => seen(item.blocks));
+            // The number of each entry is what a step is called by.
+            const shown = items.flatMap((item, at) =>
+              item.length === 0 ? [] : [[block.ordered ? block.start + at : "-", item]],
+            );
+            return shown.length === 0 ? [] : [shown];
+          }
+          case "quote": {
+            const inside = seen(block.blocks);
+            return inside.length === 0 ? [] : [["quote", inside]];
+          }
+          case "table":
+            return [[block.head, ...block.rows].map((row) => row.map(line))];
+          case "paragraph":
+          case "heading":
+            return line(block.children) === "" ? [] : [`${block.kind} ${line(block.children)}`];
+          default:
+            return [block];
+        }
+      });
+
+    const [a, b] = [img("a"), img("b")];
+    const PLACES = [
+      `<p>${a}</p>`,
+      `<p>Vorher</p><p>${a}</p><p>Nachher</p>`,
+      `<p>Vorher</p><p>${a}</p>`,
+      `<p>${a}${b}</p>`,
+      `<p>${b}${a}${b}</p><p>x</p>`,
+      `<p>x<br>${a}<br>y</p><p>x<br>${a}</p><p>${a}<br>y</p>`,
+      `<p>x<br>= ${a}</p><p>--- ${a}</p><p>-${a} x</p><p>1.${a} x</p><p>#${a}</p><ul><li>- ${a}</li><li>y</li></ul>`,
+      `<p>Mit ${a} speichern, ${a}</p><p>${a} 1. zuerst</p><p>${a} # Nummer</p><p>${a}- weg</p>`,
+      `<p><a href="https://y.example/z">${a}</a> und <a href="https://y.example/z">${b}</a></p>`,
+      `<ul><li>${a}</li><li>x</li></ul>`,
+      `<ul><li>${a}<ul><li>x</li></ul></li><li>${a}<p>y</p></li></ul>`,
+      `<ol><li>x</li><li>${a}</li><li>y<p>${a}</p></li><li>z<p>${a}</p><p>${b}</p></li></ol>`,
+      `<ol><li>x</li></ol><p>${a}</p><ol><li>y</li></ol>`,
+      `<ul><li>x</li></ul><p>${a}</p><ul><li>y</li></ul><p>${a}</p><ol><li>z</li></ol>`,
+      `<ol><li>x<ul><li>u</li></ul><p>${a}</p><ul><li>v</li></ul></li><li>w</li></ol>`,
+      `<blockquote><p>${a}<br>x</p></blockquote><blockquote><p>${a}</p><p>y</p></blockquote>`,
+      `<blockquote><p>x</p><p>${a}</p><ul><li>${a}</li><li>y</li></ul></blockquote><p>z</p>`,
+      `<table><tr><th>${a}</th><th>L</th></tr><tr><td>${a}</td><td>x ${a} y</td></tr><tr><td>${b} ${a}</td><td><ul><li>${a} x</li></ul></td></tr></table>`,
+      `<h2>Titel ${a}</h2><p>x</p><h2>${a}</h2><p>y</p>`,
+      `<pre>x</pre><p>${a}</p><pre>y</pre><hr><p>${a}</p><hr>`,
+    ];
+
+    test("in every place a reader writes one", () => {
+      for (const html of PLACES) {
+        const left = withoutPicturesOf(of(html, ["a", "b"]), new Set([file("a")]));
+        expect(left).not.toContain(file("a"));
+        expect(seen(parseMarkdown(left)), html).toEqual(seen(parseMarkdown(of(html, ["b"]))));
+        expect(checkMarkdown(left, { maxParts: 1000 })).toMatchObject({ problems: [] });
+        expect(cleanForeignText(left)).toBe(left);
+      }
+    });
+
+    test("but words right before and behind it stay two, or their marks would run together", () => {
+      const html = `<p>Achtung!${a}<a href="https://y.example/z">Link</a></p><p><b>x</b>${a}<b>y</b></p>`;
+      expect(withoutPicturesOf(of(html, ["a"]), new Set([file("a")]))).toBe(
+        "Achtung! [Link](https://y.example/z)\n\n**x** **y**\n",
+      );
+    });
+
+    test("and with all these places one after the other, whichever of the two goes, or both", () => {
+      const html = PLACES.join("<p>dazwischen</p>");
+      const whole = of(html, ["a", "b"]);
+      for (const [out, rest] of [
+        [["a"], ["b"]],
+        [["b"], ["a"]],
+        [["a", "b"], []],
+      ] as const)
+        expect(seen(parseMarkdown(withoutPicturesOf(whole, new Set(out.map(file)))))).toEqual(
+          seen(parseMarkdown(of(html, rest))),
+        );
+    });
   });
 
   test("pictures by their address, also those that load late; what only counts readers is none", () => {

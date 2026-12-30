@@ -183,6 +183,8 @@ export const SITE_BATCH_LIMITS = {
   next: 50,
   /** Articles of the list of a MediaWiki in one batch. */
   articles: 500,
+  /** Pictures that one article loses at once. */
+  without: 2000,
 } as const;
 
 /** A step of the reading. `listed` is the address as the server gave it out; the page may have another one by a redirect. */
@@ -201,6 +203,24 @@ export const SiteBatch = z.strictObject({
     .max(KNOWLEDGE_BATCH_LIMITS.references),
   /** Of a MediaWiki: articles of {@link SiteNext} `kept` that stay as they are, because the licences of their pictures are the same. */
   stays: z.array(address).max(KNOWLEDGE_BATCH_LIMITS.references).optional(),
+  /**
+   * Of a MediaWiki, an article of {@link SiteNext} `kept` that could not be read, or not with all that may stay: its text stays as it is, but for these pictures, by the addresses of their credits.
+   * The wiki has just said that they are not free any more, or names no licence for them (#902).
+   */
+  without: z
+    .strictObject({
+      listed: address,
+      files: z
+        .array(
+          z.strictObject({
+            address: z.string().max(4000),
+            code: z.enum(["picture-not-free", "picture-no-licence"]),
+          }),
+        )
+        .min(1)
+        .max(SITE_BATCH_LIMITS.without),
+    })
+    .optional(),
   /** What is no article for this reading, as a talk page or one in another language: done, and nobody misses it. */
   skipped: z.array(address).max(KNOWLEDGE_BATCH_LIMITS.references).optional(),
   found: z.array(z.string().max(4000)).max(SITE_BATCH_LIMITS.found),

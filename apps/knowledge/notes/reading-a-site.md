@@ -31,8 +31,8 @@
   pictures; `MediaWiki.rights` asks for up to fifty files with one question, each file once per run. Only when one has another licence, is not free any more or is gone, its article is read again; all others `stays`. What the interface does not say stays
   as it is until the next update. The questions fit into `MAX_ADDRESS`, or `WebClient` would refuse them. After two in a row without an answer nobody asks any more in this run: a third would close it, and a wiki that
   never answers this could not be updated again. When no file of a store on another host is there, the store is away and not its files.
-  **An article that is read again only for a licence has not changed, so nobody would read it again** (`checked`): when it or a picture that may stay does not come, the text in use stays; when another picture has to go, the article comes without its revision, and
-  the next update reads it once more. `barred` names with a page the files its licences kept out, so that the server can say which of them it had.
+  **An article that is read again only for a licence has not changed, so nobody would read it again** (`checked`): when it or a picture that may stay does not come, the text in use stays, but `without` the pictures the wiki has just called not free or names no licence for (#902): the
+  container never has that text, so the server takes them out. It keeps its revision, and the next update asks for the licences of the others again. Nor is an article taken whose pictures nobody could ask for: one of them would go without a word (`told`). A file the wiki has deleted may have another name by now, which only the article says: one deleted because of its rights stays until the article can be read again. `barred` names with a page the files its licences kept out, so that the server can say which of them it had.
   A picture that was left out once and is free by now comes only when its article changes or all is read anew.
 
 **One way out.** Everything asked of a site goes through `WebClient.get`: pages, pictures, `robots.txt` and each redirect. `scripts/architecture.test.mjs` finds another way. Each request

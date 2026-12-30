@@ -10,6 +10,7 @@ export {
   picturesOf,
   renamePictures,
   withoutPictures,
+  withoutPicturesOf,
 } from "./pictures";
 
 export {

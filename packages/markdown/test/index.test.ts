@@ -16,6 +16,7 @@ test("the package exports exactly the documented runtime API", () => {
     "renamePictures",
     "safeHref",
     "withoutPictures",
+    "withoutPicturesOf",
   ]);
   expect(Object.keys(parse).sort()).toEqual([
     "MAX_PARTS",
