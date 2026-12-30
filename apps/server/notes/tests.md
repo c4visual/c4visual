@@ -424,8 +424,8 @@
     The mapLocal case planned the same operation on the same base three times: the preview, the
     commit's re-plan and the proposal's create.
 
-  `test/import-limit.test.ts` stays near half its 30 s under load (14.6 s in a loaded suite run).
-  What is left is its two plans of 500 operations, not git (17 → 9 processes).
+  `test/import-limit.test.ts` planned 250 new systems and 250 new interfaces, whose two files grew with each operation: 16 to
+  30 s in CI (#866). Its 500 operations now mostly change small files: 1.1 s instead of 7.1 s here, side by side.
 - **What a request costs in git:** resolving a ref name runs one process
   (`for-each-ref`; the name is checked in-process), a full commit id one (`cat-file`) the
   first time and none once this `GitWorkspace` has read it (its bounded memory by object id) or the server has compiled it (`ModelService.resolve` asks the compile cache first);
