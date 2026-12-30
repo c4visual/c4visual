@@ -90,7 +90,7 @@ A finished update is used by itself. It waits for an Expert
 - when it did not come to its end,
 - when it has fewer than half as many pages as before,
 - when the site names another licence, or none any more; then the question on the basis of the copy is asked again, too,
-- when another text stands where a page was once removed for good,
+- when there may be a page among them that was removed for good before, for example because the wiki has moved,
 - when somebody has said meanwhile that the original does not exist any more.
 
 When an update is due while the knowledge container is off, its host is no longer allowed, another site is being read or a prepared state is open, it waits and runs once afterwards. What waits for an Expert stands at „Review“ under **To do**, also a site that has not been read to its end.
@@ -242,7 +242,7 @@ C4visual does not store what you search for, and it stands in no address or log.
 - **Who answers for it:** name a department or role in „Responsible in the company“ („Zuständig im Unternehmen“).
 - **How old it is:** after the months you set, the pages say „Possibly out of date.“ („Möglicherweise veraltet.“). For files the edition counts, or the day they were brought in when nobody knows it; for a wiki the last reading. For a list of tables „To do“ reminds you to bring in a new one.
 - **The original is gone:** tick it. The pages stay and say so.
-- **A page that must go,** for a name or a secret in it: „Remove page for good“ („Seite endgültig entfernen“) on that page. It disappears at once from all sources of the system and its modules, and with it every page that has the same text. The same page of a wiki never comes in again. **With files look again after the next edition:** a page there with another
+- **A page that must go,** for a name or a secret in it: „Remove page for good“ („Seite endgültig entfernen“) on that page. It disappears at once from all sources of the system and its modules, and with it every page that has the same text. It does not come in again from this wiki, not under another title either. In another version or language of the wiki it is another page and stays when the text there is another one: look there. When the wiki moves, the prepared state names the page, and you decide. **With files look again after the next edition:** a page there with another
   text comes in again, and the new state names the place. Only the reference and a fingerprint of the text stay.
 - **A whole source:** „Delete“ on its card. Nobody can read it from that moment on.
 - **Backups made before still hold what you deleted,** until you rotate them out ([Backup](../operate/backup.md#take-a-backup)).

@@ -598,7 +598,12 @@ function PreparedState(props: {
         <NamedPages
           currentRef={currentRef}
           source={source.id}
-          text="knowledge.state.samePlace"
+          // Of a file only the place is the same; of a wiki it may be the very page, at another address.
+          text={
+            source.details?.kind === "wiki"
+              ? "knowledge.state.samePlaceOfWiki"
+              : "knowledge.state.samePlace"
+          }
           count={state.report.samePlace}
           pages={state.report.samePlaces}
           more={state.report.samePlace - state.report.samePlaces.length}

@@ -7396,7 +7396,7 @@
       "recognised": "Diese Seite ist im Original ein Bild. Der Text darunter wurde automatisch erkannt: Buchstaben und Zahlen können falsch sein. Im Zweifel gilt das Bild.",
       "remove": "Seite endgültig entfernen",
       "removeError": "Die Seite konnte nicht entfernt werden. Bitte versuchen Sie es noch einmal.",
-      "removeText": "Die Seite verschwindet sofort aus allen Wissensquellen dieses Systems und seiner Module, auch aus vorbereiteten Ständen, und mit ihr jede Seite mit demselben Text. Kein neuer Stand bringt sie wieder herein. Ihre Unterseiten bleiben. Das lässt sich nicht rückgängig machen; Sicherungen von vorher enthalten die Seite noch.",
+      "removeText": "Die Seite verschwindet sofort aus allen Wissensquellen dieses Systems und seiner Module, auch aus vorbereiteten Ständen, und mit ihr jede Seite mit demselben Text. Aus diesem Wiki kommt sie nicht wieder herein. In einer anderen Version oder Sprache des Wikis bleibt sie, wenn dort ein anderer Text steht. Ihre Unterseiten bleiben. Das lässt sich nicht rückgängig machen; Sicherungen von vorher enthalten die Seite noch.",
       "removeTextFile": "Die Seite verschwindet sofort aus allen Wissensquellen dieses Systems und seiner Module, auch aus vorbereiteten Ständen, und mit ihr jede Seite mit demselben Text. Mit diesem Text kommt sie nicht wieder herein. Bringt eine neue Ausgabe an dieser Stelle einen anderen Text, nennt der vorbereitete Stand die Stelle, und Sie entscheiden. Das lässt sich nicht rückgängig machen; Sicherungen von vorher enthalten die Seite noch.",
       "removeTitle": "„{{title}}“ endgültig entfernen?",
       "removed": "Die Seite wurde endgültig entfernt.",
@@ -7644,6 +7644,8 @@
       "removed_other": "{{number}} Seiten wurden früher endgültig entfernt und bleiben draußen.",
       "report_one": "{{pages}} Seite: <added>{{added}} neu</added>, <changed>{{changed}} geändert</changed>, <gone>{{gone}} weggefallen</gone>.",
       "report_other": "{{pages}} Seiten: <added>{{added}} neu</added>, <changed>{{changed}} geändert</changed>, <gone>{{gone}} weggefallen</gone>.",
+      "samePlaceOfWiki_one": "Eine Seite wurde vielleicht schon einmal endgültig entfernt. Sehen Sie sie an, bevor Sie den Stand verwenden. Soll sie draußen bleiben, entfernen Sie sie noch einmal:",
+      "samePlaceOfWiki_other": "{{number}} Seiten wurden vielleicht schon einmal endgültig entfernt. Sehen Sie sie an, bevor Sie den Stand verwenden. Sollen sie draußen bleiben, entfernen Sie sie noch einmal:",
       "samePlace_one": "An einer Stelle wurde früher eine Seite endgültig entfernt, und jetzt steht dort ein anderer Text. Sehen Sie im Original nach, bevor Sie den Stand verwenden:",
       "samePlace_other": "An {{number}} Stellen wurde früher eine Seite endgültig entfernt, und jetzt steht dort ein anderer Text. Sehen Sie im Original nach, bevor Sie den Stand verwenden:",
       "schedule": "vom Zeitplan",
@@ -7725,7 +7727,7 @@
         "ended": "Inzwischen ist angegeben, dass es das Original nicht mehr gibt.",
         "fewer-pages": "Sie hat weniger als halb so viele Seiten wie bisher.",
         "licence": "Die Website nennt jetzt eine andere Lizenz. Bisher: {{before}}. Jetzt: {{now}}.",
-        "same-place": "Wo früher eine Seite endgültig entfernt wurde, steht jetzt ein anderer Text."
+        "same-place": "Vielleicht ist eine Seite dabei, die schon einmal endgültig entfernt wurde."
       },
       "monthly": "Monatlich",
       "never": "Nie",

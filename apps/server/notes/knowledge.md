@@ -73,10 +73,16 @@ scenario.
 
 **A page taken out for good** (`removePage`, `removed.ts`, `knowledge_removed_pages`) goes at once from every source of the system and its modules, prepared states included, and
 nothing brings it in again there. What stays is its reference, for a wiki the page number, and a hash of its text (`textHashOf`: without spaces, line ends and case, and without the targets of
-links between pages, which carry the file's name; a page that is only a picture is told by the picture). One of a wiki is told by any of the three, address and number only within the same wiki (`wiki`, its host): another one has a page 42, too. One of a file is told by
+links between pages, which carry the file's name; a page that is only a picture is told by the picture). One of a wiki is told by any of the three, the number only within the same wiki: another one has a page 42, too. One of a file is told by
 its text only: in the next edition another page has its place. A batch leaves such a page out and counts it (`removed`), it is not refused, also when it says that the page stays; so pages that went
 along are written down by name, which bars nothing. **Where only the place fits** (`hadAt`: one of a file, or one that went along), the page comes in and the report names the place (`samePlaces`, its key and
 original, never a title), because one changed word must not bring back unnoticed what somebody took out for a name or a secret. What is in use as it is, somebody has decided on: not named again.
+
+**The same wiki** (`wikis.ts`, #942) is where its articles stand, `https://wiki.example.com/de/$1`, as the reading of the state says; page by page it may not know, then it is the folder of the page's own address, `https://wiki.example.com/de/`, without `$1`. **Never the host:** it may have a wiki for each language or version. A page that is taken out has two rows (`rowsOf`):
+the host with address and text, as 0.6.5 reads them after a way back, and the path with the number. A row from before 0.6.6 has host and number in one, but `reference` is the whole address, so it says which wiki it was when it stands right where the articles of that wiki do. Where nobody can know (`mayHave`), the page comes in and is named like a
+place of a file: the same number and title under another path, since the wiki has moved or it is another version; the same number when the source was read from the path of the removed page before (`former`), or when one of the two readings knew only a folder; and an old row whose address may be a subpage of this
+wiki or an article of one whose path lies inside it. What is in use elsewhere as such a page stays there: the question before a removal says so.
+
 `prepared` takes a page out of the state nobody has decided on. `end` lets go of pictures no page shows: they come before their page, and that may have been left out. A source that is moved takes along what was
 taken out below its old system, and leaves behind what was taken out below the new one.
 

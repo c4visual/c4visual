@@ -373,8 +373,9 @@ test("an answer that did not change is not given again", async () => {
   expect(api.asked).toEqual([{ method: "PUT", url: `/${ID}/ai`, body: { ai: true } }]);
 });
 
-const prepared = (over: object = {}) =>
+const prepared = (over: object = {}, facts: Over = {}) =>
   source({
+    ...facts,
     open: {
       id: STATE,
       status: "complete",
@@ -398,7 +399,9 @@ test("a prepared state says what it changes, and is used as it was looked at", a
   expect(region.textContent).toContain("vorbereitet von Eva Beispiel");
   expect(region.textContent).toContain("3 Seiten wurden nicht gelesen.");
   expect(region.textContent).toContain("2 Seiten wurden früher endgültig entfernt");
-  expect(region.textContent).toContain("An 3 Stellen wurde früher eine Seite endgültig entfernt");
+  expect(region.textContent).toContain(
+    "3 Seiten wurden vielleicht schon einmal endgültig entfernt",
+  );
   for (const place of [
     "handbuch.pdf, Seite 12",
     "schulung.pptx, Folie 4",
@@ -416,6 +419,15 @@ test("a prepared state says what it changes, and is used as it was looked at", a
       body: { state: STATE, changedAt: AT, live: STATE },
     },
   ]);
+});
+
+test("where a page of a file was taken out, the place is named and not a page", async () => {
+  await open(server([prepared({}, { kind: "files" })]));
+  const region = await panel();
+  await waitFor(() =>
+    expect(region.textContent).toContain("An 3 Stellen wurde früher eine Seite endgültig entfernt"),
+  );
+  expect(region.textContent).not.toContain("vielleicht");
 });
 
 test("each number of a prepared state opens the pages behind it, those that fall away in the state in use", async () => {
