@@ -42,7 +42,7 @@ export function changedFigures(
   const changed = old.filter((one) => one.isRule && open.has(one));
   if (changed.length > MOST) return undefined;
   // What the new text leaves open is no rule that took the place of another one.
-  const places = placesOf(now.filter((one) => left.has(one) && !one.isOpen));
+  const places = placesOf(now, (one) => left.has(one) && !one.isOpen);
   const partnerOf = partners(places, now.length);
   const found = changed.map((one): ChangedFigure => {
     const partner = partnerOf(one);
@@ -71,6 +71,12 @@ interface Sentence {
   readonly isRule: boolean;
   /** It leaves something open: „Offen: …“. */
   readonly isOpen: boolean;
+  readonly isHeading: boolean;
+}
+
+interface Line {
+  readonly text: string;
+  readonly isHeading: boolean;
 }
 
 /** The text of a line; a new line inside a text is only where the file wraps. */
@@ -84,27 +90,32 @@ const plain = (nodes: readonly Inline[]): string =>
     .join("");
 
 /** The lines of a text; a row of a table is one, since a cell alone says nothing. */
-function linesOf(blocks: readonly Block[]): string[] {
-  return blocks.flatMap((block): string[] => {
+function linesOf(blocks: readonly Block[]): Line[] {
+  const lines = (all: readonly string[]) => all.map((text) => ({ text, isHeading: false }));
+  return blocks.flatMap((block): Line[] => {
     switch (block.kind) {
-      case "heading":
+      case "heading": {
         // „2.1 Waage einschalten“: its own number says nothing.
-        return [plain(block.children).replace(/^\s*\d+(?:\.\d+)*\.?\s+(?=\p{L})/u, "")];
+        const text = plain(block.children).replace(/^\s*\d+(?:\.\d+)*\.?\s+(?=\p{L})/u, "");
+        return [{ text, isHeading: true }];
+      }
       case "paragraph":
-        return plain(block.children).split("\n");
+        return lines(plain(block.children).split("\n"));
       case "list":
         return block.items.flatMap((item) => linesOf(item.blocks));
       case "quote":
         return linesOf(block.blocks);
       case "table":
-        return [block.head, ...block.rows].map((row) =>
-          row
-            .map((cell) => plain(cell).replace(/\s+/g, " ").trim())
-            .filter((cell) => cell !== "")
-            .join(" – "),
+        return lines(
+          [block.head, ...block.rows].map((row) =>
+            row
+              .map((cell) => plain(cell).replace(/\s+/g, " ").trim())
+              .filter((cell) => cell !== "")
+              .join(" – "),
+          ),
         );
       case "code":
-        return block.text.split("\n");
+        return lines(block.text.split("\n"));
       default:
         return [];
     }
@@ -115,10 +126,10 @@ const GERMAN = /\b(?:der|die|das|und|ist|nicht|mit|den|ein|eine|auf|bei|ab|bis)\
 const ENGLISH = /\b(?:the|and|is|not|with|of|to|an|on|at|from|in)\b/gi;
 
 /** In German „1,250“ is a little more than one, in English more than a thousand. */
-function readsGerman(lines: readonly string[]): boolean {
+function readsGerman(lines: readonly Line[]): boolean {
   let more = 0;
-  for (const line of lines)
-    more += (line.match(GERMAN)?.length ?? 0) - (line.match(ENGLISH)?.length ?? 0);
+  for (const { text } of lines)
+    more += (text.match(GERMAN)?.length ?? 0) - (text.match(ENGLISH)?.length ?? 0);
   return more >= 0;
 }
 
@@ -147,14 +158,14 @@ const HANGS_ON =
   /^(?:darunter|darüber|unterhalb|oberhalb|sonst|andernfalls|ansonsten|below (?:that|this|it)|above (?:that|this|it)|otherwise)(?![\p{L}])/iu;
 const OPEN = /^\s*(?:offen|open)\s*:/i;
 
-function sentencesOf(lines: readonly string[], isGerman: boolean): Sentence[] {
-  const all = lines.flatMap((line) => {
+function sentencesOf(lines: readonly Line[], isGerman: boolean): Sentence[] {
+  const all = lines.flatMap(({ text: line, isHeading }) => {
     const isOpen = OPEN.test(line);
     let isRule = false;
     return partsOf(line).map((text) => {
       const said = read(text, isGerman);
       isRule = said.figures.length > 0 || (isRule && HANGS_ON.test(text));
-      return { ...said, text, isRule, isOpen };
+      return { ...said, text, isRule, isOpen, isHeading };
     });
   });
   return all.map(({ clauses, ...one }, at) => {
@@ -279,6 +290,8 @@ const TIME = /^(\d{1,2})[:.](\d{2})$/;
 const DATE = /^\d{1,4}(?:[./-]\d{1,4}){2}$/;
 /** Two capital letters or more and a number are a name: EK-2140, LA-6208, EK21. */
 const CODE = /(?<![\p{L}\d])\p{Lu}{2,}[-_/]?\d[\p{L}\d_/-]*/gu;
+/** „,5 mg“, "-.5 mm": the mark is part of the number. In „...5“, „§ .5“, „Abs.5“ and „.12.2025“ it is not. */
+const NO_DIGIT_IN_FRONT = /(?<![\p{L}\d.,…/\\_§]|§ )[.,](?=\d+(?![.,:/]?\d))/gu;
 /** A sign that begins or ends a word and is none of it; the sign of a number and of a unit is. */
 const isPartOfWord = (sign: string | undefined) =>
   sign !== undefined && /[\p{L}\d%°€$£≥≤<>±]/u.test(sign);
@@ -310,6 +323,7 @@ function read(text: string, isGerman: boolean): Said {
     .replaceAll("−", "-")
     .toLowerCase()
     .replace(/[\u00a0\u2009\u202f]/g, " ")
+    .replace(NO_DIGIT_IN_FRONT, "0$&")
     // 50 000, as some write it.
     .replace(/(?<![\d.,])(\d{1,3}) (?=\d{3}(?: \d{3})*(?![\d.,]))/g, "$1\u0001")
     .replaceAll("\u0001", "")
@@ -414,28 +428,35 @@ function numberAt(
     return "place";
   // So long without a mark between them they are the number of an order, not an amount.
   if (/^\d{7,}$/.test(token) && unit === undefined && !isLimited) return undefined;
-  if (DATE.test(token)) return { value: token.replace(/(?<!\d)0+(?=\d)/g, "") };
+  if (DATE.test(token) && !WHOLE.test(token))
+    return { value: token.replace(/(?<!\d)0+(?=\d)/g, "") };
   const [, hour, minute] = TIME.exec(token) ?? [];
   if (hour !== undefined && (token.includes(":") || unit === "clock"))
     return { value: `${Number(hour)}:${minute}` };
   return { value: amountOf(token, isGerman) };
 }
 
-/** An amount in one form, whatever its marks; anything else with a digit in it as it is written, „100x200x5“. */
+/** With one mark for the thousands, the same one all along: 1.200.500. */
+const WHOLE = /^[-+]?[1-9]\d{0,2}([.,'’])\d{3}(?:\1\d{3})*$/;
+/** With one for the decimals behind it, which is another one: 1.200,500. */
+const DECIMAL = /^[-+]?(?:\d+|[1-9]\d{0,2}([.,'’])\d{3}(?:\1\d{3})*(?!\1))[.,]\d+$/;
+
+/**
+ * An amount in one form, whatever its marks; anything else with a digit in it as it is written, „100x200x5“. So is a number whose marks fit neither way of writing: two that may be
+ * the same are different then (`~`), since a hint too many costs a glance and one too few a rule.
+ */
 function amountOf(token: string, isGerman: boolean): string {
-  const [, sign = "", digits = ""] = /^([-+]?)(\d+(?:[.,'’]\d+)*)$/.exec(token) ?? [];
-  if (digits === "") return token;
-  const marks = digits.replace(/\d/g, "");
+  if (/^[-+]?\d+$/.test(token) || !/^[-+]?\d+(?:[.,'’]\d+)*$/.test(token)) return token;
+  const marks = token.replace(/[-+\d]/g, "");
   const thousands = isGerman ? "." : ",";
-  const last = marks.at(-1);
-  const end = digits.slice(digits.lastIndexOf(last ?? "") + 1);
-  const isWhole =
-    last === undefined ||
-    (end.length === 3 && (last === thousands || /['’]/.test(last) || marks.length > 1));
-  if (isWhole) return sign + digits.replace(/\D/g, "");
-  const whole = digits.slice(0, digits.length - end.length).replace(/\D/g, "");
-  const rest = end.replace(/0+$/, "");
-  return sign + (rest === "" ? whole : `${whole}.${rest}`);
+  // One mark with three places behind it: the language says which of the two it is.
+  if (WHOLE.test(token) && (marks.length > 1 || marks === thousands || /['’]/.test(marks)))
+    return token.replace(/[^-+\d]/g, "");
+  if (!DECIMAL.test(token) || (marks === thousands && /\D\d{3}$/.test(token))) return `~${token}`;
+  const at = token.lastIndexOf(marks.at(-1) as string);
+  const whole = token.slice(0, at).replace(/[^-+\d]/g, "");
+  const rest = token.slice(at + 1).replace(/0+$/, "");
+  return rest === "" ? whole : `${whole}.${rest}`;
 }
 
 /** A word without its ending, so that „Freigabeblatt drucken“ and „Freigabeblätter druckt“ are not told apart by grammar alone. */
@@ -445,15 +466,20 @@ const stemOf = (word: string) =>
 // ----------------------------------------------------------------------------------------------------------- partners
 
 interface Place extends Pick<Sentence, "text" | "at" | "figures" | "words"> {
-  /** Two sentences: one may have become two. */
+  /** Two sentences that stand beside each other: one may have become two. */
   readonly isPair: boolean;
 }
 
-const placesOf = (all: readonly Sentence[]): Place[] =>
+/**
+ * The sentences that are free, and each with the next one. A pair is quoted as one text, so nothing may stand between the two: neither a sentence that is taken nor a heading. A step
+ * of a list that became two steps is one.
+ */
+const placesOf = (all: readonly Sentence[], isFree: (one: Sentence) => boolean): Place[] =>
   all.flatMap((one, index): Place[] => {
+    if (!isFree(one)) return [];
     const next = all[index + 1];
     const single = { ...one, isPair: false };
-    if (next === undefined) return [single];
+    if (next === undefined || !isFree(next) || one.isHeading || next.isHeading) return [single];
     return [
       single,
       {
@@ -464,11 +490,16 @@ const placesOf = (all: readonly Sentence[]): Place[] =>
     ];
   });
 
+/** `eur` of `>=5000 eur`; empty without a unit. */
+const kindOfFigure = (figure: string) => figure.split(" ")[1] ?? "";
+
 /** With less in common it is another sentence. */
 const ALIKE = 0.4;
 /** Enough for one that has all the numbers. */
 const ALIKE_WITH_NUMBERS = 0.25;
 const NUMBERS_COUNT = 0.15;
+/** Another number of the same kind, „6.000 EUR“ for „5.000 EUR“: this half of a sentence says what became of it, the other one hides it. */
+const OTHER_NUMBER_COUNTS = 0.12;
 /** A word that stands in more places than this tells none of them from the others. */
 const RARE = 60;
 /** So many places are looked at for one sentence: those with its rare words, and those about where it stood, as in a table whose rows are alike. */
@@ -505,6 +536,7 @@ function partners(places: readonly Place[], sentences: number) {
       .sort(([a, x], [b, y]) => y - x || a - b)
       .slice(0, BY_WORDS)
       .map(([at]) => at);
+    const kinds = new Set(one.figures.map(kindOfFigure));
     let best: Place | undefined;
     let most = 0;
     for (const at of [...new Set([...byWords, ...near(one)])].sort((a, b) => a - b)) {
@@ -515,7 +547,12 @@ function partners(places: readonly Place[], sentences: number) {
       if (alike < (hasNumbers ? ALIKE_WITH_NUMBERS : ALIKE)) continue;
       // Of two that are equally alike the one that is nearer to where it stood.
       const far = Math.abs(place.at - one.at) * Math.min(0.1, 10 / Math.max(1, sentences));
-      const score = alike + (hasNumbers ? NUMBERS_COUNT : 0) - (place.isPair ? 0.05 : 0) - far;
+      const numbers = hasNumbers
+        ? NUMBERS_COUNT
+        : place.figures.some((figure) => kinds.has(kindOfFigure(figure)))
+          ? OTHER_NUMBER_COUNTS
+          : 0;
+      const score = alike + numbers - (place.isPair ? 0.05 : 0) - far;
       if (score > most) [best, most] = [place, score];
     }
     return best;
