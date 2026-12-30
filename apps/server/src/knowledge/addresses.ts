@@ -224,21 +224,32 @@ export async function countFiles(
   return counts;
 }
 
-/** Which pages a state of a wiki that has ended changes: by their addresses, which such a page keeps. */
-export async function wikiDifferences(
+/**
+ * A state of a wiki against the one in use: the numbers of its report and the pages behind them, so that they cannot differ. `by`: once it has ended its pages have
+ * their addresses, and by them a page is told wherever it stands; while it is filled, places are all there is. A page that could not be read stands there as it was,
+ * with its day, and is neither changed nor the same.
+ */
+export async function compareWiki(
   db: Database,
-  { id, base }: { readonly id: string; readonly base: string },
-): Promise<Differences> {
-  const [old, fresh] = [await placesOf(db, base), await placesOf(db, id)];
-  const before = new Map(old.map(({ address, page }) => [address, page]));
-  const now = new Set(fresh.map(({ address }) => address));
-  const keys = (rows: typeof fresh) => rows.map(({ key }) => key);
-  const isChanged = ({ address, page }: (typeof fresh)[number]) =>
-    before.has(address) && before.get(address) !== page;
+  { id, base }: Pick<StateRow, "id" | "base">,
+  by: "address" | "key" = "address",
+): Promise<Pick<EditionComparison, "counts" | "differences">> {
+  const [old, fresh] = [base === null ? [] : await placesOf(db, base), await placesOf(db, id)];
+  const before = new Map(old.map((one) => [one[by], one]));
+  const now = new Set(fresh.map((one) => one[by]));
+  const added: string[] = [];
+  const changed: string[] = [];
+  let same = 0;
+  for (const one of fresh) {
+    const earlier = before.get(one[by]);
+    if (earlier === undefined) added.push(one.key);
+    else if (earlier.page !== one.page) changed.push(one.key);
+    else if (earlier.readAt.getTime() !== one.readAt.getTime()) same++;
+  }
+  const gone = old.filter((one) => !now.has(one[by])).map(({ key }) => key);
   return {
-    added: keys(fresh.filter(({ address }) => !before.has(address))),
-    changed: keys(fresh.filter(isChanged)),
-    gone: keys(old.filter(({ address }) => !now.has(address))),
+    counts: { added: added.length, changed: changed.length, same, gone: gone.length },
+    differences: { added, changed, gone },
   };
 }
 
@@ -248,6 +259,7 @@ const placesOf = (db: Database, state: string) =>
       key: knowledgeStatePages.key,
       address: knowledgeStatePages.address,
       page: knowledgeStatePages.page,
+      readAt: knowledgeStatePages.readAt,
     })
     .from(knowledgeStatePages)
     .where(eq(knowledgeStatePages.state, state))
@@ -260,21 +272,6 @@ async function readIn(tx: Database, state: string): Promise<number> {
     .from(knowledgeStatePages)
     .innerJoin(knowledgePages, eq(knowledgePages.id, knowledgeStatePages.page))
     .where(and(eq(knowledgeStatePages.state, state), isNull(knowledgePages.unread)));
-  return row?.count ?? 0;
-}
-
-/** How many pages of `base` the state does not have. */
-export async function goneOf(tx: Database, base: string | null, state: string): Promise<number> {
-  if (base === null) return 0;
-  const [row] = await tx
-    .select({ count: sql<number>`count(*)`.mapWith(Number) })
-    .from(knowledgeStatePages)
-    .where(
-      and(
-        eq(knowledgeStatePages.state, base),
-        sql`not exists (select 1 from knowledge_state_pages n where n.state = ${state} and n.key = ${knowledgeStatePages.key})`,
-      ),
-    );
   return row?.count ?? 0;
 }
 
