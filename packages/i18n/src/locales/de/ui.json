@@ -1866,7 +1866,7 @@
         "streamAssess": "Nur dieser Wertstrom, per ID (maschinenauftrag) oder Schlüssel (valueStream:maschinenauftrag); Standard: jeder.",
         "system": "dbt: das DWH-System, für das die Datei ist, als ID (bi) oder Schlüssel (element:bi).",
         "theme": "Bildthema: light (Standard) oder dark.",
-        "today": "Stichtag der datumsabhängigen Hinweise (Herstellersupport abgelaufen, Vertragsende innerhalb der Kündigungsfrist) als JJJJ-MM-TT (Standard: heute).",
+        "today": "Stichtag der datumsabhängigen Hinweise (Herstellersupport abgelaufen, letzter Tag zum Kündigen in höchstens 90 Tagen oder vorbei) als JJJJ-MM-TT (Standard: heute).",
         "todayExport": "Datum im Export (YYYY-MM-DD); Standard: heute.",
         "version": "Zeigt die Version."
       },
@@ -4544,8 +4544,10 @@
       "title": "Beispielunternehmen laden?"
     },
     "element": {
+      "archived": "(archiviert)",
       "close": "Details schließen",
       "dependents": {
+        "archived": "Nicht mitgezählt sind archivierte Prozesse, die das System noch nennen:",
         "art": {
           "interface": "eingehende Schnittstelle",
           "localReport": "lokaler Bericht",

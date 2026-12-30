@@ -6,6 +6,7 @@
 - **Updated:** 2026-12-06: `lifecycle` and `lifecycle_until` on processes, `end_of_life` an archived process (see [Update 2026-12-06](#update-2026-12-06-lifecycle-of-a-process)).
 - **Updated:** 2026-12-28: `business_owner` on processes (see [Update 2026-12-28](#update-2026-12-28-who-answers-for-a-process)).
 - **Updated:** 2026-12-12: the well-known property `review_status` of processes (see [Update 2026-12-12](#update-2026-12-12-review-status-of-a-process)).
+- **Updated:** 2026-12-30: archived processes are no use of a system, and the reminder of a notice period comes 90 days before the last day to give notice (see [Update 2026-12-30](#update-2026-12-30-use-by-archived-processes-and-the-notice-period)).
 
 ## Context
 
@@ -62,8 +63,9 @@ element kinds it is well-known.
 - **A company's own words win.** A `propertyScale` declared for a well-known key replaces the
   built-in values of that key: its values are checked (C4V-VAL-003) and shown as written.
 - **No clock in the pipeline.** A compile reports what the files say (C4V-VAL-007: a system
-  marked `end_of_life` that process steps still use). The two findings that depend on the day
-  (C4V-VAL-008 vendor support ended, C4V-VAL-009 contract end within the notice period) are
+  marked `end_of_life` that steps of processes in use still name). The two findings that depend on the day
+  (C4V-VAL-008 vendor support ended, C4V-VAL-009 the last day to give notice near or past,
+  [Update 2026-12-30](#update-2026-12-30-use-by-archived-processes-and-the-notice-period)) are
   computed by `portfolioDateFindings(model, today)` for a date the caller passes in: the CLI's
   `validate --today` (default: the current date) and the web app (the viewer's current day, on
   the element panel and the Architektur overview). They are not part of the cached compile, the
@@ -136,8 +138,9 @@ and can be restored. The form is this ADR's "one table" rule again, not a new st
 - **`end_of_life` is archived.** `isArchivedProcess` and `activeProcesses` in `packages/model`
   are the one test. An archived process leaves the process list, the process map, „Vorher /
   Nachher“ of other processes, the hand-offs (it is placed nowhere and relates to no process),
-  the value-stream findings (C4V-VS-002 to -007), Medienbrüche (C4V-PR-003) and the step × system
-  matrix. It stays in search, the editor, its own page and the diff. A workspace that declares
+  the value-stream findings (C4V-VS-002 to -007), Medienbrüche (C4V-PR-003), the step × system
+  matrix and the use of systems
+  ([Update 2026-12-30](#update-2026-12-30-use-by-archived-processes-and-the-notice-period)). It stays in search, the editor, its own page and the diff. A workspace that declares
   its own `propertyScale lifecycle` archives what is written exactly `end_of_life`.
 - **A reference to it** from an active process's `triggers` is the new finding C4V-VS-009
   (warning): the hand-off ends at an archived process. `notTriggers` naming one is no finding.
@@ -184,3 +187,16 @@ maturity score has counted it since #396, but only the editor could set it.
   program cannot tell a function from a name.
 - **Writing:** `setProperty` of a process, with this one key
   ([ADR-0022](0022-semantic-edit-operations.md#update-2026-12-28-who-answers-for-a-process)).
+
+## Update 2026-12-30 (use by archived processes, and the notice period)
+
+This corrects two rules of the model check within the decision (stories #784 and #851). No key, no code and no severity changes; all findings here are infos and
+block nothing.
+
+- **An archived process is no use of a system.** Its steps counted until 0.6.3 for C4V-VAL-007, C4V-VAL-008 and C4V-SYS-002, and in „Was hängt an diesem System?“,
+  although the update of 2026-12-06 had taken archived processes out of the other views and findings. A system that only archived processes name now gets C4V-SYS-002: it may be
+  ready to be switched off. The places that list the users of a system go on naming these processes and say that they are archived.
+- **C4V-VAL-009 comes 90 days before the last day to give notice** and stays until the contract ends. Until 0.6.3 it appeared on that very day, when it was too late to
+  ask anybody. 90 days are enough to ask the departments and to get another offer. A setting for it can follow when somebody asks for one.
+- **The last day** is `contract_end` minus `notice_period_months`; for a contract that ends with its month it is the last day of a month, too (30 June and three months:
+  31 March). The text names it and says whether it has passed. What the contract says decides.

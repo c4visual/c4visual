@@ -238,7 +238,8 @@ brought one in: in **Expert** mode under **Knowledge** on the system's page
 
 Before a platform is replaced or its contract ends, **What depends on this system?** on the
 system's page says what still hangs on it: the reports built on it, the KPIs they show, the process
-steps and roles that use it, its incoming interfaces and its DWH tables, each with its department.
+steps and roles that use it, its incoming interfaces and its DWH tables, each with its department. Archived processes do not
+count; a line below the table names those that still name the system.
 
 ![What depends on this system? on the page of the BI platform, compared with scenario/soll-2027: the customer dimension that stays on the platform first, the 50 moved elements folded](../img/system-dependents-en.png "The BI platform compared with the to-be state of 2027: only the customer dimension stays.")
 

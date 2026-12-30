@@ -68,7 +68,7 @@ Checks a workspace and prints its findings, the same ones the app shows
 | Option | Does |
 |---|---|
 | `--ref <rev>` | Reads the commit `<rev>` instead of the folder's files ([Read a git revision](#read-a-git-revision)). |
-| `--today <date>` | The reference date of the date-relative hints (vendor support ended, a contract end within its notice period), as `YYYY-MM-DD`. Default: today. |
+| `--today <date>` | The reference date of the date-relative hints (vendor support ended, the last day to give notice for a contract within 90 days or past), as `YYYY-MM-DD`. Default: today. |
 | `--json` | Prints JSON on stdout; messages go to stderr. |
 | `--max-warnings <n>` | Exits with code `1` when there are more than `<n>` warnings. |
 

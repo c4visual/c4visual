@@ -493,7 +493,8 @@ behalten wollen, archivieren Sie, statt ihn zu löschen:
    Prozesse, die ihn noch als Nachfolger nennen, stehen dort; sie bekommen danach eine Warnung,
    und ihre Abteilung entfernt den Nachfolger oder nennt einen anderen. Prozesse mit einem Schritt,
    der mit ihm verknüpft ist, stehen ebenfalls dort; auch sie bekommen eine Warnung, und ihre Abteilung
-   verknüpft den Schritt mit einem anderen Prozess oder entfernt die Verknüpfung.
+   verknüpft den Schritt mit einem anderen Prozess oder entfernt die Verknüpfung. Ein System,
+   das nur dieser Prozess nennt, gilt danach als nicht genutzt, und die IT bekommt einen Hinweis dazu.
 3. Prüfen Sie die **Änderung** und den **Titel des Vorschlags**, dann **Vorschlag senden**.
    Experten und Admins können auch sofort **Speichern**.
 

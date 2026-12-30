@@ -457,7 +457,8 @@ archived instead of deleted:
    history, but leaves the process list, the process map and the hand-offs. Processes that still
    name it as a follow-up are listed; they get a warning afterwards, and their department removes
    the follow-up or names another one. Processes with a step linked to it are listed too; they also
-   get a warning, and their department links the step to another process or removes the link.
+   get a warning, and their department links the step to another process or removes the link. A system
+   that only this process names then counts as not used, and IT gets a hint about it.
 3. Check the **Change** and the **Proposal title**, then **Send proposal**. Experts and admins may
    also **Save** at once.
 

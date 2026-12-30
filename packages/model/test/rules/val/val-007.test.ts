@@ -34,6 +34,17 @@ describe("C4V-VAL-007: end-of-life system that processes still use", () => {
     expect(found.map((finding) => finding.target)).toEqual(["element:erp"]);
   });
 
+  test("an archived process does not use it, one beside it that runs does (#784)", () => {
+    const ended = system("altsystem", { properties: { lifecycle: "end_of_life" } });
+    const archived = process("alt", {
+      department: "vertrieb",
+      properties: { lifecycle: "end_of_life" },
+      steps: [{ id: "fax", system: "altsystem" }],
+    });
+    expect(val007.check(model(ended, archived))).toEqual([]);
+    expect(val007.check(model(ended, archived, o2c))).toHaveLength(1);
+  });
+
   test("off without the key, for other phases, and when only roles use the system", () => {
     expect(val007.check(model(system("altsystem"), o2c))).toEqual([]);
     expect(

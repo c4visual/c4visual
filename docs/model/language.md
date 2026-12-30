@@ -318,7 +318,7 @@ process goods_receipt "Goods receipt" {
 A process the department no longer runs can be **archived** instead of deleted: its `lifecycle` is
 `end_of_life`. It keeps its files and history and stays in search, the editor and the diff, but
 leaves the process list, the process map, the hand-offs and the findings about value streams and
-manual handovers. Removing the key, or another value, restores it:
+manual handovers. The systems of its steps are no longer in use through it. Removing the key, or another value, restores it:
 
 ```c4v
 process quote_by_fax "Quote by fax" {

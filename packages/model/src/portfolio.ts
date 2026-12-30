@@ -6,11 +6,9 @@
  * C4V-VAL-006), the i18n labels (`enums:wellKnownProperty`, `enums:<key>`), the spreadsheet
  * import, the element panel, the Architektur overview and the landscape filters all read it.
  *
- * Everything here is pure: the date-relative findings take the reference date as an argument
- * (`portfolioDateFindings(model, today)`), nothing reads a clock.
+ * Everything here is pure, nothing reads a clock: the date-relative findings (`portfolio-dates.ts`)
+ * take the reference date as an argument.
  */
-import { compareDiagnostics, type Diagnostic } from "./diagnostic";
-import type { LandscapeKey } from "./keys";
 import {
   type CompanyModel,
   type ElementKind,
@@ -18,9 +16,7 @@ import {
   type ModelElement,
   propertyScaleOf,
 } from "./model";
-import { selectionOf } from "./source";
 import type { Process } from "./types/process";
-import { systemUsers } from "./usage";
 
 /** What a well-known property holds. */
 export type WellKnownPropertyType =
@@ -138,7 +134,8 @@ const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/u;
 const INTEGER = /^\d+$/u;
 const NUMBER = /^\d+(?:\.\d+)?$/u;
 
-function daysInMonth(year: number, month: number): number {
+/** The days of a month (1 to 12). */
+export function daysInMonth(year: number, month: number): number {
   if (month === 2) return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0 ? 29 : 28;
   return month === 4 || month === 6 || month === 9 || month === 11 ? 30 : 31;
 }
@@ -270,8 +267,8 @@ export function portfolioValueOrder(
  * `true` for an archived process: its `lifecycle` is `end_of_life` (spec §5 and §13, ADR-0009
  * update 2026-12-06), an alias or a declared scale's value meaning nothing else. An archived
  * process stays in the files, search, the editor and the diff, but leaves the process list, the
- * process map, the hand-offs and the value-stream findings, Medienbrüche (C4V-PR-003) and the
- * step × system matrix; a `triggers` naming it from an active process is C4V-VS-009.
+ * process map, the hand-offs and the value-stream findings, Medienbrüche (C4V-PR-003), the use of
+ * systems (`systemUsers`) and the step × system matrix; a `triggers` naming it from an active process is C4V-VS-009.
  */
 export function isArchivedProcess(
   model: Pick<CompanyModel, "propertyScales">,
@@ -352,69 +349,10 @@ export const PORTFOLIO_CODES = {
   format: "C4V-VAL-005",
   /** A value outside the built-in values, without a declared scale (`dsl`). */
   value: "C4V-VAL-006",
-  /** `lifecycle end_of_life` on a system that processes still use (rule `val007`). */
+  /** `lifecycle end_of_life` on a system that processes in use still name (rule `val007`). */
   endOfLifeInUse: "C4V-VAL-007",
-  /** `vendor_support_until` before the reference date on a system that processes still use. */
+  /** `vendor_support_until` before the reference date on a system that processes in use still name. */
   supportEnded: "C4V-VAL-008",
-  /** `contract_end` within `notice_period_months` of the reference date. */
+  /** The last day to give notice (`contract_end` minus `notice_period_months`) is near or past. */
   noticePeriod: "C4V-VAL-009",
 } as const;
-
-/** The keys of the systems that at least one process step runs on (a part counts for its system). */
-export function systemsUsedByProcesses(model: CompanyModel): ReadonlySet<LandscapeKey> {
-  return new Set(
-    systemUsers(model)
-      .filter(({ users }) => users.some((user) => user.startsWith("process:")))
-      .map(({ system }) => system),
-  );
-}
-
-/**
- * The date-relative findings of the well-known properties (info, spec §5), for the reference
- * date `today` (`YYYY-MM-DD`): the pipeline never reads a clock, so `compile` does not report
- * them. The caller passes the date in (the CLI's `--today`, the web app's current day) and shows
- * them beside the compile's findings.
- *
- * - C4V-VAL-008 (`system`, `date`): `vendor_support_until` lies before `today` on a system that
- *   processes still use.
- * - C4V-VAL-009 (`element`, `date`, `months`): `contract_end` is `today` or later and at most
- *   `notice_period_months` months away. Off without both keys, and once the contract has ended.
- *
- * Malformed values, and keys whose scale the workspace declares itself, give no finding. Each
- * targets its element at its identifier; sorted with `compareDiagnostics`. Throws a `RangeError`
- * when `today` is no ISO date.
- */
-export function portfolioDateFindings(model: CompanyModel, today: string): readonly Diagnostic[] {
-  if (!isIsoDate(today)) throw new RangeError(`Not an ISO date (YYYY-MM-DD): ${today}`);
-  const findings: Diagnostic[] = [];
-  const inUse = systemsUsedByProcesses(model);
-  const field = (element: ModelElement, key: WellKnownPropertyKey) =>
-    portfolioFields(model, element).find((item) => item.key === key)?.value;
-  for (const element of elementsOfKind(model, "system", "asset")) {
-    const support = field(element, "vendor_support_until");
-    if (support !== undefined && support < today && inUse.has(element.key)) {
-      findings.push({
-        code: PORTFOLIO_CODES.supportEnded,
-        severity: "info",
-        params: { system: element.key, date: support },
-        target: element.key,
-        source: selectionOf(element.provenance),
-      });
-    }
-    const end = field(element, "contract_end");
-    const months = field(element, "notice_period_months");
-    if (end !== undefined && months !== undefined && end >= today) {
-      const count = Number(months);
-      if (Number.isSafeInteger(count) && count < 12_000 && monthsBefore(end, count) <= today) {
-        findings.push({
-          code: PORTFOLIO_CODES.noticePeriod,
-          severity: "info",
-          params: { element: element.key, date: end, months: count },
-          target: element.key,
-          source: selectionOf(element.provenance),
-        });
-      }
-    }
-  }
-  return findings.sort(compareDiagnostics);
-}

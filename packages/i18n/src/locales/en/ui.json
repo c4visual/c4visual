@@ -1866,7 +1866,7 @@
         "streamAssess": "Only this value stream, by id (maschinenauftrag) or key (valueStream:maschinenauftrag); default: every one.",
         "system": "dbt: the DWH system the file is for, by id (bi) or key (element:bi).",
         "theme": "Picture theme: light (default) or dark.",
-        "today": "Reference date of the date-relative hints (vendor support ended, contract end within the notice period) as YYYY-MM-DD (default: today).",
+        "today": "Reference date of the date-relative hints (vendor support ended, last day to give notice within 90 days or past) as YYYY-MM-DD (default: today).",
         "todayExport": "Date stamped on the export (YYYY-MM-DD); default: today.",
         "version": "Show the version."
       },
@@ -4544,8 +4544,10 @@
       "title": "Load the demo company?"
     },
     "element": {
+      "archived": "(archived)",
       "close": "Close details",
       "dependents": {
+        "archived": "Not counted: archived processes that still name the system:",
         "art": {
           "interface": "Incoming interface",
           "localReport": "Local report",

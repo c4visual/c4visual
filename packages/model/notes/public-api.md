@@ -645,7 +645,7 @@ change there is deliberate and updates this section.
   `MAX_JOIN_PATHS_PER_ROLE`, `MAX_JOIN_PATHS` are exported from the module for tests, not from the
   index.
 - **What depends on a system** (`analysis/system-dependents.ts`, spec §14 step 8; the rules in [system-dependents.md](system-dependents.md)): `dependentsOf(model,
-  system, { stepSequences?, semantic? })` → `SystemDependents { system, reports, measures,
+  system, { stepSequences?, semantic? })` → `SystemDependents { system, archivedProcesses, reports, measures,
   steps, roles, interfaces, tables, localReports }` (`ReportDependent { report, system,
   measures }`, `MeasureDependent { measure, data, tables }`, `StepDependent { process, step,
   name?, system }`, `RoleDependent { role, steps: StepRef[] }`, `InterfaceDependent { interface,

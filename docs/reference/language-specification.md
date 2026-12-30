@@ -507,12 +507,16 @@ system erp "ERP" {
 - A `propertyScale` (below) for a well-known key replaces that key's built-in check: the scale's
   values are the company's own words, a value outside it is C4V-VAL-003, and readers show the
   values as written instead of the built-in labels.
-- **Findings.** A system whose `lifecycle` is `end_of_life` while a process step still runs on
-  it or one of its parts is C4V-VAL-007 (info). Two more findings depend on a **reference
-  date**: C4V-VAL-008 (info), `vendor_support_until` lies before that date on a system that
-  process steps still use, and C4V-VAL-009 (info), `contract_end` is that date or later and at
-  most `notice_period_months` months away (off without both keys and once the contract has
-  ended). A compile never reads a clock (the same files give the same diagnostics), so it does
+- **Findings.** A system whose `lifecycle` is `end_of_life` while a step of a process in use still
+  runs on it or one of its parts is C4V-VAL-007 (info). Two more findings depend on a **reference
+  date**: C4V-VAL-008 (info), `vendor_support_until` lies before that date on a system that steps
+  of processes in use still name, and C4V-VAL-009 (info), a contract whose last day to give notice
+  (`contract_end` minus `notice_period_months`) is at most 90 days away or has passed (off without
+  both keys and once the contract has ended). Its message names that day and says when it has
+  passed; for a contract that ends on the last day of a month it is the last day of a month, too
+  (2029-06-30 and three months: 2029-03-31). An archived process (§13) is not in use: it counts neither here nor for C4V-SYS-002.
+  *(2026-12-30, #784: archived processes counted until 0.6.3, and C4V-VAL-009 appeared on the last
+  day to give notice.)* A compile never reads a clock (the same files give the same diagnostics), so it does
   not report these two: `portfolioDateFindings(model, today)` in `packages/model` computes them
   for a date its caller passes in. The CLI's `validate --today <YYYY-MM-DD>` (default: the
   current date) and the web app (the viewer's current day) show them beside the compile's
@@ -1794,7 +1798,8 @@ process reklamation_fax "Reklamation per Fax" {
 - An archived process leaves the process list, the process map, the process page's „Vorher /
   Nachher“ of other processes and the step × system matrix. It is placed on no stage and is no
   follow-up, predecessor, decline or hint of another process (§14 step 9), and it gets no
-  value-stream finding (C4V-VS-002 to C4V-VS-007) and no Medienbruch (C4V-PR-003). Its own
+  value-stream finding (C4V-VS-002 to C4V-VS-007) and no Medienbruch (C4V-PR-003). The systems of
+  its steps are not in use through it (C4V-SYS-002, C4V-VAL-007, C4V-VAL-008; §5). Its own
   checks of the BPMN file and the references stay (C4V-PR-001, C4V-PR-002, C4V-REF-001, …).
 - It stays in search, the editor, its own page and the diff.
 - An active process that names an archived one in `triggers` is C4V-VS-009 (warning, at the
@@ -2299,7 +2304,7 @@ C4V-DOC-002 and no C4V-DOC-005, and C4V-DOC-001 only for what the `.c4v` file sh
 | C4V-PR-010 | warning | A process calls itself, directly or through other processes (a step's `calls`); reported at each active process on the loop, with a shortest loop through it; an archived process's calls count for nothing (§13, spec 1.5) |
 | C4V-PR-011 | warning | A step of an active process `calls` an archived one (`lifecycle` `end_of_life`); reported at the calling process, once per archived process (§5, §13, spec 1.5) |
 | C4V-SYS-001 | warning | Internal system without `owner` |
-| C4V-SYS-002 | info | System not used by any role, actor, department or process |
+| C4V-SYS-002 | info | System not used by any role, actor, department or process in use (an archived process does not count) |
 | C4V-DOC-001 | error | A document without a valid text (spec 1.6): its `file` does not exist, or is no `.md` file below the document's own folder; or it has neither `file` nor `url`, or both. `textProblem` says which (`missing`, `outside`, `neither`, `both`) (§13) |
 | C4V-DOC-002 | info | A Markdown file below `departments/<id>/` or `catalog/` that no document names, at the file (spec 1.6, §3) |
 | C4V-DOC-003 | warning | A document describes an archived process (`lifecycle` `end_of_life`), or a step of one; once per document and process (spec 1.6, §13) |
@@ -2349,9 +2354,9 @@ C4V-DOC-002 and no C4V-DOC-005, and C4V-DOC-001 only for what the `.c4v` file sh
 | C4V-VAL-004 | warning | `propertyScale` of a property declared again; only the first (by file path, then position) counts (§5) |
 | C4V-VAL-005 | warning | Well-known property whose value is no date (`YYYY-MM-DD`), whole number or number, as its key holds; the value is kept as written (§5) |
 | C4V-VAL-006 | warning | Well-known property whose value is none of the key's values, without a declared `propertyScale` (with "did you mean …?" suggestion); the value is kept as written (§5) |
-| C4V-VAL-007 | info | System with `lifecycle` `end_of_life` that process steps still use (§5) |
-| C4V-VAL-008 | info | Date-relative, not part of a compile: `vendor_support_until` before the reference date on a system that process steps still use (§5) |
-| C4V-VAL-009 | info | Date-relative, not part of a compile: `contract_end` within `notice_period_months` of the reference date (§5) |
+| C4V-VAL-007 | info | System with `lifecycle` `end_of_life` that steps of processes in use still name (§5) |
+| C4V-VAL-008 | info | Date-relative, not part of a compile: `vendor_support_until` before the reference date on a system that steps of processes in use still name (§5) |
+| C4V-VAL-009 | info | Date-relative, not part of a compile: the last day to give notice (`contract_end` minus `notice_period_months`) at most 90 days after the reference date, or past, until the contract ends (§5) |
 | C4V-VS-001 | warning | Two stages of one value stream share a display name (compared as C4V-LOC-002 normalizes names); reported at each later stage (§13, spec 1.3) |
 | C4V-VS-002 | warning | A process placed on two stages of one value stream; the first `stage` written counts, reported at the process once per further stage (§13, spec 1.3) |
 | C4V-VS-003 | warning | A process that names itself in `triggers` or `notTriggers`; the entry is ignored, reported at the process (§13, spec 1.3) |

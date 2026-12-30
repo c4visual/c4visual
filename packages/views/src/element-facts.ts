@@ -19,6 +19,7 @@ import {
   type ElementKey,
   elementsOfKind,
   formulaOperands,
+  isArchivedProcess,
   type Measure,
   type ModelElement,
   type PhysicalElement,
@@ -44,7 +45,12 @@ export type FactValue =
   | { readonly kind: "text"; readonly text: string; readonly mono?: boolean }
   /** An enum value: `enums:<set>.<value>`. */
   | { readonly kind: "enum"; readonly set: string; readonly value: string | number }
-  | { readonly kind: "element"; readonly key: ElementKey };
+  | {
+      readonly kind: "element";
+      readonly key: ElementKey;
+      /** An archived process (`isArchivedProcess`): it still names the element, but no longer runs. */
+      readonly archived?: true;
+    };
 
 /** Fact names: the label is `explore.element.fact.<name>`; `property` facts name their key. */
 export type FactName =
@@ -723,17 +729,27 @@ function groupDetails(element: {
   ];
 }
 
-/** Steps of every process that match, as their processes. */
-function processesWhere(model: CompanyModel, match: (step: ProcessStep) => boolean): ElementKey[] {
-  return elementsOfKind(model, "process")
-    .filter((process) => process.steps.some(match))
-    .map((process) => process.key);
+/** Steps of every process that match, as their processes, the archived ones last. */
+function processesWhere(model: CompanyModel, match: (step: ProcessStep) => boolean): FactValue[] {
+  const matching = elementsOfKind(model, "process").filter((process) => process.steps.some(match));
+  const [active, archived] = [false, true].map((state) =>
+    matching.filter((process) => isArchivedProcess(model, process) === state).map(({ key }) => key),
+  );
+  return processes(active ?? [], archived ?? []);
+}
+
+function processes(active: readonly ElementKey[], archived: readonly ElementKey[]): FactValue[] {
+  return [
+    ...elements(active),
+    ...elements(archived).map((value) => ({ ...value, archived: true }) as FactValue),
+  ];
 }
 
 function usageOf(model: CompanyModel, element: ModelElement): Fact[] {
   switch (element.kind) {
     case "system": {
-      const users = systemUsers(model).find((entry) => entry.system === element.key)?.users ?? [];
+      const { users = [], archived = [] } =
+        systemUsers(model).find((entry) => entry.system === element.key) ?? {};
       const departments = departmentUsage(model)
         .filter((usage) => usage.system === element.key || usage.target === element.key)
         .map((usage) => usage.department);
@@ -742,7 +758,13 @@ function usageOf(model: CompanyModel, element: ModelElement): Fact[] {
           "usedBy",
           elements([...departments, ...users.filter((user) => !user.startsWith("process:"))]),
         ),
-        fact("processes", elements(users.filter((user) => user.startsWith("process:")))),
+        fact(
+          "processes",
+          processes(
+            users.filter((user) => user.startsWith("process:")),
+            archived,
+          ),
+        ),
       ]);
     }
     case "module":
@@ -757,7 +779,10 @@ function usageOf(model: CompanyModel, element: ModelElement): Fact[] {
         .map((actor) => actor.key);
       return present([
         fact("usedBy", elements([...departments, ...actors])),
-        fact("processes", elements(processesWhere(model, (step) => step.system === element.key))),
+        fact(
+          "processes",
+          processesWhere(model, (step) => step.system === element.key),
+        ),
       ]);
     }
     case "zone": {
@@ -783,10 +808,13 @@ function usageOf(model: CompanyModel, element: ModelElement): Fact[] {
     case "attributeGroup":
     case "transactionData":
       return present([
-        fact("readBy", elements(processesWhere(model, (step) => step.reads.includes(element.key)))),
+        fact(
+          "readBy",
+          processesWhere(model, (step) => step.reads.includes(element.key)),
+        ),
         fact(
           "writtenBy",
-          elements(processesWhere(model, (step) => step.writes.includes(element.key))),
+          processesWhere(model, (step) => step.writes.includes(element.key)),
         ),
         fact(
           "via",
@@ -801,7 +829,7 @@ function usageOf(model: CompanyModel, element: ModelElement): Fact[] {
       return present([
         fact(
           "processes",
-          elements(processesWhere(model, (step) => step.via.includes(element.key))),
+          processesWhere(model, (step) => step.via.includes(element.key)),
         ),
       ]);
     case "measure":

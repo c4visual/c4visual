@@ -102,10 +102,10 @@ company's document control (`https://dokumente.muster.example/…`, no real addr
 0 errors, 33 warnings, 25 infos. Each finding is intentional. No finding blocks: the demo loads
 through the write path's "no new errors" gate. Twenty-seven of the twenty-nine processes on a stage of a
 value stream have a work instruction; the two without one get C4V-DOC-006 (spec 1.6), one of them in
-Vertrieb, whose KeyUser can link one. One date-relative finding is intentional too: the hosted BI service's contract ends on 2027-09-30 with twelve months' notice, so from 2026-09-30
+Vertrieb, whose KeyUser can link one. One date-relative finding is intentional too: the hosted BI service's contract ends on 2027-09-30 with twelve months' notice, so from 2026-07-02 (90 days before the last day to give notice)
 until it ends `c4visual validate` and Architektur › Überblick show its contract-end hint
 (C4V-VAL-009), computed for the day, never in a compile (ADR-0009). The other systems' dates
-trigger no date-relative finding (C4V-VAL-008, C4V-VAL-009) before 2029-12-30 (the marketing
+trigger no date-relative finding (C4V-VAL-008, C4V-VAL-009) before 2029-10-02 (the marketing
 automation's notice period).
 
 | Severity | Code | Target | Why it is there |
@@ -326,7 +326,7 @@ asserts the storage, the lineage, the coverage and the joins below.
 - **Betrieb und Portfolio:** the LVS and the assembly control station phase out until 2030-12-31
   (disposition `migrate`), the assembly plant's ERP is to be migrated onto the central ERP, the
   e-invoice inbox is planned, and the hosted BI service is to be replaced before its contract
-  ends (2027-09-30); its contract-end hint is due now (twelve months' notice, C4V-VAL-009).
+  ends (2027-09-30); its contract-end hint is due now (twelve months' notice: the last day to give it was 2026-09-30, C4V-VAL-009).
 
 ## Try it
 
@@ -337,4 +337,4 @@ node apps/cli/dist/c4visual.mjs validate examples/demo-company --lang en --today
 ```
 
 It prints the 58 findings of the table above, the BI platform's contract-end hint (C4V-VAL-009,
-due from 2026-09-30) and `0 errors, 33 warnings, 26 infos`.
+due from 2026-07-02) and `0 errors, 33 warnings, 26 infos`.

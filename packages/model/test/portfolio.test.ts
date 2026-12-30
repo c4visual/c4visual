@@ -269,26 +269,78 @@ describe("date-relative findings (C4V-VAL-008, C4V-VAL-009)", () => {
     expect(portfolioDateFindings(ended, "2026-07-01")).toHaveLength(1);
   });
 
-  test("a contract end within the notice period, until the contract has ended", () => {
+  test("vendor support: an archived process is no use, another one that runs is (#784)", () => {
+    const ended = { properties: { vendor_support_until: "2026-06-30" } };
+    const archived = process("alt", {
+      department: "vertrieb",
+      properties: { lifecycle: "end_of_life" },
+      steps: [{ id: "fax", system: "erp" }],
+    });
+    expect(portfolioDateFindings(model(system("erp", ended), archived), "2026-11-14")).toEqual([]);
+    expect(
+      portfolioDateFindings(
+        model(system("erp", ended), module("erp.vertrieb"), archived, o2c),
+        "2026-11-14",
+      ),
+    ).toHaveLength(1);
+  });
+
+  test("a contract from 90 days before the last day to give notice until it has ended", () => {
     const contract = model(
       system("crm", { properties: { contract_end: "2027-03-31", notice_period_months: "6" } }),
       asset("presse", { properties: { contract_end: "2027-03-31", notice_period_months: "1" } }),
     );
     const codes = (today: string) =>
       portfolioDateFindings(contract, today).map((finding) => `${finding.code} ${finding.target}`);
-    expect(codes("2026-09-29")).toEqual([]);
-    expect(codes("2026-09-30")).toEqual(["C4V-VAL-009 element:crm"]);
-    expect(codes("2027-02-27")).toEqual(["C4V-VAL-009 element:crm"]);
-    expect(codes("2027-02-28").sort()).toEqual([
+    // Notice by 2026-09-30 and by 2027-02-28: the reminder of the first came on that very day (#784).
+    expect(codes("2026-07-01")).toEqual([]);
+    expect(codes("2026-07-02")).toEqual(["C4V-VAL-009 element:crm"]);
+    expect(codes("2026-11-29")).toEqual(["C4V-VAL-009 element:crm"]);
+    expect(codes("2026-11-30").sort()).toEqual([
       "C4V-VAL-009 element:crm",
       "C4V-VAL-009 element:presse",
     ]);
     expect(codes("2027-03-31")).toHaveLength(2);
     expect(codes("2027-04-01")).toEqual([]);
-    expect(portfolioDateFindings(contract, "2026-11-14")[0]?.params).toEqual({
-      element: "element:crm",
-      date: "2027-03-31",
-      months: 6,
+    const params = (today: string) => portfolioDateFindings(contract, today)[0]?.params;
+    const crm = { element: "element:crm", date: "2027-03-31", months: 6, lastDay: "2026-09-30" };
+    expect(params("2026-07-02")).toEqual({ ...crm, notice: "open" });
+    // On the last day itself notice can still be given.
+    expect(params("2026-09-30")).toEqual({ ...crm, notice: "open" });
+    expect(params("2026-10-01")).toEqual({ ...crm, notice: "missed" });
+  });
+
+  test.each([
+    // Over February with and without a leap day, over a year's end, and with a notice period.
+    ["2028-04-30", "0", "2028-01-30", "2028-01-31"],
+    ["2027-04-30", "0", "2027-01-29", "2027-01-30"],
+    ["2027-01-15", "0", "2026-10-16", "2026-10-17"],
+    ["2027-03-31", "1", "2026-11-29", "2026-11-30"],
+  ])(
+    "a contract until %s, %s months of notice: nothing on %s, told on %s",
+    (end, months, before, first) => {
+      const properties = { contract_end: end, notice_period_months: months };
+      const contract = model(system("crm", { properties }));
+      expect(portfolioDateFindings(contract, before)).toEqual([]);
+      expect(portfolioDateFindings(contract, first)).toHaveLength(1);
+    },
+  );
+
+  test.each([
+    // A contract that ends with its month: notice by the end of a month. Any other: the same day.
+    ["2029-06-30", "3", "2029-03-31"],
+    ["2027-02-28", "3", "2026-11-30"],
+    ["2028-02-28", "3", "2027-11-28"],
+    ["2028-05-31", "3", "2028-02-29"],
+    ["2027-12-31", "3", "2027-09-30"],
+    ["2027-06-15", "3", "2027-03-15"],
+    ["2027-06-30", "0", "2027-06-30"],
+  ])("the last day to give notice for %s and %s months is %s", (end, months, lastDay) => {
+    const properties = { contract_end: end, notice_period_months: months };
+    const contract = model(system("crm", { properties }));
+    expect(portfolioDateFindings(contract, lastDay)[0]?.params).toMatchObject({
+      lastDay,
+      notice: "open",
     });
   });
 
