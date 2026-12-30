@@ -11,6 +11,7 @@ import {
   IMPORT_COMMITTED,
   type ImportApiOptions,
   importPreview,
+  importProposal,
   importRoutes,
   PLANNER_FAILED_ROW,
   SAMPLE_ROWS,
@@ -925,6 +926,77 @@ describe("file errors from packages/i18n", () => {
       ),
     ).toBeTruthy();
   });
+});
+
+describe("a proxy cuts the answer of the save off (#939)", () => {
+  const timeOut = () => new Response("<h1>504 Gateway Time-out</h1>", { status: 504 });
+  const ended = (status: number, body: unknown) => () =>
+    json(200, { state: "ended", status, body });
+  const FAILED = "Das hat nicht geklappt. Versuchen Sie es erneut.";
+
+  async function save(button: string, api: ImportApiOptions, locale: Locale = "de") {
+    const { user, calls } = await openPage({ api, locale });
+    const [label, check_] =
+      locale === "de" ? ["Aus Tabelle übernehmen", "Prüfen"] : ["Import from spreadsheet", "Check"];
+    const dialog = await openDialog(user, label);
+    await check(user, dialog, xlsxFile(), check_);
+    await user.click(await within(dialog).findByRole("button", { name: button }));
+    return { dialog, saves: () => calls.filter((call) => call.route !== "preview").length };
+  }
+
+  test("„Übernehmen“ that came in says so, and is sent once", async () => {
+    const { dialog, saves } = await save("Übernehmen", {
+      commit: timeOut,
+      outcome: ended(200, IMPORT_COMMITTED),
+    });
+    expect(await within(dialog).findByText("Übernommen")).toBeTruthy();
+    expect(saves()).toBe(1);
+  });
+
+  test("a proposal that came in shows its number, and is sent once", async () => {
+    const { dialog, saves } = await save("Als Vorschlag speichern", {
+      propose: timeOut,
+      outcome: ended(201, importProposal()),
+    });
+    expect(await within(dialog).findByText("Vorschlag angelegt")).toBeTruthy();
+    expect(saves()).toBe(1);
+  });
+
+  test.each<[string, Locale, string, string, string | undefined]>([
+    [
+      "commit",
+      "de",
+      "Übernehmen",
+      "Ob die Änderungen in main angekommen sind, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. „Erneut prüfen“ zeigt es: Steht dort „Die Tabelle ändert nichts an main“, sind sie da.",
+      "Erneut prüfen",
+    ],
+    [
+      "commit",
+      "en",
+      "Import",
+      "It is not known whether the changes arrived in main: the connection to the server broke off. “Check again” shows it: if it says “The spreadsheet changes nothing in main”, they are there.",
+      "Check again",
+    ],
+    [
+      "proposal",
+      "de",
+      "Als Vorschlag speichern",
+      "Ob der Vorschlag angelegt wurde, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. Sehen Sie in der Prüfung nach, ob er dort steht, bevor Sie es noch einmal versuchen.",
+      undefined,
+    ],
+  ])(
+    "nobody knows whether the %s came in (%s): it says so, never that it failed",
+    async (_, locale, button, text, next) => {
+      const { dialog, saves } = await save(button, { commit: timeOut, propose: timeOut }, locale);
+      const note = await within(dialog).findByText(text);
+      // Not at the end of the scrolled rows, where nobody sees it.
+      expect(dialog.querySelector(".overflow-y-auto")?.contains(note)).toBe(false);
+      expect(within(dialog).queryByText(FAILED)).toBeNull();
+      if (next !== undefined)
+        expect(within(dialog).getByRole("button", { name: next })).toBeTruthy();
+      expect(saves()).toBe(1);
+    },
+  );
 });
 
 describe("an empty main", () => {

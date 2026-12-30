@@ -1035,6 +1035,7 @@ export {
   REFUSAL_REASONS,
   RefusalReason,
 } from "./refusals";
+export { REPEAT_HEADER, RepeatParams, RequestOutcome } from "./repeats";
 export {
   MAX_REVIEW_ADDED_ELEMENTS,
   MAX_REVIEW_ADDED_FIELD_JSON,

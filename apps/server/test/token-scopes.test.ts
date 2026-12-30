@@ -316,6 +316,7 @@ describe("route token scopes (ADR-0024)", () => {
       "removePictures",
       "removeWordImportFile",
       "reopenInterview",
+      "requestOutcome",
       "resetInterviewBriefing",
       "resetLocalAccountPassword",
       "restoreInterviewBriefing",

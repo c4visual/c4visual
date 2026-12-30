@@ -50,6 +50,12 @@ export interface RouteDescriptor {
    * (ADR-0021: an ADR-0017 interview invitee); the handler then decides with `authorizeChange`.
    */
   readonly grantAware?: boolean;
+  /**
+   * A save that must not come in twice when its answer gets lost (#939): the server remembers the id in the request's
+   * `REPEAT_HEADER` for some minutes, and `requestOutcome` tells how it ended. The same id with another content, or
+   * after the caller's rights changed, is refused with 409 `conflict`.
+   */
+  readonly once?: true;
   readonly status: SuccessStatus;
   readonly request?: RouteRequest;
   /**
@@ -62,7 +68,7 @@ export interface RouteDescriptor {
    * `request_failed`, `internal_error`, and on role routes `unauthenticated` and `forbidden`
    * (on `tokenScope: none` routes also `session_required`); on public routes other than `GET`
    * `forbidden` (a request from another origin, which the server refuses); on routes with a body also
-   * `payload_too_large` and `unsupported_media_type` (`routeErrorCodes` lists them all). The
+   * `payload_too_large` and `unsupported_media_type`; on `once` routes `conflict` (`routeErrorCodes` lists them all). The
    * server answers a thrown code a route does not list as 500 in tests and development.
    * An infrastructure failure the server maps itself (the compiler, git, the interview storage)
    * may answer 503 `service_unavailable` on any route.
@@ -92,6 +98,7 @@ export function routeErrorCodes(route: RouteDescriptor): readonly ApiErrorCode[]
     codes.add("payload_too_large");
     codes.add("unsupported_media_type");
   }
+  if (route.once === true) codes.add("conflict");
   for (const code of route.errors) codes.add(code);
   return [...codes];
 }

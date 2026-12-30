@@ -6176,6 +6176,7 @@
     },
     "errors": {
       "caseTwin": "Windows und macOS behandeln {{path}} und {{twin}} als denselben Datei- oder Ordnernamen. Benennen Sie einen der beiden vor dem Übernehmen oder Speichern um.",
+      "commitUnknown": "Ob die Änderungen in {{ref}} angekommen sind, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. „Erneut prüfen“ zeigt es: Steht dort „Die Tabelle ändert nichts an {{ref}}“, sind sie da.",
       "compileErrors": "Der Server lehnt die Übernahme ab: Sie brächte neue Fehler ({{count}}). Es wurde nichts gespeichert.",
       "departmentNotFound": "{{ref}} kennt die Abteilung {{department}} nicht.",
       "empty": "Die Datei enthält keine Werte.",
@@ -6186,6 +6187,7 @@
       "noChanges": "Die Tabelle ändert nichts an {{ref}}.",
       "no_known_headers": "Keine Spalte der Datei ist bekannt. Die erste Zeile braucht Spaltennamen wie in der Vorlage, zum Beispiel „Name“ und „Hersteller“.",
       "no_known_headers_sheet": "Die erste Zeile von „{{sheet}}“ nennt keine Spalte dieses Inhalts. Wählen Sie einen anderen Inhalt oder nehmen Sie die Spaltennamen der Vorlage.",
+      "proposalUnknown": "Ob der Vorschlag angelegt wurde, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. Sehen Sie in der Prüfung nach, ob er dort steht, bevor Sie es noch einmal versuchen.",
       "readFailed": "Die Datei konnte nicht gelesen werden.",
       "refChanged": "{{ref}} wurde inzwischen geändert. Prüfen Sie die Tabelle erneut.",
       "refNotFound": "{{ref}} hat noch keinen Stand. Laden Sie zuerst die Workspace-Dateien hoch.",

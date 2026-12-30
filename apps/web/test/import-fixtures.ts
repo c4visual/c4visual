@@ -9,7 +9,7 @@ import type {
 } from "@c4visual/api-contract";
 import type { CompanyModel } from "@c4visual/model";
 import { descriptionPreview } from "./edit-fixtures";
-import { type ApiRequest, json } from "./helpers";
+import { type ApiRequest, apiErrorResponse, json } from "./helpers";
 import { BASE_COMMIT, NEW_COMMIT, proposedUpload, reviewRoutes } from "./review-fixtures";
 
 function row(
@@ -248,6 +248,8 @@ export interface ImportApiOptions {
   readonly commit?: (body: unknown) => Response;
   /** Answer of `proposeImport`; default: `importProposal()` (201). */
   readonly propose?: (body: unknown) => Response;
+  /** Answer of `requestOutcome`, for a save whose answer got lost; default: 404. */
+  readonly outcome?: () => Response;
   /** The model at the ref; default: `reviewRoutes`' `MODEL`. */
   readonly model?: CompanyModel;
 }
@@ -272,6 +274,8 @@ export function importRoutes(options: ImportApiOptions = {}) {
   const review = reviewRoutes(options.model === undefined ? {} : { model: options.model });
   const routes = (request: ApiRequest): Response | Promise<Response> | undefined => {
     const url = new URL(request.url, "http://localhost");
+    if (url.pathname.startsWith("/api/v1/requests/"))
+      return options.outcome?.() ?? apiErrorResponse(404, "not_found");
     const match = /^\/api\/v1\/refs\/([^/]+)\/import(\/local)?(\/preview|\/proposals)?$/.exec(
       url.pathname,
     );

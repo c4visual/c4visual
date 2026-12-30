@@ -6176,6 +6176,7 @@
     },
     "errors": {
       "caseTwin": "Windows and macOS treat {{path}} and {{twin}} as the same file or folder name. Rename one of them before merging or saving.",
+      "commitUnknown": "It is not known whether the changes arrived in {{ref}}: the connection to the server broke off. “Check again” shows it: if it says “The spreadsheet changes nothing in {{ref}}”, they are there.",
       "compileErrors": "The server refuses the import: it would bring new errors ({{count}}). Nothing was saved.",
       "departmentNotFound": "{{ref}} has no department {{department}}.",
       "empty": "The file contains no values.",
@@ -6186,6 +6187,7 @@
       "noChanges": "The spreadsheet changes nothing in {{ref}}.",
       "no_known_headers": "None of the file's columns is known. The first row needs column names as in the template, for example “Name” and “Vendor”.",
       "no_known_headers_sheet": "The first row of “{{sheet}}” names no column of this content. Choose another content or use the template's column names.",
+      "proposalUnknown": "It is not known whether the proposal was created: the connection to the server broke off. Look under Review whether it is there before you try again.",
       "readFailed": "The file could not be read.",
       "refChanged": "{{ref}} has changed in the meantime. Check the spreadsheet again.",
       "refNotFound": "{{ref}} has no commit yet. Upload the workspace files first.",
