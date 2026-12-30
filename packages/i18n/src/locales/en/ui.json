@@ -7066,6 +7066,7 @@
       "unnamed": "not named",
       "unread_one": "{{number}} row was not read",
       "unread_other": "{{number}} rows were not read",
+      "useText": "With the list these hold: {{basis}} ({{text}}). Excerpts to an AI: {{ai}}.",
       "which": {
         "added": "New tables",
         "changed": "Changed tables",
@@ -7402,7 +7403,7 @@
       "recognised": "In the original this page is a picture. The text below it was recognised automatically: letters and numbers may be wrong. If in doubt, the picture counts.",
       "remove": "Remove page for good",
       "removeError": "The page could not be removed. Please try again.",
-      "removeText": "The page disappears at once from all knowledge sources of this system and its modules, prepared states included, and with it every page with the same text. No new state brings it in again. The pages below it stay. This cannot be undone; backups made before still hold the page.",
+      "removeText": "The page disappears at once from all knowledge sources of this system and its modules, prepared states included, and with it every page with the same text. It does not come in again from this wiki. In another version or language of the wiki it stays when the text there is another one. The pages below it stay. This cannot be undone; backups made before still hold the page.",
       "removeTextFile": "The page disappears at once from all knowledge sources of this system and its modules, prepared states included, and with it every page with the same text. With this text it does not come in again. When a new edition has another text at this place, the prepared state names the place, and you decide. This cannot be undone; backups made before still hold the page.",
       "removeTitle": "Remove “{{title}}” for good?",
       "removed": "The page was removed for good.",
@@ -7623,6 +7624,7 @@
       "zip": "Another way is a zip file with the pages, if the company may have them."
     },
     "state": {
+      "answersChanged": "One of the answers has changed in the meantime. What holds now stands above. Nothing has been used yet.",
       "changes": {
         "added": "New pages",
         "below": "below “<foreign>{{title}}</foreign>”",
@@ -7649,6 +7651,8 @@
       "removed_other": "{{number}} pages were removed for good earlier and stay out.",
       "report_one": "{{pages}} page: <added>{{added}} new</added>, <changed>{{changed}} changed</changed>, <gone>{{gone}} gone</gone>.",
       "report_other": "{{pages}} pages: <added>{{added}} new</added>, <changed>{{changed}} changed</changed>, <gone>{{gone}} gone</gone>.",
+      "samePlaceOfWiki_one": "One page may have been removed for good before. Look at it before you use the state. If it should stay out, remove it again:",
+      "samePlaceOfWiki_other": "{{number}} pages may have been removed for good before. Look at them before you use the state. If they should stay out, remove them again:",
       "samePlace_one": "At one place a page was removed for good earlier, and another text stands there now. Look at the original before you use the state:",
       "samePlace_other": "At {{number}} places a page was removed for good earlier, and another text stands there now. Look at the original before you use the state:",
       "schedule": "by the schedule",
@@ -7730,7 +7734,7 @@
         "ended": "Meanwhile somebody has said that the original does not exist any more.",
         "fewer-pages": "It has fewer than half as many pages as before.",
         "licence": "The site names another licence now. Before: {{before}}. Now: {{now}}.",
-        "same-place": "Where a page was once removed for good there is another text now."
+        "same-place": "There may be a page among them that was removed for good before."
       },
       "monthly": "Monthly",
       "never": "Never",

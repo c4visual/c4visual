@@ -9,7 +9,7 @@ import {
   KnowledgeJobOffer,
 } from "@c4visual/api-contract";
 import { sql } from "drizzle-orm";
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import { KnowledgeFiles } from "../src/knowledge/files.ts";
 import { buildInfo } from "../src/version.ts";
 import * as files from "./fixtures/pictures.ts";
@@ -995,4 +995,103 @@ test("another file of a name that was read takes its place as soon as it comes; 
   await end({ outcome: "failed", reason: "file-needed-again" });
   expect(await w.named("a.pdf")).toMatchObject({ status: "failed", pages: 0 });
   expect(await w.tree("?prepared=true")).toEqual([]);
+});
+
+describe("the answers that hold are the ones that were seen (#943)", () => {
+  /** One file that is read, prepared with `answers`; whatever is said later is newer. */
+  async function prepared(answers: object = {}) {
+    let at = Date.now();
+    const w = await world({}, () => new Date(at));
+    await w.open([w.file("a.pdf")], w.expert, answers);
+    await w.read("a.pdf", [page(1)]);
+    at += 1000;
+    const seen = async () => (await w.call(w.expert, "GET", `${w.id}/state`)).json;
+    const useAs = async ({ id, changedAt, live, answers }: Awaited<ReturnType<typeof seen>>) =>
+      w.call(w.expert, "POST", `${w.id}/state/use`, { state: id, changedAt, live, answers });
+    const source = async () => (await w.call(w.expert, "GET", w.id)).json;
+    const put = async (what: string, body: object) =>
+      expect((await w.call(w.expert, "PUT", `${w.id}${what}`, body)).status).toBe(200);
+    return { ...w, seen, useAs, source, put, later: () => (at += 1000) };
+  }
+  const OTHER = { basis: "consent", text: "Schreiben vom 3. Mai" } as const;
+
+  test.each([
+    { was: false, later: true },
+    { was: true, later: false },
+  ])("prepared with $was for AI, and $later was said since", async ({ was, later }) => {
+    const w = await prepared({ ai: was });
+    const old = await w.seen();
+    await w.put("/ai", { ai: later });
+    // A „no“ holds at once, whatever waits; a „yes“ too, for what is there.
+    expect((await w.source()).ai).toBe(later);
+    expect(await w.useAs(old)).toMatchObject({
+      status: 409,
+      json: { code: "knowledge_answers_changed" },
+    });
+    expect((await w.source()).details.live).toBeNull();
+    expect((await w.list()).confirmed).toBeNull();
+    const now = await w.seen();
+    expect(now.answers).toEqual({ ...ANSWERS, ai: later });
+    expect((await w.list()).open?.answers).toEqual(now.answers);
+    expect((await w.useAs(now)).status).toBe(200);
+    expect((await w.source()).ai).toBe(later);
+    expect((await w.list()).confirmed?.answers).toEqual(now.answers);
+  });
+
+  test("the basis with its text, and who holds the rights", async () => {
+    const w = await prepared();
+    const first = await w.seen();
+    await w.put("/basis", OTHER);
+    const second = await w.seen();
+    expect(second.answers).toEqual({ ...ANSWERS, ...OTHER });
+    const { name, details } = await w.source();
+    const { kind, publisher, licence, version, language, responsible, ended, rightsHolder } =
+      details;
+    const facts = { name, kind, publisher, licence, version, language, responsible, ended };
+    // Another fact of the source is no word about who holds the rights of these files.
+    await w.put("", { ...facts, version: "25", rightsHolder });
+    expect((await w.seen()).answers).toEqual(second.answers);
+    await w.put("", { ...facts, rightsHolder: "Neue Beispiel AG" });
+    for (const old of [first, second])
+      expect((await w.useAs(old)).json.code).toBe("knowledge_answers_changed");
+    const last = await w.seen();
+    expect(last.answers).toEqual({ ...ANSWERS, ...OTHER, rightsHolder: "Neue Beispiel AG" });
+    expect((await w.useAs(last)).status).toBe(200);
+    expect((await w.list()).confirmed?.answers).toEqual(last.answers);
+    expect((await w.source()).details).toMatchObject({
+      rightsHolder: "Neue Beispiel AG",
+      maintenance: { basis: { basis: OTHER.basis, text: OTHER.text } },
+    });
+  });
+
+  test("a page that does not say what it showed uses nothing, also when nothing changed", async () => {
+    const w = await prepared();
+    const { answers: _, ...seen } = await w.seen();
+    expect((await w.useAs(seen)).json.code).toBe("knowledge_answers_changed");
+    expect((await w.source()).details.live).toBeNull();
+  });
+
+  test("an answer that was changed and changed back is the one that was seen", async () => {
+    const w = await prepared();
+    const seen = await w.seen();
+    await w.put("/ai", { ai: false });
+    w.later();
+    await w.put("/ai", { ai: true });
+    expect((await w.useAs(seen)).status).toBe(200);
+    expect((await w.list()).confirmed?.answers.ai).toBe(true);
+  });
+
+  test("files that stay come under the answers that were seen, too", async () => {
+    const w = await prepared();
+    expect((await w.useAs(await w.seen())).status).toBe(200);
+    w.later();
+    await w.open([], w.expert, { stay: ["a.pdf"], ai: false });
+    w.later();
+    const old = await w.seen();
+    await w.put("/ai", { ai: true });
+    expect((await w.useAs(old)).json.code).toBe("knowledge_answers_changed");
+    const now = await w.seen();
+    expect((await w.useAs(now)).status).toBe(200);
+    expect((await w.list()).confirmed?.answers).toEqual({ ...ANSWERS, ai: true });
+  });
 });
