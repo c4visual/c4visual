@@ -73,7 +73,7 @@
 - **The question before taking one out** differs by kind: a page of a file is told again by its text only (server note), so it does not promise that nothing comes back.
 - **An old address** says since when its page is gone (`knowledge_page_gone`), one that never was only that there is none. Neither says why.
 - **`?prepared=true`** shows the state nobody has decided on, to whom the server shows it; its links stay in it. Anybody else gets what a wrong address gets: neither a word that something is prepared nor a request for it. How far it is (`usePreparedProgress`, #804): „wird gerade noch vorbereitet“ only while a file is read or pages are fetched; files keep
-  the status `filling` until they are used, so it does not tell. Files nobody has sent and a site that was stopped are neither growing nor ready.
+  the status `filling` until they are used, so it does not tell. A site that was stopped says „Unvollständig“; files nobody has sent are neither growing nor ready.
 - **On a phone** only the three sentences, the date and the original stand above the text; the other facts wait behind „Angaben zur Quelle“. The tree goes with the page chosen in it, and the focus with neither: it moves to the new page. Only a real browser shows this (`checkVisibility`; jsdom hides nothing).
 - Below `demo/*` it asks for nothing: no source belongs to the demo company.
 - Tests: `test/knowledge-page.test.tsx`. `e2e/writes/knowledge-site.spec.ts` and `knowledge-files.spec.ts` open one that the container has read.

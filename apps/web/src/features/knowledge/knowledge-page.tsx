@@ -389,7 +389,7 @@ function Reader(props: {
           <About
             source={source}
             prepared={reading.prepared}
-            isGrowing={progress === "growing"}
+            progress={progress}
             page={page}
             model={model}
           />
@@ -415,15 +415,17 @@ function Reader(props: {
   );
 }
 
+type PreparedProgress = "growing" | "halted" | "ready";
+
 /**
  * How far a prepared state is (#804). `growing`: a file is being read or pages are fetched, so more may come. `ready`: nothing is on its way, and somebody can
- * decide. `undefined`: neither, as with files nobody has sent yet and a site that was stopped, or not known. The status alone does not tell: files stay `filling`
+ * decide. `halted`: the reading of a site was stopped, so pages are missing. `undefined`: none of these, as with files nobody has sent yet, or not known. The status alone does not tell: files stay `filling`
  * until they are used, because they can be corrected until then.
  */
 function usePreparedProgress(
   { id, details }: KnowledgeSource,
   prepared: boolean,
-): "growing" | "ready" | undefined {
+): PreparedProgress | undefined {
   const open = prepared ? details?.maintenance?.open : undefined;
   const isFilling = open?.status === "filling";
   const ofFiles = isFilling && details?.kind === "files";
@@ -431,7 +433,12 @@ function usePreparedProgress(
   const files = useQuery({ ...knowledgeFilesQuery(id), enabled: ofFiles }).data?.open;
   const site = useQuery({ ...siteQuery(id), enabled: ofSite }).data;
   if (open?.status === "complete") return "ready";
-  if (ofSite) return site?.progress?.status === "reading" ? "growing" : undefined;
+  if (ofSite)
+    return site?.progress == null
+      ? undefined
+      : site.progress.status === "reading"
+        ? "growing"
+        : "halted";
   if (!ofFiles || files == null) return undefined;
   // Not counted while a file is being read.
   if (files.counts === null) return "growing";
@@ -543,8 +550,8 @@ function Trail(props: {
 function About(props: {
   readonly source: KnowledgeSource;
   readonly prepared: boolean;
-  /** Pages of the prepared state are being read or fetched right now. */
-  readonly isGrowing: boolean;
+  /** Of a prepared state. */
+  readonly progress: PreparedProgress | undefined;
   readonly page: KnowledgePage | undefined;
   readonly model: CompanyModel | undefined;
 }) {
@@ -568,12 +575,15 @@ function About(props: {
         : `${system.name} · ${element.name}`;
   const open = details.maintenance?.open;
   // Of what is read here: a prepared state beside a complete one can be incomplete, and the other way round.
-  const isIncomplete = props.prepared ? open?.status === "stopped" : details.live?.incomplete;
-  const state = props.isGrowing
-    ? t("knowledge.page.filling")
-    : isIncomplete === true
-      ? t("knowledge.incomplete")
-      : undefined;
+  const isIncomplete = props.prepared
+    ? open?.status === "stopped" || props.progress === "halted"
+    : details.live?.incomplete;
+  const state =
+    props.progress === "growing"
+      ? t("knowledge.page.filling")
+      : isIncomplete === true
+        ? t("knowledge.incomplete")
+        : undefined;
   const isExcerpt = page !== undefined && (details.kind === "wiki" || page.lost.length > 0);
   const facts: [string, string][] = [
     ...(model === undefined

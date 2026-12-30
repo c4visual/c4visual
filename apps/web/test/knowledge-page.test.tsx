@@ -600,9 +600,10 @@ test("the prepared pages of a wiki say that they are ready once the last one is 
   expect(asksAgain(filling("files"))).toBe(false);
 });
 
-test("a site that was stopped brings no pages, so nobody is told to wait for them", async () => {
+test("a site that was stopped brings no pages: nobody is told to wait, but that some are missing", async () => {
   const api = server({ source: filling("wiki"), site: () => siteAt("paused") });
   await open(api, `${at("a")}?prepared=true`);
+  await waitFor(() => expect(about().textContent).toContain("Unvollständig: Das Lesen kam nicht"));
   expect(document.body.textContent).toContain(PREPARED);
   expect(document.body.textContent).not.toContain(GROWING);
 });
