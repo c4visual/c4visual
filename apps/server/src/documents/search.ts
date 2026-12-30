@@ -268,16 +268,6 @@ export class DocumentSearch {
     const has = (text: string) => sql`strpos(t.words, ${text}) > 0`;
     const any = (texts: readonly string[]) => sql`(${sql.join(texts.map(has), sql` or `)})`;
     const columns = words.map(({ forms, stems, abbreviation }) => {
-      // The order and the numbers of `levelOf`.
-      const level = sql`case when not ${any(stems)} then 0
-        when ${any(forms.map((form) => ` ${form} `))} then 5
-        ${
-          abbreviation === undefined
-            ? sql`when ${any(forms.map((form) => ` ${form}`))} then 4
-              when ${any(forms)} then 3
-              when ${any(stems.map((stem) => ` ${stem}`))} then 2`
-            : sql`when strpos(t.plain, ${abbreviation.written}) > 0 or ${any(abbreviation.alone)} then 4`
-        } else 1 end`;
       const count = sql.join(
         stems.map(
           (stem) =>
@@ -289,6 +279,23 @@ export class DocumentSearch {
         stems.map((stem) => sql`strpos(t.headings, ${stem}) > 0`),
         sql` or `,
       );
+      // The order and the numbers of `levelOf`.
+      const isNowhere = sql`not ${any(stems)}`;
+      const isWhole = any(forms.map((form) => ` ${form} `));
+      if (abbreviation !== undefined) {
+        // The places of `standingAlone` in one look, letters only; as looks of their own they took nearly as long as the rest of the search. Where it is no hit nobody
+        // asks how often it is there: „LAG“ stands inside every text about a „Lager“.
+        const isAlone = sql`t.words ~ ${`[ .-](${forms.join("|")})[ .-]`}`;
+        const isWritten = sql`strpos(t.plain, ${abbreviation.written}) > 0`;
+        return sql`case when ${isNowhere} then json_build_array(0, 0, false)
+          when ${isAlone} or ${isWritten} then json_build_array(case when ${isWhole} then 5 else 4 end, ${count}, ${heading})
+          else json_build_array(1, 0, false) end`;
+      }
+      const level = sql`case when ${isNowhere} then 0
+        when ${isWhole} then 5
+        when ${any(forms.map((form) => ` ${form}`))} then 4
+        when ${any(forms)} then 3
+        when ${any(stems.map((stem) => ` ${stem}`))} then 2 else 1 end`;
       return sql`json_build_array(${level}, ${count}, ${heading})`;
     });
     const wanted = any(words.flatMap(({ stems }) => stems));
@@ -298,7 +305,7 @@ export class DocumentSearch {
         ${words.length > 1 ? has(phrase) : sql`false`} as phrase
       from (
         select ${documentTexts.content}, ${documentTexts.headings}, ${documentTexts.words} || '' as words
-          ${words.some(({ abbreviation }) => abbreviation !== undefined) ? sql`, ${documentTexts.plain} || '' as plain` : sql``}
+          ${words.some(({ abbreviation }) => abbreviation !== undefined) ? sql`, ${documentTexts.plain} as plain` : sql``}
         from ${documentTexts}
         where ${this.current(contents)}
         offset 0
