@@ -13,7 +13,7 @@ release with signed images, `ghcr.io/c4visual/c4visual:<version>` and, for the o
 
 | Version | Supported |
 |---|---|
-| 0.6.x, the latest release (0.6.4) | Yes |
+| 0.6.x, the latest release (0.6.5) | Yes |
 | 0.5.x | No |
 | 0.4.x | No |
 | 0.3.x | No |

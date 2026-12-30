@@ -37,6 +37,40 @@ existing files.
 
 ## Unreleased
 
+## [0.6.5] - 2026-12-30
+
+### Upgrade notes
+
+- Database schema: unchanged
+- PostgreSQL image: unchanged
+- Configuration: none
+- Manual steps: none for the install. Take a backup first, as before every upgrade, and load pages of C4visual again that were open during the upgrade. A public demo (`C4V_PUBLIC_DEMO=true`) that was loaded with 0.6.4 goes on as it is
+
+### Changed
+
+Repairs only, no new feature. What people may notice:
+
+- **Knowledge sources:** a file that waits to take the place of another one of its name says „Waiting“ instead of „Read“. The card of a prepared wiki can name other numbers of new, changed and gone pages than before; now they fit the lists behind them.
+- **„What helps next?“** can name other steps than before: a part of the data that is missing and was not named, and no longer an object together with all its parts.
+- **Drafts by the AI:** the panel shows more of the changed numbers.
+- **„To do“** can say for a while after an existing repository was connected that some things are still being checked.
+
+**Back to 0.6.4** you can go without restoring the backup, because the database stays as it is. What is repaired here is then open again. An article of a wiki that waits for missing pictures is read again in each update there, until they have come or its text has changed; nothing is lost.
+
+### Fixed
+
+- **A file that somebody left out of a knowledge source is not read any more,** also when it was about to be sent at that very moment. Until now it could come in all the same: it stood in the list as read, before somebody put the new state into use. When another file of the same name was chosen meanwhile, the one chosen last is read; until now it was dropped without a word (#901).
+  **If somebody left out a file that nobody may read, look once at that source:** on the page of the system, under „Knowledge sources“, an Expert or admin unfolds the line „… files, confirmed by …“ on the card. It names the files in use. To take one out, choose „Bring in new files“, take away its tick under „These files stay“, and use the new state.
+- That the text of a PDF may be copied although the file forbids it is confirmed for each file now. Until now the confirmation also held for another file of the same name (#901).
+- **A picture that a wiki no longer calls free goes with the next update,** also when its article cannot be read just then, whether the article has changed or not. Until now it could stay without a word. The text and the other pictures stay, and the source names the page (#902, #911).
+- When pictures of an article did not come because the wiki, or the server of a picture, did not answer, the next update reads the article once more. Until now they stayed away until it changed again. Pictures that are missing since an earlier version come with „Read everything again“ (#924).
+- **Hidden text in Word and PowerPoint:** white text on white is marked also when the file names an effect that is switched off, such as "no shadow" (#908). In Word, what somebody has filled in to a form field is no longer left out in some files, and text struck through is counted in more of them (#910). This holds for files brought in from now on.
+- **The panel „Draft by the AI“** missed some changed numbers, such as „.5 mg“ that became „5 mg“, „½ l“ that became „5 l“ or „5 ‰“ that became „5“. It also no longer quotes two sentences as one when they do not stand beside each other (#905, #906, #922).
+- „What helps next?“ was silent about a part of the master data that never arrives in a system as soon as another part of the same data was entered there. It names the missing part now (#907), and names an object or its parts, not both (#923).
+- The numbers on the card of a prepared wiki fit the lists behind them when a moved article could not be read or the reading was stopped (#909).
+- Right after an existing repository was connected, one failure could leave the approvals of its texts „not known yet“ for up to an hour. The next try comes after 1, 5 and 15 minutes (#904). „To do“ no longer calls itself complete in that time (#912).
+- For programs: the search over everything (`POST /api/v1/knowledge/search`) and the documents a change touches (`GET /api/v1/compare/documents`) also say when a state is not known yet (`unsure`) or an approval is only an example of the demo company (`demo`), the search also when something has changed since the approval (`changed`). The fields are new and only there when they hold (#903, #912).
+
 ## [0.6.4] - 2026-12-30
 
 ### Upgrade notes
