@@ -6,12 +6,34 @@ const SWITCHES: ReadonlySet<string> = new Set(["w:shadow", "w:outline", "w:embos
 /** Surfaces that look like none; any other one may tint the letters or draw their edges. */
 const PLAIN: ReadonlySet<string> = new Set(["none", "warmMatte"]);
 
-/** What makes letters visible whatever their colour, as far as it is switched on and draws something. What is said last of an effect counts. */
-export class Effects {
-  private readonly on = new Set<string>();
+/** Effects by name: on, or switched off. One that is not named here is not spoken of, and stays as it was before. */
+export type Said = ReadonlyMap<string, boolean>;
+export const NOTHING_SAID: Said = new Map();
 
-  get areSeen(): boolean {
-    return this.on.size > 0;
+const areSeen = (said: Said): boolean => [...said.values()].includes(true);
+
+/**
+ * What a style says on top of what lies `below` it. A switch that is off in a style leaves one below as it is, because Word toggles these between a table, a paragraph and
+ * its letters; two that are on should cancel each other out, but not every program does that, so then they are seen.
+ */
+export function laidOver(below: Said, above: Said): Said {
+  if (above.size === 0) return below;
+  const both = new Map(below);
+  for (const [name, isOn] of above) if (isOn || !SWITCHES.has(name)) both.set(name, isOn);
+  return both;
+}
+
+/** What makes letters visible whatever their colour, as one place of the file says it. What is said last of an effect counts. */
+export class Effects {
+  private readonly own = new Map<string, boolean>();
+
+  get said(): Said {
+    return this.own;
+  }
+
+  /** Whether an effect is seen at a text that says this itself, in styles that say `below`. What it switches off is off. */
+  areSeenOver(below: Said): boolean {
+    return areSeen(this.own) || [...below].some(([name, isOn]) => isOn && !this.own.has(name));
   }
 
   /** Takes an element whose `path`, itself last, may lead to the look of letters. */
@@ -20,27 +42,31 @@ export class Effects {
     if (parent !== "w:rPr" && around !== "w:rPr") return;
     const of = (key: string) => attrs()[`w14:${key}`] ?? attrs()[key];
     const isNone = (key: string) => Number(of(key) ?? 0) === 0;
+    const isNamed = (key: string) => of(key) !== undefined;
     if (parent === "w14:textOutline" || parent === "w14:textFill") {
-      if (name === "w14:noFill") this.on.delete(parent);
-      else if (/^w14:(?:solid|grad)Fill$/.test(name)) this.on.add(parent);
+      if (name === "w14:noFill") this.own.set(parent, false);
+      else if (/^w14:(?:solid|grad)Fill$/.test(name)) this.own.set(parent, true);
     } else if (parent === "w14:props3d") {
       const isEdge = name === "w14:bevelT" || name === "w14:bevelB";
       // One that names no size counts: in doubt it is seen.
-      if (isEdge && Number(of("w") ?? 1) > 0 && Number(of("h") ?? 1) > 0) this.on.add(parent);
+      if (isEdge && Number(of("w") ?? 1) > 0 && Number(of("h") ?? 1) > 0)
+        this.own.set(parent, true);
     } else if (SWITCHES.has(name)) this.set(name, onOff(attrs()));
     // What is inside may say that there is no line. One that names neither a line nor a width says nothing at all.
-    else if (name === "w14:textOutline") this.set(name, !isNone("w"));
+    else if (name === "w14:textOutline") this.set(name, isNone("w") ? undefined : true);
     else if (name === "w14:textFill") this.set(name, true);
     // A camera and a light alone draw nothing; `w14:scene3d` is no more than that.
     else if (name === "w14:props3d") {
       const isPlain = PLAIN.has(of("prstMaterial") ?? "none");
-      this.set(name, !(isPlain && isNone("extrusionH") && isNone("contourW")));
+      const isFlat = isPlain && isNone("extrusionH") && isNone("contourW");
+      const isSaid = ["prstMaterial", "extrusionH", "contourW"].some(isNamed);
+      this.set(name, isFlat ? (isSaid ? false : undefined) : true);
     } else if (/^w14:(?:glow|shadow|reflection)$/.test(name))
       this.set(name, drawsEffect(name.slice(4), of));
   }
 
-  private set(name: string, isOn: boolean): void {
-    if (isOn) this.on.add(name);
-    else this.on.delete(name);
+  private set(name: string, isOn: boolean | undefined): void {
+    if (isOn === undefined) this.own.delete(name);
+    else this.own.set(name, isOn);
   }
 }

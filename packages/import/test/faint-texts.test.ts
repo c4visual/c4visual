@@ -144,6 +144,97 @@ test.each(EFFECTS)("%s does not show white text on paper, %s does", async (none,
   expect(await marks(WHITE + (none.includes("textOutline") ? "<w:shadow/>" : LINE) + none)).toBe(0);
 });
 
+/** A style of this kind with these effects, based on another one. */
+const effectful = (id: string, kind: string, look: string, basedOn = "") =>
+  style(id, kind, `${basedOn && `<w:basedOn w:val="${basedOn}"/>`}<w:rPr>${look}</w:rPr>`);
+const inStyle = (id: string, look: string) => p(r("Text", look), styled(id));
+const inLetters = (id: string, look: string) =>
+  p(r("Text", `<w:rStyle w:val="${id}"/>${look}`), "");
+
+test.each(EFFECTS)(
+  "a text says %s, its style says %s: only what is off is off",
+  async (none, seen) => {
+    const isSaid = !none.includes("w14:textOutline") || none.includes("noFill");
+    const other = none.includes("w:imprint") ? "<w:shadow/>" : "<w:imprint/>";
+    const defaults = `<w:docDefaults><w:rPrDefault><w:rPr>${seen}</w:rPr></w:rPrDefault></w:docDefaults>`;
+    const more = {
+      styles: [
+        effectful("P", "paragraph", seen),
+        effectful("PChild", "paragraph", "", "P"),
+        effectful("PBoth", "paragraph", other, "P"),
+        effectful("POff", "paragraph", none, "P"),
+        effectful("C", "character", seen),
+        effectful("CChild", "character", "", "C"),
+        effectful("COff", "character", none, "C"),
+        effectful("T", "table", seen),
+      ].join(""),
+    };
+    const inTable = (look: string) => table(named("T"), tr(tc(p(r("Text", look)))));
+    const cases: readonly (readonly [string, object, number])[] = [
+      // Said by the style of the paragraph, of the letters, of the table, one of these is based on, or the whole file.
+      ...["P", "PChild"].map((id) => [inStyle(id, WHITE), more, 0] as const),
+      ...["C", "CChild"].map((id) => [inLetters(id, WHITE), more, 0] as const),
+      [inTable(WHITE), more, 0],
+      [p(r("Text", WHITE)), { styles: defaults }, 0],
+      // The text takes it back. An outline that says nothing takes nothing back.
+      ...["P", "PChild"].map((id) => [inStyle(id, WHITE + none), more, isSaid ? 1 : 0] as const),
+      ...["C", "CChild"].map((id) => [inLetters(id, WHITE + none), more, isSaid ? 1 : 0] as const),
+      [inTable(WHITE + none), more, isSaid ? 1 : 0],
+      [p(r("Text", WHITE + none)), { styles: defaults }, isSaid ? 1 : 0],
+      // A style takes back what the one it is based on says.
+      [inStyle("POff", WHITE), more, isSaid ? 1 : 0],
+      [inLetters("COff", WHITE), more, isSaid ? 1 : 0],
+      // Another effect stays, the one that is off as well when the text switches it on.
+      [inStyle("PBoth", WHITE + none), more, 0],
+      [inStyle("POff", WHITE + seen), more, 0],
+    ];
+    for (const [body, file, marks] of cases)
+      expect([body, await marksOf(body, file)]).toEqual([body, marks]);
+  },
+);
+
+test("where one style only may switch off the effect of another, nobody can say it", async () => {
+  const off = '<w:shadow w:val="0"/>';
+  const glow = (rad: number) => w14("glow", `rad="${rad}"`, BLACK);
+  const part = (look: string) =>
+    `<w:tblStylePr w:type="firstRow"><w:rPr>${look}</w:rPr></w:tblStylePr>`;
+  const more = {
+    styles: [
+      effectful("Lit", "paragraph", `<w:shadow/>${glow(63500)}`),
+      effectful("Shadow", "paragraph", "<w:shadow/>"),
+      effectful("Glow", "paragraph", glow(63500)),
+      effectful("NoShadow", "character", off),
+      effectful("NoGlow", "character", glow(0)),
+      effectful("NoGlowText", "paragraph", glow(0)),
+      style("Head", "table", part(glow(63500))),
+      style("Dull", "table", `<w:basedOn w:val="Head"/><w:rPr>${glow(0)}</w:rPr>${part(glow(0))}`),
+      effectful("Odd", "character", "", "Glow"),
+    ].join(""),
+  };
+  const both = (id: string, letters: string) =>
+    p(r("Text", `<w:rStyle w:val="${letters}"/>${WHITE}`), styled(id));
+  const inTable = (id: string, content: string) => table(named(id), tr(tc(content)));
+  const cases: readonly (readonly [string, number])[] = [
+    // A switch that is off in the style of the letters leaves the one of the paragraph as it is; any other effect is replaced.
+    [both("Shadow", "NoShadow"), 0],
+    [both("Glow", "NoGlow"), 1],
+    [both("Lit", "NoGlow"), 0],
+    // A style of another kind may not count for this text.
+    [both("Glow", "NoGlowText"), 0],
+    [p(r("Text", `<w:rStyle w:val="Odd"/>${WHITE}`)), 0],
+    // Any part of a table style, also of the one it is based on, and a table in another one.
+    [inTable("Dull", p(r("Text", WHITE))), 0],
+    [inTable("Dull", p(r("Text", WHITE + glow(0)))), 1],
+    [inTable("Dull", inStyle("NoGlowText", WHITE)), 1],
+    [inTable("Head", inTable("NoSuch", p(r("Text", WHITE), shd("FFFFFF"))) + p("")), 0],
+    // Of two at one text, one is off.
+    [inStyle("Lit", WHITE + off), 0],
+    [inStyle("Lit", WHITE + off + glow(0)), 1],
+  ];
+  for (const [body, marks] of cases)
+    expect([body, await marksOf(body, more)]).toEqual([body, marks]);
+});
+
 test("a text that is said to be not hidden is one, with an effect or without", async () => {
   const shown = '<w:vanish w:val="0"/>';
   expect(await marksOf(p(r("Text", WHITE + shown)))).toBe(1);
