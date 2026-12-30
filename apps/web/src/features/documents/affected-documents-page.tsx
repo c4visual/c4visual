@@ -427,7 +427,6 @@ function DocumentRow(props: {
   const content = useContentLocale();
   const { audience } = useAudience();
   const { row, currentRef } = props;
-  const { model } = props.compiled;
   const { document } = row;
   const proposal = document?.proposal ?? null;
   const state =
