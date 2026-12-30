@@ -633,6 +633,81 @@ describe("a MediaWiki over its interface", () => {
     expect((await w.state()).report).toMatchObject({ added: 0, changed: 1, same: 1, gone: 1 });
   });
 
+  describe("the licences of pictures that are there already (#822)", () => {
+    const file = (name: string) => at(`Datei:${name}`);
+    const shows = (hash: string, name: string, licence = "CC BY 4.0") =>
+      `![Maske](picture:${hash})\\\n[${licence}](${file(name)})`;
+
+    /** Two articles with pictures and one without are in use; an update is told the same list. */
+    const updateOf = async () => {
+      const w = await siteWorld();
+      const first = await begin(w);
+      const named: Named[] = [
+        ["Hauptseite", 1, 10],
+        ["Bestellung", 2, 20],
+        ["Rechnung", 3, 30],
+      ];
+      const articles = named.map((one) => listed(...one));
+      await first.batch({ ...NOTHING, articles, isListed: true });
+      const hashes: string[] = [];
+      for (const one of [files.png, files.pngPalette])
+        hashes.push((await first.picture(Buffer.from(one, "base64"))).hash);
+      const [red = "", blue = ""] = hashes;
+      const texts = [
+        "Text",
+        `${shows(red, "A.png")}\n\n${shows(blue, "B.png")}`,
+        shows(red, "A.png"),
+      ];
+      const page = (which: number, text = texts[which] as string) => {
+        const one = article(...(named[which] as Named));
+        return { ...one, page: { ...one.page, text } };
+      };
+      expect(await first.batch({ ...NOTHING, pages: [page(0), page(1), page(2)] })).toBe("stored");
+      await first.end();
+      expect((await w.use(w.id)).status).toBe(200);
+      const update = await begin(w, true);
+      await update.batch({ ...NOTHING, articles, isListed: true });
+      return { w, update, page, red, blue };
+    };
+
+    test("an article with pictures does not stay before they were asked for, and the container hears under which licences they stand", async () => {
+      const { w, update } = await updateOf();
+      const { addresses, kept } = (await update.nextRaw()).json;
+      expect(addresses).toEqual([at("Bestellung"), at("Rechnung")]);
+      const a = { text: "CC BY 4.0", address: file("A.png") };
+      expect(kept).toEqual([
+        { address: at("Bestellung"), credits: [a, { ...a, address: file("B.png") }] },
+        { address: at("Rechnung"), credits: [a] },
+      ]);
+      // They are asked for with one question, so they are no pages that are still to be read.
+      expect((await w.progress()).left).toBe(0);
+      // Only what was given out as unchanged can stay.
+      expect(await update.batch({ ...NOTHING, stays: [at("Hauptseite")] })).toBe("batch");
+      expect(await update.batch({ ...NOTHING, stays: addresses })).toBe("stored");
+      expect(await update.end()).toBe("ended");
+      expect((await w.state()).report).toMatchObject({ same: 3, changed: 0, picturesGone: 0 });
+    });
+
+    test("what its licence keeps out by now is counted with its page, for the update and once it is in use", async () => {
+      const { w, update, page, blue } = await updateOf();
+      const { page: one, listed: address } = page(1, shows(blue, "B.png"));
+      const lost = [{ code: "picture-not-free", count: 2 }];
+      // Of two that stay out only one was there before.
+      const barred = [file("A.png"), file("Neu.png")];
+      expect(await update.picture(Buffer.from(files.pngPalette, "base64"))).toEqual({ hash: blue });
+      const pages = [{ listed: address, page: { ...one, lost }, barred }];
+      expect(await update.batch({ ...NOTHING, pages, stays: [at("Rechnung")] })).toBe("stored");
+      await update.end();
+      const from = [{ key: pageKey(address), original: { kind: "web", url: address } }];
+      const gone = { picturesGone: 1, picturesGoneFrom: from };
+      expect((await w.state()).report).toMatchObject({ same: 2, changed: 1, ...gone });
+      const updates = async () => (await w.call(w.expert, "GET", `${w.id}/updates`)).json;
+      expect((await updates()).picturesGone).toBeNull();
+      await w.use(w.id);
+      expect((await updates()).picturesGone).toEqual(gone);
+    });
+  });
+
   test("a look that speaks for another host is refused", async () => {
     const w = await siteWorld();
     for (const change of [

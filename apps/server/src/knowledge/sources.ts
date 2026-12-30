@@ -699,16 +699,20 @@ export class KnowledgeSourceService {
 
   /** The report with the addresses of the pages it names, for a person to open them. */
   private async addressed({ id, report }: StateRow): Promise<StateRow["report"]> {
-    const places = report.samePlaces ?? [];
+    const { samePlaces = [], picturesGoneFrom = [] } = report;
     const found = await this.addressesOf(
       id,
-      places.map(({ key }) => key),
+      [...samePlaces, ...picturesGoneFrom].map(({ key }) => key),
     );
-    const samePlaces = places.map((place) => ({
+    const at = (place: (typeof samePlaces)[number]) => ({
       ...place,
       key: found.get(place.key) ?? place.key,
-    }));
-    return { ...report, samePlaces };
+    });
+    return {
+      ...report,
+      samePlaces: samePlaces.map(at),
+      picturesGoneFrom: picturesGoneFrom.map(at),
+    };
   }
 
   private async above(state: string, below: string | null): Promise<KnowledgePage["above"]> {

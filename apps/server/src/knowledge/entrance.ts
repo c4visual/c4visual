@@ -143,6 +143,8 @@ export const EMPTY_REPORT: KnowledgeReport = {
   unreadExamples: [],
   samePlace: 0,
   samePlaces: [],
+  picturesGone: 0,
+  picturesGoneFrom: [],
 };
 
 /** A page's place in one state, made of its reference. Its address, which people use, is another thing (`addresses.ts`). */

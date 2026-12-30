@@ -8,7 +8,13 @@ import {
 import { and, asc, eq, inArray, isNotNull, isNull, lte, notExists, or } from "drizzle-orm";
 import type { Principal, Transport } from "../auth/permissions.ts";
 import type { Database } from "../db/client.ts";
-import { knowledgeJobs, knowledgeSites, knowledgeSources, knowledgeStates } from "../db/schema.ts";
+import {
+  knowledgeJobs,
+  knowledgeSites,
+  knowledgeSources,
+  knowledgeStatePages,
+  knowledgeStates,
+} from "../db/schema.ts";
 import { ApiProblem } from "../errors.ts";
 import type { KnowledgeEntrance, Preparer } from "../knowledge/entrance.ts";
 import { lockSource, lockStates, openState, type SourceRow } from "../knowledge/rows.ts";
@@ -64,6 +70,38 @@ export class SiteUpdates {
       waitsFor: isDue && last !== null ? ((await this.waitsFor(id, last)) ?? "look") : null,
       haltedSince: source.updateHaltedAt?.toISOString() ?? null,
       held: await this.heldOf(id, last),
+      picturesGone: await this.goneOf(source),
+    };
+  }
+
+  /** What the update in use has left out, with the pages that are still there. */
+  private async goneOf({ liveState }: SourceRow): Promise<KnowledgeUpdates["picturesGone"]> {
+    if (liveState === null) return null;
+    const [live] = await this.db
+      .select({ report: knowledgeStates.report })
+      .from(knowledgeStates)
+      .where(eq(knowledgeStates.id, liveState));
+    const { picturesGone = 0, picturesGoneFrom = [] } = live?.report ?? {};
+    if (picturesGone === 0) return null;
+    const rows = await this.db
+      .select({ key: knowledgeStatePages.key, address: knowledgeStatePages.address })
+      .from(knowledgeStatePages)
+      .where(
+        and(
+          eq(knowledgeStatePages.state, liveState),
+          inArray(
+            knowledgeStatePages.key,
+            picturesGoneFrom.map(({ key }) => key),
+          ),
+        ),
+      );
+    const addresses = new Map(rows.map(({ key, address }) => [key, address]));
+    return {
+      picturesGone,
+      picturesGoneFrom: picturesGoneFrom.flatMap(({ key, original }) => {
+        const address = addresses.get(key);
+        return address === undefined ? [] : [{ key: address, original }];
+      }),
     };
   }
 

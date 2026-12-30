@@ -4,6 +4,7 @@ import {
   type MediaWikiRun,
   type SiteJobParameters,
   type SiteLicence,
+  type SiteNext,
 } from "@c4visual/api-contract";
 import type { PictureCredit, SitePage } from "../reading/html-page";
 import {
@@ -12,6 +13,8 @@ import {
   isLanguage,
   isPartOfFile,
   MediaWiki,
+  nameOfFilePage,
+  type Rights,
   signOf,
   type WikiFile,
 } from "../web/media-wiki";
@@ -19,7 +22,14 @@ import { PageUnread, SiteClosed } from "../web/site";
 import type { JobContext } from "./job";
 import type { Pictures } from "./pictures";
 import type { SiteTools } from "./site";
-import { type LostPicture, readList, type Step, toInput, withoutPlace } from "./step";
+import {
+  type Answered,
+  type LostPicture,
+  readList,
+  type Step,
+  toInput,
+  withoutPlace,
+} from "./step";
 
 // A MediaWiki over its interface (#662): its list says which articles there are and in which revision, and each comes finished with one question.
 
@@ -151,7 +161,8 @@ export async function readMediaWiki(
     if (silent >= 3) return { hashes: {}, credits: {}, lost: addresses.map(() => MISSING) };
     const answer = await wiki.files(pageId, listed, () => step.tell());
     silent = answer.isWhole || answer.files.size > 0 ? 0 : silent + 1;
-    const { files, lost } = allowed(addresses, answer, covering);
+    const { files, lost, barred } = allowed(addresses, answer, covering);
+    step.bar(listed, barred);
     const there = await shown.bring([
       ...new Set([...files.values()].map(({ address }) => address)),
     ]);
@@ -166,7 +177,38 @@ export async function readMediaWiki(
     return { hashes, credits, lost: [...lost, ...there.lost] };
   };
 
-  await readList(context, step, async (listed, pageId) => {
+  /** What the wiki says now about files of articles that have not changed; `undefined`: it does not have the file any more. Signs of a template stand on every page. */
+  const rights = new Map<string, Rights | undefined>();
+  const staysOf = async (kept: SiteNext["kept"]) => {
+    const files = kept.map(({ address, credits }) => ({
+      address,
+      credits: credits.map((credit) => ({ ...credit, name: nameOfFilePage(credit.address) })),
+    }));
+    const names = new Set(
+      files.flatMap(({ credits }) => credits.flatMap(({ name }) => name ?? [])),
+    );
+    const open = [...names].filter((name) => !rights.has(name));
+    // One the interface did not come to stays as it is, and the next update asks again.
+    if (rights.size < MOST)
+      for (const [name, one] of await wiki.rights(open, () => step.tell())) rights.set(name, one);
+    const isSame = ({
+      name,
+      text,
+    }: {
+      readonly name: string | undefined;
+      readonly text: string;
+    }) => {
+      if (name === undefined) return false;
+      if (!rights.has(name)) return true;
+      const now = rights.get(name);
+      return now?.isFree === true && (now.licence ?? licenceOfWiki(covering)) === text;
+    };
+    return new Set(
+      files.filter(({ credits }) => credits.every(isSame)).map(({ address }) => address),
+    );
+  };
+
+  const readArticle = async (listed: string, pageId: number | undefined): Promise<Answered> => {
     if (pageId === undefined) return { leftOut: "unreadable" };
     const article = await wiki.article(pageId, listed);
     if ("leftOut" in article) return article;
@@ -208,8 +250,12 @@ export async function readMediaWiki(
       if (!(error instanceof PageUnread)) throw error;
       return { leftOut: error.leftOut };
     }
-  });
+  };
+
+  await readList(context, step, readArticle, staysOf);
 }
+
+const licenceOfWiki = (covering: SiteLicence | null) => covering?.name ?? covering?.address ?? null;
 
 const MISSING = "picture-missing" as const;
 
@@ -224,14 +270,18 @@ export function allowed(
 ): {
   readonly files: ReadonlyMap<string, WikiFile & { readonly licence: string }>;
   readonly lost: LostPicture[];
+  /** The pages of the files that their licence keeps out. */
+  readonly barred: string[];
 } {
-  const ofWiki = covering?.name ?? covering?.address ?? null;
+  const ofWiki = licenceOfWiki(covering);
   const taken = new Map<string, WikiFile & { readonly licence: string }>();
   const lost = new Map<string, LostPicture>();
+  const barred = new Set<string>();
   for (const address of addresses) {
     const name = fileNameIn(address) ?? address;
     const file = files.get(name);
     const licence = file?.licence ?? ofWiki;
+    if (file !== undefined && (!file.isFree || licence === null)) barred.add(file.filePage);
     // One that is no file of the wiki has nothing that covers it.
     if (file === undefined) lost.set(name, isWhole ? "picture-no-licence" : MISSING);
     else if (!file.isFree) lost.set(name, "picture-not-free");
@@ -240,7 +290,7 @@ export function allowed(
     else if (isPartOfFile(address)) lost.set(address, MISSING);
     else taken.set(address, { ...file, licence, address: signOf(address, file) ?? file.address });
   }
-  return { files: taken, lost: [...lost.values()] };
+  return { files: taken, lost: [...lost.values()], barred: [...barred] };
 }
 
 const escaped = (text: string) => text.replace(/[&<>]/g, (sign) => `&#${sign.charCodeAt(0)};`);

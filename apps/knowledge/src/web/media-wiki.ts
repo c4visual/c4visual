@@ -1,6 +1,7 @@
 import { cleanForeignText } from "@c4visual/markdown";
 import { z } from "zod";
 import type { SitePage } from "../reading/html-page";
+import { MAX_ADDRESS } from "./client";
 import type { LeftOut, Site } from "./site";
 
 // The interface of a MediaWiki (`api.php`, #662): what the wiki is, its list of articles with their revisions, and one finished article after the other. Every
@@ -119,17 +120,21 @@ export interface MediaWikiFacts {
   readonly stores: readonly string[];
 }
 
+/** What the wiki says about the rights to a file. */
+export interface Rights {
+  /** `null`: it names none. */
+  readonly licence: string | null;
+  readonly isFree: boolean;
+}
+
 /** A picture of an article and what the wiki says about its rights. */
-export interface WikiFile {
+export interface WikiFile extends Rights {
   /** Where it lies, large enough to be read. */
   readonly address: string;
   /** Where the file itself lies. */
   readonly original: string | null;
   /** Its page in the wiki, with the licence and who made it. */
   readonly filePage: string;
-  /** `null`: it names none. */
-  readonly licence: string | null;
-  readonly isFree: boolean;
 }
 
 export interface ListedArticle {
@@ -287,7 +292,7 @@ export class MediaWiki {
       {
         ...{ pageids: String(pageId), generator: "images", gimlimit: String(FILES_AT_ONCE) },
         ...{ prop: "imageinfo", iiprop: "url|extmetadata", iiurlwidth: String(PICTURE_WIDTH) },
-        iiextmetadatafilter: "LicenseShortName|UsageTerms|License|LicenseUrl|NonFree",
+        iiextmetadatafilter: RIGHTS,
       },
       article,
     );
@@ -311,6 +316,41 @@ export class MediaWiki {
       await tell();
     }
     return { files, isWhole: true };
+  }
+
+  /**
+   * The rights to files by their names, many with one question: for pictures that are there already, whose licence may be another one by now (#822). `undefined` for a file that the
+   * wiki does not have any more; one it did not come to is missing in the answer.
+   *
+   * @throws SiteClosed
+   */
+  async rights(
+    names: readonly string[],
+    tell: () => Promise<void> = async () => {},
+  ): Promise<ReadonlyMap<string, Rights | undefined>> {
+    const found = new Map<string, Rights | undefined>();
+    const room = MAX_ADDRESS - this.#interface.length - REST_OF_QUESTION;
+    for (const some of inQuestions(names, room)) {
+      await tell();
+      const there = new Map<string, Rights>();
+      let isWhole = true;
+      const list = this.#list(FilesAnswer, {
+        // `File` is the name every wiki knows for them, whatever its language.
+        ...{ titles: some.map((name) => `File:${name}`).join("|"), prop: "imageinfo" },
+        ...{ iiprop: "extmetadata", iiextmetadatafilter: RIGHTS },
+      });
+      for await (const part of list) {
+        if ("leftOut" in part) isWhole = false;
+        else
+          for (const { title, imageinfo: [about] = [] } of part.answer.query?.pages ?? [])
+            if (about !== undefined) there.set(nameOfFile(title), rightsOf(about.extmetadata));
+        await tell();
+      }
+      for (const name of some) if (isWhole || there.has(name)) found.set(name, there.get(name));
+      // It is the interface, and each more costs a pause.
+      if (!isWhole) break;
+    }
+    return found;
   }
 
   addressOf(title: string): string {
@@ -338,6 +378,43 @@ export class MediaWiki {
       seen.add(mark);
     }
     yield { leftOut: "unreadable" };
+  }
+}
+
+const RIGHTS = "LicenseShortName|UsageTerms|License|LicenseUrl|NonFree";
+/** Letters of a question about files beside their titles, more than there are. */
+const REST_OF_QUESTION = 400;
+
+/** Names in parts, whose titles have at most `room` letters as they are written in an address. */
+function* inQuestions(names: readonly string[], room: number): Generator<string[]> {
+  let part: string[] = [];
+  let length = 0;
+  for (const name of names) {
+    const own = encodeURIComponent(name).length + 10;
+    if (part.length === FILES_AT_ONCE || (part.length > 0 && length + own > room)) {
+      yield part;
+      part = [];
+      length = 0;
+    }
+    part.push(name);
+    length += own;
+  }
+  if (part.length > 0) yield part;
+}
+
+/** The name of the file whose page stands at `address`, `…/wiki/Datei:Maske_1.png` or `…?title=Datei:Maske_1.png`, as in {@link fileNameIn}. */
+export function nameOfFilePage(address: string): string | undefined {
+  if (!URL.canParse(address)) return undefined;
+  const { pathname, searchParams } = new URL(address);
+  try {
+    const title =
+      searchParams.get("title") ??
+      decodeURIComponent(pathname.slice(pathname.lastIndexOf("/") + 1));
+    const name = title.includes(":") ? nameOfFile(title) : "";
+    // Such a sign is in no name, and here it would begin another one.
+    return name === "" || name.includes("|") ? undefined : name;
+  } catch {
+    return undefined;
   }
 }
 
@@ -412,7 +489,7 @@ function plain(value: unknown, most: number): string | null {
  * What the wiki says about the rights to a picture; who made it is not asked for (ADR-0053). Where that cannot be understood the picture counts as not free: a mark must not get lost
  * because something beside it is broken.
  */
-function rightsOf(about: unknown): Pick<WikiFile, "licence" | "isFree"> {
+function rightsOf(about: unknown): Rights {
   // An empty one comes as a list.
   if (about == null || (Array.isArray(about) && about.length === 0))
     return { licence: null, isFree: true };
