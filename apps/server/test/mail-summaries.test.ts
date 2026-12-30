@@ -254,7 +254,7 @@ describe("the summary", () => {
     h.advance(7 * DAY);
     await h.mail.tick();
     expect(h.sent).toEqual([]);
-    // A list that never completes costs one summary, and the next one compares with the last complete list.
+    // A list that never completes costs one summary (#940: the log says so), and the next one compares with the last complete list.
     b.state.complete = false;
     b.entries.push({ id: "c", kind: "report", of: "lager" });
     h.advance(7 * DAY);
@@ -268,6 +268,70 @@ describe("the summary", () => {
     expect(h.sent).toEqual([]);
     b.state.complete = true;
     h.advance(MINUTE);
+    await h.mail.tick();
+    expect(h.sent).toHaveLength(1);
+  });
+
+  test("a list that is complete only later in the week: the summary comes then, and the log said that it is late (#940)", async () => {
+    const b = board();
+    const h = await harness({ waiting: b.waiting });
+    const said = () =>
+      h.logs.map(({ message }) => message).filter((text) => text.startsWith("summary mails"));
+    await h.person({ role: "keyuser", department: "lager" });
+    await h.mail.tick();
+    h.advance(TO_MONDAY);
+    await h.mail.tick();
+    b.entries.push({ id: "x", kind: "approval", of: "lager" });
+    b.state.complete = false;
+    h.advance(7 * DAY);
+    await h.mail.tick();
+    h.advance(5 * HOUR);
+    await h.mail.tick();
+    expect(said()).toEqual([]);
+    h.advance(HOUR);
+    await h.mail.tick();
+    h.advance(DAY);
+    await h.mail.tick();
+    expect(said()).toEqual(["summary mails are late: what waits is not completely known yet"]);
+    // Not at every round: what is looked up takes its time.
+    const { asked } = b.state;
+    b.state.complete = true;
+    h.advance(MINUTE);
+    await h.mail.tick();
+    expect(b.state.asked).toBe(asked);
+    h.advance(10 * MINUTE);
+    await h.mail.tick();
+    expect(h.sent).toHaveLength(1);
+    // Once, and the next Monday has nothing new.
+    h.advance(HOUR);
+    await h.mail.tick();
+    h.advance(6 * DAY);
+    await h.mail.tick();
+    expect(h.sent).toHaveLength(1);
+    expect(said()).toHaveLength(1);
+  });
+
+  test("one that is not complete by Friday is left out, the log says so, and the next Monday tells it (#940)", async () => {
+    const b = board();
+    const h = await harness({ waiting: b.waiting });
+    await h.person({ role: "keyuser", department: "lager" });
+    await h.mail.tick();
+    h.advance(TO_MONDAY);
+    await h.mail.tick();
+    b.entries.push({ id: "x", kind: "approval", of: "lager" });
+    b.state.complete = false;
+    h.advance(7 * DAY);
+    await h.mail.tick();
+    h.advance(6 * HOUR);
+    await h.mail.tick();
+    h.advance(4 * DAY);
+    b.state.complete = true;
+    await h.mail.tick();
+    expect(h.sent).toEqual([]);
+    expect(
+      h.logs.filter(({ message }) => message.startsWith("summary mails left out")),
+    ).toHaveLength(1);
+    h.advance(3 * DAY);
     await h.mail.tick();
     expect(h.sent).toHaveLength(1);
   });

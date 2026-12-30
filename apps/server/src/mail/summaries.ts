@@ -1,5 +1,5 @@
 import { WAITING_KINDS } from "@c4visual/api-contract";
-import { and, asc, eq, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { type AuthContext, loadAuthContext } from "../auth/grants.ts";
 import { hasRole } from "../auth/roles.ts";
 import type { Database } from "../db/client.ts";
@@ -43,6 +43,10 @@ export interface SummaryMemory {
   week?: number;
   /** Since when the list has not been complete. */
   incompleteSince?: number | undefined;
+  /** Who gets the summary of this week late, once the list is complete. Their row has the week already, so the next Monday tells all of it should this process end before. */
+  owed?: Set<string>;
+  /** When the owed ones are looked at again. */
+  nextLook?: number;
 }
 
 /** Looks once a week what is new for each person, and sends the mails that wait. Answers how many went out. */
@@ -53,7 +57,7 @@ export async function deliverSummaryMails(
 ): Promise<number> {
   const { db, log } = delivery;
   const now = delivery.now();
-  await lookAt(db, now, waiting, memory);
+  await lookAt(delivery, now, waiting, memory);
   const dropped = await db
     .update(workSummaryMails)
     .set({ queuedAt: null, attempts: 0, nextAttemptAt: null })
@@ -83,18 +87,40 @@ const mayHaveList = and(
 );
 
 async function lookAt(
-  db: Database,
+  { db, log }: Pick<MailDelivery, "db" | "log">,
   now: Date,
   waiting: WaitingForAll,
   memory: SummaryMemory,
 ): Promise<void> {
   const week = weekOf(now);
+  if (memory.week !== week.getTime()) {
+    memory.week = week.getTime();
+    memory.incompleteSince = undefined;
+    memory.owed = undefined;
+  }
+  if (memory.owed !== undefined && now.getTime() >= week.getTime() + LATE_MS) {
+    log.warn(
+      { week, people: memory.owed.size },
+      "summary mails left out this week: what waits did not become known by Friday, the next Monday tells it",
+    );
+    memory.owed = undefined;
+  }
+  const owed = now.getTime() >= (memory.nextLook ?? 0) ? [...(memory.owed ?? [])] : [];
   const people = await db
     .select({ userId: users.id, state: workSummaryMails })
     .from(users)
     .leftJoin(userPreferences, eq(userPreferences.userId, users.id))
     .leftJoin(workSummaryMails, eq(workSummaryMails.userId, users.id))
-    .where(and(mayHaveList, or(isNull(workSummaryMails.userId), lt(workSummaryMails.week, week))))
+    .where(
+      and(
+        mayHaveList,
+        or(
+          isNull(workSummaryMails.userId),
+          lt(workSummaryMails.week, week),
+          inArray(users.id, owed),
+        ),
+      ),
+    )
     .orderBy(users.id);
   const unknown = people.filter(({ state }) => state === null).map(({ userId }) => userId);
   if (unknown.length > 0) {
@@ -103,28 +129,36 @@ async function lookAt(
       .values(unknown.map((userId) => ({ userId, week })))
       .onConflictDoNothing();
   }
-  if (memory.week !== week.getTime()) {
-    memory.week = week.getTime();
-    memory.incompleteSince = undefined;
-  }
   const known = people.flatMap(({ state }) => state ?? []);
   if (known.length === 0) return;
   const waitsFor = await waiting();
   for (const { userId, week: last, seen } of known) {
     const person = await loadAuthContext(db, userId, "session");
     const { ids, complete } = waitsFor(person);
-    if (complete) memory.incompleteSince = undefined;
-    else {
-      // Something is still being worked out, as after every start: the next round looks again. Should that never end, this week
-      // has no summary, and the next one is compared with the last complete list.
-      memory.incompleteSince ??= now.getTime();
-      if (now.getTime() - memory.incompleteSince < PATIENCE_MS) continue;
-      await db.update(workSummaryMails).set({ week }).where(eq(workSummaryMails.userId, userId));
-      continue;
-    }
     // A Monday was left out: mail was off, or switched off by the person. Then this one only takes note.
     const before =
       seen === null || week.getTime() - last.getTime() > WEEK_MS ? undefined : new Set(seen);
+    if (complete) {
+      memory.incompleteSince = undefined;
+      memory.owed?.delete(userId);
+    } else {
+      // Something is still being worked out, as after every start: the next round looks again.
+      memory.incompleteSince ??= now.getTime();
+      if (now.getTime() - memory.incompleteSince < PATIENCE_MS) continue;
+      if (memory.owed === undefined) {
+        log.warn(
+          { week, since: new Date(memory.incompleteSince) },
+          "summary mails are late: what waits is not completely known yet",
+        );
+        memory.owed = new Set();
+      }
+      memory.nextLook = now.getTime() + LATE_LOOK_MS;
+      // The next one is compared with the last complete list, should this one never come.
+      if (before !== undefined) memory.owed.add(userId);
+      if (last.getTime() !== week.getTime())
+        await db.update(workSummaryMails).set({ week }).where(eq(workSummaryMails.userId, userId));
+      continue;
+    }
     const isNew = before !== undefined && ids.some((id) => !before.has(id));
     await db
       .update(workSummaryMails)
@@ -137,8 +171,12 @@ async function lookAt(
   }
 }
 
-/** How long the weekly look waits for a complete list, from its first try. */
+/** How long the weekly look waits for a complete list, from its first try, before the log says that the summaries are late. */
 const PATIENCE_MS = 6 * HOUR_MS;
+/** From then on it looks this often, */
+const LATE_LOOK_MS = 10 * 60_000;
+/** until Friday 05:00 UTC: later a summary would come shortly before the next one. */
+const LATE_MS = 4 * 24 * HOUR_MS;
 
 interface SummaryRecipient {
   readonly address: string;
