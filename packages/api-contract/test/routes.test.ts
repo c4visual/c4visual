@@ -89,45 +89,104 @@ describe("route table", () => {
     }
   });
 
-  test("a save that runs once changes something, and answers a second content with `conflict`", () => {
-    const once = Object.entries<RouteDescriptor>(ROUTES).filter(([, route]) => route.once === true);
-    expect(once.map(([name]) => name).sort()).toEqual([
-      "commitChanges",
-      "commitEdits",
-      "commitImport",
-      "commitToProposal",
-      "commitUpload",
-      "createAndMergeProposal",
-      "createColourProfile",
-      "createComment",
-      "createDocumentDraft",
-      "createInterviewProposalComment",
-      "createKnowledgeSource",
-      "createProcessComment",
-      "createProposal",
-      "createRoleAssignment",
-      "createRoleMapping",
-      "createScenario",
-      "createSnapshot",
-      "createWordImport",
-      "proposeImport",
-      "proposeLocalImport",
-      "proposeScenario",
-      "proposeUpload",
-      "replyToProcessComment",
-    ]);
-    // Never these (#961): a report of a reader names no person (ADR-0052), and the answers of the others are secrets.
-    for (const route of [
-      ROUTES.createReaderReport,
-      ROUTES.createApiToken,
-      ROUTES.createLocalAccount,
-      ROUTES.resetLocalAccountPassword,
-    ])
-      expect(route).not.toHaveProperty("once");
+  /** Every `POST` that is not `once`, by the reason. */
+  const NOT_ONCE: Readonly<Record<string, readonly (keyof typeof ROUTES)[]>> = {
+    "They only read, or keep something for some minutes that nobody misses.": [
+      "previewEdits",
+      "previewRefresh",
+      "previewScenarioRefresh",
+      "previewImport",
+      "previewLocalImport",
+      "searchKnowledge",
+      "searchDictionary",
+      "searchDocuments",
+      "checkAiConnection",
+      "stageUpload",
+      "addWordImportFile",
+      "addDocumentDraftFile",
+      "keepDraftPictures",
+      "markAiTexts",
+      "uploadPicture",
+      "placeDictionaryFile",
+      "placeKnowledgeFile",
+      "openKnowledgeFiles",
+      "lookAtKnowledgeSite",
+    ],
+    "Never: their answers are secrets, or belong to a sign-in.": [
+      "createApiToken",
+      "createLocalAccount",
+      "resetLocalAccountPassword",
+      "login",
+      "loginWithNewPassword",
+      "logout",
+      "changePassword",
+      "publicDemoSession",
+      "decideOAuthAuthorization",
+    ],
+    "Never: the report of a reader names no person (ADR-0052).": ["createReaderReport"],
+    "Never: the answer names an invited person (#979). A second invitation is refused.": [
+      "createInterviewInvitation",
+      "createPendingInterviewInvitation",
+      "startOwnInterview",
+    ],
+    "An interview has ids and a writer of its own (ADR-0017).": [
+      "interviewTurn",
+      "beginInterview",
+      "acquireInterviewWriter",
+      "heartbeatInterviewWriter",
+      "pauseInterview",
+      "resumeInterview",
+      "cancelInterview",
+      "revokeInterviewProposalAccess",
+      "acquireInterviewReviewWriter",
+      "prepareInterviewConfirmation",
+      "confirmInterview",
+      "reopenInterview",
+      "submitInterview",
+      "correctInterviewDraft",
+      "setInterviewProcess",
+    ],
+    "The same run is shared, or its result is found.": [
+      "createValueStreamReport",
+      "createValueStreamIdeaDraft",
+      "startDocumentDraft",
+      "startTestCaseDraft",
+    ],
+    "They set a state or start something that runs once anyway. Read, not tried.": [
+      "redactProposal",
+      "restoreInterviewBriefing",
+      "syncMirror",
+      "startKnowledgeSelfTest",
+      "rebuildKnowledgeIndex",
+      "sendTestMail",
+      "loadDemo",
+      "loadDemoRefs",
+      "disableLocalAccount",
+      "enableLocalAccount",
+      "useKnowledgeState",
+      "refuseKnowledgeState",
+      "startKnowledgeSite",
+      "pauseKnowledgeSite",
+      "continueKnowledgeSite",
+      "startKnowledgeUpdate",
+      "removePictures",
+      "allowPicture",
+      "confirmDocument",
+      "setProcessReviewStatus",
+    ],
+  };
+
+  test("whatever is saved with a POST comes in once, or says here why not (#979)", () => {
+    const all = Object.entries<RouteDescriptor>(ROUTES);
+    const once = all.filter(([, route]) => route.once === true);
+    const posts = all.filter(([, route]) => route.method === "POST").map(([name]) => name);
+    const named = Object.values(NOT_ONCE).flat();
+    // A new route that saves something: `once: true`, or a reason above.
+    expect([...once.map(([name]) => name), ...named].sort()).toEqual(posts.sort());
     for (const [name, route] of once) {
-      expect(route.method, name).not.toBe("GET");
-      // The answer is kept in memory and told again: one body, and somebody it belongs to.
+      // The answer is kept in memory and told again: a body, and somebody it belongs to.
       expect(route.role, name).not.toBe("public");
+      expect(route.status, name).not.toBe(204);
       expect(routeErrorCodes(route), name).toContain("conflict");
     }
     expect(routeErrorCodes(ROUTES.previewImport)).not.toContain("conflict");

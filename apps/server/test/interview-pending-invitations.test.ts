@@ -195,6 +195,17 @@ test("an Expert invites an address; the first single sign-on with that email bin
   expect(JSON.stringify(events)).not.toContain("anna");
 });
 
+test("the same invitation twice at once, as a browser sends it when the connection breaks: one, and one mail (#979)", async () => {
+  const sent: MailMessage[] = [];
+  const { server, expert } = await setup({ mail: { sent, fail: { message: null } } });
+  const send = () => invite(server, expert.cookie, { email: "anna.berg@example.test" });
+  const both = await Promise.all([send(), send()]);
+  expect(both.map(({ statusCode }) => statusCode).sort()).toEqual([201, 409]);
+  await server.app.mail.deliverInvitations();
+  await server.app.mail.deliverInvitations();
+  expect(sent).toHaveLength(1);
+});
+
 test("refuses a known account's address, a second one for the same department, an unknown department and a KeyUser", async () => {
   const { server, expert } = await setup();
   const known = await sessionFor(server, []);
