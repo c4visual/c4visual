@@ -7619,7 +7619,8 @@
       "zip": "Ein anderer Weg ist eine Zip-Datei mit den Seiten, wenn das Unternehmen sie haben darf."
     },
     "state": {
-      "answersChanged": "Eine der Antworten hat sich inzwischen geändert. Oben steht, was jetzt gilt. Es wurde noch nichts verwendet.",
+      "answerChanged": "Inzwischen geändert: {{what}}, vorher <b>{{before}}</b>, jetzt <b>{{now}}</b>.",
+      "answersBack": "Jemand hatte inzwischen eine Antwort geändert. Jetzt gilt wieder, was Sie gesehen haben. Es wurde noch nichts verwendet.",
       "changes": {
         "added": "Neue Seiten",
         "below": "unter „<foreign>{{title}}</foreign>“",
@@ -7638,6 +7639,7 @@
       "loadError": "Was sich ändert, konnte nicht geladen werden. Bitte laden Sie die Seite neu.",
       "look": "Vorbereitete Seiten ansehen",
       "lookTables": "Vorbereitete Tabellen ansehen",
+      "notUsedYet": "Es wurde noch nichts verwendet.",
       "paused": "Neuer Stand, angehalten, {{by}} seit {{date}}",
       "person": "von {{name}}",
       "refuse": "Neuen Stand verwerfen",
