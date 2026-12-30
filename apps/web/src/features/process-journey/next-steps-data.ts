@@ -3,7 +3,7 @@
  * browser.
  */
 import type { DocumentStatesResponse, OpenReaderReportsResponse } from "@c4visual/api-contract";
-import type { DocumentKey, DocumentStanding, ElementKey } from "@c4visual/model";
+import type { DocumentKey, DocumentStanding, ElementKey, OpenReports } from "@c4visual/model";
 import { readPreference, removePreference, writePreference } from "../../preferences/storage";
 
 export const standingOf = (
@@ -16,12 +16,14 @@ export const standingOf = (
       .map(({ document, state, changed }) => [document, { state, changed }]),
   );
 
-/** The open reports by element, a step's under its process: how many and since when, so that a new one is noticed. */
-export function reportsOf(answer: OpenReaderReportsResponse): ReadonlyMap<ElementKey, string> {
-  const found = new Map<ElementKey, string[]>();
-  for (const { element, step = "", count, latest } of answer.open)
-    found.set(element, [...(found.get(element) ?? []), `${step}:${count}:${latest}`]);
-  return new Map([...found].map(([element, all]) => [element, all.sort().join(",")]));
+/** The open reports by element, a step's under its process. */
+export function reportsOf(
+  answer: OpenReaderReportsResponse,
+): ReadonlyMap<ElementKey, readonly OpenReports[]> {
+  const found = new Map<ElementKey, OpenReports[]>();
+  for (const { element, step, count, latest } of answer.open)
+    found.set(element, [...(found.get(element) ?? []), { step, count, latest }]);
+  return found;
 }
 
 /** So many value streams and versions keep what is put aside; the oldest go first. */

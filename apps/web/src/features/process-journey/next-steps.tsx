@@ -137,14 +137,13 @@ export function NextStepsSection(props: {
     });
   }, [next, noStates, noReports, model, valueStream, input]);
 
-  // What was put aside and is no step any more is settled: should it come up again one day, it is a new one.
-  const marks = mayAct && certain?.unknown === false ? certain.marks : undefined;
+  // What is settled is forgotten: should it come up again one day, it is a new one.
+  const kept = mayAct ? certain?.kept : undefined;
   useEffect(() => {
-    if (marks === undefined || putAside.every((mark) => marks.includes(mark))) return;
-    const left = putAside.filter((mark) => marks.includes(mark));
-    writePutAside(user, place, left);
-    setPutAside(left);
-  }, [marks, putAside, user, place]);
+    if (kept === undefined || kept.join("\n") === putAside.join("\n")) return;
+    writePutAside(user, place, kept);
+    setPutAside(kept);
+  }, [kept, putAside, user, place]);
 
   // The room its content took on the last visit is kept while it loads, or what stands below would jump for whoever leaves it open.
   const body = useRef<HTMLDivElement>(null);
@@ -222,7 +221,8 @@ export function NextStepsSection(props: {
               next={next}
               mayAct={mayAct}
               onPutAside={(step, name) => {
-                keep([...putAside, ...step.marks]);
+                // One that came back with something new still has its older marks.
+                keep([...new Set([...putAside, ...step.marks])]);
                 settle(t("explore.processMap.nextSteps.nowAside", { name }));
               }}
             />

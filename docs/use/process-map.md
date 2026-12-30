@@ -128,7 +128,7 @@ If an interface exists and is only not entered, the problem goes as soon as it i
 
 Entries that are missing are no problem of the work. One line below says how many there are, such as processes without a responsible person, and **Show in the table** leads to them.
 
-**Put aside** hides a problem for you, in this browser and for this value stream, and the next one takes its place. It comes back when something about it changes; **Show again** brings back all of them at once.
+**Put aside** hides a problem for you, in this browser and for this value stream, and the next one takes its place. It comes back when something about it changes or something new is added, but not because one of several reports was answered; **Show again** brings back all of them at once.
 **Management** mode, snapshots and proposals show the problems and the table without buttons to act.
 
 The problems are no grade: there is no figure for a department or the company, and the maturity score below stays as it is.
