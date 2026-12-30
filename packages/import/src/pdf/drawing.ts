@@ -98,10 +98,12 @@ export interface PageDrawing {
 }
 
 /** A remark of a reader, a pen stroke, a form field, a link. */
-interface Annotation {
+export interface Annotation {
   readonly id?: string;
   readonly subtype?: string;
   readonly rect?: ArrayLike<number>;
+  /** The places of a text mark; `null`: none that can be used, and nobody draws it. */
+  readonly quadPoints?: ArrayLike<number> | null;
   readonly annotationFlags?: number;
   /** Whether the file says what it looks like. */
   readonly hasAppearance?: boolean;
@@ -115,8 +117,9 @@ const MARKS: ReadonlySet<string> = new Set(["Link", "Popup"]);
 const TEXT_MARKS: ReadonlySet<string> = new Set([
   ...["Highlight", "Underline", "StrikeOut", "Squiggly"],
 ]);
-/** Of the flags of an annotation: hidden, and not to be seen. */
+/** Of the flags of an annotation: hidden, and not to be seen; and one that hides all but form fields. */
 const HIDDEN = 2 | 32;
+const INVISIBLE = 1;
 
 /** The little of pdf.js this needs; its own types do not describe the arguments of the operations. */
 export interface PdfPage {
@@ -126,7 +129,6 @@ export interface PdfPage {
     readonly fnArray: readonly number[];
     readonly argsArray: readonly unknown[];
   }>;
-  getAnnotations(): Promise<readonly Annotation[]>;
   readonly commonObjs: { get(id: string, done: (value: unknown) => void): unknown };
   readonly objs: { get(id: string, done: (value: unknown) => void): unknown };
 }
@@ -444,8 +446,15 @@ const loaded = <T>(
 export const objectOf = <T>(page: PdfPage, id: string): Promise<T | undefined> =>
   loaded<T>(id.startsWith("g_") ? page.commonObjs : page.objs, id);
 
-/** Reads what `page` draws. `layers` says which optional content is switched on. */
-export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDrawing> {
+/**
+ * Reads what `page` draws. `layers` says which optional content is switched on; `annotations` gets those of the page (`annotationsOf`), all of them: one that is
+ * left out would uncover what lies below it.
+ */
+export async function readDrawing(
+  page: PdfPage,
+  layers: Layers,
+  annotations: () => Promise<readonly Annotation[]>,
+): Promise<PageDrawing> {
   const { OPS, ImageKind } = await getResolvedPDFJS();
   const { matrix, width, height } = upright(page);
   const list = await page.getOperatorList();
@@ -1174,8 +1183,10 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
   );
   /** The places of the links with a password, by their addresses: one that goes on in the next line has two. */
   const links = new Map<string, Box[]>();
-  for (const annotation of await page.getAnnotations()) {
+  for (const annotation of await annotations()) {
     const { id, subtype = "", rect, annotationFlags = 0, hasAppearance, unsafeUrl } = annotation;
+    const isShown = subtype === "Widget" || (annotationFlags & INVISIBLE) === 0;
+    if (!isShown || annotation.quadPoints === null) continue;
     if (
       subtype === "Link" &&
       rect !== undefined &&
@@ -1183,7 +1194,9 @@ export async function readDrawing(page: PdfPage, layers: Layers): Promise<PageDr
       links.size < LINKS_MAX
     ) {
       const place = boxAfter(matrix, Array.from(rect) as unknown as Box);
-      links.set(unsafeUrl, [...(links.get(unsafeUrl) ?? []), place]);
+      const places = links.get(unsafeUrl);
+      if (places === undefined) links.set(unsafeUrl, [place]);
+      else places.push(place);
     }
     if (rect === undefined || MARKS.has(subtype) || annotationFlags & HIDDEN) continue;
     if (drawn.has(id) && (hasAppearance === true || TEXT_MARKS.has(subtype))) continue;
