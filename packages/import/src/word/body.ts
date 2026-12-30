@@ -712,7 +712,8 @@ class BodyReader {
     let shift: CharacterFormat["shifted"] = false;
     if (visible) {
       const styled = this.styled(run);
-      if (run.struck ?? styled.struck) this.lost.addAt("strikethrough", paragraph);
+      if ((run.struck ?? styled.struck) || (run.struckTwice ?? styled.struckTwice))
+        this.lost.addAt("strikethrough", paragraph);
       shift = run.shifted ?? styled.shifted ?? false;
       if (shift !== false) this.lost.addAt("raised_lowered", paragraph);
     }
