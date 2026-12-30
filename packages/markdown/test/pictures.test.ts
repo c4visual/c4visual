@@ -20,9 +20,14 @@ test("only the pictures that are named go, with their licence, each time they ar
 });
 
 test("a page of a megabyte full of pictures takes no time to speak of", () => {
-  for (const between of ["\n\n", " x ", "\\\n"]) {
+  // The last one is a single line with half a megabyte of words before the first of them.
+  for (const [before, between] of [
+    ["", "\n\n"],
+    ["", "\\\n"],
+    ["Wort ".repeat(100_000), " x "],
+  ] as const) {
     const one = shows("A.png") + between;
-    const text = one.repeat(Math.floor(1_000_000 / one.length));
+    const text = before + one.repeat(Math.floor((1_000_000 - before.length) / one.length));
     const started = performance.now();
     expect(without(text, "A.png")).not.toContain("picture:");
     expect(performance.now() - started).toBeLessThan(400);
