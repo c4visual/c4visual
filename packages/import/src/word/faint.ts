@@ -1,8 +1,10 @@
 import { hexColour, isSameColour } from "../document/colour";
+import { Effects } from "./effects";
 import { parseWordXml, type WordPackage, wordAttribute } from "./package";
+import { onOff } from "./styles";
 
 // Text of a Word file in the colour of what it stands on, white on white above all (#821). Only what the file says itself counts: a colour set at the text, and a
-// ground set at the text, its paragraph or its cell, or white paper. Where a style shades anything, or a drawing may lie behind the text, nobody can say it.
+// ground set at the text, its paragraph or its cell, or white paper. Where a style shades anything or has an effect, or a drawing may lie behind the text, nobody can say it.
 
 /** `undefined`: nobody can say it. */
 type Ground = number | undefined;
@@ -14,9 +16,6 @@ const HIGHLIGHTS: Readonly<Record<string, number>> = {
   ...{ darkGreen: 0x008000, darkMagenta: 0x800080, darkRed: 0x800000, darkYellow: 0x808000 },
   ...{ darkGray: 0x808080, lightGray: 0xc0c0c0 },
 };
-/** What makes letters visible whatever their colour. */
-const EFFECTS =
-  /:(?:shadow|outline|emboss|imprint|glow|reflection|textOutline|textFill|props3d|scene3d)$/;
 /** Text that is not shown, or that this reader leaves out. */
 const PASSED_OVER =
   /^(?:mc:Fallback|w:(?:del|moveFrom|instrText|drawing|pict|object|pPrChange|rPrChange|tcPrChange|tblPrChange|tblPrExChange|sectPrChange))$/;
@@ -37,15 +36,19 @@ function shaded(attrs: Attributes, before: Ground): Ground {
   return kind === "nil" || fill === "auto" ? before : hexColour(fill);
 }
 
-/** The styles that shade something, themselves or by one they are based on, and the one a paragraph has when it names none. */
+/** The styles that shade something or have an effect, themselves or by one they are based on, and the one a paragraph has when it names none. */
 function shadingStyles(xml: string | undefined, part: string) {
   const styles = new Map<string, { basedOn?: string; isShading: boolean }>();
   let own: { basedOn?: string; isShading: boolean } | undefined;
+  let effects = new Effects();
+  const path: string[] = [];
   let standard: string | undefined;
   if (xml !== undefined)
     parseWordXml(xml, part, {
       open(name, attrs) {
+        path.push(name);
         if (name === "w:style") {
+          effects = new Effects();
           const id = wordAttribute(attrs(), "styleId") ?? "";
           own = { isShading: false };
           styles.set(id, own);
@@ -54,9 +57,13 @@ function shadingStyles(xml: string | undefined, part: string) {
         } else if (own === undefined) return;
         else if (name === "w:basedOn") own.basedOn = wordAttribute(attrs(), "val");
         else if (name === "w:shd" || name === "w:highlight") own.isShading = true;
+        else effects.read(path, attrs);
       },
       close(name) {
-        if (name === "w:style") own = undefined;
+        path.pop();
+        if (name !== "w:style") return;
+        if (own !== undefined && effects.areSeen) own.isShading = true;
+        own = undefined;
       },
     });
   const shades = (id: string | undefined): boolean => {
@@ -97,7 +104,9 @@ export function faintParagraphs(file: WordPackage): number {
   const path: string[] = [];
   let skipped = 0;
   let paragraph: { ground: Ground; isShaded: boolean; isCounted: boolean } | undefined;
-  let run: { colour?: number; ground: Ground; isSaid: boolean; isShown: boolean } | undefined;
+  let run:
+    | { colour?: number; ground: Ground; isSaid: boolean; isHidden: boolean; effects: Effects }
+    | undefined;
 
   parseWordXml(xml, file.main, {
     open(name, attrs) {
@@ -118,18 +127,22 @@ export function faintParagraphs(file: WordPackage): number {
         };
       else if (name === "w:pStyle" && parent === "w:pPr" && paragraph !== undefined) {
         if (!paragraph.isShaded) paragraph.ground = shades(id()) ? undefined : ground();
-      } else if (name === "w:r") run = { ground: paragraph?.ground, isSaid: false, isShown: true };
+      } else if (name === "w:r")
+        run = {
+          ...{ ground: paragraph?.ground, isSaid: false, isHidden: false },
+          effects: new Effects(),
+        };
       else if (parent === "w:rPr" && run !== undefined && path.at(-3) === "w:r") {
         if (name === "w:color") run.colour = hexColour(id());
-        else if (name === "w:vanish") run.isShown = /^(?:0|false|off|none)$/.test(id() ?? "");
-        else if (EFFECTS.test(name)) run.isShown = false;
+        else if (name === "w:vanish") run.isHidden = onOff(attrs());
         else if (name === "w:rStyle" && !run.isSaid && shades(id())) run.ground = undefined;
         else if (name === "w:shd" && !run.isSaid) run.ground = shaded(attrs, run.ground);
         else if (name === "w:highlight" && id() !== "none") {
           run.ground = HIGHLIGHTS[id() ?? ""];
           run.isSaid = true;
-        }
-      } else if (name === "w:shd") {
+        } else run.effects.read(path, attrs);
+      } else if (path.at(-3) === "w:rPr") run?.effects.read(path, attrs);
+      else if (name === "w:shd") {
         if (parent === "w:tcPr") grounds[grounds.length - 1] = shaded(attrs, ground());
         else if (parent === "w:pPr" && paragraph !== undefined) {
           paragraph.ground = shaded(attrs, paragraph.ground);
@@ -139,7 +152,8 @@ export function faintParagraphs(file: WordPackage): number {
     },
     text(value) {
       if (skipped > 0 || path.at(-1) !== "w:t" || value.trim() === "") return;
-      if (!run?.isShown || paragraph === undefined || paragraph.isCounted) return;
+      if (run === undefined || run.isHidden || run.effects.areSeen) return;
+      if (paragraph === undefined || paragraph.isCounted) return;
       if (!isSameColour(run.colour, run.ground)) return;
       paragraph.isCounted = true;
       count++;

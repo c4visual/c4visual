@@ -1,4 +1,5 @@
 import { hexColour, isSameColour } from "../document/colour";
+import { drawsEffect } from "../document/effects";
 import { parsePart } from "../document/office";
 import type { LostCode } from "../document/page";
 import { type LinkTarget, withoutSignIn } from "../link-target";
@@ -306,7 +307,9 @@ export function readShapes(
     else if (parent === "p:bgRef" && isPlainBackground && name === "a:schemeClr")
       background = scheme?.(attrs().val ?? "", true) ?? null;
     else if (above === "a:rPr" && run !== undefined)
-      run.hasEffect ||= parent === "a:effectLst" || (parent === "a:ln" && LINES.has(name));
+      run.hasEffect ||=
+        (parent === "a:effectLst" && drawsEffect(name.slice(2), (key) => attrs()[key])) ||
+        (parent === "a:ln" && LINES.has(name));
     if (place !== undefined) [depth, found] = [path.length, undefined];
   };
   const closeColour = () => {
