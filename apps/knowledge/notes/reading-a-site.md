@@ -33,6 +33,21 @@
   never answers this could not be updated again. When no file of a store on another host is there, the store is away and not its files.
   **An article that is read again only for a licence has not changed, so nobody would read it again** (`checked`): when it or a picture that may stay does not come, the text in use stays, but `without` the pictures the wiki has just called not free or names no licence for (#902): the
   container never has that text, so the server takes them out. It keeps its revision, and the next update asks for the licences of the others again. Nor is an article taken whose pictures nobody could ask for: one of them would go without a word (`told`). A file the wiki has deleted may have another name by now, which only the article says: one deleted because of its rights stays until the article can be read again. `barred` names with a page the files its licences kept out, so that the server can say which of them it had.
+  Two answers speak of a picture: that to the question for all pictures (first), and, once the article is read, that for its own (second). **The last word on this very picture counts,** also in an answer that broke off behind it; an answer that did not come as far says nothing of it. What becomes of a picture of the text in use
+  (#945; the pairs are tried in `media-wiki-job.test.ts`):
+
+  | The last word on it | Article read, second answer whole | Article read, second answer broke off or did not come | Article not read |
+  |---|---|---|---|
+  | Not free, or no licence | goes, and is named | goes, and is named | goes, and is named |
+  | Free | stays | stays | stays |
+  | Free under another licence | stays, with the new licence once all that may stay have come | stays with the old one, asked again | stays with the old one, asked again |
+  | Deleted, by the first; the second does not have it either | goes; stays when a file with a name unknown so far did not come, which may be this one | stays | stays |
+  | Nothing by the first, and the second does not have it | stays, the next update asks again | stays | stays |
+  | Nothing at all | – | stays | stays |
+
+  A "not free" that the wiki takes back a moment later must not cost the picture: once taken out, it comes back only when the article changes or everything is read again.
+  The new text is taken only when the second answer is whole, and all that may stay are in it; otherwise the text in use stays without those that go. An open article (`isOpen`) goes by the same table and is open no longer once it was read; one that was not read stays open. A changed
+  article that was read is new and has nothing to keep; one that was not read goes by the last column. What the answer for one article says of a sign that other articles show as well counts for those in the next update.
   **An article that has changed and could not be read** keeps its old text, and with it its old pictures (`before` of `next`, #911). Only then their licences are asked for, those of all such articles among the 50 of a step together (`outOf`); what may not stay goes the same way, with `unread`.
   No answer changes nothing, and this question itself ends no run, although behind two articles that did not come it would be the third failure in a row. When the site closes in the middle of a step, they count as not read without having been asked about; the next update does it.
   **An article that lacks pictures which may come another day** (`isOpen`, #924: nobody could ask for them, their host did not answer, or the time for one article was over) goes into the state as open, and the next update reads it once more, only
