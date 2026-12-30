@@ -134,6 +134,8 @@ lock:**
    with new commits on the same branch.
    - **What waits for the owner:** releases, tags, ADRs and changes to security or access rights. The PR
      says so in its first lines, and is merged after the owner's yes.
+   - **The release pull request:** only the owner merges it, never the coordinating session or a side session, and only after its version is
+     published ([release.md](release.md#ordered-release-day-checklist), step 8). It stays a draft until then.
    - **The owner does not review every change personally.** Nothing we publish may say otherwise.
    - **Stacked PRs:** the base PR is merged first. Then the session rebases each child onto
      `main` (`git rebase --onto origin/main <old base head> story/<n>`), retargets it to `main` and
