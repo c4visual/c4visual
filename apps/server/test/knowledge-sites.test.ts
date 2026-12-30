@@ -666,6 +666,8 @@ describe("a MediaWiki over its interface", () => {
       expect(await first.batch({ ...NOTHING, pages: [page(0), page(1), page(2)] })).toBe("stored");
       await first.end();
       expect((await w.use(w.id)).status).toBe(200);
+      // An update is another day: what it found unchanged is told by that.
+      w.later(60_000);
       const update = await begin(w, true);
       await update.batch({ ...NOTHING, articles });
       await update.batch({ ...NOTHING, isListed: true });
