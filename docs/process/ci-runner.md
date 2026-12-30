@@ -230,6 +230,8 @@ install does with a release, also one that skips some
   profiles, process comments, an MCP client's connection, a queue of mails that nobody sends. **Every
   table has to hold a row**, before the upgrade and after it, or is named with its reason in
   `UNSEEDED_TABLES`. What the release cannot store yet is named in the log and tried after the upgrade.
+- With the app stopped, the filled database is dumped with the backup guide's command and restored into an empty one beside it. Every row of every table has
+  to be back. The tables that had none are named in the log.
 - Then this checkout's `compose.yaml` and the image just built start on the same volumes, with only
   `C4V_IMAGE` changed in the env file. The test waits for the work of the first start (the records of
   who stands behind the texts, the search index), and one document whose records were taken away has
