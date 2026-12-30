@@ -1,40 +1,49 @@
-// „Was hilft als Nächstes?“ in the panel of the maturity badge (#727): the sentences, who gets which button, what is put aside, the goal in the
-// address, and what is said when the server does not know how the instructions stand.
+// „Was hilft als Nächstes?“ in the panel of the maturity badge (#727, #826): the sentences and the way, who gets which button, what is put aside, what is
+// only missing, links of old, and what is said when the server does not know how the instructions stand, also after an older answer (#829).
 import type { UserPreferences } from "@c4visual/api-contract";
 import { type CompileResult, compile } from "@c4visual/engine";
-import type { NextStep, OrgKey } from "@c4visual/model";
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { type CompanyModel, NEXT_STEP_RULES, type NextStep, type OrgKey } from "@c4visual/model";
+import { cleanup, waitFor, within } from "@testing-library/react";
 import { beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { documentStatesQuery } from "../src/features/documents/queries";
 import {
-  isOneSentence,
   placeOf,
   readPutAside,
   reportsOf,
   writePutAside,
 } from "../src/features/process-journey/next-steps-data";
+import { missingText, stepTexts } from "../src/features/process-journey/next-steps-text";
+import { openReportsQuery } from "../src/features/reader-reports/reports-data";
+import { createI18n } from "../src/i18n";
 import { type ApiRequest, apiErrorResponse, json, renderApp, session } from "./helpers";
 import { shown } from "./settle";
 
 const DONE = 'business_owner "Leitung" review_status "approved"';
 const process = (id: string, name: string, stage: string, more = DONE, step = "") =>
-  `  process ${id} "${name}" { stage o2c.${stage} properties { ${more} } step a "A" { ${step || "manual"} } }`;
+  `  process ${id} "${name}" { stage o2c.${stage} properties { ${more} } ${step || 'step a "A" { manual }'} }`;
 const FILES: ReadonlyMap<string, string> = new Map([
   ["c4visual.json", '{ "dslVersion": "0" }\n'],
   [
     "catalog/catalog.c4v",
     `company muster "Muster" {}
 valueStream o2c "Order-to-Cash" { stage angebot "Angebot" stage auftrag "Auftrag" stage versand "Versand" stage faktura "Faktura" }
-system erp "ERP" { category erp properties { lifecycle "phase_out" } }
-system crm "CRM" { category crm }
+system erp "ERP" { category erp }
+system shop "Webshop" { category ecommerce }
+transactionData auftrag "Kundenauftrag" { origin shop }
+masterData kunde "Kundenstamm" { leading erp consumers shop }
 `,
   ],
   [
     "departments/vertrieb/vertrieb.c4v",
     `department vertrieb "Vertrieb" {
-  role chef "Chefin" { count 1 }
-  role innen "Innendienst"
-${process("anfragen", "Anfragen", "angebot", DONE, "system crm role innen")}
-${process("buchen", "Buchen", "auftrag", 'business_owner "Leitung" review_status "draft"', "system erp role chef")}
+${process("anfragen", "Anfragen", "angebot")}
+${process(
+  "buchen",
+  "Buchen",
+  "auftrag",
+  'business_owner "Leitung" review_status "draft"',
+  'step a "Bestellung abrufen" { system shop writes auftrag } step b "Auftrag erfassen" { system erp reads auftrag }',
+)}
   document anfragen "Anfrage aufnehmen" { kind work_instruction describes anfragen file "documents/anfragen.md" }
 }
 `,
@@ -68,10 +77,12 @@ function open(
     workspace?: { result: CompileResult; files: ReadonlyMap<string, string>; commit: string };
   } = {},
 ) {
-  const { role = "expert", ref = "main", search = "", states = { state: "taken-over" } } = options;
+  const { role = "expert", ref = "main", search = "" } = options;
   const asked: ApiRequest[] = [];
   const routes = (request: ApiRequest): Response | undefined => {
     asked.push(request);
+    // Read anew each time, so that a test can change the answer.
+    const { states = { state: "taken-over" } } = options;
     if (request.url.endsWith("/documents/states"))
       return states === "fails"
         ? apiErrorResponse(404, "ref_not_found")
@@ -109,34 +120,79 @@ const stepsIn = (element: HTMLElement) =>
     one.dataset.nextStepOf,
   ]);
 
-test("three steps along the flow, each with who, what for, and the way there", async () => {
+test("the problems by their weight, each with the place, the way, what would help and who can do it", async () => {
   const element = await section(await open());
   expect(stepsIn(element)).toEqual([
-    ["approveInstruction", "process:anfragen"],
-    ["agree", "process:buchen"],
-    ["nameResponsible", "process:packen"],
+    ["handover", "process:buchen"],
+    ["writeInstruction", "process:buchen process:packen"],
+    ["placeProcess", "stage:o2c.faktura"],
   ]);
+  const [byHand, unwritten, empty] = [...element.querySelectorAll("[data-next-step]")].map(
+    ({ textContent }) => textContent,
+  );
   for (const text of [
-    "Vertrieb gibt die Anleitung „Anfrage aufnehmen“ frei. Dann kann sich jeder, der vertritt, darauf verlassen.",
-    "Vertrieb stimmt „Buchen“ ab.",
-    "Logistik gibt an, wer für „Packen“ verantwortlich ist.",
+    "Kundenauftrag wird von Hand in ERP übertragen.",
+    "Buchen › Auftrag erfassen",
+    "WebshopKundenauftrag, von HandnachERP",
+    "Eine Schnittstelle zwischen den beiden Systemen würde diese Handarbeit ersparen.",
+    "Außerdem bringt keine Schnittstelle Kundenstamm in Webshop.",
+    "Wer das lösen kann: Vertrieb, zusammen mit der IT",
   ])
-    expect(element.textContent).toContain(text);
-  const links = within(element).getAllByRole("link");
-  const hrefs = links.map((link) => link.getAttribute("href"));
-  expect(hrefs).toContain(`/r/main/e/documents/${encodeURIComponent(DOCUMENT)}`);
-  expect(hrefs).toContain("/r/main/process/buchen");
+    expect(byHand).toContain(text);
+  expect(unwritten).toContain("Für 2 Prozesse gibt es keine Anleitung.");
+  expect(unwritten).toContain("Wer das lösen kann: Vertrieb und Logistik");
+  // The title names the stage: it does not stand below once more.
+  expect(empty?.match(/Faktura/g)).toHaveLength(1);
+  const hrefs = within(element)
+    .getAllByRole("link")
+    .map((link) => link.getAttribute("href"));
+  // The step is marked there.
+  expect(hrefs).toContain("/r/main/process/buchen?step=b");
+  expect(hrefs).toContain("/r/main/editor");
   // Never a promise of hours, money or a share.
   expect(element.textContent).not.toMatch(/%|Stunden|€/);
 });
 
-test("the owner is stated right here", async () => {
+test("entries that are missing are one line, which leads to the table", async () => {
   const app = await open();
   const element = await section(app);
-  await app.user.click(within(element).getByRole("button", { name: "Angeben: Packen" }));
-  expect(
-    await screen.findByRole("dialog", { name: "Wer ist fachlich verantwortlich?" }),
-  ).toBeTruthy();
+  const line = element.querySelector("[data-next-steps-missing]") as HTMLElement;
+  expect(line.textContent).toContain(
+    "Außerdem fehlen Angaben: 1 Prozess ohne Verantwortliche, 1 noch nicht abgestimmt, 1 mit einer Anleitung, die nicht freigegeben ist.",
+  );
+  const table = element.querySelector("table")?.closest("details");
+  expect(table?.open).toBe(false);
+  await app.user.click(within(line).getByRole("button", { name: "In der Tabelle zeigen" }));
+  expect(table?.open).toBe(true);
+  expect(document.activeElement).toBe(table?.querySelector("summary"));
+});
+
+test("more than three: the others unfold as a list with the title and the process", async () => {
+  const reports = [{ element: "process:anfragen", step: "a", count: 2, latest: "2026-12-20" }];
+  const element = await section(await open({ reports }));
+  expect(stepsIn(element).map(([rule]) => rule)).toEqual([
+    ...["reportOpen", "handover", "writeInstruction"],
+  ]);
+  const more = element.querySelector<HTMLDetailsElement>("[data-next-steps-more]");
+  expect([more?.open, more?.querySelector("summary")?.textContent]).toEqual([
+    false,
+    "Noch 1 weiteres Problem",
+  ]);
+  expect([...(more?.querySelectorAll("li") ?? [])].map(({ textContent }) => textContent)).toEqual([
+    "Zum Abschnitt Faktura gehört noch kein Prozess.",
+  ]);
+  expect(more?.querySelector("button")).toBeNull();
+});
+
+test("a link of old that holds what it was about opens the panel, and nothing is left to choose", async () => {
+  for (const search of ["goal=people", "goal=system&goalSystem=erp"]) {
+    const app = await open({ search });
+    const element = await shown(() => document.querySelector<HTMLElement>("[data-next-steps]"));
+    await shown(() => element.querySelector("[data-next-step]"));
+    expect(stepsIn(element)).toHaveLength(3);
+    expect(element.querySelector("select")).toBeNull();
+    app.unmount();
+  }
 });
 
 /** The cells of a process after its name: the state of a check, or how many a reason holds for. */
@@ -170,22 +226,28 @@ test("the table: a row per process with six checks, and one for a stage without 
 });
 
 describe("who gets a button", () => {
-  test("a KeyUser for the own department; for another one it says who can", async () => {
-    const element = await section(await open({ role: "keyuser" }));
+  test("a KeyUser for the own department; looking at the place is for everybody", async () => {
+    const reports = [{ element: "process:packen", step: "a", count: 1, latest: "2026-12-20" }];
+    const app = await open({ role: "keyuser", department: "org:logistik", reports });
+    const own = await section(app);
     expect(
-      within(element).getByRole("link", { name: "Anleitung öffnen: Anfrage aufnehmen" }),
+      within(own).getByRole("link", { name: /^Hinweise ansehen: Leser haben zu „Packen“/ }),
     ).toBeTruthy();
-    expect(within(element).queryByRole("button", { name: "Angeben: Packen" })).toBeNull();
-    expect(element.textContent).toContain("Das können die Key-User von Logistik oder ein Experte.");
+    expect(within(own).getByRole("link", { name: /^Im Prozess ansehen/ })).toBeTruthy();
+    // Of two processes only the own one leads to writing; the other to the process.
+    const links = [...own.querySelectorAll('[data-next-step="writeInstruction"] li a')];
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([
+      "/r/main/process/buchen",
+      expect.stringMatching(/^\/r\/main\/instructions\/new\?process=/),
+    ]);
+    app.unmount();
+    const other = await section(await open({ role: "keyuser", reports }));
+    expect(within(other).queryByRole("link", { name: /^Hinweise ansehen/ })).toBeNull();
+    expect(other.textContent).toContain("Wer das lösen kann: Logistik");
+    expect(within(other).queryByRole("link", { name: /^Editor öffnen/ })).toBeNull();
   });
 
-  test("only the department's own people can approve; an Expert of another one reads who", async () => {
-    const element = await section(await open({ role: "expert", department: "org:logistik" }));
-    expect(within(element).queryByRole("link", { name: /^Anleitung öffnen/ })).toBeNull();
-    expect(element.textContent).toContain("Freigeben können die Key-User von Vertrieb.");
-  });
-
-  test("Management mode, a snapshot and a proposal: sentences and table, nothing to press", async () => {
+  test("Management mode, a snapshot and a proposal: the place is a link, nothing to do or to put aside", async () => {
     for (const options of [
       { audience: "management" },
       { ref: "snapshot%2F2026-q4" },
@@ -194,24 +256,31 @@ describe("who gets a button", () => {
       const app = await open(options);
       const element = await section(app);
       expect(stepsIn(element)).toHaveLength(3);
-      expect(within(element).queryAllByRole("button")).toEqual([]);
+      // Only the way down to the table is left.
+      expect(within(element).getAllByRole("button")).toHaveLength(1);
       expect(element.textContent).not.toContain("Zurückstellen");
-      expect(element.textContent).not.toContain("Das können");
+      const [first] = element.querySelectorAll("[data-next-step] a");
+      expect([first?.textContent, first?.getAttribute("href")]).toEqual([
+        "Buchen › Auftrag erfassen",
+        expect.stringMatching(/\/process\/buchen\?step=b$/),
+      ]);
       app.unmount();
     }
   });
 });
+
+/** With its marks, since a button is named without a look at the weight of a word. */
+const BY_HAND = "„Kundenauftrag“ wird von Hand in „ERP“ übertragen";
 
 describe("putting a step aside", () => {
   test("the next takes its place, it stays so after a reload, and all can come back", async () => {
     const first = await open();
     let element = await section(first);
     await first.user.click(
-      within(element).getByRole("button", { name: "Zurückstellen: Anfrage aufnehmen" }),
+      within(element).getByRole("button", { name: `Zurückstellen: ${BY_HAND}` }),
     );
     const now = [
-      ["agree", "process:buchen"],
-      ["nameResponsible", "process:packen"],
+      ["writeInstruction", "process:buchen process:packen"],
       ["placeProcess", "stage:o2c.faktura"],
     ];
     await waitFor(() => expect(stepsIn(element)).toEqual(now));
@@ -223,9 +292,7 @@ describe("putting a step aside", () => {
     element = await section(again);
     expect(stepsIn(element)).toEqual(now);
     await again.user.click(within(element).getByRole("button", { name: "Wieder zeigen" }));
-    await waitFor(() =>
-      expect(stepsIn(element)[0]).toEqual(["approveInstruction", "process:anfragen"]),
-    );
+    await waitFor(() => expect(stepsIn(element)[0]).toEqual(["handover", "process:buchen"]));
     expect(
       localStorage.getItem(`c4v.nextSteps.putAside.${session({ role: "expert" }).user.id}`),
     ).toBeNull();
@@ -256,12 +323,14 @@ describe("putting a step aside", () => {
     const app = await open();
     const element = await section(app);
     const heading = within(element).getByRole("heading", { name: "Was hilft als Nächstes?" });
-    within(element).getByRole("button", { name: "Zurückstellen: Anfrage aufnehmen" }).focus();
+    within(element)
+      .getByRole("button", { name: `Zurückstellen: ${BY_HAND}` })
+      .focus();
     await app.user.keyboard("{Enter}");
     await waitFor(() => expect(document.activeElement).toBe(heading));
-    expect(
-      within(element).getByText("Zurückgestellt: Anfrage aufnehmen").getAttribute("role"),
-    ).toBe("status");
+    expect(within(element).getByText(`Zurückgestellt: ${BY_HAND}`).getAttribute("role")).toBe(
+      "status",
+    );
     within(element).getByRole("button", { name: "Wieder zeigen" }).focus();
     await app.user.keyboard("{Enter}");
     await waitFor(() => expect(document.activeElement).toBe(heading));
@@ -270,37 +339,12 @@ describe("putting a step aside", () => {
   test("a step that is settled is forgotten, so it is a new one when it comes up again", async () => {
     const user = session({ role: "expert" }).user.id;
     const place = placeOf("main", "valueStream:o2c");
-    writePutAside(user, place, ["rework process:buchen of long ago"]);
+    writePutAside(user, place, [
+      "rework process:buchen of long ago",
+      "nameResponsible process:packen 1x",
+    ]);
     await section(await open());
     await waitFor(() => expect(readPutAside(user, place)).toEqual([]));
-  });
-});
-
-describe("what it is about just now", () => {
-  test("a system: those that are phased out come first in the list; the address keeps the choice", async () => {
-    const app = await open();
-    const element = await section(app);
-    await app.user.selectOptions(within(element).getByLabelText("Worum geht es gerade?"), "system");
-    const systems = await within(element).findByLabelText("Welches System?");
-    expect([...systems.querySelectorAll("optgroup")].map((group) => group.label)).toEqual([
-      "Läuft aus",
-      "Weitere Systeme",
-    ]);
-    await app.user.selectOptions(systems, "erp");
-    await waitFor(() => expect(stepsIn(element)[0]).toEqual(["agree", "process:buchen"]));
-    expect(element.textContent).toContain("Steht weiter vorn, weil ein Schritt in ERP läuft.");
-    expect(app.router.state.location.search).toMatchObject({ goal: "system", goalSystem: "erp" });
-  });
-
-  test("a link with single people opens the panel, and names the roles that do not say", async () => {
-    const element = await section(await open({ search: "goal=people" }));
-    expect(stepsIn(element)[0]).toEqual(["agree", "process:buchen"]);
-    expect(element.textContent).toContain(
-      "einer Rolle mit nur einer Person hängt: Chefin".slice(5),
-    );
-    expect(element.textContent).toContain(
-      "Bei diesen Rollen ist nicht bekannt, wie viele Personen es sind: Innendienst.",
-    );
   });
 });
 
@@ -308,7 +352,9 @@ test("a report of a reader comes first, and leads to where the reports stand", a
   const reports = [{ element: "process:buchen", step: "a", count: 2, latest: "2026-12-20" }];
   const element = await section(await open({ reports }));
   expect(stepsIn(element)[0]).toEqual(["reportOpen", "process:buchen"]);
-  const link = within(element).getByRole("link", { name: "Hinweise ansehen: Buchen" });
+  const link = within(element).getByRole("link", {
+    name: /^Hinweise ansehen: Leser haben zu „Buchen“/,
+  });
   expect(link.getAttribute("href")).toBe("/r/main/process/buchen?rail=instructions");
 });
 
@@ -316,7 +362,7 @@ test("how the instructions stand could not be loaded: that is said, and nothing 
   const element = await section(await open({ states: "fails" }));
   expect(element.textContent).toContain("Wie die Anleitungen stehen, ließ sich nicht laden.");
   expect(within(element).getByRole("button", { name: "Noch einmal laden" })).toBeTruthy();
-  expect(stepsIn(element)[0]).toEqual(["agree", "process:buchen"]);
+  expect(stepsIn(element)[0]).toEqual(["handover", "process:buchen"]);
   expect(element.querySelector('[data-check="unknown"]')).not.toBeNull();
   expect(element.querySelector("[data-next-steps-met]")).toBeNull();
 });
@@ -327,6 +373,61 @@ test("only the reports could not be loaded: the note says that, and not the inst
     "Ob Hinweise von Lesern offen sind, ließ sich nicht laden.",
   );
   expect(element.textContent).not.toContain("Wie die Anleitungen stehen, ließ");
+});
+
+describe("a question that fails after an older answer", () => {
+  const settled = '[data-standing="process:anfragen"]';
+  const RETRY = { name: "Noch einmal laden" } as const;
+
+  test.each([
+    ["states", documentStatesQuery("main").queryKey, "Wie die Anleitungen stehen, ließ sich nicht"],
+    ["reports", openReportsQuery("main").queryKey, "Ob Hinweise von Lesern offen sind, ließ sich"],
+  ] as const)(
+    "%s: said, the ticks stay, and nothing is claimed until an answer has come",
+    async (which, queryKey, says) => {
+      const options: Parameters<typeof open>[0] = { states: { state: "approved" } };
+      const app = await open(options);
+      const element = await section(app);
+      expect(element.querySelector(settled)?.textContent).toContain("Nichts mehr offen");
+      expect(element.textContent).not.toContain(says);
+
+      options[which] = "fails";
+      await app.queryClient.invalidateQueries({ queryKey });
+      await waitFor(() => expect(element.textContent).toContain(says));
+      expect(element.textContent).toContain("Zu sehen ist der letzte Stand, der bekannt ist.");
+      expect(element.textContent).not.toContain("Nichts mehr offen");
+      expect(cellsOf(element, "process:anfragen")).toEqual(Array(6).fill("met"));
+      expect(element.querySelector('[data-check="unknown"]')).toBeNull();
+      expect(stepsIn(element)).toHaveLength(3);
+
+      if (which === "states") options.states = { state: "approved" };
+      else options.reports = [];
+      await app.user.click(within(element).getByRole("button", RETRY));
+      await waitFor(() => expect(element.textContent).not.toContain(says));
+      expect(element.querySelector(settled)?.textContent).toContain("Nichts mehr offen");
+    },
+  );
+
+  test("both: each is said, and what was put aside is not forgotten", async () => {
+    const user = session({ role: "expert" }).user.id;
+    const place = placeOf("main", "valueStream:o2c");
+    const reports = [{ element: "process:packen", step: "a", count: 1, latest: "2026-12-20" }];
+    const options: Parameters<typeof open>[0] = { reports };
+    const app = await open(options);
+    const element = await section(app);
+    await app.user.click(
+      within(element).getByRole("button", { name: /^Zurückstellen: Leser haben zu „Packen“/ }),
+    );
+    await waitFor(() => expect(readPutAside(user, place)).toHaveLength(1));
+    options.states = options.reports = "fails";
+    await app.queryClient.invalidateQueries({ queryKey: documentStatesQuery("main").queryKey });
+    await app.queryClient.invalidateQueries({ queryKey: openReportsQuery("main").queryKey });
+    await waitFor(() => {
+      expect(element.textContent).toContain("Wie die Anleitungen stehen, ließ sich nicht laden.");
+      expect(element.textContent).toContain("Ob Hinweise von Lesern offen sind, ließ sich nicht");
+    });
+    expect(readPutAside(user, place)).toHaveLength(1);
+  });
 });
 
 describe("with other companies", () => {
@@ -443,19 +544,23 @@ describe("with other companies", () => {
     expect(element.textContent).toContain("Nichts mehr offen");
   });
 
-  test("three times the same is one sentence with three buttons", async () => {
+  test("no problem is known: that is said, with what is missing, and no step is made up", async () => {
     const workspace = await company(
-      ["a", "b", "c"]
-        .map((id) => process(id, `Prozess ${id}`, "angebot", 'review_status "approved"'))
-        .join("\n"),
+      process("a", "Anfragen", "angebot", 'review_status "approved"'),
       'stage angebot "Angebot"',
     );
     const element = await section(await open({ workspace }));
-    expect(element.querySelectorAll("[data-next-step]")).toHaveLength(1);
-    expect(element.textContent).toContain(
-      "Vertrieb gibt bei drei Prozessen an, wer verantwortlich ist.",
+    expect(stepsIn(element)).toEqual([]);
+    expect(element.querySelector("[data-next-steps-none]")?.textContent).toBe(
+      "Auf diesem Wertstrom ist gerade kein Problem bekannt.",
     );
-    expect(within(element).getAllByRole("button", { name: /^Angeben: Prozess/ })).toHaveLength(3);
+    expect(element.textContent).toContain(
+      "Es fehlen noch Angaben: 1 Prozess ohne Verantwortliche.",
+    );
+    cleanup();
+    // Nobody knows whether a reader has reported something: then that is not claimed.
+    const unsure = await section(await open({ workspace, reports: "fails" }));
+    expect(unsure.querySelector("[data-next-steps-none]")).toBeNull();
   });
 
   test("a value stream without stages has nothing to say here", async () => {
@@ -469,16 +574,97 @@ describe("with other companies", () => {
   });
 });
 
-test("three alike steps of one department are one sentence; anything else is not", () => {
-  const step = (more: Partial<NextStep> = {}): NextStep => ({
-    ...{ rule: "agree", department: "org:a", stage: "stage:s.a", mark: "" },
+describe("the sentences", () => {
+  const LOCALES = ["de", "en"] as const;
+  const context = (locale: (typeof LOCALES)[number]) => {
+    const i18n = createI18n(locale);
+    const names = [
+      "org:a A",
+      "org:b B",
+      "element:x X",
+      "element:y Y",
+      "element:t T.xlsx",
+      "data:d D",
+    ];
+    const elements = Object.fromEntries(
+      names.map((one) => {
+        const [key = "", name] = one.split(" ");
+        const provenance = key === "element:t" ? { department: "org:b" } : {};
+        return [key, { name, provenance }];
+      }),
+    );
+    const t = (key: string, options?: object) => String(i18n.t(key as never, options as never));
+    return { t, locale, model: { elements } as unknown as CompanyModel };
+  };
+  const step = (more: Partial<NextStep>): NextStep => ({
+    ...{ rule: "handover", ways: [], besides: [], marks: ["m"] },
+    places: [{ stage: "stage:s.a", process: "process:p", department: "org:a" }],
     ...more,
   });
-  expect(isOneSentence([step(), step(), step()])).toBe(true);
-  expect(isOneSentence([step(), step()])).toBe(false);
-  expect(isOneSentence([step(), step(), step({ department: "org:b" })])).toBe(false);
-  expect(isOneSentence([step(), step(), step({ rule: "describe" })])).toBe(false);
-  expect(isOneSentence([step(), step(), step({ proposed: true })])).toBe(false);
+  const way = (from: string, to: string, data = "d") =>
+    ({ from: `element:${from}`, data: `data:${data}`, to: `element:${to}` }) as NextStep["ways"][0];
+
+  test("two that would read the same say where the data comes from", () => {
+    const [one, two, other] = [
+      step({ ways: [way("x", "y")] }),
+      step({ ways: [way("t", "y")], tool: "element:t" }),
+      step({ ways: [way("y", "x")] }),
+    ];
+    const titles = (steps: readonly NextStep[]) =>
+      stepTexts(context("de"), steps).map(({ title }) => title);
+    expect(titles([one, other])).toEqual([
+      "„D“ wird von Hand in „Y“ übertragen.",
+      "„D“ wird von Hand in „X“ übertragen.",
+    ]);
+    expect(titles([one, two, other])).toEqual([
+      "„D“ wird von Hand aus „X“ in „Y“ übertragen.",
+      "„D“ wird von Hand aus „T.xlsx“ in „Y“ übertragen.",
+      "„D“ wird von Hand in „X“ übertragen.",
+    ]);
+  });
+
+  test("a local tool: whose it is, and its department can solve it, too", () => {
+    const [text, around] = stepTexts(context("de"), [
+      step({ ways: [way("t", "y")], tool: "element:t" }),
+      step({ ways: [way("x", "t"), way("t", "y")], tool: "element:t" }),
+    ]);
+    expect(text?.help).toBe(
+      "„T.xlsx“ ist ein eigenes Werkzeug der Abteilung „B“ und noch nicht geprüft. Wird gleich in „Y“ gearbeitet, entfällt das Übertragen.",
+    );
+    expect(text?.who).toBe("A und B, zusammen mit der IT");
+    expect(around?.title).toBe("Rund um „T.xlsx“ werden Daten von Hand übertragen.");
+  });
+
+  test("every rule has its texts for one place and for several, in both languages, and no name is left open", () => {
+    const place = { stage: "stage:s.a", process: "process:p", department: "org:a" } as const;
+    const all = NEXT_STEP_RULES.flatMap((rule) =>
+      [[place], [place, { ...place, process: "process:q" } as const]].flatMap((places) => [
+        step({ rule, places }),
+        step({ rule, places, ways: [way("x", "y")] }),
+        step({ rule, places, ways: [way("x", "y"), way("x", "y", "e")] }),
+        step({
+          rule,
+          places,
+          ways: [{ data: "data:d", to: "element:y" }],
+          besides: [way("x", "y")],
+        }),
+      ]),
+    );
+    for (const locale of LOCALES)
+      for (const { title, help, besides, who } of stepTexts(context(locale), all))
+        for (const text of [title, help, who, ...besides])
+          expect(text).not.toMatch(/\{\{|explore\.|^$/);
+  });
+
+  test("what is missing: the first one says what is counted", () => {
+    const missing = { described: 0, responsible: 6, agreed: 4, instructionApproved: 0 };
+    expect(LOCALES.map((locale) => missingText(context(locale).t, missing, true))).toEqual([
+      "Außerdem fehlen Angaben: 6 Prozesse ohne Verantwortliche, 4 noch nicht abgestimmt.",
+      "Some entries are missing as well: 6 processes without a responsible person, 4 not approved yet.",
+    ]);
+    const none = { described: 0, responsible: 0, agreed: 0, instructionApproved: 0 };
+    expect(missingText(context("de").t, none, true)).toBeUndefined();
+  });
 });
 
 test("the reports of a place change with their number and their day, not with their order", () => {

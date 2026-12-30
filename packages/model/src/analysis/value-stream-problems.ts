@@ -29,6 +29,8 @@ export interface WorkProblem {
   readonly way?: DataWay;
   /** The local tool it is about; a handover into or out of one is the tool's as well. */
   readonly tool?: LandscapeKey;
+  /** `handover`: what else one of its two systems should get and no interface brings (C4V-MD-003), said at the first handover of that system. */
+  readonly besides: readonly DataWay[];
   /** What else it rests on. */
   readonly basis: readonly string[];
 }
@@ -57,6 +59,7 @@ export function workProblems(
           ...{ rule: "handover", process, step: one.toStep, way: { from, data, to } },
           cause: tool ?? `${from} ${to}`,
           ...(tool === undefined ? {} : { tool }),
+          besides: [],
           basis: [one.fromStep, ...one.interfaces],
         };
       }),
@@ -69,7 +72,15 @@ export function workProblems(
       .filter((system) => isLocalElement(model, system) && !told.has(system))
       .map((tool): WorkProblem => {
         const step = steps.find(({ system }) => system === tool)?.id ?? "";
-        return { rule: "localTool", cause: "localTool", process, step, tool, basis: [] };
+        return {
+          rule: "localTool",
+          cause: "localTool",
+          process,
+          step,
+          tool,
+          besides: [],
+          basis: [],
+        };
       }),
   );
 
@@ -110,13 +121,37 @@ export function workProblems(
             .map((data): WorkProblem => {
               const from = homeOf(model, lineages, data);
               return {
-                ...{ rule: "undelivered", cause: `into ${to}`, process, step, basis: [] },
+                ...{
+                  rule: "undelivered",
+                  cause: `into ${to}`,
+                  process,
+                  step,
+                  besides: [],
+                  basis: [],
+                },
                 way: { ...(from === undefined ? {} : { from }), data, to },
               };
             }),
     ),
   );
-  return [...byHand, ...localTools, ...undelivered];
+
+  // What a system never gets is said where somebody carries data into or out of it by hand anyway, once, and not again where a step of its own says it.
+  const said = new Set(
+    [...byHand, ...undelivered].flatMap(({ way }) =>
+      way === undefined ? [] : related(way.data).map((data) => `${data} ${way.to}`),
+    ),
+  );
+  const handovers = byHand.map((one): WorkProblem => {
+    const besides = gaps.flatMap(({ data, consumer }): DataWay[] => {
+      const to = systemOf(model, consumer);
+      const key = `${data} ${to}`;
+      if ((to !== one.way?.from && to !== one.way?.to) || said.has(key)) return [];
+      said.add(key);
+      return [{ data, to }];
+    });
+    return { ...one, besides, basis: [...one.basis, ...besides.map(({ data }) => data)] };
+  });
+  return [...handovers, ...localTools, ...undelivered];
 }
 
 /** The one system that leads or creates the data. */

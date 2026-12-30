@@ -86,6 +86,7 @@ test("without a process there is one step for all stages, in their order", () =>
       rule: "placeProcess",
       places: stages.map((stage) => ({ stage })),
       ways: [],
+      besides: [],
       marks: stages.map((stage) => `placeProcess ${stage}`),
     },
   ]);
@@ -215,6 +216,7 @@ describe("what the model knows about the work", () => {
           },
         ],
         ways: [{ from: "element:shop", data: "data:auftrag", to: "element:erp" }],
+        besides: [],
         marks: [expect.stringMatching(/^handover process:p erfassen element:shop .* \w+$/)],
       },
     ]);
@@ -254,6 +256,29 @@ describe("what the model knows about the work", () => {
       [["bestellen"], 1],
     ]);
     expect(found[0]?.marks).toHaveLength(3);
+  });
+
+  test("what one of the two systems never gets is one more sentence there, said once", () => {
+    const part = masterData("teil", { leading: "erp", consumers: ["shop"] });
+    const besides = (...items: readonly ModelElement[]) =>
+      next(worked(part, ...items)).steps.map((one) => [one.rule, one.besides]);
+    const packs = { id: "packen", system: "wms", reads: ["auftrag"] };
+    expect(besides(work("p", "auftrag", sells, types), work("q", "versand", sells, packs))).toEqual(
+      [
+        ["handover", [{ data: "data:teil", to: "element:shop" }]],
+        ["handover", [{ data: "data:kunde", to: "element:wms" }]],
+      ],
+    );
+    // A step that needs it there is a problem of its own, which says it.
+    const needs = work("r", "auftrag", { id: "lesen", system: "shop", reads: ["teil"] });
+    expect(besides(work("p", "auftrag", sells, types), needs)).toEqual([
+      ["handover", []],
+      ["undelivered", []],
+    ]);
+    // It is part of what the step rests on.
+    const marks = (...items: readonly ModelElement[]) => next(worked(...items)).marks;
+    const carries = work("p", "auftrag", sells, types);
+    expect(marks(part, carries)).not.toEqual(marks(carries));
   });
 
   test("a local tool waits for its review; by hand into and out of it is one step and tells it", () => {
@@ -334,10 +359,11 @@ describe("what the model knows about the work", () => {
       ["placeProcess", "o2c.angebot"],
     ];
     expect(steps(built)).toEqual(all.slice(0, 3));
-    expect(next(built)).toMatchObject({ more: 3, putAside: 0 });
+    expect(next(built)).toMatchObject({ putAside: 0 });
+    expect(next(built).more.map(({ rule }) => rule)).toEqual(all.slice(3).map(([rule]) => rule));
     const putAside = new Set(next(built).steps.flatMap(({ marks }) => marks));
     expect(steps(built, { putAside })).toEqual(all.slice(3));
-    expect(next(built, { putAside })).toMatchObject({ more: 0, putAside: 3 });
+    expect(next(built, { putAside })).toMatchObject({ more: [], putAside: 3 });
   });
 
   test("an archived process hands nothing over", () => {

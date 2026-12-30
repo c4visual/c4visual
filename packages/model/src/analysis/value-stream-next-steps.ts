@@ -114,6 +114,8 @@ export interface NextStep {
   readonly places: readonly NextStepPlace[];
   /** `handover` and `undelivered`: which data goes from where to where. */
   readonly ways: readonly DataWay[];
+  /** `handover`: what else one of its systems should get and no interface brings. */
+  readonly besides: readonly DataWay[];
   /** `handover`: the local tool the data goes into or comes out of. */
   readonly tool?: LandscapeKey;
   /**
@@ -140,8 +142,8 @@ export interface NextSteps {
   readonly emptyStages: readonly StageKey[];
   /** At most {@link MAX_NEXT_STEPS}. */
   readonly steps: readonly NextStep[];
-  /** How many more there are that are neither shown nor put aside. */
-  readonly more: number;
+  /** The others that are not put aside, in the same order. */
+  readonly more: readonly NextStep[];
   readonly missing: MissingEntries;
   /** How many steps are put aside just now. */
   readonly putAside: number;
@@ -210,7 +212,7 @@ export function valueStreamNextSteps(
     processes: facts.map(({ standing }) => standing),
     emptyStages,
     steps: steps.slice(0, MAX_NEXT_STEPS),
-    more: Math.max(0, steps.length - MAX_NEXT_STEPS),
+    more: steps.slice(MAX_NEXT_STEPS),
     missing: {
       described: missing("described"),
       responsible: missing("responsible"),
@@ -230,6 +232,7 @@ interface Finding {
   readonly cause: string;
   readonly place: NextStepPlace;
   readonly way?: DataWay;
+  readonly besides?: readonly DataWay[];
   readonly tool?: LandscapeKey;
   readonly mark: string;
 }
@@ -248,6 +251,7 @@ function stepsOf(findings: readonly Finding[]): NextStep[] {
     return {
       ...{ rule, places: distinct(all.map(({ place }) => place)) },
       ways: distinct(all.flatMap(({ way }) => way ?? [])),
+      besides: all.flatMap(({ besides = [] }) => besides),
       ...(tool === undefined ? {} : { tool }),
       marks: all.map(({ mark }) => mark),
     };
@@ -433,7 +437,7 @@ function brokenOf(
 }
 
 function problemOf(problem: WorkProblem, all: readonly Facts[]): Finding {
-  const { rule, cause, process, step, way, tool, basis } = problem;
+  const { rule, cause, process, step, way, besides, tool, basis } = problem;
   const stage = all.find((one) => one.process === process)?.standing.stage as StageKey;
   const about = [process.key, step, way?.from, way?.data, way?.to, tool].filter(Boolean).join(" ");
   return {
@@ -443,6 +447,7 @@ function problemOf(problem: WorkProblem, all: readonly Facts[]): Finding {
       ...(rule === "localTool" && tool !== undefined ? { tool } : {}),
     },
     ...(way === undefined ? {} : { way }),
+    besides,
     ...(rule === "handover" && tool !== undefined ? { tool } : {}),
     mark: `${rule} ${about} ${digest(basis)}`,
   };
