@@ -1736,7 +1736,8 @@ den Anfang der Rückfrage." Off unless ticked. The notice's text and its version
 - **The note** (role `status`, with "Anleitung" on its right) says what is wrong and what to do: not set up (C4visual works
   without it as usual), not in touch yet, not reachable since, different versions (both numbers; normal during an
   update, so no fault), or somebody asks with a wrong credential. Connected: no note. Without a request for
-  50 s the chip says "Gerade kein Kontakt", with no note, since it may restart; after 90 s it is not reachable. „Funktionen“ adds when the last contact was.
+  50 s the chip says "Gerade kein Kontakt", with no note, since it may restart, unless somebody asks with a wrong credential; after 90 s it is not reachable. For 30 s after a start of the server, until somebody asks, the chip says
+  "Wartet auf den Container" instead of all that, with no note (#937). „Funktionen“ says the same in both rows, and otherwise adds when the last contact was.
 - **Panel "Status":** ZUSTAND, VERSION, LETZTER KONTAKT, LETZTER SELBSTTEST ("Erfolgreich, 28.12.2026, 14:20" or
   "Fehlgeschlagen, …" with the reason); below, what the container is.
 - **Panel "Aufträge"**, hint "2 Aufträge", not without a container: AUFTRAG, ZUSTAND ("läuft", "wartet"), SEIT, PAKETE.

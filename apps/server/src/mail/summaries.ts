@@ -134,7 +134,7 @@ async function lookAt(
   const waitsFor = await waiting();
   for (const { userId, week: last, seen } of known) {
     const person = await loadAuthContext(db, userId, "session");
-    const { ids, complete } = waitsFor(person);
+    const { ids, complete, partial } = waitsFor(person);
     // A Monday was left out: mail was off, or switched off by the person. Then this one only takes note.
     const before =
       seen === null || week.getTime() - last.getTime() > WEEK_MS ? undefined : new Set(seen);
@@ -160,11 +160,13 @@ async function lookAt(
       continue;
     }
     const isNew = before !== undefined && ids.some((id) => !before.has(id));
+    // What a version that was left out had may wait again next week: that is nothing new then. A first note waits for a whole list.
+    const noted = partial ? seen && [...new Set([...seen, ...ids])] : [...ids];
     await db
       .update(workSummaryMails)
       .set({
         week,
-        seen: [...ids],
+        seen: noted,
         ...(isNew ? { queuedAt: now, attempts: 0, nextAttemptAt: null } : { queuedAt: null }),
       })
       .where(eq(workSummaryMails.userId, userId));
@@ -230,6 +232,8 @@ function summaryMail(
       const found = recipient === null ? undefined : waitsFor(recipient.person);
       // Right after a start not everything is known: the claim brings the row back in a moment.
       if (found?.complete === false) return null;
+      // Nor is it settled when the version it is in cannot be read just now.
+      if (found?.partial === true && found.open === undefined) return null;
       // Settled since Monday morning, or no longer theirs.
       if (recipient === null || found?.open === undefined) {
         await done();

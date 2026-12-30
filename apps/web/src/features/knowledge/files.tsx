@@ -8,6 +8,7 @@ import type {
   KnowledgeFileReason,
   KnowledgeFilesResponse,
   KnowledgeSource,
+  KnowledgeStateResponse,
 } from "@c4visual/api-contract";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -851,19 +852,28 @@ export function VersionStays(props: {
 export const isUsable = ({ status }: Pick<KnowledgeFile, "status">): boolean =>
   status === "read" || status === "no-text" || status === "kept";
 
-/** What the person confirms once more with „Neuen Stand verwenden“: for which files, and what they said about them. */
+/**
+ * What the person confirms once more with „Neuen Stand verwenden“: for which files, and the answers that hold for them from then on. Those of `state` are sent along, so ask with no
+ * others.
+ */
 export function useFilesQuestion(
+  state: Pick<KnowledgeStateResponse, "answers"> | undefined,
   open: KnowledgeFilesResponse["open"] | undefined,
 ): string | undefined {
   const { t } = useTranslation();
   const { locale } = useLocale();
+  if (state?.answers == null) return undefined;
+  const { basis, text, ai, rightsHolder } = state.answers;
+  const answers = {
+    ...{ basis: t(`knowledge.basis.${basis}`), text },
+    ai: t(ai ? "knowledge.ai.yes" : "knowledge.ai.no"),
+  };
+  if (rightsHolder === undefined) return t("knowledge.dictionary.useText", answers);
   if (open == null) return undefined;
   const count = open.files.filter(isUsable).length;
-  const { basis, text, ai, rightsHolder } = open.answers;
   return t("knowledge.files.useText", {
     ...{ count, number: new Intl.NumberFormat(locale).format(count) },
-    ...{ basis: t(`knowledge.basis.${basis}`), text, holder: rightsHolder },
-    ai: t(ai ? "knowledge.ai.yes" : "knowledge.ai.no"),
+    ...{ ...answers, holder: rightsHolder },
   });
 }
 
@@ -873,15 +883,17 @@ export function useFilesQuestion(
  */
 export function AnswersChange(props: {
   readonly source: KnowledgeSource;
+  readonly answers: KnowledgeStateResponse["answers"];
   readonly files: KnowledgeFilesResponse | undefined;
 }) {
   const { t } = useTranslation();
   const { open, confirmed } = props.files ?? {};
-  const details = props.source.details;
+  const { answers, source } = props;
+  const { details } = source;
   if (open == null || confirmed == null || !open.files.some(({ status }) => status === "kept"))
     return null;
+  if (answers === null) return null;
   // Somebody may have changed an answer of the source since, and a „Nein“ on AI holds for it at once.
-  const { answers } = open;
   const was = confirmed.answers;
   const now = details?.maintenance?.basis ?? was;
   const { basis, text } = was.basis !== answers.basis || was.text !== answers.text ? was : now;
@@ -889,7 +901,7 @@ export function AnswersChange(props: {
     was.rightsHolder !== answers.rightsHolder
       ? was.rightsHolder
       : (details?.rightsHolder ?? was.rightsHolder);
-  const ai = was.ai !== answers.ai ? was.ai : props.source.ai;
+  const ai = was.ai !== answers.ai ? was.ai : source.ai;
   const isSame =
     basis === answers.basis &&
     text === answers.text &&

@@ -282,7 +282,9 @@ function Elsewhere() {
       state: stateOf(container, (status) => {
         const state = t(knowledgeStateLabel(status));
         // Not here: since when says whether it only restarts.
-        return status.lastContactAt !== null && (status.quiet || status.state === "unreachable")
+        return status.lastContactAt !== null &&
+          !status.awaited &&
+          (status.quiet || status.state === "unreachable")
           ? t("admin.areas.elsewhere.lastContact", {
               state,
               at: formatDateTime(locale, status.lastContactAt),
@@ -295,8 +297,10 @@ function Elsewhere() {
     {
       name: "meaning",
       // Of the same answer as the line above, so the two never contradict each other.
-      state: stateOf(container, ({ meaning }) =>
-        t(`admin.areas.elsewhere.meaningState.${meaning}`),
+      state: stateOf(container, (status) =>
+        status.awaited && status.meaning === "no-container"
+          ? t(knowledgeStateLabel(status))
+          : t(`admin.areas.elsewhere.meaningState.${status.meaning}`),
       ),
       to: "/admin/knowledge-container",
       tab: "admin.tabs.knowledge",

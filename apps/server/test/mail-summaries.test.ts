@@ -16,7 +16,7 @@ const DAY = 24 * HOUR;
 /** What waits, as the test sets it: entries of each department, `experts` for the Experts' list. */
 function board() {
   const entries: { id: string; kind: WaitingKind; of: string; ref?: string }[] = [];
-  const state = { complete: true, asked: 0 };
+  const state = { complete: true, partial: false, asked: 0 };
   const waiting = async () => {
     state.asked += 1;
     return (person: WaitingPerson): WaitingForPerson => {
@@ -35,7 +35,7 @@ function board() {
           first === undefined
             ? undefined
             : { ref: first.ref ?? "main", experts: first.of === "experts" },
-        complete: state.complete,
+        ...{ complete: state.complete, partial: state.partial },
       };
     };
   };
@@ -213,6 +213,67 @@ describe("the summary", () => {
     expect(h.sent).toHaveLength(1);
   });
 
+  test("what a version had that was left out on a Monday is not new when it can be read again", async () => {
+    const b = board();
+    const h = await harness({ waiting: b.waiting });
+    await h.person({ role: "keyuser", department: "lager" });
+    await h.mail.tick();
+    const old = { id: "old", kind: "changed", of: "lager" } as const;
+    const leaveOut = () => {
+      b.entries.splice(b.entries.indexOf(old), 1);
+      b.state.partial = true;
+    };
+    const readAgain = () => {
+      b.entries.push(old);
+      b.state.partial = false;
+    };
+    b.entries.push(old);
+    // The first note is one of a whole list.
+    leaveOut();
+    h.advance(TO_MONDAY);
+    await h.mail.tick();
+    readAgain();
+    h.advance(7 * DAY);
+    await h.mail.tick();
+    leaveOut();
+    h.advance(7 * DAY);
+    await h.mail.tick();
+    readAgain();
+    h.advance(7 * DAY);
+    await h.mail.tick();
+    expect(h.sent).toEqual([]);
+    // Something new in another version is told all the same.
+    leaveOut();
+    b.entries.push({ id: "new", kind: "report", of: "lager" });
+    h.advance(7 * DAY);
+    await h.mail.tick();
+    expect(h.sent).toHaveLength(1);
+  });
+
+  test("a mail that waits for the mail server is not dropped because its version is left out", async () => {
+    const b = board();
+    const h = await harness({ waiting: b.waiting });
+    await h.person({ role: "keyuser", department: "lager" });
+    await h.mail.tick();
+    h.advance(TO_MONDAY);
+    await h.mail.tick();
+    b.entries.push({ id: "x", kind: "changed", of: "lager" });
+    h.advance(7 * DAY);
+    h.fail = "SMTP down";
+    await h.mail.tick();
+    h.fail = null;
+    const entries = b.entries.splice(0);
+    b.state.partial = true;
+    h.advance(10 * MINUTE);
+    await h.mail.tick();
+    expect(h.sent).toEqual([]);
+    b.entries.push(...entries);
+    b.state.partial = false;
+    h.advance(10 * MINUTE);
+    await h.mail.tick();
+    expect(h.sent).toHaveLength(1);
+  });
+
   test("a Monday that was left out only takes note", async () => {
     const b = board();
     const h = await harness({ waiting: b.waiting });
@@ -309,6 +370,33 @@ describe("the summary", () => {
     await h.mail.tick();
     expect(h.sent).toHaveLength(1);
     expect(said()).toHaveLength(1);
+  });
+
+  test("a late one from which a version was left out tells nothing of that version again (#940 with #948)", async () => {
+    const b = board();
+    const h = await harness({ waiting: b.waiting });
+    await h.person({ role: "keyuser", department: "lager" });
+    await h.mail.tick();
+    const old = { id: "a", kind: "approval", of: "lager" } as const;
+    b.entries.push(old);
+    h.advance(TO_MONDAY);
+    await h.mail.tick();
+    b.state.complete = false;
+    h.advance(7 * DAY);
+    await h.mail.tick();
+    h.advance(6 * HOUR);
+    await h.mail.tick();
+    // The version with the old entry cannot be read, and the rest has something new.
+    b.entries.splice(0, 1, { id: "x", kind: "approval", of: "lager" });
+    Object.assign(b.state, { complete: true, partial: true });
+    h.advance(10 * MINUTE);
+    await h.mail.tick();
+    expect(h.sent).toHaveLength(1);
+    b.entries.push(old);
+    b.state.partial = false;
+    h.advance(7 * DAY);
+    await h.mail.tick();
+    expect(h.sent).toHaveLength(1);
   });
 
   test("one that is not complete by Friday is left out, the log says so, and the next Monday tells it (#940)", async () => {

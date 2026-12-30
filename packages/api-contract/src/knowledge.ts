@@ -317,7 +317,7 @@ export const KnowledgeReport = z.object({
   /** The first of them, for a person to look at. */
   unreadExamples: z.array(KnowledgeUnread.omit({ page: true })).max(KNOWLEDGE_REPORT_EXAMPLES),
   /**
-   * New or changed pages where an Expert once took one out for good that had another text: only the place is the same, so a person looks and decides. The first
+   * New or changed pages that may be one an Expert once took out for good: of a file only the place is the same, of a wiki nobody can tell for sure. So a person looks and decides. The first
    * of them by key and original, never with a title.
    */
   samePlace: count.default(0),
@@ -493,6 +493,13 @@ export const KnowledgeFileAnswers = KnowledgeBasisRequest.extend({ ai: z.boolean
 
 export type KnowledgeFileAnswers = z.infer<typeof KnowledgeFileAnswers>;
 
+/** What holds for a prepared state once it is in use: the newer of what was said for it and for its source since (#943). Files also name who holds the rights. */
+export const KnowledgeHoldingAnswers = KnowledgeFileAnswers.extend({
+  rightsHolder: line(KNOWLEDGE_BATCH_LIMITS.label).optional(),
+});
+
+export type KnowledgeHoldingAnswers = z.infer<typeof KnowledgeHoldingAnswers>;
+
 /**
  * Body of `placeDictionaryFile`: how long the file is, and both answers again. Whoever uploads confirms them for this very file; the page suggests the
  * last ones. They hold once the list is in use; only a "no" on AI holds at once.
@@ -605,6 +612,8 @@ export const KnowledgeStateResponse = KnowledgeOpenState.extend({
   dictionary: DictionaryReport.nullable(),
   /** The state in use, which this one would replace. */
   live: z.uuid().nullable(),
+  /** `null` for a state that brings none: those of its source stay as they are. */
+  answers: KnowledgeHoldingAnswers.nullable(),
 });
 
 export type KnowledgeStateResponse = z.infer<typeof KnowledgeStateResponse>;
@@ -635,6 +644,8 @@ export const UseKnowledgeStateRequest = z.strictObject({
   state: z.uuid(),
   changedAt: IsoDateTime,
   live: z.uuid().nullable(),
+  /** `answers` of the state as the person saw them. Without them, or with others than would hold now, a state that has some is not used. */
+  answers: KnowledgeHoldingAnswers.optional(),
   /** The basis again, needed when the site names another licence than before (`KNOWLEDGE_HOLDS`). It holds from the moment the state is in use. */
   basis: KnowledgeBasisRequest.optional(),
 });

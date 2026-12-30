@@ -1,10 +1,10 @@
 import { hexColour, isSameColour } from "../document/colour";
-import { Effects } from "./effects";
+import { Effects, eitherOf, laidOver, NOTHING_SAID, type Said, sharedSaid } from "./effects";
 import { parseWordXml, type WordPackage, wordAttribute } from "./package";
 import { onOff } from "./styles";
 
 // Text of a Word file in the colour of what it stands on, white on white above all (#821). Only what the file says itself counts: a colour set at the text, and a
-// ground set at the text, its paragraph or its cell, or white paper. Where a style shades anything or has an effect, or a drawing may lie behind the text, nobody can say it.
+// ground set at the text, its paragraph or its cell, or white paper. Where a style shades anything, a drawing may lie behind the text, or an effect shows the letters that the text does not switch off itself, nobody can say it.
 
 /** `undefined`: nobody can say it. */
 type Ground = number | undefined;
@@ -36,22 +36,32 @@ function shaded(attrs: Attributes, before: Ground): Ground {
   return kind === "nil" || fill === "auto" ? before : hexColour(fill);
 }
 
-/** What a style, or one it is based on, does to the text: whether it shades it, and whether it has an effect that shows letters of any colour. */
+const onlyOn = (said: Said): Said => new Map([...said].filter(([, isOn]) => isOn));
+
+/** What a style, with those it is based on, does to the text: whether it shades it, and the effects it switches on and off. */
 interface Look {
   readonly isShading: boolean;
-  readonly hasEffect: boolean;
+  readonly effects: Said;
 }
 
-/** The looks of the styles, and the style a paragraph has when it names none. */
+const KINDS = ["paragraph", "character", "table"] as const;
+type Kind = (typeof KINDS)[number];
+
+/** The looks of the styles, the style a paragraph has when it names none, and the effects of the whole file. */
 function looksOf(xml: string | undefined, part: string) {
   interface Style {
+    readonly kind: Kind | undefined;
     basedOn?: string;
     isShading: boolean;
-    hasEffect: boolean;
+    effects: Said;
+    /** What one of the parts of a table style switches on. */
+    parts?: Said;
   }
   const styles = new Map<string, Style>();
+  const shared = sharedSaid();
   let own: Style | undefined;
   let effects = new Effects();
+  let defaults = NOTHING_SAID;
   const path: string[] = [];
   let skipped = 0;
   let standard: string | undefined;
@@ -65,14 +75,16 @@ function looksOf(xml: string | undefined, part: string) {
         path.push(name);
         if (name === "w:style") {
           const id = wordAttribute(attrs(), "styleId") ?? "";
-          own = { isShading: false, hasEffect: false };
+          const type = wordAttribute(attrs(), "type") ?? "paragraph";
+          const kind = KINDS.find((one) => one === type);
+          own = { kind, isShading: false, effects: NOTHING_SAID };
           styles.set(id, own);
           const isStandard = /^(?:1|true|on)$/.test(wordAttribute(attrs(), "default") ?? "");
-          if (isStandard && wordAttribute(attrs(), "type") === "paragraph") standard = id;
-        } else if (own === undefined) return;
+          if (isStandard && kind === "paragraph") standard = id;
+        } else if (name === "w:rPr") effects = new Effects();
+        else if (own === undefined) effects.read(path, attrs);
         else if (name === "w:basedOn") own.basedOn = wordAttribute(attrs(), "val");
         else if (name === "w:shd" || name === "w:highlight") own.isShading = true;
-        else if (name === "w:rPr") effects = new Effects();
         else effects.read(path, attrs);
       },
       close(name) {
@@ -81,36 +93,52 @@ function looksOf(xml: string | undefined, part: string) {
           return;
         }
         path.pop();
-        // The parts of a table style have a look each: one without an effect takes nothing from another.
-        if (name === "w:rPr" && own !== undefined) own.hasEffect ||= effects.areSeen;
+        if (name === "w:rPr" && path.at(-1) === "w:rPrDefault") defaults = effects.said;
+        else if (name === "w:rPr" && path.at(-1) === "w:style" && own !== undefined)
+          own.effects = shared(eitherOf(own.effects, effects.said));
+        // The parts of a table style have a look each, and nobody says here which one a text has: only what is on counts, and it stays on. The same for the mark at the
+        // end of a paragraph.
+        else if (name === "w:rPr" && own !== undefined && effects.said.size > 0)
+          own.parts = shared(eitherOf(own.parts ?? NOTHING_SAID, onlyOn(effects.said)));
         if (name === "w:style") own = undefined;
       },
     });
-  const known = new Map<string | undefined, Look>();
-  const lookOf = (id: string | undefined): Look => {
-    const found = known.get(id);
+  const known: Readonly<Record<Kind, Map<string | undefined, Look>>> = {
+    ...{ paragraph: new Map(), character: new Map(), table: new Map() },
+  };
+  /** The look of the style with this name, if any, where one of this kind is meant. */
+  const lookOf = (id: string | undefined, kind: Kind): Look => {
+    const found = known[kind].get(id);
     if (found !== undefined) return found;
     const seen = new Set<string>();
-    let [isShading, hasEffect] = [false, false];
+    let isShading = false;
+    const own = new Map<string, boolean>();
+    let parts = NOTHING_SAID;
     for (let at = id; at !== undefined && !seen.has(at); at = styles.get(at)?.basedOn) {
       seen.add(at);
       const style = styles.get(at);
       // One that is not there may be Word's own.
       isShading ||= style === undefined || style.isShading || seen.size > 30;
-      hasEffect ||= style?.hasEffect === true;
-      if (style === undefined || seen.size > 30) break;
+      if (style === undefined) break;
+      // The style itself comes before the one it is based on. One of another kind may not count at all, so it switches nothing off.
+      for (const [effect, isOn] of style.effects)
+        if (!own.has(effect) && (isOn || style.kind === kind)) own.set(effect, isOn);
+      if (style.parts !== undefined) parts = eitherOf(parts, style.parts);
+      if (seen.size > 30) break;
     }
-    const look = { isShading, hasEffect };
-    known.set(id, look);
+    const effects = eitherOf(own, parts);
+    // A table may stand in another one: what it switches off, the other one may still show.
+    const look = { isShading, effects: shared(kind === "table" ? onlyOn(effects) : effects) };
+    known[kind].set(id, look);
     return look;
   };
-  return { lookOf, standard };
+  return { lookOf, standard, defaults };
 }
 
-/** What a text stands on, and whether the style of its table shows it whatever its colour. */
+/** What a text stands on, and the effects that its tables, or the styles around it altogether, give it. */
 interface Place {
   ground: Ground;
-  hasEffect: boolean;
+  effects: Said;
 }
 
 /** How many paragraphs hold a text in the colour of what it stands on. */
@@ -126,20 +154,22 @@ export function faintParagraphs(file: WordPackage): number {
     !/<\w*:?background\b/.test(xml.slice(0, 10_000)) &&
     !margins.some(({ target }) => FLOATS.test(textOf(target)));
   const styles = parts.find(({ type }) => type.endsWith("/styles"))?.target;
-  const { lookOf, standard } = looksOf(
+  const { lookOf, standard, defaults } = looksOf(
     styles === undefined ? undefined : textOf(styles),
     styles ?? "",
   );
 
   let count = 0;
   /** Of the page, of each table and of each cell, the innermost last. */
-  const places: Place[] = [{ ground: isFree ? PAPER : undefined, hasEffect: false }];
+  const places: Place[] = [{ ground: isFree ? PAPER : undefined, effects: NOTHING_SAID }];
   const place = () => places.at(-1) as Place;
+  /** The table comes last: where a style of a paragraph says no more than the defaults do, Word may let the table win, so it switches nothing of it off. */
+  const inParagraph = (effects: Said) => laidOver(laidOver(defaults, effects), place().effects);
   const path: string[] = [];
   let skipped = 0;
   let paragraph: (Place & { isShaded: boolean; isCounted: boolean }) | undefined;
   let run:
-    | (Place & { colour?: number; isSaid: boolean; isHidden: boolean; effects: Effects })
+    | (Place & { colour?: number; isSaid: boolean; isHidden: boolean; own: Effects })
     | undefined;
 
   parseWordXml(xml, file.main, {
@@ -153,39 +183,39 @@ export function faintParagraphs(file: WordPackage): number {
       const id = () => wordAttribute(attrs(), "val");
       if (name === "w:tbl" || name === "w:tc") places.push({ ...place() });
       else if (name === "w:tblStyle") {
-        const { isShading, hasEffect } = lookOf(id());
+        const { isShading, effects } = lookOf(id(), "table");
         if (isShading) place().ground = undefined;
-        place().hasEffect ||= hasEffect;
+        place().effects = laidOver(place().effects, effects);
       } else if (name === "w:p") {
-        const { isShading, hasEffect } = lookOf(standard);
+        const { isShading, effects } = lookOf(standard, "paragraph");
         paragraph = {
           ground: isShading ? undefined : place().ground,
-          hasEffect: hasEffect || place().hasEffect,
+          effects: inParagraph(effects),
           ...{ isShaded: false, isCounted: false },
         };
       } else if (name === "w:pStyle" && parent === "w:pPr" && paragraph !== undefined) {
-        const { isShading, hasEffect } = lookOf(id());
+        const { isShading, effects } = lookOf(id(), "paragraph");
         if (!paragraph.isShaded) paragraph.ground = isShading ? undefined : place().ground;
-        paragraph.hasEffect = hasEffect || place().hasEffect;
+        paragraph.effects = inParagraph(effects);
       } else if (name === "w:r")
         run = {
-          ...{ ground: paragraph?.ground, hasEffect: paragraph?.hasEffect === true },
+          ...{ ground: paragraph?.ground, effects: paragraph?.effects ?? NOTHING_SAID },
           ...{ isSaid: false, isHidden: false },
-          effects: new Effects(),
+          own: new Effects(),
         };
       else if (parent === "w:rPr" && run !== undefined && path.at(-3) === "w:r") {
         if (name === "w:color") run.colour = hexColour(id());
         else if (name === "w:vanish") run.isHidden = onOff(attrs());
         else if (name === "w:rStyle") {
-          const { isShading, hasEffect } = lookOf(id());
+          const { isShading, effects } = lookOf(id(), "character");
           if (isShading && !run.isSaid) run.ground = undefined;
-          run.hasEffect ||= hasEffect;
+          run.effects = laidOver(run.effects, effects);
         } else if (name === "w:shd" && !run.isSaid) run.ground = shaded(attrs, run.ground);
         else if (name === "w:highlight" && id() !== "none") {
           run.ground = HIGHLIGHTS[id() ?? ""];
           run.isSaid = true;
-        } else run.effects.read(path, attrs);
-      } else if (path.at(-3) === "w:rPr") run?.effects.read(path, attrs);
+        } else run.own.read(path, attrs);
+      } else if (path.at(-3) === "w:rPr") run?.own.read(path, attrs);
       else if (name === "w:shd") {
         if (parent === "w:tcPr") place().ground = shaded(attrs, place().ground);
         else if (parent === "w:pPr" && paragraph !== undefined) {
@@ -196,9 +226,9 @@ export function faintParagraphs(file: WordPackage): number {
     },
     text(value) {
       if (skipped > 0 || path.at(-1) !== "w:t" || value.trim() === "") return;
-      if (run === undefined || run.isHidden || run.hasEffect || run.effects.areSeen) return;
+      if (run === undefined || run.isHidden) return;
       if (paragraph === undefined || paragraph.isCounted) return;
-      if (!isSameColour(run.colour, run.ground)) return;
+      if (!isSameColour(run.colour, run.ground) || run.own.areSeenOver(run.effects)) return;
       paragraph.isCounted = true;
       count++;
     },
