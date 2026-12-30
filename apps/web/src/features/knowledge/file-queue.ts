@@ -4,6 +4,7 @@ import type {
   PlaceKnowledgeFileRequest,
 } from "@c4visual/api-contract";
 import { ApiRequestError } from "../../lib/api";
+import { isMissing, isUsable } from "./file-state";
 
 // Sends the files of an upload one after the other (#661). It lives beside the pages and not in one, so that somebody can read on in the app meanwhile. Nobody
 // but this page has the files: whoever closes it finds them named as not sent, and chooses them again.
@@ -20,6 +21,8 @@ export interface FileQueueApi {
 export type FileWait = "busy" | "no-container" | "offline";
 /** Why a file was not even sent. */
 export type FileProblem = "too-large" | "proxy" | "other" | "lost";
+/** What the page has for a name: `other`: another file than the server knows; `again`: the same one, for another reading; `compared`: which of the two is being found out. */
+export type Pending = "other" | "again" | "compared";
 
 export interface QueueState {
   /** Names of the files this page has. */
@@ -27,13 +30,17 @@ export interface QueueState {
   /** The one on its way. */
   readonly sending: string | null;
   /** Those somebody asked for once more or in place of another one, until they were sent: what the server says of them is about the one before. */
-  readonly pending: ReadonlySet<string>;
+  readonly pending: ReadonlyMap<string, Pending>;
+  /** Read already, chosen again after this page had lost them, and as large as before: nobody but the person knows whether it is another one. */
+  readonly unsure: ReadonlySet<string>;
   readonly wait: FileWait | null;
   readonly problems: ReadonlyMap<string, FileProblem>;
   /** The server did not answer for long: nothing goes on before a person says so ({@link FileQueue.goOn}). */
   readonly stuck: boolean;
   /** The prepared state the files were chosen for: they never go into another one. */
   readonly prepared: string | undefined;
+  /** Files that were not sent any more, because the state was used or refused in another place. */
+  readonly unsent: readonly string[];
 }
 
 const TRIES = 3;
@@ -41,29 +48,59 @@ export const QUEUE_PAUSE = { reading: 1500, busy: 5000, "no-container": 10_000 }
 /** Before the list of files is asked for again when it did not come; after the last one the queue is stuck. */
 export const LIST_PAUSES: readonly number[] = [2000, 5000, 15_000, 30_000];
 
-type Choice = Pick<PlaceKnowledgeFileRequest, "pictures" | "copyConfirmed">;
-/** `leftOut`: what the person saw when they asked for the file: only then it is wanted after all. */
-type Asked = Choice & { readonly leftOut: boolean };
-
-interface Entry {
-  readonly file: Blob;
-  tries: number;
-  /** A person asked for it once more, with these choices. */
-  again?: Asked | undefined;
-  /** It takes the place of another file of its name, so it is sent although that one may be read. */
-  instead?: boolean | undefined;
-  /** What the server says at the name is about another file until this one was sent, so a confirmation there is not about this one. Leaving out changes nothing in that. */
-  isOther?: boolean | undefined;
+/** What somebody asks for. `leftOut`: what they saw when they did: only then a file that was left out is wanted after all. */
+export interface Asked {
+  readonly leftOut: boolean;
+  /** Without it as before. */
+  readonly pictures?: boolean;
+  /** The person confirms now that this file may be copied. */
+  readonly copyConfirmed?: true;
 }
+
+/** One file, and all that holds for this one alone: another one of its name begins anew. */
+interface Entry {
+  file: Blob;
+  tries: number;
+  /** It may be copied although the PDF says otherwise: said by the person for this file, never taken from the server, which knows only its name (#944). */
+  copyConfirmed: boolean;
+  /** Whether its pictures come along, once somebody has decided it here. */
+  pictures?: boolean | undefined;
+  /** It came as a whole, so what the server says is about this one. */
+  arrived: boolean;
+  /** What became of it after it had arrived is still to come: `needed-again` is about this one then, and else about what another window sent. */
+  awaited?: boolean;
+  /** Somebody asked for it once more after it had arrived. */
+  isReread?: boolean;
+  /** It is to be sent whatever the server has at its name. */
+  wish?: Pick<Asked, "leftOut"> | undefined;
+  /** Chosen after it, under the same name and as large. */
+  newer?: Blob | undefined;
+  /** The server has read one of this name and size, and this page does not know whether it is this one. */
+  unsure?: boolean | undefined;
+}
+
+const entryOf = (file: Blob, more: Partial<Entry> = {}): Entry => ({
+  ...{ file, tries: 0, copyConfirmed: false, arrived: false },
+  ...more,
+});
+
+/** What was asked for or tried so far holds no more. */
+const FORGOTTEN = { tries: 0, wish: undefined, awaited: false } as const;
+
+/** Whether the server lacks this one; not one that it may well have. */
+const isUnsent = ({ arrived, unsure, newer, wish }: Entry): boolean =>
+  newer !== undefined || wish !== undefined || !(arrived || unsure);
 
 export const NO_QUEUE: QueueState = {
   here: new Set(),
   sending: null,
-  pending: new Set(),
+  pending: new Map(),
+  unsure: new Set(),
   wait: null,
   problems: new Map(),
   stuck: false,
   prepared: undefined,
+  unsent: [],
 };
 
 export class FileQueue {
@@ -104,14 +141,15 @@ export class FileQueue {
     const problems = new Map(this.state.problems);
     for (const file of files) {
       const before = this.entries.get(file.name);
-      if (before !== undefined && isSameFile(before.file, file)) before.tries = 0;
-      else {
-        const isOther = before !== undefined;
-        this.entries.set(file.name, { ...{ file, tries: 0 }, ...{ instead: isOther, isOther } });
-      }
+      if (before === undefined) this.entries.set(file.name, entryOf(file));
+      else if (before.file.size === file.size) {
+        // Perhaps the very same one, as for whoever takes the whole folder once more. The day of a file says nothing about that (#947).
+        before.newer = file;
+        before.tries = 0;
+      } else this.entries.set(file.name, entryOf(file, { wish: { leftOut: false } }));
       problems.delete(file.name);
     }
-    this.set({ here: new Set(this.entries.keys()), problems });
+    this.set({ here: new Set(this.entries.keys()), problems, unsent: [] });
     void this.run();
   }
 
@@ -120,7 +158,10 @@ export class FileQueue {
     const entry = this.entries.get(name);
     if (entry === undefined) return;
     this.changes++;
-    entry.again = asked;
+    entry.wish = { leftOut: asked.leftOut };
+    entry.isReread ||= entry.arrived;
+    entry.pictures = asked.pictures ?? entry.pictures;
+    if (asked.copyConfirmed) entry.copyConfirmed = true;
     entry.tries = 0;
     const problems = new Map(this.state.problems);
     problems.delete(name);
@@ -137,6 +178,19 @@ export class FileQueue {
     this.set({ problems });
   }
 
+  /** The file that was read stays after all. What was to come in its place is forgotten; when it was the same one, only that it should be read again. */
+  takeBack(name: string): void {
+    const entry = this.entries.get(name);
+    if (entry === undefined) return;
+    this.changes++;
+    // Also of one that is still being compared, the last word is that nothing more comes.
+    if (entry.arrived) this.entries.set(name, { ...entry, ...FORGOTTEN, newer: undefined });
+    else this.entries.delete(name);
+    const problems = new Map(this.state.problems);
+    problems.delete(name);
+    this.set({ here: new Set(this.entries.keys()), problems });
+  }
+
   /** Goes on after the server did not answer for long. */
   goOn(): void {
     void this.run();
@@ -150,14 +204,20 @@ export class FileQueue {
   }
 
   /** The files are nobody's any more. For which state they were stays known, so that the page can say why it asks for them again. */
-  private letGo(): void {
+  private letGo(unsent: readonly string[] = []): void {
     this.entries.clear();
-    this.set({ ...NO_QUEUE, prepared: this.state.prepared });
+    this.set({ ...NO_QUEUE, prepared: this.state.prepared, unsent });
   }
 
   private set(next: Partial<QueueState>): void {
-    const pending = [...this.entries].filter(([, { again, instead }]) => again || instead);
-    this.state = { ...this.state, ...next, pending: new Set(pending.map(([name]) => name)) };
+    const pending = new Map<string, Pending>();
+    for (const [name, { newer, wish, isReread }] of this.entries)
+      if (newer !== undefined) pending.set(name, "compared");
+      else if (wish !== undefined) pending.set(name, isReread ? "again" : "other");
+    const unsure = new Set(
+      [...this.entries].flatMap(([name, one]) => (one.unsure && !pending.has(name) ? [name] : [])),
+    );
+    this.state = { ...this.state, ...next, pending, unsure };
     this.onChange();
   }
 
@@ -167,6 +227,7 @@ export class FileQueue {
     if (this.state.stuck) this.set({ stuck: false });
     try {
       while (!this.stopped) {
+        await this.compare();
         const { changes } = this;
         const list = await this.list();
         if (list === undefined || this.stopped) return;
@@ -175,12 +236,15 @@ export class FileQueue {
         const { prepared } = this.state;
         const { open } = list;
         // Used or refused elsewhere, perhaps while nobody answered: files of the same name in another state are not these.
-        if (open === null || open.state !== prepared) return this.letGo();
+        if (open === null || open.state !== prepared)
+          return this.letGo(
+            [...this.entries].filter(([, one]) => isUnsent(one)).map(([name]) => name),
+          );
         if (open.files.some(({ status }) => status === "reading")) {
           await this.pause(QUEUE_PAUSE.reading);
           continue;
         }
-        for (const { name, status } of open.files) this.heed(name, status === "left-out");
+        for (const file of open.files) this.heed(file);
         const next = open.files.find((file) => this.isNext(file));
         if (next === undefined) return;
         await this.send(next);
@@ -212,22 +276,38 @@ export class FileQueue {
     return undefined;
   }
 
-  private isNext({ name, status, reason }: KnowledgeFile): boolean {
-    const entry = this.entries.get(name);
-    if (entry === undefined || this.state.problems.has(name)) return false;
-    if (entry.again !== undefined || entry.instead) return true;
-    return status === "waiting" || (status === "failed" && reason === "needed-again");
+  private isNext(file: KnowledgeFile): boolean {
+    const entry = this.entries.get(file.name);
+    if (entry === undefined || this.state.problems.has(file.name)) return false;
+    return entry.wish !== undefined || (isMissing(file) && !isUsable(file));
+  }
+
+  /** Finds out for each file that was chosen once more whether it is another one. The last one wins; the same one is not sent twice and keeps what was said about it. */
+  private async compare(): Promise<void> {
+    for (;;) {
+      const [name, entry] = [...this.entries].find(([, one]) => one.newer !== undefined) ?? [];
+      if (name === undefined || entry?.newer === undefined || this.stopped) return;
+      const { file, newer } = entry;
+      const isSame = await hasSameContent(file, newer);
+      // Left out, or chosen yet again meanwhile: then it is about that one.
+      if (!this.isStill(name, entry) || entry.newer !== newer) continue;
+      if (isSame) Object.assign(entry, { file: newer, newer: undefined });
+      else this.entries.set(name, entryOf(newer, { wish: { leftOut: false } }));
+      this.changes++;
+      this.set({});
+    }
   }
 
   private async send(row: KnowledgeFile): Promise<void> {
-    const { id, name, pictures } = row;
+    const { id, name } = row;
     const entry = this.entries.get(name) as Entry;
     if (entry.tries === TRIES) return this.fail(name, entry, "lost");
-    const { again } = entry;
-    // Whether a file may be copied was confirmed for that one alone, and not for another one of its name.
-    const copyConfirmed = (again ?? row).copyConfirmed && !entry.isOther;
-    const choice = { pictures: again?.pictures ?? pictures, copyConfirmed };
-    const leftOut = again?.leftOut ?? false;
+    const { wish } = entry;
+    const choiceNow = () => ({
+      ...{ pictures: entry.pictures ?? row.pictures, copyConfirmed: entry.copyConfirmed },
+    });
+    const choice = choiceNow();
+    const leftOut = wish?.leftOut ?? false;
     let place: string;
     try {
       place = await this.api.place(this.source, id, {
@@ -247,10 +327,11 @@ export class FileQueue {
     this.set({ sending: name, wait: null });
     try {
       if (!(await this.api.isLost(place, entry.file))) {
-        entry.instead = false;
-        entry.isOther = false;
+        entry.arrived = true;
+        entry.awaited = true;
+        entry.unsure = false;
         // Asked for in another way meanwhile, it goes once more; in the same way it is what has just gone.
-        if (entry.again === again || isSameChoice(entry.again, choice)) entry.again = undefined;
+        if (entry.wish === wish || isSameChoice(choiceNow(), choice)) entry.wish = undefined;
       }
     } catch (error) {
       // The place is gone, too, once the file was left out in another window or the state decided on.
@@ -260,16 +341,32 @@ export class FileQueue {
   }
 
   /**
-   * What the server says about leaving out, also in another window. What was asked for before a file was left out does not bring it back; and once it is not
-   * left out any more, who wanted it after all has got that, and has not said so about the next time.
+   * What the server says, also about another window. What was asked for before a file was left out does not bring it back; and once it is not left out any more, who
+   * wanted it after all has got that, and has not said so about the next time.
    */
-  private heed(name: string, isLeftOut: boolean): void {
+  private heed(file: KnowledgeFile): void {
+    const { name, status, reason, bytes } = file;
     const entry = this.entries.get(name);
-    if (entry === undefined || !(entry.again || entry.instead)) return;
-    if (!isLeftOut) {
-      if (entry.again?.leftOut) entry.again = { ...entry.again, leftOut: false };
-    } else if (!entry.again?.leftOut) {
-      this.renew(name);
+    if (entry === undefined) return;
+    if (reason === "needed-again" && (entry.awaited || !entry.arrived)) {
+      entry.arrived = false;
+      // The one before is there again, and this one still wants its place.
+      if (isUsable(file)) entry.wish ??= { leftOut: false };
+      this.set({});
+    }
+    entry.awaited = false;
+    const { wish, arrived } = entry;
+    const isLeftOut = status === "left-out";
+    if (wish !== undefined) {
+      if (!isLeftOut && wish.leftOut) entry.wish = { leftOut: false };
+      if (isLeftOut && !wish.leftOut) {
+        this.renew(name);
+        this.set({});
+      }
+    } else if (!arrived && !isLeftOut && !isMissing(file)) {
+      // Chosen after this page had lost what it knew. Of another size it is another file; else only the person can tell.
+      if (entry.file.size !== bytes) entry.wish = { leftOut: false };
+      else entry.unsure = isUsable(file);
       this.set({});
     }
   }
@@ -277,8 +374,7 @@ export class FileQueue {
   /** Another entry for the file from here on: what was asked for or begun with the one before does not go on ({@link isStill}). */
   private renew(name: string): void {
     const entry = this.entries.get(name);
-    if (entry !== undefined)
-      this.entries.set(name, { file: entry.file, tries: 0, isOther: entry.isOther });
+    if (entry !== undefined) this.entries.set(name, { ...entry, ...FORGOTTEN });
   }
 
   /** Whether what was begun with `entry` still holds: not once the file was left out, another one was chosen, or the queue has stopped. */
@@ -292,15 +388,31 @@ export class FileQueue {
   }
 }
 
-/** The very same one chosen once more, as whoever takes the whole folder does. */
-const isSameFile = (one: Blob, other: Blob): boolean =>
-  one.size === other.size &&
-  "lastModified" in one &&
-  "lastModified" in other &&
-  one.lastModified === other.lastModified;
+const PART = 4 * 1024 * 1024;
 
-const isSameChoice = (one: Choice | undefined, other: Choice): boolean =>
-  one?.pictures === other.pictures && one.copyConfirmed === other.copyConfirmed;
+/** Compares two files of one size part by part, up to the first difference. One that cannot be read any more, since it was changed on the disk, is another one. */
+async function hasSameContent(one: Blob, other: Blob): Promise<boolean> {
+  if (one === other) return true;
+  try {
+    for (let at = 0; at < one.size; at += PART) {
+      const [a, b] = await Promise.all(
+        [one, other].map(
+          async (file) => new Uint8Array(await file.slice(at, at + PART).arrayBuffer()),
+        ),
+      );
+      if (a === undefined || b === undefined || !a.every((byte, index) => byte === b[index]))
+        return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+type Choice = Pick<PlaceKnowledgeFileRequest, "pictures" | "copyConfirmed">;
+
+const isSameChoice = (one: Choice, other: Choice): boolean =>
+  one.pictures === other.pictures && one.copyConfirmed === other.copyConfirmed;
 
 /** The page knew something older than the server, such as a file somebody left out in another window: the list says what holds. */
 const isOutdated = (error: unknown): boolean =>

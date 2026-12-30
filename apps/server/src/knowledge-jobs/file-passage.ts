@@ -130,6 +130,12 @@ export class FilePassages {
     if (passage?.at.of?.includes(of) && passage.at.job === undefined) this.#leave(passage.id);
   }
 
+  /** What the one place is given out for now, as {@link FilePlace.of} names it, and whether its file has begun to come. */
+  get taken(): { readonly of: readonly string[]; readonly hasBegun: boolean } | undefined {
+    const { at } = this.#passage ?? {};
+    return at?.of && { of: at.of, hasBegun: at.job !== undefined };
+  }
+
   /**
    * Passes `file` to the container and answers once the container has its last byte; reading goes on as the job. `lost`: it did
    * not arrive whole, and the job has ended with that. `null`: there is no such place (any more), and `file` was not touched.

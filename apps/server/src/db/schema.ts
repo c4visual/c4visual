@@ -1145,7 +1145,10 @@ export const knowledgeStatePages = pgTable(
     state: uuid("state")
       .notNull()
       .references(() => knowledgeStates.id),
-    /** Where it stands in this state: made of its reference (`pageKey`). Whoever sends pages names them by it, and so do the links in texts. */
+    /**
+     * Where it stands in this state: made of its reference (`pageKey`). Whoever sends pages names them by it, and so do the links in texts. The pages of a file
+     * that another one may replace have a mark before it, and before their address, while that one is read (`knowledge/aside.ts`).
+     */
     key: text("key").notNull(),
     /** What people and AI clients name it by, over all states of the source ({@link newAddress} in `knowledge/addresses.ts`). */
     address: text("address").notNull(),
@@ -1253,6 +1256,24 @@ export interface BeforeFile {
   readonly lastBatch: number;
   readonly slowPages: number;
   readonly report: KnowledgeReport;
+  /** The file that was read before and stays until this one is read (`knowledge/aside.ts`): what its row said, and the bytes that go with it. */
+  readonly old?: {
+    readonly bytes: number;
+    readonly title: string;
+    readonly version: string | null;
+    readonly edition: string | null;
+    readonly pictures: boolean;
+    readonly restricted: boolean;
+    readonly copyConfirmed: boolean;
+    readonly pages: number;
+    readonly total: number | null;
+    readonly textless: number;
+    readonly tables: number;
+    readonly pictureCount: number;
+    readonly report: KnowledgeReport | null;
+    readonly textBytes: number;
+    readonly pictureBytes: number;
+  };
 }
 
 /** The files of one upload (#661), in the order they were chosen. Never their bytes: these pass through. */
