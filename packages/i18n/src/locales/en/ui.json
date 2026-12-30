@@ -917,12 +917,12 @@
       "loading": "Loading status …",
       "never": "none yet",
       "note": {
-        "off": "<b>No knowledge container is set up.</b> C4visual works without it as usual. To switch it on, set <code>{{profiles}}=knowledge</code> and <code>{{token}}</code> (or <code>{{tokenFile}}</code>) in the file .env and restart C4visual.",
+        "off": "<b>No knowledge container is set up.</b> C4visual works without it as usual. To switch it on in an install with <code>compose.yaml</code>, set <code>{{profiles}}=knowledge</code> and <code>{{token}}</code> (or <code>{{tokenFile}}</code>) in the file <code>.env</code> and start C4visual again. Quick start, Kubernetes and single containers have ways of their own; they are in the guide.",
         "offButAsked": "<b>Somebody asked for jobs of a knowledge container</b> (last time {{asked}}), but none is set up here. If it is your container, set <code>{{token}}</code> (or <code>{{tokenFile}}</code>) to the same value on both sides and restart both.",
         "refused": "<b>Somebody asked for jobs with wrong credentials</b> (last time {{asked}}). If it is your knowledge container, set <code>{{token}}</code> to the same value on both sides and restart both.",
         "unreachable": "<b>The knowledge container cannot be reached</b>, since {{since}}. New content waits until it is back. Check that it is running, and look into its log.",
         "version": "<b>The server and the knowledge container are of different versions right now</b>: server {{serverVersion}}, container {{version}}. That is normal during an update: update the other one, too. Until then the jobs wait, and then they go on.",
-        "waiting": "<b>The knowledge container has not been in touch yet.</b> The server is ready. Check that the container is running (<code>{{profiles}}=knowledge</code>), and look into its log."
+        "waiting": "<b>The knowledge container has not been in touch yet.</b> The server is ready. Check that the container is running, and look into its log. In an install with <code>compose.yaml</code> it only runs with <code>{{profiles}}=knowledge</code> in the file <code>.env</code>."
       },
       "panel": "Status",
       "reason": {

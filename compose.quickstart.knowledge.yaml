@@ -1,0 +1,82 @@
+# The knowledge container beside the quick start (docs/operate/knowledge-container.md, "Quick start"): it reads files and
+# wiki pages for the knowledge about your systems. Layered over compose.quickstart.yaml of the same version, with nothing
+# to edit:
+#
+#   docker compose -f compose.quickstart.yaml -f compose.quickstart.knowledge.yaml up -d
+#
+# Every later command names both files: started with the first one alone, the server switches the container off. It takes
+# up to 2 GB of memory. An install for a company switches it on in compose.yaml instead.
+services:
+  # Runs once per start and exits: writes the credential the two containers share, when it is missing. In a volume of its
+  # own, never in the quick start's `secrets`: the knowledge container reads files from outside and gets no other secret.
+  knowledge-credential:
+    image: postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
+    restart: "no"
+    network_mode: none
+    user: "0:0"
+    volumes:
+      - knowledge-credential:/run/c4visual-knowledge
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        cd /run/c4visual-knowledge
+        # Readable by the two containers, which run as another user.
+        umask 022
+        [ -s token ] || head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > token
+    security_opt:
+      - no-new-privileges:true
+
+  c4visual:
+    depends_on:
+      knowledge-credential:
+        condition: service_completed_successfully
+    environment:
+      C4V_KNOWLEDGE_TOKEN_FILE: /run/c4visual-knowledge/token
+      # The hosts a wiki may be read from, the same for both; empty: none (docs/operate/knowledge-container.md).
+      C4V_KNOWLEDGE_HOSTS: ${C4V_KNOWLEDGE_HOSTS:-}
+    networks:
+      - default
+      - knowledge
+    volumes:
+      - knowledge-credential:/run/c4visual-knowledge:ro
+
+  # As in compose.yaml (scripts/quick-start.test.mjs holds the two together).
+  knowledge:
+    # Always of the server's version: the server gives another one no work.
+    image: ${C4V_KNOWLEDGE_IMAGE:-ghcr.io/c4visual/c4visual-knowledge:0.6.5}
+    restart: unless-stopped
+    init: true
+    depends_on:
+      knowledge-credential:
+        condition: service_completed_successfully
+    environment:
+      C4V_KNOWLEDGE_SERVER_URL: http://c4visual:3000
+      C4V_KNOWLEDGE_TOKEN_FILE: /run/c4visual-knowledge/token
+      C4V_KNOWLEDGE_HOSTS: ${C4V_KNOWLEDGE_HOSTS:-}
+    networks:
+      - knowledge
+      - knowledge-out
+    volumes:
+      - knowledge-credential:/run/c4visual-knowledge:ro
+    mem_limit: 2g
+    memswap_limit: 2g
+    cpus: 2
+    pids_limit: 256
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+networks:
+  # The server and the knowledge container, nobody else, and no way out.
+  knowledge:
+    internal: true
+  # The knowledge container's own way to the internet.
+  knowledge-out:
+
+volumes:
+  knowledge-credential:

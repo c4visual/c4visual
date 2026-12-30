@@ -88,7 +88,7 @@ and PostgreSQL images, whose tags are rebuilt often). Its comments hold the reas
   ignore majors, which are bumped by hand (a PostgreSQL major needs a dump and restore). The Dockerfile's
   Node image has an entry of its own.
 - **The PostgreSQL digest** stands in `compose.yaml`, twice in `compose.quickstart.yaml` (services
-  `quickstart` and `postgres`) and in `deploy/kubernetes/base/postgres.yaml`; they move in one pull
+  `quickstart` and `postgres`), once in `compose.quickstart.knowledge.yaml` and in `deploy/kubernetes/base/postgres.yaml`; they move in one pull
   request. The `docker-compose` entry reads every root `compose*.yaml` and rewrites each `image:` line
   of the old digest (per dependabot-core's source); the Kubernetes base's `docker` entry shares the
   multi-ecosystem group `postgres` with it. Should one stay behind, `scripts/quick-start.test.mjs` or

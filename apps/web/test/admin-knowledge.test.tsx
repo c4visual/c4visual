@@ -139,7 +139,10 @@ describe("Administration · Wissens-Container", () => {
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Wissens-Container");
     const text = note("Es ist kein Wissens-Container eingerichtet.");
     expect(text).toContain("C4visual arbeitet ohne ihn wie gewohnt.");
-    expect(text).toContain("COMPOSE_PROFILES=knowledge und C4V_KNOWLEDGE_TOKEN");
+    // For which install the two settings are, and that there are other ways (#931).
+    expect(text).toMatch(
+      /mit compose\.yaml .*\.env COMPOSE_PROFILES=knowledge und C4V_KNOWLEDGE_TOKEN .*Schnellstart.*Anleitung/,
+    );
     expect(within(fact("Zustand")).getByText("Nicht eingerichtet")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Anleitung" }).getAttribute("href")).toBe(
       "/help/de/operate/knowledge-container",

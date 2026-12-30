@@ -33,10 +33,13 @@ test("compose.yaml, the quick start and the Kubernetes base run the image of the
     image,
   ]);
   // The optional knowledge container always has the server's version (ADR-0053).
-  const optional = [
-    ...read("compose.yaml").matchAll(/^ {4}image: \$\{C4V_KNOWLEDGE_IMAGE:-([^}]+)\}$/gm),
-  ];
-  expect(optional.map(([, reference]) => reference)).toEqual([image.replace(":", "-knowledge:")]);
+  for (const file of ["compose.yaml", "compose.quickstart.knowledge.yaml"]) {
+    const optional = [...read(file).matchAll(/^ {4}image: \$\{C4V_KNOWLEDGE_IMAGE:-([^}]+)\}$/gm)];
+    expect(
+      optional.map(([, reference]) => reference),
+      file,
+    ).toEqual([image.replace(":", "-knowledge:")]);
+  }
   const component = read("deploy/kubernetes/components/knowledge/knowledge.yaml");
   expect([...component.matchAll(/^ {10}image: (.+)$/gm)].map(([, name]) => name)).toEqual([
     image.replace(":", "-knowledge:"),
