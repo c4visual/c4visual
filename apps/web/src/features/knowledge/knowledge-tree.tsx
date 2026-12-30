@@ -9,7 +9,9 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
+import { useLocale } from "../../i18n/use-locale";
 import { cn } from "../../lib/utils";
+import { Chip } from "../views/ui/panel";
 import { type KnowledgeReading, knowledgeLevelQuery } from "./knowledge-data";
 
 /** A page on the way from the top to the one that is read. */
@@ -40,7 +42,18 @@ export function KnowledgeTree(props: Omit<Tree, "open" | "toggle">) {
   const [openedFor, setOpenedFor] = useState(current);
   if (current !== openedFor) {
     setOpenedFor(current);
-    setOpen(new Set([...open, ...keys]));
+    setOpen((before) => new Set([...before, ...keys]));
+  }
+  // A single page at the top is the file itself: closed, it would be one line that nobody takes for a table of contents.
+  const top = useInfiniteQuery(knowledgeLevelQuery(props.reading, undefined)).data?.pages;
+  const only =
+    top?.length === 1 && top[0]?.next === null && top[0].pages.length === 1
+      ? top[0].pages[0]?.key
+      : undefined;
+  const [unfolded, setUnfolded] = useState<string>();
+  if (only !== undefined && only !== unfolded) {
+    setUnfolded(only);
+    setOpen((before) => new Set([...before, only]));
   }
   const toggle = (key: string) =>
     setOpen((before) => {
@@ -121,6 +134,7 @@ function Entry(props: {
   readonly depth: number;
 }) {
   const { t } = useTranslation();
+  const { locale } = useLocale();
   const id = useId();
   const { tree, page, depth } = props;
   const link = useRef<HTMLAnchorElement>(null);
@@ -167,6 +181,16 @@ function Entry(props: {
           )}
         >
           {page.title}
+          {page.change !== undefined && (
+            <>
+              {" "}
+              <span lang={locale}>
+                <Chip className="whitespace-nowrap px-1.5 py-0 font-normal">
+                  {t(`knowledge.state.changes.mark.${page.change}`)}
+                </Chip>
+              </span>
+            </>
+          )}
         </Link>
       </div>
       {isOpen && <Level tree={tree} parent={page.key} depth={depth + 1} id={id} />}

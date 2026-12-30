@@ -279,6 +279,29 @@ test("what is only the nearest there is counts for no system", async () => {
   await container.stop();
 });
 
+test("what an admin reads counts the same passages for words and for meaning: only those that can be found", async () => {
+  const w = await world();
+  const admin = await sessionFor(w.server, [{ role: "admin" }]);
+  const counted = async () => {
+    const { json } = await w.call(admin, "GET", "/api/v1/admin/knowledge-index");
+    return [json.passages, json.vectors, json.complete];
+  };
+  const id = await w.inUse({ Lager: "Das Lager" });
+  expect(await counted()).toEqual([1, 0, true]);
+  const container = w.container();
+  await w.computed(1);
+  expect(await counted()).toEqual([1, 1, true]);
+  // Words and numbers of a prepared state are made early, and nobody finds them.
+  const next = ["Halle", "Rampe"].map((title) => page(title, { title, text: title }));
+  await w.prepare(id, [batch(next)]);
+  await w.server.app.passageIndex.sweep();
+  await w.computed(3);
+  expect(await counted()).toEqual([1, 1, true]);
+  await w.use(id);
+  expect(await counted()).toEqual([2, 2, true]);
+  await container.stop();
+});
+
 test("of several searches a good hit is quoted, not one that hardly fits and stands further in front", async () => {
   const w = await world();
   await w.inUse({
@@ -310,7 +333,7 @@ test("an admin sees why the search goes by words alone", async () => {
   const w = await world();
   const admin = await sessionFor(w.server, [{ role: "admin" }]);
   const state = async () =>
-    (await w.call(admin, "GET", "/api/v1/admin/knowledge-index")).json.meaning;
+    (await w.call(admin, "GET", "/api/v1/admin/knowledge-container")).json.meaning;
   // Whoever searches is told only where the same search may find more later, and only where there is a text for it.
   const why = async () => (await w.search("Lager")).withoutMeaning;
   await w.inUse({ Lager: "Das Lager" });

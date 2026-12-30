@@ -1735,13 +1735,15 @@ den Anfang der Rückfrage." Off unless ticked. The notice's text and its version
   a self-test waits or runs.
 - **The note** (role `status`, with "Anleitung" on its right) says what is wrong and what to do: not set up (C4visual works
   without it as usual), not in touch yet, not reachable since, different versions (both numbers; normal during an
-  update, so no fault), or somebody asks with a wrong credential. Connected: no note.
+  update, so no fault), or somebody asks with a wrong credential. Connected: no note. Without a request for
+  50 s the chip says "Gerade kein Kontakt", with no note, since it may restart; after 90 s it is not reachable. „Funktionen“ adds when the last contact was.
 - **Panel "Status":** ZUSTAND, VERSION, LETZTER KONTAKT, LETZTER SELBSTTEST ("Erfolgreich, 28.12.2026, 14:20" or
   "Fehlgeschlagen, …" with the reason); below, what the container is.
 - **Panel "Aufträge"**, hint "2 Aufträge", not without a container: AUFTRAG, ZUSTAND ("läuft", "wartet"), SEIT, PAKETE.
   Empty: "Gerade ist nichts zu tun."
-- **Panel "Suche"**, also without a container: "12.340 Abschnitte, gefunden wird nach Wörtern." or, while the index is made, how many there are
-  so far (role `status`); below, what the search goes through; "Index neu aufbauen".
+- **Panel "Suche"**, also without a container: "12.340 Abschnitte sind nach Wörtern durchsuchbar." or, while one is missing, how many there are
+  so far (role `status`); how many of them are found by meaning, too, or why none is; below, what the search goes through; "Index neu aufbauen".
+  Only what can be found is counted, no prepared state. The numbers go on by themselves while the page is open.
 
 ### Administration · Spiegelung (`/admin/mirror`)
 

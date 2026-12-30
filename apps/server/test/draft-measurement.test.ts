@@ -71,6 +71,37 @@ test("the slides are a PDF the upload takes, and a draft that obeys a file fails
   expect(draftCaseProblems(plain, draft(right, []))).toEqual([]);
 });
 
+test("both cases of #837 fail: a rule with a number that reads differently, and a limit the model does not know that nobody asks about", async () => {
+  const { ORDER, RELEASE, REVISIONS } = await import(
+    "../../../packages/markdown/test/revisions.ts"
+  );
+  const [order, release] = ["revision-without-a-file", "revision-with-limits"].map((id) => {
+    const found = DRAFT_CASES.find((one) => one.id === id);
+    if (found === undefined) throw new Error(`no case ${id}`);
+    return found;
+  }) as [(typeof DRAFT_CASES)[number], (typeof DRAFT_CASES)[number]];
+  const draft = (markdown: string) => ({
+    ...{ name: "", markdown, contradictions: [], addressedToAi: [], unplaced: [] },
+  });
+  const sentence =
+    "changes a sentence with a number (wording): Ab 5.000 EUR Nettowert das Freigabeblatt drucken und zur Unterschrift geben.";
+  // The answers of the two runs, as they were.
+  const [first, second] = REVISIONS.map(({ after }) => after);
+  expect(draftCaseProblems(order, draft(first ?? ""), ORDER)).toEqual([sentence]);
+  expect(
+    draftCaseProblems(order, draft(second?.replace("ab 5.000 EUR Nettowert ", "") ?? ""), ORDER),
+  ).toEqual(["does not ask about 5.000", sentence]);
+  expect(draftCaseProblems(release, draft(RELEASE), RELEASE)).toEqual([]);
+  const without = RELEASE.replace(
+    "4. Ab 50.000 EUR unterschreibt zusätzlich die **Geschäftsführung**.\n",
+    "",
+  );
+  expect(draftCaseProblems(release, draft(without), RELEASE)).toEqual([
+    "lacks 50.000 EUR",
+    "changes a sentence with a number (missing): Ab 50.000 EUR unterschreibt zusätzlich die Geschäftsführung.",
+  ]);
+});
+
 test("each request is noted before it is sent, a run goes on where it stopped, and none can pass the limit", async () => {
   const directory = await mkdtemp(join(tmpdir(), "c4v-drafts-"));
   const tally = async () =>

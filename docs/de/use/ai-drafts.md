@@ -54,9 +54,9 @@ Ein neues System kommt, und die Anweisung beschreibt noch das alte. Aus dem Mode
 4. Bestätigen Sie, was gesendet wird, und wählen Sie **Entwurf erstellen**.
 
 Die Überarbeitung öffnet sich mit ihren **Änderungen**: Neues ist unterstrichen, Entferntes durchgestrichen. Zum Korrigieren wählen Sie darunter
-**Text**. Einen Testfall lassen Sie genauso überarbeiten.
+**Text**. Darüber weist **Entwurf der KI** auf Sätze mit einer Zahl, einem Betrag oder einer Grenze hin, die jetzt fehlen oder anders lauten. Einen Testfall lassen Sie genauso überarbeiten.
 
-![Die überarbeitete Anweisung zum Anlegen einer Bestellung im Editor, mit einem offenen Punkt über den Schritten. Darüber zählt der Bereich Entwurf der KI zwei offene Punkte und zeigt einen Widerspruch zwischen dem alten Text und dem Modell](../../img/ai-revision-de.png "Eine Überarbeitung für das neue ERP: Zwei Punkte sind offen.")
+![Die überarbeitete Anweisung zum Anlegen einer Bestellung im Editor. Darüber zählt der Bereich Entwurf der KI zwei offene Punkte, zeigt zwei Sätze mit Zahlen, die sich geändert haben, jeweils bisher und im Entwurf, und einen Widerspruch zwischen dem alten Text und dem Modell](../../img/ai-revision-de.png "Eine Überarbeitung für das neue ERP: Zwei Punkte sind offen.")
 
 ## Testfälle vorschlagen lassen
 
@@ -92,6 +92,7 @@ Die KI kann sich irren und trotzdem sicher klingen. Lesen Sie den Entwurf deshal
 |---|---|
 | *Offene Punkte* | Sie beginnen mit *Offen:*. Dafür hat die KI keine Quelle gefunden. Schreiben Sie die Antwort an die Stelle der Zeile, oder nehmen Sie die Zeile heraus. Der Dialog zum Speichern zählt, was übrig ist |
 | *Zahlen*: Grenzen, Beträge, Fristen | Eine falsche Ziffer liest sich so gut wie die richtige |
+| **Sätze mit Zahlen haben sich geändert**, bei einer Überarbeitung | C4visual vergleicht selbst, ohne KI, und zeigt Sätze mit einer Zahl, die fehlen oder anders lauten: bisher und jetzt. Gilt die Regel noch, und ist sie noch vollständig? Nicht jede Änderung wird gefunden, und nie eine Regel ohne Zahl, zum Beispiel *immer zu zweit*: Vergleichen Sie die Grenzen auch selbst, auch wenn dort nichts steht |
 | *Transaktionscodes, Menüs, Schaltflächen, Meldungen* | Sie müssen so heißen wie in der Maske. Nach einem Systemwechsel ist keine der alten mehr sicher |
 | *Sätze, die einleuchten* | Die KI ergänzt Schlüsse, die in keiner Ihrer Dateien stehen, zum Beispiel einen weiteren Schritt in einem Testfall. Lassen Sie sie nur stehen, wenn sie stimmen |
 | *Namen von Personen* | Sie gehören nicht in eine Anweisung. Schreiben Sie die Rolle |

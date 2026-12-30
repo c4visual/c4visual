@@ -5,7 +5,7 @@ import { KnowledgeSearchResponse } from "@c4visual/api-contract";
 import { GitWorkspace } from "@c4visual/workspace";
 import { sql } from "drizzle-orm";
 import { describe, expect, test, vi } from "vitest";
-import { searchTerms, searchTotals } from "../src/db/schema.ts";
+import { searchPassages, searchTerms, searchTotals } from "../src/db/schema.ts";
 import { KnowledgeTidy } from "../src/knowledge/tidy.ts";
 import { documentsOf } from "../src/search/passage-index.ts";
 import { sessionFor, useTestServer } from "./helpers.ts";
@@ -435,7 +435,6 @@ test("an admin sees how far the index is and has it made anew", async () => {
   expect((await w.call(admin, "GET", url)).json).toEqual({
     passages: 7,
     complete: true,
-    meaning: "no-container",
     vectors: 0,
   });
   expect((await w.call(w.expert, "GET", url)).status).toBe(403);
@@ -445,6 +444,228 @@ test("an admin sees how far the index is and has it made anew", async () => {
     expect((await w.call(admin, "GET", url)).json).toMatchObject({ passages: 7, complete: true }),
   );
   expect(await w.titles("Vollmacht")).toEqual(["Bestellfreigabe"]);
+});
+
+describe("what an admin reads of the index", () => {
+  const counted = async (files: Readonly<Record<string, string>> = {}) => {
+    const w = await world(files);
+    const admin = await sessionFor(w.server, [{ role: "admin" }]);
+    const index = async () => {
+      const { json } = await w.call(admin, "GET", "/api/v1/admin/knowledge-index");
+      return [json.passages, json.complete ? "complete" : "building"];
+    };
+    return { ...w, admin, index, sweep: () => w.server.app.passageIndex.sweep() };
+  };
+  const HELP = {
+    "catalog/hilfe.c4v":
+      'document hilfe "Hilfe" {\n  kind system_guide\n  file "hilfe.md"\n  describes erp\n}\n',
+    "catalog/hilfe.md": "Das Lager\n",
+  };
+
+  test("content that has just come in makes it incomplete at once, until its passages are there", async () => {
+    const w = await counted();
+    await w.sweep();
+    expect(await w.index()).toEqual([0, "complete"]);
+    // The first pages of an install, or those of the demo company.
+    await w.inUse("Handbuch", { A: "Lager" });
+    expect(await w.index()).toEqual([0, "building"]);
+    await w.sweep();
+    expect(await w.index()).toEqual([1, "complete"]);
+    // The first document.
+    await w.commit(HELP);
+    expect(await w.index()).toEqual([1, "building"]);
+    await w.sweep();
+    expect(await w.index()).toEqual([2, "complete"]);
+    // A commit that brings no text in.
+    await w.commit({ "catalog/crm.c4v": 'system crm "CRM" {\n  category crm\n}\n' });
+    expect(await w.index()).toEqual([2, "complete"]);
+  });
+
+  test("after an upgrade that cuts texts anew and after a restore without the index it is incomplete until it is made", async () => {
+    const w = await counted(HELP);
+    await w.inUse("Handbuch", { A: "Lager" });
+    await w.sweep();
+    await w.server.db.update(searchPassages).set({ format: 0 });
+    // The old ones are found until the new ones are there.
+    expect(await w.index()).toEqual([2, "building"]);
+    await w.sweep();
+    expect(await w.index()).toEqual([2, "complete"]);
+    for (const table of [searchPassages, searchTerms, searchTotals])
+      await w.server.db.delete(table);
+    expect(await w.index()).toEqual([0, "building"]);
+    await w.sweep();
+    expect(await w.index()).toEqual([2, "complete"]);
+  });
+
+  test("when main cannot be read, the pages are counted, it is not complete, and it can be made anew", async () => {
+    const w = await counted(HELP);
+    await w.inUse("Handbuch", { A: "Lager" });
+    await w.sweep();
+    const broken = vi
+      .spyOn(w.server.app.models, "getCompiled")
+      .mockRejectedValue(new Error("the volume is away"));
+    expect(await w.index()).toEqual([1, "building"]);
+    const url = "/api/v1/admin/knowledge-index/rebuild";
+    expect((await w.call(w.admin, "POST", url)).status).toBe(200);
+    broken.mockRestore();
+    await w.sweep();
+    expect(await w.index()).toEqual([2, "complete"]);
+  });
+
+  test("only what can be found is counted: no prepared state, no last one, nothing of a deleted source", async () => {
+    const w = await counted();
+    const id = await w.inUse("Handbuch", { A: "Lager" });
+    await w.sweep();
+    const next = Object.entries({ A: "Lager", B: "Halle", C: "Rampe" });
+    await w.prepare(id, [batch(next.map(([title, text]) => page(title, { title, text })))]);
+    // Whether they have passages already is no matter: nobody can find them.
+    expect(await w.index()).toEqual([1, "complete"]);
+    await w.sweep();
+    expect(await w.titles("Halle")).toEqual([]);
+    expect(await w.index()).toEqual([1, "complete"]);
+    // Prepared early, so they are there at the moment the state is used.
+    expect((await w.use(id)).status).toBe(200);
+    expect(await w.index()).toEqual([3, "complete"]);
+    await w.bring(id, { D: "Tor" });
+    await w.sweep();
+    expect(await w.index()).toEqual([1, "complete"]);
+    expect((await w.call(w.expert, "DELETE", id)).status).toBe(204);
+    expect(await w.index()).toEqual([0, "complete"]);
+  });
+});
+
+describe("while a state is only prepared", () => {
+  /** A source in use, and the next state of it, of which nobody has made a passage yet. */
+  const preparing = async () => {
+    const w = await world();
+    const id = await w.inUse("Handbuch", { A: "Lager" });
+    const { passageIndex } = w.server.app;
+    await passageIndex.sweep();
+    const texts = Object.entries({ A: "Lager", B: "Halle", C: "Rampe" });
+    await w.prepare(id, [batch(texts.map(([title, text]) => page(title, { title, text })))]);
+    const passages = () => w.server.db.$count(searchPassages);
+    return { ...w, id, passageIndex, passages };
+  };
+
+  test("a search is complete and makes nothing of it; the sweep does, so it is found once it is used", async () => {
+    const w = await preparing();
+    expect(await w.search("Lager")).toMatchObject({ complete: true, pages: { hits: [{}] } });
+    expect(await w.search("Halle")).toMatchObject({ complete: true, pages: { hits: [] } });
+    expect(await w.passages()).toBe(1);
+    await w.passageIndex.sweep();
+    expect(await w.passages()).toBe(3);
+    const filling = vi.spyOn(w.passageIndex as unknown as { fillPages: () => void }, "fillPages");
+    await w.use(w.id);
+    expect(await w.search("Halle")).toMatchObject({ complete: true, pages: { hits: [{}] } });
+    expect(filling).not.toHaveBeenCalled();
+  });
+
+  test("a search while its pages are being made is complete, and not once it is used before they are all there", async () => {
+    const w = await preparing();
+    const index = w.passageIndex as unknown as {
+      fillPages: (pages: readonly unknown[]) => Promise<void>;
+    };
+    const fillPages = index.fillPages.bind(index);
+    let begun = () => {};
+    let go = () => {};
+    const isBegun = new Promise<void>((resolve) => {
+      begun = resolve;
+    });
+    const isFree = new Promise<void>((resolve) => {
+      go = resolve;
+    });
+    vi.spyOn(index, "fillPages").mockImplementationOnce(async (pages) => {
+      begun();
+      await isFree;
+      await fillPages(pages);
+    });
+    const sweep = w.passageIndex.sweep();
+    await isBegun;
+    expect(await w.search("Lager")).toMatchObject({ complete: true, pages: { hits: [{}] } });
+    await w.use(w.id);
+    expect(await w.search("Halle")).toMatchObject({ complete: false, pages: { hits: [] } });
+    go();
+    await sweep;
+    vi.restoreAllMocks();
+    expect(await w.search("Halle")).toMatchObject({ complete: true, pages: { hits: [{}] } });
+  });
+
+  test("a merge while its pages are being made: the new document comes before the next of them", async () => {
+    const w = await preparing();
+    const made: string[] = [];
+    const index = w.passageIndex as unknown as {
+      store: (owners: readonly { readonly title: string }[]) => Promise<void>;
+    };
+    const store = index.store.bind(index);
+    // One page a batch, so that something is left after the merge.
+    const missing = w.passageIndex as unknown as { missingPages: () => Promise<unknown[]> };
+    const missingPages = missing.missingPages.bind(missing);
+    vi.spyOn(missing, "missingPages").mockImplementation(async () =>
+      (await missingPages()).slice(0, 1),
+    );
+    const during: boolean[] = [];
+    vi.spyOn(index, "store").mockImplementation(async (owners) => {
+      made.push(...owners.map(({ title }) => title));
+      if (made.length === 1)
+        await w.commit({
+          "catalog/hilfe.c4v":
+            'document hilfe "Hilfe" {\n  kind system_guide\n  file "hilfe.md"\n  describes erp\n}\n',
+          "catalog/hilfe.md": "Das Tor\n",
+        });
+      await store(owners);
+      during.push((await w.search("Lager")).complete);
+    });
+    await w.passageIndex.sweep();
+    expect(made).toEqual(["B", "Hilfe", "C"]);
+    // Only until the document has its passages, not until the last prepared page has them.
+    expect(during).toEqual([false, false, true]);
+    // The tidying at the end leaves it.
+    expect((await w.search("Tor")).documents.hits).toHaveLength(1);
+  });
+
+  test("used before anything was made of it, the next search makes it itself", async () => {
+    const w = await preparing();
+    await w.use(w.id);
+    expect(await w.search("Halle")).toMatchObject({ complete: true, pages: { hits: [{}] } });
+  });
+
+  test("the pages in use come before the prepared ones", async () => {
+    const w = await preparing();
+    const other = await w.source("Zweites", "element:erp.pps");
+    await w.bring(other.id, { D: "Tor" });
+    const made: string[] = [];
+    const index = w.passageIndex as unknown as {
+      store: (owners: readonly { readonly title: string }[]) => Promise<void>;
+    };
+    const store = index.store.bind(index);
+    vi.spyOn(index, "store").mockImplementation(async (owners) => {
+      made.push(...owners.map(({ title }) => title));
+      await store(owners);
+    });
+    await w.passageIndex.sweep();
+    expect(made).toEqual(["D", "B", "C"]);
+  });
+});
+
+test("while the index is thrown away nobody is told that all is there", async () => {
+  const w = await world();
+  await w.inUse("Handbuch", { A: "Lager" });
+  const { passageIndex } = w.server.app;
+  await passageIndex.sweep();
+  const index = passageIndex as unknown as { recount: () => Promise<void> };
+  const recount = index.recount.bind(index);
+  let answer: unknown;
+  // Counting anew takes a second on a large install, and the passages have gone by then.
+  vi.spyOn(index, "recount").mockImplementationOnce(async () => {
+    const { complete, pages } = await w.search("Lager");
+    answer = [complete, pages.hits.length];
+    await recount();
+  });
+  await passageIndex.rebuild();
+  expect(answer).toEqual([false, 0]);
+  await vi.waitFor(async () =>
+    expect(await w.search("Lager")).toMatchObject({ complete: true, pages: { hits: [{}] } }),
+  );
 });
 
 test("while the index is made, others search in what is there and are told so", async () => {

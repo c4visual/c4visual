@@ -8,12 +8,16 @@
 **What was asked for stands nowhere:** as in [document-search.md](document-search.md) it travels in the body, is given to PostgreSQL as parameters, and is
 in no log, no error and no table.
 
-**The index makes itself.** Nobody tells it of a change. A search looks what is missing (documents on `main` when its commit is another one, pages by
-their rising number) and makes at most 2 s of it; whoever comes meanwhile searches in what is there and gets `complete: false`. The sweep, every minute, makes all of it, also of
-prepared editions, so „Neuen Stand verwenden“ finds its pages ready. One at a time writes (`alone`): a fill, the sweep's tidying, a rebuild. Passages hang on the **content** of a page, so
+**The index makes itself.** Nobody tells it of a change. A search looks what of the things it could find is missing (documents on `main` when its commit is another one, pages in use when
+another state is used or a page with a higher number is there) and makes at most 2 s of it; whoever comes meanwhile makes nothing, searches in what is there and is told whether that is all. The sweep, every
+minute, makes everything, the pages in use first, then those of prepared editions, so „Neuen Stand verwenden“ finds its pages ready. For these no search waits, and none is called incomplete for them (#844): what can be found is looked up again before each batch, so a merge or a state used meanwhile waits for one batch and not for all. One at a time writes (`alone`): a fill, the sweep's tidying, a rebuild. Passages hang on the **content** of a page, so
 one that stays keeps them, and the foreign key takes them away with it; those of a document on its text **and its name**, since both are searched. A state that is not in use
 is never searched. All three tables may be emptied together at any time; „Index neu aufbauen“ does that, with `delete`, since `truncate` waits for a backup and every search behind it.
 Raise `PASSAGE_FORMAT` when the cutting or the words change: old rows are used until the new ones are there.
+
+**What an admin reads** (`progress`, #810, #834) is looked up each time, never remembered: passages of the pages in use and of the documents on `main`, how many of these have numbers, and whether one of
+these texts has none yet. So content that has just come in counts as missing at once, and a prepared state, whose passages are made early, does not count: nobody can find it. The page asks every
+15 s: 0.43 s for 160,000 passages with all their numbers (PostgreSQL 17, 2 processors). When `main` cannot be read, the pages are counted and it is not complete.
 
 **No word of a page that has gone stays:** the sweep counts `search_terms` anew when `search_totals` and the passages differ. 160,000 passages take a second.
 
@@ -54,7 +58,7 @@ error. When its numbers are not there in time (the container is away, reads a fi
 **Passages go out together by their length** (`SIGNS`), at most one of full length or as many short ones: a question that comes meanwhile waits for them. It was five of any length:
 measured in turns on a busy machine with 2 processors for the container, 8 of 100 searches went by words while a large source came in, now 3, and half of them take 0.17 s instead of 0.35 s. Working through the texts is about an eighth slower. A request with only empty queries starts the model and
 reads the vectors: a page sends it when its field opens. The wait is before the line of searches, so nobody waits for the numbers of another. A text the model cannot do comes back as zeros and is near to nothing.
-What the container says of its model (`ready`, `memory`, `busy`, `broken`) is what an admin sees.
+What the container says of its model (`ready`, `memory`, `busy`, `broken`) is what an admin sees, while the container is here as its presence has it (`isHere`): both stand in one answer, `knowledgeContainer` (#811).
 
 **The vectors are compared in a worker thread,** all of them in memory (256 bytes each), read at the first search and added to as they come. After passages have gone they are read anew beside the old ones, which answer meanwhile; when that fails, the next search tries again. Only owners the reader may
 see are compared, so nothing about a closed source shows.

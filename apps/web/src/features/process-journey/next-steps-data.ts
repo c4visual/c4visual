@@ -9,7 +9,12 @@ import { readPreference, removePreference, writePreference } from "../../prefere
 export const standingOf = (
   answer: DocumentStatesResponse,
 ): ReadonlyMap<DocumentKey, DocumentStanding> =>
-  new Map(answer.documents.map(({ document, state, changed }) => [document, { state, changed }]));
+  // One that is still looked up is left out: it reads "unknown" then, never a guess.
+  new Map(
+    answer.documents
+      .filter(({ unsure }) => unsure !== true)
+      .map(({ document, state, changed }) => [document, { state, changed }]),
+  );
 
 /** The open reports by element, a step's under its process: how many and since when, so that a new one is noticed. */
 export function reportsOf(answer: OpenReaderReportsResponse): ReadonlyMap<ElementKey, string> {

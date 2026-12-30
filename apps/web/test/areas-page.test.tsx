@@ -1,7 +1,9 @@
 // Administration · Funktionen (ADR-0055): the switches, the question before switching off, what an admin sees at once, and the switches that are elsewhere.
+
 import { AREAS, type AreaState, ROUTES } from "@c4visual/api-contract";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { expect, test } from "vitest";
+import { formatDateTime } from "../src/features/account/api-tokens";
 import { ADMIN_TABS_IN_GERMAN } from "./admin-tabs";
 import { compiledExample, EXAMPLE_COMMIT, EXAMPLE_FILES } from "./example";
 import {
@@ -156,6 +158,33 @@ test("what has its switch elsewhere stands with its state and the way there, als
     "/admin/knowledge-container",
   ]);
 });
+
+test.each([
+  ["connected", false, "on", "Verbunden", "An"],
+  ["connected", true, "no-container", "Gerade kein Kontakt, zuletzt gemeldet ", "Braucht den"],
+  ["unreachable", false, "no-container", "Nicht erreichbar, zuletzt gemeldet ", "Braucht den"],
+  ["waiting", false, "no-container", "Noch nicht gemeldet", "Braucht den"],
+] as const)(
+  "the container (%s, quiet: %s) and the search by meaning stand as one answer says them",
+  async (state, quiet, meaning, container, search) => {
+    const lastContactAt = state === "waiting" ? null : "2026-12-28T08:15:00.000Z";
+    const answer = {
+      ...{ state, quiet, meaning, lastContactAt, serverVersion: "0.6.4", version: "0.6.4" },
+      ...{ refusedAt: null, jobs: [], selfTest: null },
+    };
+    const url = "/api/v1/admin/knowledge-container";
+    const { fetchMock } = await open({ elsewhere: { [url]: answer } });
+    const said = (name: string) =>
+      document.querySelector(`[data-elsewhere="${name}"] > span:nth-child(2)`)?.textContent ?? "";
+    const at = lastContactAt === null ? "" : formatDateTime("de", lastContactAt);
+    await waitFor(() =>
+      expect(said("container")).toBe(container.endsWith(" ") ? container + at : container),
+    );
+    expect(said("meaning")).toContain(search);
+    // The count over the whole index is not asked for here.
+    expect(fetchMock.mock.calls.some(([input]) => String(input).includes("-index"))).toBe(false);
+  },
+);
 
 test.each(["viewer", "keyuser", "expert"] as const)(
   "a %s sees the note and no switch",

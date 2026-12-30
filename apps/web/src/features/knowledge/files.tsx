@@ -11,20 +11,28 @@ import type {
 } from "@c4visual/api-contract";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useEffect, useId, useState } from "react";
+import { Fragment, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { DialogNote, DialogSection } from "../../components/dialog-parts";
+import {
+  DialogNote,
+  DialogSection,
+  LONG_DIALOG,
+  LONG_DIALOG_BODY,
+} from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
 import { ApiRequestError } from "../../lib/api";
+import { cn } from "../../lib/utils";
 import { formatDate } from "../account/api-tokens";
 import { LINK_LOOK } from "../documents/document-look";
 import { FieldError, fieldClass } from "../edit/fields";
 import { knowledgeFilesQuery, useFileQueue, useKnowledgeFileWrites } from "./knowledge-data";
-import { answersOf, Field, givenAnswers, KnowledgeQuestions } from "./questions";
+import { answersOf, Field, givenAnswers, KnowledgeQuestions, useFirstMissing } from "./questions";
 
 const ACCEPT = ".pdf,.pptx,.docx,.zip";
+/** More files than these in use are folded into one line, or the questions stand below a hundred ticks. */
+const MANY = 10;
 const TITLE_MAX = 300;
 const LABEL_MAX = 255;
 
@@ -67,7 +75,9 @@ export function FilesDialog(props: {
   const [pictures, setPictures] = useState(true);
   const [answers, setAnswers] = useState(() => answersOf(source));
   const [holder, setHolder] = useState(source.details?.rightsHolder ?? "");
-  const [tried, setTried] = useState(false);
+  const [tries, setTries] = useState(0);
+  const tried = tries > 0;
+  const body = useFirstMissing(tries);
   const busy = open.isPending;
   const number = new Intl.NumberFormat(locale);
   const megabytes = number.format(Math.floor(limits.bytes / 2 ** 20));
@@ -97,7 +107,7 @@ export function FilesDialog(props: {
                 })
               : undefined;
   const submit = () => {
-    setTried(true);
+    setTries((times) => times + 1);
     const given = givenAnswers("files", answers);
     const rightsHolder = holder.trim();
     const isNothing = files.length === 0 && (stay.length === 0 || stay.length === inUse.length);
@@ -119,18 +129,55 @@ export function FilesDialog(props: {
       },
     );
   };
+  const staying = (
+    <fieldset className="m-0 min-w-0 border-0 p-0" aria-describedby={`${id}-stay-help`}>
+      <legend className="mb-1 p-0 font-medium text-[13px]">{t("knowledge.files.stay")}</legend>
+      <p id={`${id}-stay-help`} className="m-0 mb-1.5 text-[12px] text-text-2">
+        {t("knowledge.files.stayHelp")}
+      </p>
+      <ul className="m-0 list-none p-0">
+        {inUse.map(({ name, restricted, ...file }) => (
+          <li key={name} className="py-0.5 text-[13px]">
+            <label className="flex min-h-6 items-start gap-2">
+              <input
+                type="checkbox"
+                checked={stay.includes(name)}
+                disabled={busy || names.has(name)}
+                onChange={(event) => {
+                  const next = new Set(dropped);
+                  if (event.currentTarget.checked) next.delete(name);
+                  else next.add(name);
+                  setDropped(next);
+                }}
+                className="mt-0.5"
+              />
+              <span className="min-w-0 break-words">
+                {name}
+                <Named file={file} />
+                {names.has(name) && ` (${t("knowledge.files.stayReplaced")})`}
+                {restricted && stay.includes(name) && (
+                  <span className="block text-text-2">{t("knowledge.files.stayRestricted")}</span>
+                )}
+              </span>
+            </label>
+          </li>
+        ))}
+      </ul>
+    </fieldset>
+  );
   return (
     <Dialog open onOpenChange={(isOpen) => !isOpen && !busy && props.onClose()}>
-      <DialogContent className="w-[640px]">
+      <DialogContent className={cn(LONG_DIALOG, "w-[640px]")}>
         <div className="border-border border-b px-[18px] py-3.5">
           <DialogTitle>{t("knowledge.files.bringIn")}</DialogTitle>
           <DialogDescription>{t("knowledge.files.help")}</DialogDescription>
         </div>
-        <div className="flex max-h-[65vh] flex-col gap-5 overflow-y-auto px-[18px] py-4">
+        <div ref={body} className={cn(LONG_DIALOG_BODY, "flex flex-col gap-5 px-[18px] py-4")}>
           <DialogSection title={t("knowledge.files.title")}>
             <Field
               id={`${id}-files`}
               label={t("knowledge.files.choose")}
+              required={inUse.length === 0}
               help={t("knowledge.files.chooseHelp", {
                 number: number.format(limits.files),
                 size: megabytes,
@@ -140,6 +187,7 @@ export function FilesDialog(props: {
                 id={`${id}-files`}
                 type="file"
                 multiple
+                required={inUse.length === 0}
                 accept={ACCEPT}
                 disabled={busy}
                 aria-invalid={problem !== undefined}
@@ -159,53 +207,28 @@ export function FilesDialog(props: {
               />
               {t("knowledge.files.withPictures")}
             </label>
-            {inUse.length > 0 && (
-              <fieldset className="m-0 min-w-0 border-0 p-0" aria-describedby={`${id}-stay-help`}>
-                <legend className="mb-1 p-0 font-medium text-[13px]">
-                  {t("knowledge.files.stay")}
-                </legend>
-                <p id={`${id}-stay-help`} className="m-0 mb-1.5 text-[12px] text-text-2">
-                  {t("knowledge.files.stayHelp")}
-                </p>
-                <ul className="m-0 max-h-48 list-none overflow-y-auto p-0">
-                  {inUse.map(({ name, restricted, ...file }) => (
-                    <li key={name} className="py-0.5 text-[13px]">
-                      <label className="flex min-h-6 items-start gap-2">
-                        <input
-                          type="checkbox"
-                          checked={stay.includes(name)}
-                          disabled={busy || names.has(name)}
-                          onChange={(event) => {
-                            const next = new Set(dropped);
-                            if (event.currentTarget.checked) next.delete(name);
-                            else next.add(name);
-                            setDropped(next);
-                          }}
-                          className="mt-0.5"
-                        />
-                        <span className="min-w-0 break-words">
-                          {name}
-                          <Named file={file} />
-                          {names.has(name) && ` (${t("knowledge.files.stayReplaced")})`}
-                          {restricted && stay.includes(name) && (
-                            <span className="block text-text-2">
-                              {t("knowledge.files.stayRestricted")}
-                            </span>
-                          )}
-                        </span>
-                      </label>
-                    </li>
-                  ))}
-                </ul>
-              </fieldset>
+            {inUse.length > MANY ? (
+              <details className="text-[13px]" data-knowledge-stay="">
+                <summary className="min-h-6 cursor-pointer">
+                  {t("knowledge.files.stayCount", {
+                    count: inUse.length,
+                    stay: number.format(stay.length),
+                    all: number.format(inUse.length),
+                  })}
+                </summary>
+                <div className="mt-2">{staying}</div>
+              </details>
+            ) : (
+              inUse.length > 0 && staying
             )}
           </DialogSection>
           <DialogNote>
             {t("knowledge.files.answersHold")} {t("knowledge.files.sameRights")}
           </DialogNote>
-          <Field id={`${id}-holder`} label={t("knowledge.files.rightsHolder")}>
+          <Field id={`${id}-holder`} label={t("knowledge.files.rightsHolder")} required>
             <input
               id={`${id}-holder`}
+              required
               value={holder}
               maxLength={LABEL_MAX}
               disabled={busy}
@@ -631,24 +654,37 @@ function ChooseOne(props: {
 
 function CorrectDialog(props: {
   readonly source: string;
-  readonly file: KnowledgeFile;
+  /** As it is stored now: after a refusal that is what somebody else has written. Another `id` than before: the file has gone, or a new edition stands there. */
+  readonly file: Pick<KnowledgeFile, "id" | "name" | "title" | "version" | "edition">;
+  /** Everybody reads it already, and others may correct it, too. */
+  readonly isInUse?: boolean;
   readonly onClose: () => void;
 }) {
   const { t } = useTranslation();
   const id = useId();
-  const { file, onClose } = props;
+  const { file, isInUse = false, onClose } = props;
   const { change } = useKnowledgeFileWrites(props.source);
+  /** The file and its words when the dialog was opened: another edition may take its place meanwhile. */
+  const [opened] = useState(file);
   const [title, setTitle] = useState(file.title);
   const [version, setVersion] = useState(file.version ?? "");
   const [edition, setEdition] = useState(file.edition ?? "");
   const busy = change.isPending;
   const missing = title.trim() === "" ? t("knowledge.dialog.required") : undefined;
+  const code = change.error instanceof ApiRequestError ? change.error.code : undefined;
+  const isReplaced = isInUse && (file.id !== opened.id || code === "not_found");
+  const isChanged = isInUse && !isReplaced && code === "conflict";
+  const wordsOf = (one: typeof file) => ({
+    ...{ title: one.title, version: one.version, edition: one.edition },
+  });
   const submit = () => {
-    if (missing !== undefined) return;
+    if (missing !== undefined || isReplaced) return;
     change.mutate(
       {
         ...{ file: file.id, title: title.trim(), version: version.trim() || null },
         ...{ edition: edition || null, leftOut: false },
+        // Once the words of somebody else stand in the dialog, saving again replaces those.
+        ...(isInUse ? { was: wordsOf(isChanged ? file : opened) } : {}),
       },
       { onSuccess: onClose },
     );
@@ -661,9 +697,10 @@ function CorrectDialog(props: {
           <DialogDescription className="break-words">{file.name}</DialogDescription>
         </div>
         <div className="flex flex-col gap-4 px-[18px] py-4">
-          <Field id={`${id}-title`} label={t("knowledge.files.titleField")}>
+          <Field id={`${id}-title`} label={t("knowledge.files.titleField")} required>
             <input
               id={`${id}-title`}
+              required
               value={title}
               maxLength={TITLE_MAX}
               disabled={busy}
@@ -699,22 +736,37 @@ function CorrectDialog(props: {
               className={fieldClass(undefined, "min-h-10 px-2.5")}
             />
           </Field>
-          {change.isError && (
+          {isInUse && <DialogNote>{t("knowledge.files.atOnce")}</DialogNote>}
+          {isReplaced ? (
+            <DialogNote role="alert">{t("knowledge.files.error.replaced")}</DialogNote>
+          ) : isChanged ? (
             <DialogNote role="alert">
-              {t(
-                change.error instanceof ApiRequestError &&
-                  change.error.code === "knowledge_texts_full"
-                  ? "knowledge.files.error.full"
-                  : "knowledge.files.error.change",
-              )}
+              <p className="m-0">{t("knowledge.files.error.changed")}</p>
+              <p className="m-0 my-1 break-words">
+                {t("knowledge.files.named", { title: file.title })}
+                <Named file={file} />
+              </p>
+              <p className="m-0">{t("knowledge.files.error.replaces")}</p>
             </DialogNote>
+          ) : (
+            change.isError && (
+              <DialogNote role="alert">
+                {t(
+                  code === "knowledge_texts_full"
+                    ? "knowledge.files.error.full"
+                    : isInUse
+                      ? "knowledge.files.error.other"
+                      : "knowledge.files.error.change",
+                )}
+              </DialogNote>
+            )
           )}
         </div>
         <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
           <Button onClick={onClose} disabled={busy}>
             {t("knowledge.cancel")}
           </Button>
-          <Button variant="primary" onClick={submit} disabled={busy}>
+          <Button variant="primary" onClick={submit} disabled={busy || isReplaced}>
             {t("knowledge.save")}
           </Button>
         </div>
@@ -734,6 +786,24 @@ function Named({ file }: { readonly file: Pick<KnowledgeFile, "version" | "editi
         `, ${t("knowledge.files.edition", { day: formatDate(locale, file.edition) })}`}
     </>
   );
+}
+
+/** The same before the name of the file, on a line of its own. */
+function Words({ file }: { readonly file: Pick<KnowledgeFile, "version" | "edition"> }) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  const words = [
+    ...(file.version === null ? [] : [t("knowledge.files.version", { version: file.version })]),
+    ...(file.edition === null
+      ? []
+      : [t("knowledge.files.edition", { day: formatDate(locale, file.edition) })]),
+  ];
+  return words.map((word) => (
+    <Fragment key={word}>
+      <span className="inline-block first-letter:uppercase">{word}</span>
+      {" · "}
+    </Fragment>
+  ));
 }
 
 /** Which files in use are not among the new ones, each by its name. */
@@ -837,33 +907,80 @@ export function AnswersChange(props: {
   );
 }
 
-/** Who confirmed the files in use, for those who maintain sources. */
-export function ConfirmedFiles(props: { readonly source: string }) {
+type FileInUse = KnowledgeFilesResponse["inUse"][number];
+
+/** Who confirmed the files in use, for those who maintain sources, and what is said of each today: that can be corrected as long as the file is in use. */
+export function ConfirmedFiles(props: { readonly source: string; readonly edits: boolean }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
   const { data } = useQuery(knowledgeFilesQuery(props.source));
+  /** Held here and not at the file: when that falls away meanwhile, the dialog stays and says so. */
+  const [editing, setEditing] = useState<FileInUse & { readonly id: string }>();
   const confirmed: KnowledgeConfirmation | null = data?.confirmed ?? null;
-  if (confirmed === null) return null;
+  if (data === undefined || confirmed === null) return null;
   const by = confirmed.by ?? t("knowledge.state.someone");
+  const inUse = new Map(data.inUse.map((file) => [file.name, file]));
+  const now = editing && inUse.get(editing.name);
   return (
-    <details className="mt-2 text-[13px]">
-      <summary className="min-h-6 cursor-pointer">
-        {t("knowledge.files.confirmed", {
-          count: confirmed.files.length,
-          number: new Intl.NumberFormat(locale).format(confirmed.files.length),
-          ...{ by, date: formatDate(locale, confirmed.at) },
-        })}
-      </summary>
-      <ul className="m-0 mt-1 list-disc pl-5">
-        {confirmed.files.map(({ copyConfirmed, ...file }) => (
-          <li key={file.name} className="break-words">
-            {file.name}
-            <Named file={file} />
-            {copyConfirmed &&
-              `. ${t("knowledge.files.restricted")} ${t("knowledge.files.copyConfirmedBy", { by })}`}
-          </li>
-        ))}
-      </ul>
-    </details>
+    <>
+      {/* A single file has nothing to fold away, and whoever looks for the way to correct it finds it. */}
+      <details
+        className="mt-2 text-[13px]"
+        open={props.edits && confirmed.files.length === 1}
+        data-knowledge-confirmed=""
+      >
+        <summary className="min-h-6 cursor-pointer">
+          {t("knowledge.files.confirmed", {
+            count: confirmed.files.length,
+            number: new Intl.NumberFormat(locale).format(confirmed.files.length),
+            ...{ by, date: formatDate(locale, confirmed.at) },
+          })}
+        </summary>
+        <ul className="m-0 mt-1 list-none divide-y divide-border p-0">
+          {confirmed.files.map(({ copyConfirmed, ...file }) => {
+            const { name } = file;
+            const today = inUse.get(name);
+            const id = today?.id;
+            return (
+              <li
+                key={name}
+                className="flex items-center justify-between gap-3 py-1.5 max-sm:flex-col max-sm:items-start max-sm:gap-1.5"
+              >
+                <div className="min-w-0 break-words">
+                  <p className="m-0 font-medium">{today?.title ?? name}</p>
+                  <p className="m-0 text-text-2">
+                    <Words file={today ?? file} />
+                    {name}
+                  </p>
+                  {copyConfirmed && (
+                    <p className="m-0 text-text-2">
+                      {t("knowledge.files.restricted")}{" "}
+                      {t("knowledge.files.copyConfirmedBy", { by })}
+                    </p>
+                  )}
+                </div>
+                {props.edits && today !== undefined && id !== undefined && (
+                  <Button
+                    className="min-h-9 shrink-0"
+                    aria-label={t("knowledge.files.correctNamed", { name })}
+                    onClick={() => setEditing({ ...today, id })}
+                  >
+                    {t("knowledge.files.correct")}
+                  </Button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </details>
+      {editing !== undefined && (
+        <CorrectDialog
+          source={props.source}
+          file={{ ...(now ?? editing), id: now?.id ?? "" }}
+          isInUse
+          onClose={() => setEditing(undefined)}
+        />
+      )}
+    </>
   );
 }

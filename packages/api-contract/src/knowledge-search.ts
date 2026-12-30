@@ -96,16 +96,6 @@ export const KnowledgePageHit = z.object({
 
 export type KnowledgePageHit = z.infer<typeof KnowledgePageHit>;
 
-/** Why the search goes by words alone: switched off, no container in touch, one with too little memory, one that reads a file, a model that does not work. `on`: it also goes by meaning. */
-export const KNOWLEDGE_MEANING_STATES = [
-  "on",
-  "off",
-  "no-container",
-  "memory",
-  "busy",
-  "broken",
-] as const;
-
 /** The hits of one layer, the best ones first; `more`: there are others behind them. */
 const hitsOf = <Hit extends z.ZodType>(hit: Hit) =>
   z.object({ hits: z.array(hit).max(KNOWLEDGE_HITS_MAX), more: z.boolean() });
@@ -128,10 +118,11 @@ export type KnowledgeSearchResponse = z.infer<typeof KnowledgeSearchResponse>;
 
 /** The index of the search, for admins. */
 export const KnowledgeIndexResponse = z.object({
+  /** Passages that can be found: of the pages in use and of the documents on `main`. Those of a prepared state do not count. */
   passages: z.int().min(0),
+  /** Whether no page in use and no document on `main` lacks its passages at this moment. */
   complete: z.boolean(),
-  meaning: z.enum(KNOWLEDGE_MEANING_STATES),
-  /** Passages that can be found by meaning so far. */
+  /** Those of {@link passages} that can be found by meaning, too. */
   vectors: z.int().min(0),
 });
 

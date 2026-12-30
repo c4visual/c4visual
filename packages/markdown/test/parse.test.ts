@@ -1,5 +1,5 @@
 import { type Block, type Inline, picturesIn, safeHref } from "@c4visual/markdown";
-import { parseMarkdown, readMarkdown } from "@c4visual/markdown/parse";
+import { checkMarkdown, MAX_PARTS, parseMarkdown, readMarkdown } from "@c4visual/markdown/parse";
 import { picturesOf } from "@c4visual/model";
 import { expect, test } from "vitest";
 
@@ -163,13 +163,24 @@ test("what nests deeper than a page can show stays text", () => {
 });
 
 test("a text with more parts than a page can draw is none", () => {
-  const wide = 1000;
-  const row = `${"|a".repeat(wide)}|\n`;
-  const table = (rows: number) => `${row}${"|-".repeat(wide)}|\n${row.repeat(rows)}`;
-  expect(readMarkdown(table(10))).toHaveLength(1);
-  expect(readMarkdown(table(60))).toBeNull();
-  // Cells a row does not have are none: they are drawn as one.
-  expect(readMarkdown(`${row}${"|-".repeat(wide)}|\n${"b\n".repeat(wide)}`)).toHaveLength(1);
+  // Empty cells: as many parts as others, and read in a third of the time (#888).
+  const table = (columns: number, rows: number) =>
+    `${"| ".repeat(columns)}|\n${"|-".repeat(columns)}|\n${`${"| ".repeat(columns)}|\n`.repeat(rows)}`;
+  // With the head and the table itself 49,001 and 50,001 parts: just below the limit and just above.
+  expect(MAX_PARTS).toBe(50_000);
+  expect(readMarkdown(table(1000, 48))).toHaveLength(1);
+  expect(readMarkdown(table(1000, 49))).toBeNull();
+  // Cells a row does not have are none: they are drawn as one. Counted, these would be more than 50,000.
+  const short = `${"|a".repeat(100)}|\n${"|-".repeat(100)}|\n${"b\n".repeat(500)}`;
+  expect(readMarkdown(short)).toHaveLength(1);
+});
+
+test("what counts as a part: the table, each cell and what stands in it", () => {
+  const problems = (maxParts: number) =>
+    checkMarkdown("|a|b|\n|-|-|\n|**c**||\n", { maxParts }).problems;
+  // One table, four cells, „a“, „b“, the bold word and its text.
+  expect(problems(9)).toEqual([]);
+  expect(problems(8)).toEqual([{ code: "parts" }]);
 });
 
 test("an address inside a link's label is text, and a second byte order mark costs no character", () => {

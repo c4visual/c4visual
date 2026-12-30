@@ -1,5 +1,5 @@
 /**
- * „Entwurf der KI“ above a text that came from a draft (#577): what to check in it, the points it leaves open, where the AI sees the
+ * „Entwurf der KI“ above a text that came from a draft (#577): what to check in it, the points it leaves open, the sentences with numbers a revision changed, where the AI sees the
  * files and the model apart, the sentences it found that speak to an AI, and the pictures the text does not show.
  */
 import type { DocumentDraft } from "@c4visual/api-contract";
@@ -10,12 +10,15 @@ import { Button } from "../../components/ui/button";
 import { Panel } from "../views/ui/panel";
 import { draftPictureUrl, picturesOfDraft } from "./ai-draft-data";
 import { DiscardDialog } from "./ai-draft-discard";
+import { ChangedFigures } from "./changed-figures";
 
 export function AiDraftPanel(props: {
   /** `undefined`: the server has deleted it meanwhile; the text of this browser stays. */
   readonly draft: DocumentDraft | undefined;
   /** `undefined` while the text is not in the visual editor: nobody has counted them. */
   readonly openPoints: number | undefined;
+  /** Of a revision: the text it began with and the one that is written now ({@link ChangedFigures}). */
+  readonly compared: Parameters<typeof ChangedFigures>[0] | undefined;
   /** The pictures the text shows now. */
   readonly shown: ReadonlySet<string>;
   readonly disabled: boolean;
@@ -55,6 +58,7 @@ export function AiDraftPanel(props: {
             : t("documents.write.openPoints", { count: openPoints })}
         </p>
       )}
+      {props.compared !== undefined && <ChangedFigures {...props.compared} />}
       {draft === undefined && <DialogNote>{t("documents.aiDraft.panel.picturesGone")}</DialogNote>}
       {addressedToAi.length > 0 && (
         <section className="flex flex-col gap-2 border-border border-t pt-3">

@@ -1080,7 +1080,10 @@ export const knowledgeSites = pgTable("knowledge_sites", {
   startedAt: timestamptz("started_at").notNull(),
 });
 
-/** The pages of a site by their address, in the order they were found: the server decides what is read next. They go when the reading is complete. */
+/**
+ * The pages of a site by their address, in the order they were found: the server decides what is read next. They go when the reading is complete, but for the redirects of a wiki
+ * read page by page, which stay with their state (#836).
+ */
 export const knowledgeSitePages = pgTable(
   "knowledge_site_pages",
   {
@@ -1092,7 +1095,7 @@ export const knowledgeSitePages = pgTable(
     address: text("address").notNull(),
     place: bigint("place", { mode: "number" }).generatedAlwaysAsIdentity().notNull(),
     isDone: boolean("is_done").notNull().default(false),
-    /** Of an article of a MediaWiki, as its list has them. */
+    /** Of an article of a MediaWiki, as its list has them; page by page, the number of the article a redirect at this address led to. */
     pageId: bigint("page_id", { mode: "number" }),
     revision: text("revision"),
   },

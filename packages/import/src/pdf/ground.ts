@@ -323,14 +323,20 @@ export class Ground {
     };
   }
 
-  /** The colour at a point, worked out through everything that lies there; {@link UNKNOWN}: nobody can say. */
-  sight(x: number, y: number, within?: readonly unknown[]): number {
+  /** So many coats lie there now: with it {@link sight} says later what was seen then. */
+  get mark(): number {
+    return this.#coats.length;
+  }
+
+  /** The colour at a point, worked out through everything that lies there; {@link UNKNOWN}: nobody can say. `until`: only what lay there at that {@link mark}. */
+  sight(x: number, y: number, within?: readonly unknown[], until = Infinity): number {
     const place = this.#place(x, y);
     const coats: Laid[] = [];
     let colour = this.#colours[place] as number;
     for (let at = this.#tops?.[place] ?? 0; at > 0; ) {
       const coat = this.#coats[at - 1] as Laid;
-      if (coats.push(coat) > DEEPEST || ++this.#looked > LOOKED_MAX) return UNKNOWN;
+      if (++this.#looked > LOOKED_MAX) return UNKNOWN;
+      if (at <= until && coats.push(coat) > DEEPEST) return UNKNOWN;
       ({ below: at, ground: colour } = coat);
     }
     for (const { paint, alpha, isMarker } of coats.reverse()) {

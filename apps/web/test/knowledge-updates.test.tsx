@@ -22,6 +22,7 @@ beforeAll(async () => {
 const UPDATES: KnowledgeUpdates = {
   ...{ canUpdate: true, byRevision: false, every: null, dueAt: null, waitsFor: null, held: null },
   haltedSince: null,
+  picturesGone: null,
 };
 
 const source = (isPrepared: boolean): KnowledgeSource => ({
@@ -55,7 +56,7 @@ function server(options: {
   const container = options.container !== false;
   const report = {
     ...{ added: 1, changed: 2, same: 100, gone: 3, removed: 0, lost: {}, unread: {} },
-    ...{ unreadExamples: [], samePlace: 0, samePlaces: [] },
+    ...{ unreadExamples: [], samePlace: 0, samePlaces: [], picturesGone: 0, picturesGoneFrom: [] },
   };
   const routes = ({ method, url, body }: ApiRequest): Response | undefined => {
     if (!url.startsWith("/api/v1/knowledge/sources")) return undefined;
@@ -119,6 +120,32 @@ test("a MediaWiki can be read as a whole as well, and a refusal says why", async
     "Es wird schon eine andere Website gelesen.",
   );
   expect(api.asked).toEqual([{ method: "POST", url: "/updates/start", body: { all: true } }]);
+});
+
+test("pictures an update left out for their licence are told with the way to their pages", async () => {
+  const page = (key: string, name: string) => ({
+    key: key.repeat(32),
+    original: { kind: "web" as const, url: `https://a.example/wiki/${name}` },
+  });
+  const picturesGone = {
+    picturesGone: 3,
+    picturesGoneFrom: [
+      { ...page("a", "Bestellung"), title: "Bestellung anlegen" },
+      page("b", "Rechnung"),
+    ],
+  };
+  const { region } = await open(server({ updates: { byRevision: true, picturesGone } }));
+  expect(region.textContent).toContain(
+    "Auf 3 Seiten fehlen seit der letzten Aktualisierung Bilder",
+  );
+  expect(region.textContent).toContain("und eine weitere Stelle");
+  const link = within(region).getByRole("link", { name: "Bestellung anlegen" });
+  expect(link.getAttribute("href")).toBe(`/r/main/e/knowledge/${ID}/${"a".repeat(32)}`);
+});
+
+test("without such pictures nothing is said of them", async () => {
+  const { region } = await open(server({}));
+  expect(region.textContent).not.toContain("fehlen seit");
 });
 
 test.each([

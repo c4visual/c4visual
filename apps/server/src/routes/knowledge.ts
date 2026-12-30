@@ -1,5 +1,5 @@
 import { ROUTES as API } from "@c4visual/api-contract";
-import type { FastifyInstance } from "fastify";
+import type { FastifyBaseLogger, FastifyInstance } from "fastify";
 import { principalOf, requireAuth, transportOf } from "../auth/access.ts";
 import { clientKey } from "../auth/client-key.ts";
 import { hasRole } from "../auth/roles.ts";
@@ -9,8 +9,8 @@ import type { KnowledgeSourceService } from "../knowledge/sources.ts";
 import { type FilePassages, requirePlace } from "../knowledge-jobs/file-passage.ts";
 import type { SiteUpdates } from "../knowledge-jobs/site-updates.ts";
 import type { KnowledgeSites } from "../knowledge-jobs/sites.ts";
+import type { CompiledRef, ModelService } from "../model/model-service.ts";
 import type { KnowledgeSearch } from "../search/knowledge-search.ts";
-import type { Meaning } from "../search/meaning.ts";
 import type { PassageIndex } from "../search/passage-index.ts";
 import { addContractRoute } from "./descriptors.ts";
 import { sendPicture } from "./pictures.ts";
@@ -41,7 +41,7 @@ export function registerKnowledgeRoutes(
     readonly sites: KnowledgeSites;
     readonly search: KnowledgeSearch;
     readonly index: PassageIndex;
-    readonly meaning: Meaning;
+    readonly models: () => Pick<ModelService, "getCompiled">;
     readonly updates: SiteUpdates;
     /** Ends a job that still fills a state that is refused or deleted. */
     readonly stopFilling: (state: string) => Promise<void>;
@@ -71,17 +71,27 @@ export function registerKnowledgeRoutes(
     );
   });
 
-  const indexed = async () => ({
-    passages: await deps.index.size(),
-    complete: deps.index.isComplete,
-    meaning: deps.meaning.state,
-    vectors: await deps.meaning.count(),
-  });
-  addContractRoute(app, API.knowledgeIndex, indexed);
+  const indexed = async (log: FastifyBaseLogger) => {
+    let main: CompiledRef | null = null;
+    let isRead = true;
+    try {
+      main = await deps.models().getCompiled("main");
+    } catch (error) {
+      // The pages are counted all the same, and the index can be made anew.
+      log.error(
+        { err: error },
+        "knowledge search: main could not be read, its documents are not counted",
+      );
+      isRead = false;
+    }
+    const { complete, ...counted } = await deps.index.progress(main);
+    return { ...counted, complete: complete && isRead };
+  };
+  addContractRoute(app, API.knowledgeIndex, (_input, request) => indexed(request.log));
   addContractRoute(app, API.rebuildKnowledgeIndex, async (_input, request) => {
     await deps.index.rebuild();
     request.log.info("index of the knowledge search is made anew");
-    return indexed();
+    return indexed(request.log);
   });
 
   addContractRoute(app, API.knowledgeSource, ({ params }, request) =>
@@ -169,7 +179,7 @@ export function registerKnowledgeRoutes(
     API.changeKnowledgeFile,
     async ({ params: { id, file }, body }, request) => {
       const principal = principalOf(request);
-      await uploaded.correct(principal, id, file, body);
+      await uploaded.correct(principal, transportOf(request), id, file, body);
       return uploaded.list(principal, id);
     },
   );
@@ -219,6 +229,10 @@ export function registerKnowledgeRoutes(
 
   addContractRoute(app, API.knowledgeState, ({ params }, request) =>
     sources.openState({ principal: principalOf(request) }, params.id),
+  );
+
+  addContractRoute(app, API.knowledgeChanges, ({ params, query }, request) =>
+    sources.changes({ principal: principalOf(request) }, params.id, query),
   );
 
   addContractRoute(app, API.useKnowledgeState, async ({ params, body }, request) => {

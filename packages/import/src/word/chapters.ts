@@ -13,6 +13,7 @@ import {
 import { type DocumentProblem, DocumentRefused } from "../document/refused";
 import type { Block, Inline, Paragraph } from "./blocks";
 import { WordFileError, type WordFileProblem } from "./errors";
+import { faintParagraphs } from "./faint";
 import { writeMarkdown } from "./markdown";
 import { wordPackage } from "./package";
 import { readWordBlocks } from "./read";
@@ -52,7 +53,7 @@ const TEXT_BYTES = 64 * 1024 * 1024;
 /** Hands out the chapters of a Word file and answers how many there are. */
 export async function readChapters(file: OfficePackage, options: DocumentOptions): Promise<number> {
   const all = new Pictures(options);
-  const { blocks, pictures, lost, marginTexts } = blocksOf(file, options);
+  const { blocks, pictures, lost, marginTexts, faint } = blocksOf(file, options);
   const chapters = chaptersOf(blocks);
   if (chapters.length === 0) throw new DocumentRefused("empty");
   if (chapters.length > options.pages) throw new DocumentRefused("too-many-pages");
@@ -63,6 +64,7 @@ export async function readChapters(file: OfficePackage, options: DocumentOptions
     if (code !== undefined && (all.areWanted || !code.startsWith("picture-")))
       count(missing, code, by);
   }
+  if (faint > 0) count(missing, "doubtful-text", faint);
   for (const text of marginTexts) countMargins(missing, [text]);
   if (Object.keys(missing).length > 0) await options.about(missing);
   const parts = new Map(pictures.map(({ address, part }) => [address, part]));
@@ -87,13 +89,15 @@ export async function readChapters(file: OfficePackage, options: DocumentOptions
 function blocksOf(file: OfficePackage, { pictureBytes }: DocumentOptions) {
   let number = 0;
   try {
-    return readWordBlocks(
-      wordPackage(file),
+    const word = wordPackage(file);
+    const read = readWordBlocks(
+      word,
       { maxPictureBytes: pictureBytes, maxTextBytes: TEXT_BYTES },
       // Its bytes are read again when its chapter goes out: all of them at once would fill the memory.
       (_, part) => ({ address: `picture:${++number}`, part }),
       true,
     );
+    return { ...read, faint: faintParagraphs(word) };
   } catch (error) {
     if (!(error instanceof WordFileError)) throw error;
     throw new DocumentRefused(PROBLEMS[error.reason] ?? "damaged", { cause: error });

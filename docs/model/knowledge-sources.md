@@ -58,7 +58,7 @@ C4visual asks these questions, but it does not check the answers. When you are n
 3. Answer the two questions; without them the source cannot be saved. For files and lists of tables they are asked again at each upload, with your last answers filled in. The new answers hold
    for the whole source once you use the new state; a no on AI holds at once.
 4. Bring in the content, as described below for each kind.
-5. **Look before you use it.** What comes in is a prepared state. One read from a wiki is seen by all Experts and admins and waits 30 days for a decision. What you uploaded, files or a list of tables, is opened **only by you, and is deleted 24 hours after the last change** when you have not decided. Other Experts and admins see that there is a new state, and can refuse it. Admins can also see its pictures, under Administration → „Pictures“. The card says how many pages are new, changed and gone; „Look at the prepared pages“ („Vorbereitete Seiten ansehen“) opens them, for a list „Look at the prepared tables“ („Vorbereitete Tabellen ansehen“). Then
+5. **Look before you use it.** What comes in is a prepared state. One read from a wiki is seen by all Experts and admins and waits 30 days for a decision. What you uploaded, files or a list of tables, is opened **only by you, and is deleted 24 hours after the last change** when you have not decided. Other Experts and admins see that there is a new state, and can refuse it. Admins can also see its pictures, under Administration → „Pictures“. The card says how many pages are new, changed and gone, and **a click on a number shows exactly these pages**; the table of contents of the new state then says „New“ („Neu“) or „Changed“ („Geändert“) beside them. „Look at the prepared pages“ („Vorbereitete Seiten ansehen“) opens them, for a list „Look at the prepared tables“ („Vorbereitete Tabellen ansehen“). Then
    „Use the new state“ („Neuen Stand verwenden“) or „Refuse the new state“ („Neuen Stand verwerfen“).
 
 Bringing in content needs the [knowledge container](../operate/knowledge-container.md). Reading what is there does not.
@@ -82,6 +82,7 @@ When the site forbids it, there is no way around it here. A zip of the pages is 
 ### Reading a wiki again
 
 Once a wiki is in use, the source has **Update now**, and for a MediaWiki **Read everything again** as well. You need the second one when a template has changed: no number of an article changes with it, so an update does not notice.
+Every update asks for the **licences of the pictures** of a MediaWiki. One that has changed stands below the picture afterwards. When the wiki does not call a picture free any more, or names no licence for it any more, it is left out, and the source says on which pages.
 **Update by itself** is **Never** until an Expert chooses **Weekly** or **Monthly**. Before each update the hosts allowed then count, and what the site's `robots.txt` says then.
 
 A finished update is used by itself. It waits for an Expert
@@ -101,7 +102,8 @@ PDF, PowerPoint (`.pptx`), Word (`.docx`) or a zip file with HTML or Markdown pa
 
 ::: danger What nobody may read has to be out of the file before
 **Never rely on C4visual to black something out.** It does not find every covered place. Only in PDF and PowerPoint does it leave out text below a bar, and there only as far as it can tell: on a scanned page names can still come out as text, above all short names and numbers that are only blurred or pixelated, and whatever a bar does not cover completely.
-**From PowerPoint a text comes along as a whole when the bar covers only a part of its box, or when a picture lies over it.** The page says so then, but the name is there. **From Word everything below a bar or a picture comes along,** without a mark. And of a cropped picture the part that was cut off comes along, too.
+**From PowerPoint a text comes along as a whole when the bar covers only a part of its box, or when a picture or a thick line lies over it. A picture comes along as a whole, too, with what a bar on the slide covers in it.** The page says so then, but the name is there. **From Word everything below a bar or a picture comes along,** without a mark. **Text in the colour of its background,** such as white on white, comes along from Word and PowerPoint, too. The app says so when the colour was set at the text itself; when it comes from a style, or a picture or a shape may lie behind the text, it says nothing. And of a cropped picture the part that was cut off comes along, too.
+This list is not complete: there are more ways to hide a text than any program knows.
 Remove such places in the file itself before, with a program that really deletes them and does not just cover them. Check it: if the place can still be selected, copied or found by the search in the new file, it is still there.
 :::
 
@@ -111,9 +113,12 @@ Remove such places in the file itself before, with a program that really deletes
 4. „Read“ („Einlesen“). Keep C4visual open until all are sent; you can go on reading in it. What is missing stands there as „Not sent yet“ afterwards, and you have 24 hours to choose it once more.
 5. **Look at each file** before you choose „Use the new state“: are there names, faces, customer data or marks such as *confidential* in it? Headers and footers do not come along. C4visual counts them and says so when a mark such as *confidential* or *internal* stands in them, but does not find every one: look into the original for these as well. Correct title, version and edition under „Change details“.
 
-**A new edition:** choose „Bring in new files“ („Neue Dateien einbringen“). The files so far stand under „These files stay“. A new one of the same name replaces the old one. If it has another name, take the tick away from the old one. Before you use the state, it says which files fall away.
+**A new edition:** choose „Bring in new files“ („Neue Dateien einbringen“). The files so far stand under „These files stay“. A new one of the same name replaces the old one. If it has another name, take the tick away from the old one. Before you use the state, it says which files fall away. In a zip a title of its own on every page helps, *Create a purchase order* and not *Part 3*: by it C4visual finds the page again in the new edition, and links to it stay right.
 Your answers to the two questions then hold for the files that stay as well, also a yes on AI.
 Title, version and edition of the old file do not come along: enter those of the new one under „Change details“ before you use the new state. **The version of the source stays until somebody changes it,** and stands on every page whose file names none of its own. If it is no longer right, change it afterwards under „Edit“ („Bearbeiten“).
+
+**Overlooked something?** Title, version and edition can still be corrected when the file is already in use, without sending it again. On the card of the source, unfold the line that says who confirmed the files, and choose „Change details“ („Angaben ändern“) at the file.
+Every Expert and admin can do that, and it holds at once for everybody: on the pages, in the search and for AI programs. Links to the pages stay right.
 
 **The PDF says that copying is not allowed?** Then it is read only after you confirm for this file that a licence or a contract allows it all the same.
 
@@ -124,18 +129,38 @@ Title, version and edition of the old file do not come along: enter those of the
 | Zip | The folders become the table of contents. PDF, PowerPoint and Word files in it are not read; choose these directly |
 | `.ppt`, `.doc`, `.chm`, files with macros or a password | Are refused, and the app says how to save them |
 
+### What comes out of a file
+
+**What comes out of a PDF file.** Headings, lists, tables and pictures come from the marks the file has, otherwise from where the text stands. A table that is not certain stays as it is printed, line by line.
+Where the order of the text on a page can be read in two ways, the page says so and names the place in the original. Text nobody sees on the page, such as a name below a black bar, is left out and counted where C4visual is certain. In doubt it stays, with a mark, and on a scanned page names that somebody made unreadable can still come out ([what has to be out of the file before](#bring-in-files)).
+A scanned page comes as a picture; what a scanner has recognised stands below it and says that it may be wrong. For each file the app says how many pages have no text and what is missing. We tried
+files from LibreOffice, browsers, TeX and several PDF programs, not files saved by Microsoft Office itself. A sheet whose table goes over the width of two pages stays split: the second page has values without
+the names of their rows.
+
+**What comes out of the other files.**
+
+- *PowerPoint* (`.pptx`): one page per slide with its title, texts, tables, pictures and notes. A slide that is hidden in the presentation is marked. What stands beside the slide is left out and counted. A cropped picture comes whole, and the app says so. A text whose box lies wholly below one rectangle or ellipse that lets nothing through is left out and counted. When it is covered only in part, by a picture, by a thick line, by another form or only for a while in the show, the whole text comes along, and the app says so: take out of the file before what nobody may read. Charts, drawings and formulas are missing, and the app says how many.
+- *Word* (`.docx`): one page per main chapter. Text boxes, footnotes and formulas are missing and counted, hidden text too.
+- *Zip* with HTML or Markdown pages and their pictures, such as a wiki saved as files: the folders become the table of contents, and links between the pages work. PDF, PowerPoint and Word files in it are not read; the app gives their number, and you choose them directly.
+
+Headers and footers of PDF, PowerPoint and Word files are left out and counted, and the app says when a mark such as *confidential* stands in one. It does not find every such mark.
+
+Older formats (`.ppt`, `.doc`, `.chm`) and files with macros are refused, and the app says how to save them.
+
 ### What the marks on the pages mean
 
 A page rather shows less than something wrong. What is missing or uncertain stands with it, except page numbers. For Word it stands at the file as a whole, not at the single chapter:
 
 | Mark | What it means |
 |---|---|
-| „The order of the text on this page is uncertain. Please look at the original: manual.pdf, page 12.“ | In the original the text stands in columns or boxes, and C4visual is not certain what comes first. Sentences may be mixed up. The original counts |
+| „The order of the text on this page is uncertain. Please look at the original: manual.pdf, page 12.“ | In the original the text stands in columns or boxes, and C4visual is not certain what comes first. Sentences may be mixed up. Or the page goes on beside another one, as a wide sheet does: then the names of its rows stand on an earlier page. The original counts |
+| „1 page missing from the file“ | The file names this page and does not have it, or not what stands on it, so the file is damaged. The other pages are read. Get the file once more from where it came |
 | „2 tables as printed“ | Which value belongs to which column was not certain. So the lines stand as they are printed, with their gaps |
 | „1 page only as a picture“ | A scanned page. You see it as a picture, and the search finds nothing in it, unless the next mark stands with it |
 | „1 text recognised automatically“ | The text below the picture comes from a scanner, and the search finds it. Letters and numbers may be wrong; if in doubt, the picture counts |
 | „1 cropped picture is there as a whole“ | The part that was cut off can be seen now, too. If nobody may see it, really cut the picture before, and bring the file in again |
-| „1 text is there in full, in the original it may not be visible“ | On the slide a shape, a table or a picture lies over the text or a part of it; in a PDF it was not certain whether it stands out from its ground or was made unreadable. Often it is harmless, such as a picture at its edge or a shadow. **Look whether something was meant to be covered there:** if so, delete it in the file and bring the file in again |
+| „1 picture is there as a whole, on the slide something lies over it“ | On the slide a shape covers a part of the picture, and here the picture is without it. Often it is only decoration. **Look whether something in it was meant to be covered:** if so, cover it in the picture itself, and bring the file in again |
+| „1 text is there in full, in the original it may not be visible“ | On the slide a shape, a thick line, a table or a picture lies over the text or a part of it; in Word or on the slide the text has the colour of its background; in a PDF it was not certain whether it stands out from its ground or was made unreadable. Often it is harmless, such as a picture at its edge or a shadow. **Look whether something was meant to be covered there:** if so, delete it in the file and bring the file in again |
 | „240 headers or footers left out“ | They stand on every page, on a slide or in Word, and do not come along. This stands at the file only, while you decide on the state. Page numbers alone are not counted |
 | „240 headers or footers with a mark such as confidential or internal left out“ | **Find out for whom the file is meant** before you use the state. Only a few words in German and English are looked for: without this mark there may still be one, for example in a picture |
 | „2 places with invisible text left out“ | Nobody sees them in the original, for example in a PDF white on white or below a bar, in PowerPoint beside the slide or wholly below a shape, in Word marked as hidden. **This is no proof that everything covered is gone, and text that a website hides only through its styling comes along** |
@@ -165,7 +190,7 @@ Never correct a page from outside: C4visual does not let you, because the next e
 On the page of a system or module everything there is about it stands under **Knowledge**. The order is the one in which you can rely on it: first your company's own documents about the system, then the instructions and test cases of the steps that run in it,
 last the knowledge sources, which others wrote. A system shows the sources of its modules as well, a module those of its system.
 
-From your work you get there from a process: choose a step and open **Instructions**. Below them **Knowledge about …** leads to the step's system and says how many documents and sources there are.
+From your work you get there from a process: choose a step and open **Instructions**. Below them **Knowledge about …** leads to the step's system and says how many documents and sources there are. Until you choose a step, it is the one the page marks by itself.
 
 The tables and columns of a data dictionary show in **Expert** mode. Search for a name, from three characters on also for a part of one or a word of a description. Beside each column stands the field your model stores in it. A name that is not in the list
 need not be missing in the database: the list need not be complete. Experts and admins also open **Differences to the model** there.

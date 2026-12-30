@@ -16,7 +16,7 @@ import {
 } from "@c4visual/api-contract";
 import { picturesOf, withoutPictures } from "@c4visual/markdown";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
-import type { Principal } from "../auth/permissions.ts";
+import type { Principal, Transport } from "../auth/permissions.ts";
 import type { Database } from "../db/client.ts";
 import {
   knowledgeConfirmations,
@@ -28,6 +28,7 @@ import {
 } from "../db/schema.ts";
 import { ApiProblem } from "../errors.ts";
 import type { PictureService } from "../pictures/service.ts";
+import type { RecordAudit } from "../write/audit.ts";
 import { compareEdition } from "./addresses.ts";
 import {
   EMPTY_REPORT,
@@ -37,7 +38,16 @@ import {
   seesState,
   type Within,
 } from "./entrance.ts";
-import { addToTexts, dropPages, dropUnshown, lockState, openState, type StateRow } from "./rows.ts";
+import {
+  addToTexts,
+  dropPages,
+  dropUnshown,
+  lockSource,
+  lockState,
+  lockStates,
+  openState,
+  type StateRow,
+} from "./rows.ts";
 import { settle } from "./tree.ts";
 
 // The files of one upload (#661): a prepared state with a row for each. A file is read whole or leaves no trace, so another one that fails costs nothing,
@@ -51,6 +61,7 @@ export interface KnowledgeFilesDeps {
   readonly db: Database;
   readonly entrance: KnowledgeEntrance;
   readonly pictures: Pick<PictureService, "drop">;
+  readonly recordAudit: RecordAudit;
   readonly limits: {
     readonly files: number;
     readonly fileBytes: number;
@@ -279,13 +290,16 @@ export class KnowledgeFiles {
     return stateId;
   }
 
-  /** @throws ApiProblem `not_found`; `conflict` while a file is being read */
+  /** @throws ApiProblem `not_found`; `conflict` while a file is being read, or as {@link correctInUse} */
   async correct(
-    principal: Pick<Principal, "userId">,
+    principal: Pick<Principal, "userId" | "tokenId">,
+    transport: Transport,
     source: string,
     file: string,
-    { title, version, edition, leftOut }: ChangeKnowledgeFileRequest,
+    request: ChangeKnowledgeFileRequest,
   ): Promise<void> {
+    if (await this.correctInUse(principal, transport, source, file, request)) return;
+    const { title, version, edition, leftOut } = request;
     const { state } = await this.own(this.db, principal, source, file);
     const isHeld = (await this.deps.held()).has(state.id);
     await this.change(state.id, async (tx, locked) => {
@@ -312,13 +326,98 @@ export class KnowledgeFiles {
   }
 
   /**
+   * Corrects a file of the state in use, at once and for everybody. `false`: it is none of those. A file that stays in a prepared state brings its words along, so
+   * they are corrected there, too, or the old ones would come back with that state; what somebody has changed there already stays as it is.
+   *
+   * @throws ApiProblem `not_found`; `conflict` when somebody else has changed it meanwhile, or it should be left out
+   */
+  private async correctInUse(
+    principal: Pick<Principal, "userId" | "tokenId">,
+    transport: Transport,
+    sourceId: string,
+    file: string,
+    { title, version, edition, leftOut, was }: ChangeKnowledgeFileRequest,
+  ): Promise<boolean> {
+    return this.db.transaction(async (tx) => {
+      const source = await lockSource(tx, sourceId);
+      if (source === undefined) throw notFound();
+      await lockStates(tx, { source: sourceId });
+      const { liveState } = source;
+      const row = (liveState === null ? [] : await filesOf(tx, liveState)).find(
+        ({ id, status }) => id === file && status === "read",
+      );
+      if (liveState === null || row === undefined) return false;
+      if (leftOut) throw new ApiProblem("conflict", "A file in use cannot be left out");
+      const words = { title, version, edition };
+      // First of all: whose answer was lost and who tries again is not told that it was somebody else.
+      if (isSameWords(row, words)) return true;
+      if (was === undefined || !isSameWords(row, was))
+        throw new ApiProblem("conflict", "Somebody else has changed these details meanwhile");
+      const open = await openState(tx, sourceId);
+      const theirFile =
+        open === undefined
+          ? undefined
+          : (await filesOf(tx, open.id)).find(({ name }) => name === row.name);
+      const kept = theirFile !== undefined && isKept(theirFile) ? theirFile : undefined;
+      // Another edition of it has words of its own, though a page that is the same in both is one row.
+      const apart = kept === undefined ? open?.id : undefined;
+      await lockPagesOf(tx, open === undefined ? [liveState] : [liveState, open.id], row.name);
+      await this.write(tx, liveState, row, words, apart);
+      if (open !== undefined && kept !== undefined) {
+        const follow = <T>(now: T, before: T, next: T) => (now === before ? next : now);
+        const theirs = {
+          title: follow(kept.title, row.title, title),
+          version: follow(kept.version, row.version, version),
+          edition: follow(kept.edition, row.edition, edition),
+        };
+        if (!isSameWords(kept, theirs)) {
+          await this.write(tx, open.id, kept, theirs);
+          // Whoever has looked at that state looks once more before using it.
+          await tx
+            .update(knowledgeStates)
+            .set({ changedAt: this.now() })
+            .where(eq(knowledgeStates.id, open.id));
+        }
+      }
+      const actor = { userId: principal.userId, tokenId: principal.tokenId, transport };
+      const { id, element, name } = source;
+      await this.deps.recordAudit(
+        { type: "knowledge-source", actor, action: "correct-file", source: id, element, name },
+        tx,
+      );
+      return true;
+    });
+  }
+
+  /**
+   * The words of a file of the state in use, or of one that keeps it, on its row and its pages. `apart`: a state whose pages stay as they are.
+   *
+   * @throws ApiProblem `knowledge_texts_full`
+   */
+  private async write(
+    tx: Database,
+    state: string,
+    row: FileRow,
+    words: FileWords,
+    apart?: string,
+  ): Promise<void> {
+    await tx.update(knowledgeStateFiles).set(words).where(eq(knowledgeStateFiles.id, row.id));
+    await this.rename(tx, state, { ...row, ...words }, { apart });
+  }
+
+  /**
    * Corrects a file on its pages. Those the state in use has as well are written once more for this one, so the texts may grow; what does not fit takes the whole
    * change back. One that adds nothing goes through, also after a limit was lowered.
    *
    * @throws ApiProblem `knowledge_texts_full`
    */
-  private async rename(tx: Database, state: string, file: Parameters<typeof renamePages>[2]) {
-    const { added, total } = await renamePages(tx, state, file);
+  private async rename(
+    tx: Database,
+    state: string,
+    file: Parameters<typeof renamePages>[2],
+    inPlace?: Parameters<typeof renamePages>[3],
+  ) {
+    const { added, total } = await renamePages(tx, state, file, inPlace);
     if (added > 0 && total > this.deps.limits.textBytes)
       throw new ApiProblem(
         "knowledge_texts_full",
@@ -706,6 +805,36 @@ const ofFile = (tx: Database, state: string, name: string) =>
       ),
     );
 
+type FileWords = Pick<FileRow, "title" | "version" | "edition">;
+
+const isSameWords = (one: FileWords, other: FileWords) =>
+  one.title === other.title && one.version === other.version && one.edition === other.edition;
+
+/** A file of a prepared state that stays as it was in use: no reader counted its pages. */
+const isKept = ({ status, total }: Pick<FileRow, "status" | "total">) =>
+  status === "read" && total === null;
+
+/** Locks the pages of a file in these states by their id, as everybody does who lets go of pages, before the first of them is written. */
+async function lockPagesOf(tx: Database, states: readonly string[], file: string): Promise<void> {
+  await tx
+    .select({ id: knowledgePages.id })
+    .from(knowledgePages)
+    .where(
+      and(
+        inArray(
+          knowledgePages.id,
+          tx
+            .select({ page: knowledgeStatePages.page })
+            .from(knowledgeStatePages)
+            .where(inArray(knowledgeStatePages.state, [...states])),
+        ),
+        sql`${knowledgePages.original} ->> 'file' = ${file}`,
+      ),
+    )
+    .orderBy(asc(knowledgePages.id))
+    .for("no key update");
+}
+
 /** What a person said about the file, on each of its pages. */
 const namedBy = ({ version, edition }: Pick<FileRow, "version" | "edition">) => ({
   ...(version === null ? {} : { version }),
@@ -726,11 +855,15 @@ export const filePage = ({
 /**
  * Writes the title of a file, its version and the day of its edition on its pages. A page the state in use shares gets a row of its own: what is in use stays as it is.
  * Answers how many bytes the texts have grown by that, and all of them now.
+ *
+ * `inPlace`: the state in use itself is corrected, so its rows are, too. The search keeps what it made of them, since it knows nothing of version and day. A row
+ * with another title is a new one all the same: that is how the search learns of it. What the state `apart` shares with it stays there as it is, as a copy.
  */
 async function renamePages(
   tx: Database,
   state: string,
   { name, title, version, edition }: Pick<FileRow, "name" | "title" | "version" | "edition">,
+  inPlace?: { readonly apart: string | undefined },
 ): Promise<{ readonly added: number; readonly total: number }> {
   let [added, total] = [0, 0];
   const keys = (await ofFile(tx, state, name)).map(({ key }) => key).sort();
@@ -745,6 +878,29 @@ async function renamePages(
           inArray(knowledgeStatePages.key, keys.slice(at, at + 100)),
         ),
       );
+    const shared = new Set(
+      inPlace?.apart === undefined
+        ? []
+        : (
+            await tx
+              .select({ page: knowledgeStatePages.page })
+              .from(knowledgeStatePages)
+              .where(
+                and(
+                  eq(knowledgeStatePages.state, inPlace.apart),
+                  inArray(
+                    knowledgeStatePages.page,
+                    rows.map(({ page }) => page.id),
+                  ),
+                ),
+              )
+          ).map(({ page }) => page),
+    );
+    const corrected: { readonly id: number; readonly fingerprint: string }[] = [];
+    const copied: {
+      readonly id: number;
+      readonly row: Omit<(typeof rows)[number]["page"], "id">;
+    }[] = [];
     const changed = rows.flatMap(({ key, page: { id, ...page } }) => {
       // The database keeps the parts of `original` in an order of its own, and the fingerprint is made of them as they were sent.
       const own = page.original as Extract<KnowledgeOriginal, { kind: "file" }>;
@@ -761,8 +917,39 @@ async function renamePages(
         title: key === pageKey(name) ? title : page.title,
       };
       const fingerprint = fingerprintOf(next);
-      return fingerprint === page.fingerprint ? [] : [{ key, id, row: { ...next, fingerprint } }];
+      if (fingerprint === page.fingerprint) return [];
+      if (inPlace !== undefined && next.title === page.title) {
+        corrected.push({ id, fingerprint });
+        if (shared.has(id)) copied.push({ id, row: page });
+        return [];
+      }
+      return [{ key, id, row: { ...next, fingerprint } }];
     });
+    if (copied.length > 0 && inPlace?.apart !== undefined) {
+      const copies = await tx
+        .insert(knowledgePages)
+        .values(copied.map(({ row }) => row))
+        .returning({ id: knowledgePages.id, reference: knowledgePages.reference });
+      const byReference = new Map(copies.map(({ id, reference }) => [reference, id]));
+      for (const { id, row } of copied)
+        await tx
+          .update(knowledgeStatePages)
+          .set({ page: byReference.get(row.reference) as number })
+          .where(
+            and(eq(knowledgeStatePages.state, inPlace.apart), eq(knowledgeStatePages.page, id)),
+          );
+      const bytes = copied.reduce((sum, { row }) => sum + row.bytes, 0);
+      total = await addToTexts(tx, bytes);
+      added += bytes;
+    }
+    if (corrected.length > 0)
+      await tx.execute(sql`
+        update ${knowledgePages} set version = ${version}, date = ${edition}::date, fingerprint = c.fingerprint
+        from unnest(
+          ${sql.param(corrected.map(({ id }) => id))}::bigint[],
+          ${sql.param(corrected.map(({ fingerprint }) => fingerprint))}::text[]
+        ) as c (id, fingerprint)
+        where ${knowledgePages.id} = c.id`);
     if (changed.length === 0) continue;
     const made = await tx
       .insert(knowledgePages)
@@ -817,6 +1004,8 @@ function minus(all: KnowledgeReport, part: KnowledgeReport, file?: string): Know
     unread: lessCounts(all.unread, part.unread),
     unreadExamples: unreadExamples.slice(0, KNOWLEDGE_REPORT_EXAMPLES),
     samePlaces: (all.samePlaces ?? []).filter(({ key }) => !places.has(key)),
+    // Only an update of a wiki has these.
+    ...{ picturesGone: 0, picturesGoneFrom: [] },
   };
 }
 
@@ -829,7 +1018,7 @@ function fileOf(row: FileRow, page: string | null, isHeld: boolean): KnowledgeFi
     ...{ pages, textless, tables, pictureCount, page },
     status: isLeftBehind
       ? "failed"
-      : row.status === "read" && row.total === null
+      : isKept(row)
         ? "kept"
         : row.status === "read" && textless === pages
           ? "no-text"

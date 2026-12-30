@@ -56,7 +56,7 @@ C4visual stellt diese Fragen, prüft die Antworten aber nicht. Fragen Sie im Zwe
 3. Beantworten Sie die beiden Fragen; ohne sie lässt sich die Quelle nicht speichern. Bei Dateien und Tabellenlisten werden sie jedes Mal neu gestellt, wenn Sie etwas einbringen; Ihre letzten Antworten
    sind schon ausgefüllt. Die neuen gelten für die ganze Quelle, sobald Sie den neuen Stand verwenden; ein Nein bei der KI gilt sofort.
 4. Bringen Sie den Inhalt ein, wie unten für jede Art beschrieben.
-5. **Sehen Sie nach, bevor Sie ihn verwenden.** Was hereinkommt, ist ein vorbereiteter Stand. Einen aus einem Wiki gelesenen sehen alle Experten und Admins, und er wartet 30 Tage auf eine Entscheidung. Was Sie hochgeladen haben, Dateien oder eine Tabellenliste, öffnen **nur Sie, und es wird 24 Stunden nach der letzten Änderung gelöscht**, wenn Sie nicht entschieden haben. Andere Experten und Admins sehen, dass es einen neuen Stand gibt, und können ihn verwerfen. Admins sehen außerdem seine Bilder, unter Administration → „Bilder“. Die Karte nennt, wie viele Seiten neu oder geändert sind und wegfallen; „Vorbereitete Seiten ansehen“ öffnet sie, bei einer Liste „Vorbereitete Tabellen ansehen“. Danach
+5. **Sehen Sie nach, bevor Sie ihn verwenden.** Was hereinkommt, ist ein vorbereiteter Stand. Einen aus einem Wiki gelesenen sehen alle Experten und Admins, und er wartet 30 Tage auf eine Entscheidung. Was Sie hochgeladen haben, Dateien oder eine Tabellenliste, öffnen **nur Sie, und es wird 24 Stunden nach der letzten Änderung gelöscht**, wenn Sie nicht entschieden haben. Andere Experten und Admins sehen, dass es einen neuen Stand gibt, und können ihn verwerfen. Admins sehen außerdem seine Bilder, unter Administration → „Bilder“. Die Karte nennt, wie viele Seiten neu oder geändert sind und wegfallen, und **ein Klick auf eine Zahl zeigt genau diese Seiten**; im Inhaltsverzeichnis des neuen Standes steht dann „Neu“ oder „Geändert“ dabei. „Vorbereitete Seiten ansehen“ öffnet sie, bei einer Liste „Vorbereitete Tabellen ansehen“. Danach
    „Neuen Stand verwenden“ oder „Neuen Stand verwerfen“.
 
 Um Inhalte einzubringen, brauchen Sie den [Wissens-Container](../operate/knowledge-container.md). Um zu lesen, was da ist, nicht.
@@ -80,6 +80,7 @@ Verbietet es die Website, führt hier kein Weg daran vorbei. Dann hilft eine Zip
 ### Ein Wiki wieder lesen
 
 Ist ein Wiki in Verwendung, steht an der Quelle **Jetzt aktualisieren**, bei einem MediaWiki auch **Alles neu lesen**. Das zweite braucht es, wenn sich eine Vorlage geändert hat: Dann ändert sich keine Nummer am Artikel, und die Aktualisierung bemerkt es nicht.
+Nach den **Lizenzen der Bilder** eines MediaWiki fragt jede Aktualisierung. Eine geänderte steht danach unter dem Bild. Nennt das Wiki ein Bild nicht mehr frei oder keine Lizenz mehr dafür, fällt es weg, und an der Quelle steht, auf welchen Seiten.
 **Automatisch aktualisieren** steht auf **Nie**, bis ein Experte **Wöchentlich** oder **Monatlich** wählt. Vor jeder Aktualisierung zählt, welche Hosts dann erlaubt sind und was die `robots.txt` der Website dann sagt.
 
 Eine fertige Aktualisierung wird von selbst verwendet. Sie wartet auf einen Experten,
@@ -99,7 +100,8 @@ PDF, PowerPoint (`.pptx`), Word (`.docx`) oder eine Zip-Datei mit HTML- oder Mar
 
 ::: danger Was niemand lesen darf, muss vorher aus der Datei heraus
 **Verlassen Sie sich nie darauf, dass C4visual etwas schwärzt.** Es findet nicht jede verdeckte Stelle. Nur in PDF und PowerPoint lässt es Text unter einem Balken weg, und auch dort nur, soweit es ihn erkennt: Auf einer gescannten Seite können trotzdem Namen als Text herauskommen, vor allem kurze Namen und Nummern, die nur unscharf oder gerastert gemacht sind, und alles, was ein Balken nicht ganz bedeckt.
-**Aus PowerPoint kommt ein Text ganz mit, wenn der Balken nur einen Teil seines Kastens verdeckt oder ein Bild darüber liegt.** Die Seite sagt es dann, aber der Name steht da. **Aus Word kommt alles mit, was unter einem Balken oder Bild liegt,** ohne Hinweis. Und von einem zugeschnittenen Bild kommt auch der abgeschnittene Teil.
+**Aus PowerPoint kommt ein Text ganz mit, wenn der Balken nur einen Teil seines Kastens verdeckt oder ein Bild oder eine dicke Linie darüber liegt. Auch ein Bild kommt ganz mit, samt dem, was ein Balken auf der Folie darin verdeckt.** Die Seite sagt es dann, aber der Name steht da. **Aus Word kommt alles mit, was unter einem Balken oder Bild liegt,** ohne Hinweis. Auch **Text in der Farbe seines Hintergrunds,** etwa weiß auf weiß, kommt aus Word und PowerPoint mit. Die App sagt es, wenn die Farbe am Text selbst eingestellt ist; kommt sie aus einer Formatvorlage, oder kann ein Bild oder eine Form hinter dem Text liegen, sagt sie nichts. Und von einem zugeschnittenen Bild kommt auch der abgeschnittene Teil.
+Diese Liste ist nicht vollständig: Es gibt mehr Wege, einen Text zu verstecken, als ein Programm kennt.
 Entfernen Sie solche Stellen vorher in der Datei selbst, mit einem Programm, das sie wirklich löscht und nicht nur überdeckt. Prüfen Sie es: Lässt sich die Stelle in der neuen Datei noch markieren, kopieren oder über die Suche finden, ist sie noch da.
 :::
 
@@ -109,9 +111,12 @@ Entfernen Sie solche Stellen vorher in der Datei selbst, mit einem Programm, das
 4. „Einlesen“. Lassen Sie C4visual offen, bis alle gesendet sind; weiterlesen können Sie darin. Was fehlt, steht danach als „Noch nicht gesendet“ da, und Sie haben 24 Stunden, es noch einmal zu wählen.
 5. **Sehen Sie jede Datei an,** bevor Sie „Neuen Stand verwenden“ wählen: Stehen Namen, Gesichter, Kundendaten oder Vermerke wie *vertraulich* darin? Kopf- und Fußzeilen kommen nicht mit. C4visual zählt sie und sagt es, wenn ein Vermerk wie *vertraulich* oder *intern* darin steht, findet aber nicht jeden: Sehen Sie dafür auch ins Original. Titel, Version und Ausgabe berichtigen Sie unter „Angaben ändern“.
 
-**Eine neue Ausgabe:** Wählen Sie „Neue Dateien einbringen“. Die bisherigen Dateien stehen unter „Diese Dateien bleiben“. Eine neue mit demselben Namen ersetzt die alte. Heißt sie anders, nehmen Sie das Häkchen bei der alten weg. Vor dem Verwenden steht da, welche Dateien wegfallen.
+**Eine neue Ausgabe:** Wählen Sie „Neue Dateien einbringen“. Die bisherigen Dateien stehen unter „Diese Dateien bleiben“. Eine neue mit demselben Namen ersetzt die alte. Heißt sie anders, nehmen Sie das Häkchen bei der alten weg. Vor dem Verwenden steht da, welche Dateien wegfallen. In einer Zip-Datei hilft ein eigener Titel auf jeder Seite, *Bestellung anlegen* statt *Teil 3*: Daran erkennt C4visual die Seite in der neuen Ausgabe wieder, und Links auf sie bleiben richtig.
 Ihre Antworten auf die beiden Fragen gelten dann auch für die Dateien, die bleiben, auch ein Ja bei der KI.
 Titel, Version und Ausgabe der alten Datei kommen nicht mit: Tragen Sie die der neuen unter „Angaben ändern“ ein, bevor Sie den neuen Stand verwenden. **Die Version der Quelle bleibt, bis jemand sie ändert,** und steht auf jeder Seite, deren Datei keine eigene nennt. Gilt sie nicht mehr, ändern Sie sie danach unter „Bearbeiten“.
+
+**Etwas übersehen?** Titel, Version und Ausgabe berichtigen Sie auch noch, wenn die Datei schon in Verwendung ist, ohne sie noch einmal zu senden. Klappen Sie auf der Karte der Quelle die Zeile auf, in der steht, wer die Dateien bestätigt hat, und wählen Sie bei der Datei „Angaben ändern“.
+Das kann jeder Experte und Admin, und es gilt sofort für alle: auf den Seiten, in der Suche und für KI-Programme. Links auf die Seiten stimmen weiter.
 
 **Im PDF steht, dass Kopieren nicht erlaubt ist?** Dann wird es erst gelesen, wenn Sie für diese Datei bestätigen, dass eine Lizenz oder ein Vertrag es doch erlaubt.
 
@@ -122,18 +127,38 @@ Titel, Version und Ausgabe der alten Datei kommen nicht mit: Tragen Sie die der 
 | Zip | Die Ordner werden zum Inhaltsverzeichnis. PDF-, PowerPoint- und Word-Dateien darin werden nicht gelesen; wählen Sie diese direkt |
 | `.ppt`, `.doc`, `.chm`, Dateien mit Makros oder Kennwort | Werden abgewiesen, und die App sagt, wie Sie sie speichern |
 
+### Was aus einer Datei wird
+
+**Was aus einer PDF-Datei wird.** Überschriften, Listen, Tabellen und Bilder kommen aus den Angaben in der Datei, sonst aus der Anordnung des Textes. Eine Tabelle, die nicht eindeutig ist, bleibt Zeile für Zeile so stehen, wie
+sie gedruckt ist. Wo sich die Reihenfolge des Textes auf zwei Arten lesen lässt, sagt es die Seite und nennt die Stelle im Original. Text, den auf der Seite niemand sieht, etwa ein Name unter einem schwarzen Balken, wird weggelassen und gezählt, wo C4visual sicher ist. Im Zweifel bleibt er stehen, mit einem Hinweis, und auf einer gescannten Seite können unkenntlich gemachte Namen trotzdem herauskommen ([was vorher aus der Datei heraus muss](#dateien-einbringen)).
+Eine gescannte Seite kommt als Bild; was ein Scanner erkannt hat, steht darunter mit dem Hinweis, dass es falsch sein kann. Die App sagt für jede Datei, wie viele Seiten keinen Text haben und was fehlt.
+Ausprobiert haben wir Dateien aus LibreOffice, Browsern, TeX und mehreren PDF-Programmen, nicht aber Dateien, die Microsoft Office selbst gespeichert hat. Eine Tabelle, die über die Breite von zwei Seiten geht, bleibt geteilt:
+Auf der zweiten Seite stehen Werte ohne die Namen ihrer Zeilen.
+
+**Was aus den anderen Dateien wird.**
+
+- *PowerPoint* (`.pptx`): eine Seite je Folie mit Titel, Texten, Tabellen, Bildern und Notizen. Eine Folie, die in der Präsentation ausgeblendet ist, ist gekennzeichnet. Was neben der Folie steht, wird weggelassen und gezählt. Ein zugeschnittenes Bild kommt ganz mit, und die App sagt es. Text, dessen Kasten ganz unter einem undurchsichtigen Rechteck oder einer Ellipse liegt, wird weggelassen und gezählt. Ist er nur zum Teil verdeckt, von einem Bild, von einer dicken Linie, von einer anderen Form oder in der Vorführung nur zeitweise, kommt er ganz mit, und die App sagt es: Was niemand lesen darf, nehmen Sie vorher aus der Datei. Diagramme, Zeichnungen und Formeln fehlen; die App sagt, wie viele.
+- *Word* (`.docx`): eine Seite je Hauptkapitel. Textfelder, Fußnoten und Formeln fehlen und werden gezählt, verborgener Text auch.
+- *Zip* mit HTML- oder Markdown-Seiten und ihren Bildern, zum Beispiel ein als Dateien gespeichertes Wiki: Die Ordner werden zum Inhaltsverzeichnis, und Links zwischen den Seiten funktionieren. PDF-, PowerPoint- und Word-Dateien darin werden nicht gelesen; die App nennt ihre Anzahl, und Sie wählen sie direkt.
+
+Kopf- und Fußzeilen von PDF-, PowerPoint- und Word-Dateien werden weggelassen und gezählt, und die App sagt es, wenn ein Vermerk wie *vertraulich* darin steht. Jeden solchen Vermerk findet sie nicht.
+
+Ältere Formate (`.ppt`, `.doc`, `.chm`) und Dateien mit Makros werden abgewiesen, und die App sagt, wie man sie speichert.
+
 ### Was die Hinweise auf den Seiten bedeuten
 
 Eine Seite zeigt lieber weniger als etwas Falsches. Was fehlt oder unsicher ist, steht dabei, außer Seitenzahlen. Bei Word steht es an der Datei als Ganzes, nicht am einzelnen Kapitel:
 
 | Hinweis | Was er bedeutet |
 |---|---|
-| „Die Reihenfolge des Textes auf dieser Seite ist unsicher. Bitte sehen Sie im Original nach: handbuch.pdf, Seite 12.“ | Der Text steht im Original in Spalten oder Kästen, und C4visual ist nicht sicher, was zuerst kommt. Sätze können vertauscht sein. Es zählt das Original |
+| „Die Reihenfolge des Textes auf dieser Seite ist unsicher. Bitte sehen Sie im Original nach: handbuch.pdf, Seite 12.“ | Der Text steht im Original in Spalten oder Kästen, und C4visual ist nicht sicher, was zuerst kommt. Sätze können vertauscht sein. Oder die Seite setzt eine andere nach rechts fort, wie bei einer breiten Tabelle aus Excel: Dann stehen die Namen ihrer Zeilen auf einer früheren Seite. Es zählt das Original |
+| „1 Seite fehlt in der Datei“ | Die Datei nennt diese Seite und hat sie nicht, oder nicht das, was darauf steht: Die Datei ist also beschädigt. Die anderen Seiten sind gelesen. Holen Sie die Datei noch einmal von dort, wo sie herkommt |
 | „2 Tabellen wie gedruckt“ | Welcher Wert zu welcher Spalte gehört, war nicht sicher. Die Zeilen stehen deshalb so da, wie sie gedruckt sind, auch mit ihren Lücken |
 | „1 Seite nur als Bild“ | Eine gescannte Seite. Sie ist als Bild zu sehen, und die Suche findet nichts darin, außer der nächste Hinweis steht dabei |
 | „1 Text automatisch erkannt“ | Der Text unter dem Bild kommt von einem Scanner, und die Suche findet ihn. Buchstaben und Zahlen können falsch sein; im Zweifel gilt das Bild |
 | „1 zugeschnittenes Bild steht ganz da“ | Auch der abgeschnittene Teil ist jetzt zu sehen. Darf das niemand, schneiden Sie das Bild vorher wirklich zu, und bringen Sie die Datei neu ein |
-| „1 Text steht ganz da, im Original ist er vielleicht nicht zu sehen“ | Auf der Folie liegt eine Form, eine Tabelle oder ein Bild über dem Text oder einem Teil davon; in einem PDF war nicht sicher zu erkennen, ob er sich von seinem Grund abhebt oder unkenntlich gemacht ist. Oft ist es harmlos, etwa ein Bild am Rand oder ein Schatten. **Sehen Sie nach, ob dort etwas verdeckt werden sollte:** Dann löschen Sie es in der Datei, und bringen Sie sie neu ein |
+| „1 Bild steht ganz da, auf der Folie liegt etwas darüber“ | Auf der Folie verdeckt eine Form einen Teil des Bildes, und hier steht das Bild ohne sie. Oft ist das nur Schmuck. **Sehen Sie nach, ob darin etwas verdeckt werden sollte:** Dann verdecken Sie es im Bild selbst, und bringen Sie die Datei neu ein |
+| „1 Text steht ganz da, im Original ist er vielleicht nicht zu sehen“ | Auf der Folie liegt eine Form, eine dicke Linie, eine Tabelle oder ein Bild über dem Text oder einem Teil davon; in Word oder auf der Folie hat der Text die Farbe seines Hintergrunds; in einem PDF war nicht sicher zu erkennen, ob er sich von seinem Grund abhebt oder unkenntlich gemacht ist. Oft ist es harmlos, etwa ein Bild am Rand oder ein Schatten. **Sehen Sie nach, ob dort etwas verdeckt werden sollte:** Dann löschen Sie es in der Datei, und bringen Sie sie neu ein |
 | „240 Kopf- oder Fußzeilen weggelassen“ | Sie stehen auf jeder Seite, einer Folie oder in Word und kommen nicht mit. Das steht nur bei der Datei, solange Sie über den Stand entscheiden. Seitenzahlen allein werden nicht gezählt |
 | „240 Kopf- oder Fußzeilen mit einem Vermerk wie vertraulich oder intern weggelassen“ | **Klären Sie, für wen die Datei gedacht ist,** bevor Sie den Stand verwenden. Gesucht wird nur nach wenigen Wörtern auf Deutsch und Englisch: Fehlt der Hinweis, kann trotzdem ein Vermerk dort stehen, zum Beispiel in einem Bild |
 | „2 Stellen mit unsichtbarem Text weggelassen“ | Im Original sieht sie niemand, zum Beispiel in einem PDF weiß auf weiß oder unter einem Balken, in PowerPoint neben der Folie oder ganz unter einer Form, in Word als verborgen markiert. **Das ist kein Beweis, dass alles Verdeckte weg ist, und Text, den eine Website nur durch ihre Gestaltung versteckt, kommt mit** |
@@ -163,7 +188,7 @@ Korrigieren Sie nie eine Seite von außen: C4visual lässt es nicht zu, denn die
 Auf der Seite eines Systems oder Moduls steht alles, was es dazu gibt, unter **Wissen**. Die Reihenfolge ist die, in der Sie sich darauf verlassen können: zuerst die Dokumente Ihres Unternehmens über das System, dann die Anleitungen und Testfälle der Schritte, die darin laufen,
 zuletzt die Wissensquellen, die andere geschrieben haben. Ein System zeigt auch die Quellen seiner Module, ein Modul die seines Systems.
 
-Aus der Arbeit heraus kommen Sie von einem Prozess dorthin: Wählen Sie einen Schritt und öffnen Sie **Anleitungen**. Darunter führt **Wissen zu …** zum System des Schritts und sagt, wie viele Dokumente und Quellen es gibt.
+Aus der Arbeit heraus kommen Sie von einem Prozess dorthin: Wählen Sie einen Schritt und öffnen Sie **Anleitungen**. Darunter führt **Wissen zu …** zum System des Schritts und sagt, wie viele Dokumente und Quellen es gibt. Solange Sie keinen Schritt wählen, ist es der, den die Seite von selbst markiert.
 
 Die Tabellen und Spalten eines Datenlexikons sind im Modus **Expert** zu sehen. Suchen Sie nach einem Namen, ab drei Zeichen auch nach einem Teil davon oder nach einem Wort aus einer Beschreibung. Neben jeder Spalte steht das Feld, das Ihr Modell ihr zuordnet. Steht ein Name nicht in der Liste,
 heißt das nicht, dass er in der Datenbank fehlt: Die Liste muss nicht vollständig sein. Experten und Admins öffnen dort auch **Abweichungen zum Modell**.

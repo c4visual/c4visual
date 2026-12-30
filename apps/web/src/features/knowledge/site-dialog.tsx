@@ -13,11 +13,17 @@ import { useQuery } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { DialogNote, DialogSection } from "../../components/dialog-parts";
+import {
+  DialogNote,
+  DialogSection,
+  LONG_DIALOG,
+  LONG_DIALOG_BODY,
+} from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
 import { ApiRequestError } from "../../lib/api";
+import { cn } from "../../lib/utils";
 import { FieldError, fieldClass, LABEL } from "../edit/fields";
 import { articlesOf, type ByInterface, MediaWikiChoices, usualChoice } from "./media-wiki-choice";
 import { siteLookQuery, useSiteWrites } from "./site-data";
@@ -76,8 +82,8 @@ export function SiteDialog(props: {
 
   return (
     <Dialog open onOpenChange={(open) => !open && !start.isPending && props.onClose()}>
-      <DialogContent className="flex max-h-[calc(100dvh-32px)] w-[640px] flex-col">
-        <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-[18px] py-4">
+      <DialogContent className={cn(LONG_DIALOG, "w-[640px]")}>
+        <div className={cn(LONG_DIALOG_BODY, "flex flex-col gap-4 px-[18px] py-4")}>
           <div>
             <DialogTitle>{t("knowledge.site.title", { name: source.name })}</DialogTitle>
             <DialogDescription>{t("knowledge.site.help")}</DialogDescription>

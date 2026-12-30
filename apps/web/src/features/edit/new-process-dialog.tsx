@@ -354,7 +354,7 @@ function NewProcessBody(
                 })}
         </DialogDescription>
       </div>
-      <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-[18px] py-4">
+      <div className="relative flex min-h-0 flex-col gap-4 overflow-y-auto px-[18px] py-4">
         <div className="flex flex-col gap-1.5">
           <label htmlFor={fieldIds.name} className={LABEL}>
             {t("edit.newProcess.name")}

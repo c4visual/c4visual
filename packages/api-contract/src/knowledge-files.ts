@@ -127,9 +127,11 @@ export const KnowledgeFilesResponse = z.object({
       counts: z.object({ added: count, changed: count, same: count, gone: count }).nullable(),
     })
     .nullable(),
-  /** The files of the state in use, which may stay without being sent again. */
+  /** The files of the state in use, which may stay without being sent again; `id` names one that is corrected. */
   inUse: z.array(
-    KnowledgeFile.pick({ name: true, title: true, version: true, edition: true, restricted: true }),
+    KnowledgeFile.pick({
+      ...{ name: true, title: true, version: true, edition: true, restricted: true },
+    }).extend({ id: z.uuid().optional() }),
   ),
   /** The last confirmation. */
   confirmed: KnowledgeConfirmation.nullable(),
@@ -173,12 +175,17 @@ export const PlaceKnowledgeFileRequest = z.strictObject({
 
 export type PlaceKnowledgeFileRequest = z.infer<typeof PlaceKnowledgeFileRequest>;
 
-/** Body of `changeKnowledgeFile`. A file that was left out comes back only by being sent again. */
-export const ChangeKnowledgeFileRequest = z.strictObject({
+const FileWords = z.strictObject({
   title,
   version: version.nullable(),
   edition: edition.nullable(),
+});
+
+/** Body of `changeKnowledgeFile`. A file that was left out comes back only by being sent again; one in use cannot be left out. */
+export const ChangeKnowledgeFileRequest = FileWords.extend({
   leftOut: z.boolean(),
+  /** What the person saw before the change. Required for a file in use, which several people may correct: nobody writes over the words of another unseen. */
+  was: FileWords.optional(),
 });
 
 export type ChangeKnowledgeFileRequest = z.infer<typeof ChangeKnowledgeFileRequest>;

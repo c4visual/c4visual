@@ -48,7 +48,7 @@ other place that shows a document. The interview's `AssistantMarkdown` stays apa
 
 **Whether a text still holds** (`document-standing.tsx`, #571): `StandingNote` below the approval line (`page`: with „seit …“ and the
 click), `StandingMark` in every list, `useStandingSheet` for the print. Lists read all marks of a version from one query
-(`useDocumentStates`) and never wait for it. The click sends back what the page was given and refreshes the texts and states of every ref,
+(`useDocumentStates`) and never wait for it. A text whose history the server still looks up (`unsure`, #823) says so in the place of the mark, and `UnsureNote` above a list says how many. The click sends back what the page was given and refreshes the texts and states of every ref,
 since an open proposal reads the same word.
 
 **„Anleitungen“** (`/r/$ref/instructions`, #560). `instructions-data.ts` groups the documents (pure, also for „Unsere

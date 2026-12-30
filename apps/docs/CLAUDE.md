@@ -51,6 +51,7 @@ here (dev dependency); the browser bundle it emits is listed in the image's thir
   (`changelogTokens`, `changelogLink`) keeps its release sections (no title, introduction, empty
   section or template comment) and rebases its repository-root links. `CHANGELOG.md` is a build
   input (turbo, docs.yml's `paths`).
+- A code block in a language the docs have not used before: add it to `code-languages.ts` (scripts/docs.test.mjs names it).
 - `<word>` placeholders and `{{` in a page's text stay text (`markdown.ts`), as on GitHub.
 - The reader guides of Getting started and Use (German and English, same headings) follow the
   approved sketch's form: task-style headings without numbers, a `<p class="lead">`, tables,
@@ -64,6 +65,7 @@ here (dev dependency); the browser bundle it emits is listed in the image's thir
 ```
 .vitepress/config.mts   site config: base, locales, nav and sidebar from structure.ts, search
 .vitepress/structure.ts the five parts and their pages (en/de labels)
+.vitepress/code-languages.ts  the languages of the code blocks, loaded before the first page
 .vitepress/markdown.ts  slugs, site and repository links, German anchors, placeholders, figures
 .vitepress/search.ts    the German search's sections of the English-only pages, and its build check
 .vitepress/development-note.ts  the note of the public site: it describes the version in development

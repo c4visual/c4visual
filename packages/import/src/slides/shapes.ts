@@ -1,3 +1,4 @@
+import { hexColour, isSameColour } from "../document/colour";
 import { parsePart } from "../document/office";
 import type { LostCode } from "../document/page";
 import { type LinkTarget, withoutSignIn } from "../link-target";
@@ -5,11 +6,20 @@ import { OFFICE_RELATIONSHIPS_NAMESPACES } from "../ooxml";
 import { scriptOf } from "../scripts";
 import type { Block, Inline, Paragraph } from "../word/blocks";
 import { isCut } from "../word/body";
-import { type Box, type Cover, coverOf, type Form, onSlide, type Turn, UNTURNED } from "./covers";
+import {
+  type Box,
+  type Cover,
+  coverOf,
+  type Form,
+  onSlide,
+  type Turn,
+  UNTURNED,
+  VEIL,
+} from "./covers";
 
 // The shapes of a slide, a layout or a page of notes, in the order of the file, each with its place on the slide.
 
-const NAMESPACES = {
+export const NAMESPACES = {
   ...OFFICE_RELATIONSHIPS_NAMESPACES,
   "http://schemas.openxmlformats.org/presentationml/2006/main": "p",
   "http://purl.oclc.org/ooxml/presentationml/main": "p",
@@ -47,6 +57,14 @@ export interface Shape {
   /** What it hides of all that was drawn before it; `undefined`: the layout says it. */
   readonly cover: Cover | undefined;
   readonly form: Form;
+  /** The one colour it is filled with, 0xRRGGBB; `undefined`: none, several, or one nobody can say. */
+  readonly paint: number | undefined;
+  /** The colours that are set for its texts, as far as nothing else makes them visible. */
+  readonly inks: ReadonlySet<number>;
+  /** A text of it has the colour that is set for what it stands on: a marker, or its cell of a table. */
+  readonly isFaint: boolean;
+  /** How thick its outline is, or the line it is, in the units of the slide; 0: none, a veil, or as thin as nobody says. */
+  readonly stroke: number;
   /** The numbers an animation calls it by: its own and those of its groups. */
   readonly ids: readonly string[];
   /** Drawn in space or with its text at an angle: its corners do not say what it hides or shows. */
@@ -73,6 +91,9 @@ export interface Print {
   readonly rows: number;
 }
 
+/** Answers the colour behind a name such as `bg1`; `asBackground`: when the theme's first fill for backgrounds is that colour and nothing else. */
+export type Scheme = (name: string, asBackground?: boolean) => number | undefined;
+
 export interface ShapesOptions {
   /** Where a relationship leads, when a browser may open it: the same object for the same one. */
   readonly link: (id: string) => LinkTarget | undefined;
@@ -80,6 +101,8 @@ export interface ShapesOptions {
   readonly withoutLinks?: boolean;
   /** Levels of the body, from 0, whose lines the master shows without a sign in front. */
   readonly plainLevels?: ReadonlySet<number>;
+  /** The colour behind a name such as `bg1`, by the master and its theme; `undefined`: nobody can say it. */
+  readonly scheme?: Scheme;
 }
 
 interface Bullet {
@@ -94,6 +117,10 @@ interface OpenShape {
   box: Box | undefined;
   cover: Cover | undefined;
   form: Form;
+  paint: number | undefined;
+  readonly inks: Set<number>;
+  isFaint: boolean;
+  stroke: number;
   readonly ids: string[];
   isAskew: boolean;
   print: Print;
@@ -118,10 +145,16 @@ interface OpenRun {
   link: LinkTarget | undefined;
   struck: boolean;
   shift: "raised" | "lowered" | undefined;
+  /** The colour set for it, and that of a marker behind it. */
+  ink: number | undefined;
+  marker: number | undefined;
+  /** An outline, a shadow or the like shows it whatever its colour. */
+  hasEffect: boolean;
 }
 
 const PLAIN: OpenRun = {
   ...{ bold: false, italic: false, link: undefined, struck: false, shift: undefined },
+  ...{ ink: undefined, marker: undefined, hasEffect: false },
 };
 
 /** From the units inside a group to those of the slide. */
@@ -142,9 +175,13 @@ interface OpenFill {
   readonly depth: number;
   colours: number;
   readonly alphas: number[];
+  /** Its colour, as long as nothing changes it. */
+  paint: number | undefined;
 }
 
 interface OpenTable {
+  /** The colours set for the texts of the cell that is read. */
+  inks: Set<number>;
   readonly rows: Block[][][];
   row: Block[][];
   cell: Paragraph[];
@@ -162,7 +199,10 @@ const UNCERTAIN: ReadonlySet<string> = new Set(["p:graphicFrame", "p:contentPart
 const FILLS: ReadonlySet<string> = new Set(
   ["noFill", "solidFill", "gradFill", "pattFill", "blipFill", "grpFill"].map((one) => `a:${one}`),
 );
-const COLOURS = /^a:(?:srgb|scheme|sys|prst|scrgb|hsl)Clr$/;
+/** What makes another colour of one. */
+const MODIFIERS =
+  /^a:(?:tint|shade|comp|inv|gray|gamma|invGamma|(?:lum|sat|hue|red|green|blue)(?:Mod|Off)?)$/;
+export const COLOURS = /^a:(?:srgb|scheme|sys|prst|scrgb|hsl)Clr$/;
 /** The body of a slide is a list unless something says otherwise. */
 const LISTS: ReadonlySet<string> = new Set(["body", "obj"]);
 const MAX_LEVEL = 8;
@@ -172,12 +212,22 @@ const FORMS: ReadonlyMap<string, Form> = new Map([
   ["rect", "rectangle"],
   ["roundRect", "rounded"],
   ["ellipse", "ellipse"],
+  ["line", "line"],
+  ["straightConnector1", "line"],
 ]);
 const TRUE = new Set(["1", "true", "on"]);
+
+/** What an outline is drawn with. */
+const LINES: ReadonlySet<string> = new Set(["a:solidFill", "a:gradFill", "a:pattFill"]);
+/** The first of the fills a theme has for backgrounds. */
+const FIRST_BACKGROUND = "1001";
 
 /** "50000" and "50%" are the same. */
 const percent = (value: string | undefined): number =>
   value === undefined ? 0 : value.endsWith("%") ? Number.parseFloat(value) : Number(value) / 1000;
+
+const isVeil = (name: string, attrs: () => Readonly<Record<string, string>>): boolean =>
+  name === "a:alpha" && percent(attrs().val) < VEIL;
 
 const pair = (x: string | undefined, y: string | undefined): readonly [number, number] => [
   Number(x) || 0,
@@ -188,7 +238,7 @@ const pair = (x: string | undefined, y: string | undefined): readonly [number, n
 export function readShapes(
   xml: string,
   part: string,
-  { link, withoutLinks = false, plainLevels = new Set() }: ShapesOptions,
+  { link, withoutLinks = false, plainLevels = new Set(), scheme }: ShapesOptions,
 ): {
   readonly shapes: Shape[];
   readonly hidden: boolean;
@@ -196,6 +246,8 @@ export function readShapes(
   readonly showsLayout: boolean;
   /** What comes, goes or moves during the show. */
   readonly moving: ReadonlySet<string>;
+  /** The colour of the slide itself. `undefined`: it says none, so its layout or master does; `null`: nobody can say it. */
+  readonly background: number | null | undefined;
 } {
   const shapes: Shape[] = [];
   const open: OpenShape[] = [];
@@ -215,10 +267,64 @@ export function readShapes(
   const moving = new Set<string>();
   let turn: Turn = UNTURNED;
   let fill: OpenFill | undefined;
+  let background: number | null | undefined;
+  /** How thick the outline of the shape is, and whether it says that it has none. */
+  let thick = 0;
+  let isBare = false;
+  const inOutline = () => {
+    const at = path.lastIndexOf("a:ln");
+    return at > 0 && path[at - 1] === "p:spPr";
+  };
+  /** What a colour is set for: the letters of a text, the marker behind them, a cell of a table, or the slide. */
+  let place: "ink" | "marker" | "cell" | "slide" | undefined;
+  /** How many elements were open when that colour began. */
+  let depth = 0;
+  let isPlainBackground = false;
+  let found: number | undefined;
+  const colourNamed = (name: string, attrs: () => Readonly<Record<string, string>>) =>
+    name === "a:srgbClr"
+      ? hexColour(attrs().val)
+      : name === "a:sysClr"
+        ? hexColour(attrs().lastClr)
+        : name === "a:schemeClr"
+          ? scheme?.(attrs().val ?? "")
+          : undefined;
+  /** Takes a colour that is set where it counts for {@link isSameColour}; whatever changes it makes it one nobody can say. */
+  const openColour = (name: string, attrs: () => Readonly<Record<string, string>>) => {
+    if (depth > 0) {
+      if (COLOURS.test(name) && path.length === depth + 1) found = colourNamed(name, attrs);
+      else found = undefined;
+      return;
+    }
+    const [parent, above] = [path.at(-2), path.at(-3)];
+    if (name === "a:solidFill" && parent === "a:rPr") place = "ink";
+    else if (name === "a:highlight" && parent === "a:rPr") place = "marker";
+    else if (name === "a:solidFill" && parent === "a:tcPr") place = "cell";
+    else if (name === "a:solidFill" && parent === "p:bgPr") place = "slide";
+    else if (name === "p:bg") background = null;
+    else if (name === "p:bgRef") isPlainBackground = attrs().idx === FIRST_BACKGROUND;
+    else if (parent === "p:bgRef" && isPlainBackground && name === "a:schemeClr")
+      background = scheme?.(attrs().val ?? "", true) ?? null;
+    else if (above === "a:rPr" && run !== undefined)
+      run.hasEffect ||= parent === "a:effectLst" || (parent === "a:ln" && LINES.has(name));
+    if (place !== undefined) [depth, found] = [path.length, undefined];
+  };
+  const closeColour = () => {
+    if (depth === 0 || path.length !== depth) return;
+    if (place === "ink" && run !== undefined) run.ink = found;
+    else if (place === "marker" && run !== undefined) run.marker = found;
+    else if (place === "slide") background = found ?? null;
+    else if (place === "cell") {
+      const [shape, inks] = [open.at(-1), tables.at(-1)?.inks ?? new Set<number>()];
+      if (shape !== undefined && [...inks].some((ink) => isSameColour(ink, found)))
+        shape.isFaint = true;
+    }
+    [place, depth] = [undefined, 0];
+  };
 
   const endFill = () => {
     if (fill === undefined) return;
-    const { name, colours, alphas } = fill;
+    const { name, colours, alphas, paint } = fill;
     fill = undefined;
     const shape = open.at(-1);
     const group = groups.at(-1);
@@ -231,7 +337,10 @@ export function readShapes(
     } else if (path.at(-2) === "p:pic" || path.at(-3) === "p:pic") {
       // What a picture lets through its own fill may close.
       if (shape.cover !== "all" && cover !== "nothing") shape.cover = cover;
-    } else shape.cover ??= cover;
+    } else if (shape.cover === undefined) {
+      shape.cover = cover;
+      if (name === "a:solidFill" && cover === "all") shape.paint = paint;
+    }
   };
 
   const placeOf = (off: readonly [number, number], ext: readonly [number, number]): Place => {
@@ -293,6 +402,7 @@ export function readShapes(
       const shape = open.at(-1);
       const parent = path.at(-1);
       path.push(name);
+      openColour(name, attrs);
       if (fill === undefined) {
         const isFill =
           (FILLS.has(name) && (parent === "p:spPr" || parent === "p:grpSpPr")) ||
@@ -300,12 +410,26 @@ export function readShapes(
           (name === "a:fillRef" &&
             parent === "p:style" &&
             !/^(?:0|1000)$/.test(attrs().idx ?? "0"));
-        if (isFill) fill = { name, depth: path.length, colours: 0, alphas: [] };
-      } else if (COLOURS.test(name)) fill.colours++;
+        if (isFill) fill = { name, depth: path.length, colours: 0, alphas: [], paint: undefined };
+      } else if (COLOURS.test(name)) {
+        fill.colours++;
+        fill.paint = colourNamed(name, attrs);
+      } else if (MODIFIERS.test(name)) fill.paint = undefined;
       else if (name === "a:alpha" || name === "a:alphaMod") fill.alphas.push(percent(attrs().val));
       else if (name === "a:alphaOff") fill.alphas.push(0);
       else if (name === "a:alphaModFix") fill.alphas.push(percent(attrs().amt ?? "100%"));
+      if (shape !== undefined && inOutline()) {
+        if (name === "a:ln") thick = Number(attrs().w) || 0;
+        else if (name === "a:noFill") isBare = true;
+        else if (LINES.has(name)) shape.stroke = thick;
+        // Everybody sees what is below it.
+        else if (isVeil(name, attrs)) shape.stroke = 0;
+      }
+      // A line that names no colour has that of its style, if it has one.
+      if (name === "a:lnRef" && shape !== undefined && attrs().idx !== "0" && !isBare)
+        shape.stroke ||= thick;
       if (SHAPES.has(name)) {
+        [thick, isBare] = [0, false];
         // A drawing between two shapes says something no text here says.
         open.push({
           ...{
@@ -316,7 +440,8 @@ export function readShapes(
             blocks: [],
             picture: undefined,
           },
-          ...{ alt: "", numbers: [], form: "rectangle", isAskew: false },
+          ...{ alt: "", numbers: [], form: "rectangle", stroke: 0, isAskew: false },
+          ...{ paint: undefined, inks: new Set(), isFaint: false },
           isHidden: shape?.isHidden ?? groups.some((one) => one.isHidden),
           ids: groups.flatMap(({ id }) => id ?? []),
           print: { size: undefined, scale: 1, wraps: true, isUpright: false, rows: 0 },
@@ -450,7 +575,10 @@ export function readShapes(
           return;
         }
         case "a:tbl":
-          tables.push({ rows: [], row: [], cell: [], span: 1, merged: undefined });
+          tables.push({
+            ...{ rows: [], row: [], cell: [], span: 1, merged: undefined },
+            inks: new Set(),
+          });
           return;
         case "a:tr":
           if (tables.length > 0) (tables.at(-1) as OpenTable).row = [];
@@ -462,6 +590,7 @@ export function readShapes(
           if (table === undefined) return;
           const { gridSpan, hMerge, vMerge } = attrs();
           table.cell = [];
+          table.inks = new Set();
           table.span = Math.min(MAX_COLUMNS, Math.max(1, Number(gridSpan) || 1));
           table.merged = TRUE.has(vMerge ?? "")
             ? "above"
@@ -525,6 +654,11 @@ export function readShapes(
     text(value) {
       if (skipped > 0 || !inText || paragraph === undefined || run === undefined) return;
       const { bold, italic, link: target, struck, shift } = run;
+      if (run.ink !== undefined && !run.hasEffect && value.trim() !== "") {
+        const shape = open.at(-1);
+        if (run.marker === undefined) (tables.at(-1)?.inks ?? shape?.inks)?.add(run.ink);
+        else if (shape !== undefined) shape.isFaint ||= isSameColour(run.ink, run.marker);
+      }
       if (struck) open.at(-1)?.lost.push("strikethrough");
       const inline: Inline = {
         ...{ kind: "text", bold, italic },
@@ -541,6 +675,7 @@ export function readShapes(
         return;
       }
       if (fill !== undefined && fill.depth === path.length) endFill();
+      closeColour();
       path.pop();
       if (SHAPES.has(name)) {
         const shape = open.pop();
@@ -576,7 +711,7 @@ export function readShapes(
       }
     },
   });
-  return { shapes, hidden, showsLayout, moving };
+  return { shapes, hidden, showsLayout, moving, background };
 }
 
 /** Takes the password out of each link that shows its own address. One link may be several texts, and the password may run over them. */
