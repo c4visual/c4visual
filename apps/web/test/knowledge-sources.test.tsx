@@ -433,6 +433,30 @@ test("each number of a prepared state opens the pages behind it, those that fall
   expect(region.queryByRole("region")).toBeNull();
 });
 
+test("the title of the page above comes from a foreign file and stands there to the letter", async () => {
+  const titles = [
+    "Werte <10 & >5",
+    "<foreign>",
+    "</foreign><b>x",
+    "{{title}} $t(knowledge.add)",
+    "A &amp; B",
+  ];
+  const pages = titles.map((above, at) => ({
+    key: `${at}`.repeat(32),
+    title: `Seite ${at}`,
+    above,
+  }));
+  const api = server([prepared()], { changes: () => ({ pages, next: null }) });
+  const { user } = await open(api);
+  const region = within(await panel());
+  await user.click(await region.findByRole("button", { name: "120 neu" }));
+  const list = within(await region.findByRole("region", { name: "Neue Seiten" }));
+  await list.findByRole("link", { name: "Seite 0" });
+  expect(list.getAllByRole("listitem").map(({ textContent }) => textContent)).toEqual(
+    titles.map((above, at) => `Seite ${at} unter „${above}“`),
+  );
+});
+
 test("the pages behind a number that do not load can be asked for again", async () => {
   let fails = true;
   const api = server([prepared()], {
