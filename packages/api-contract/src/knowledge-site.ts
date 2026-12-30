@@ -195,6 +195,8 @@ export const SiteBatch = z.strictObject({
         ...{ listed: address, page: KnowledgePageInput },
         /** Of a MediaWiki: the pages of the files that were left out because of their licence, so that the server knows which of them it had. */
         barred: z.array(z.string().max(4000)).max(500).optional(),
+        /** Of a MediaWiki: pictures are missing that may come another day, so the next update reads the article once more, and only that one (#924). */
+        isOpen: z.literal(true).optional(),
       }),
     )
     .max(SITE_BATCH_LIMITS.pages),
@@ -205,11 +207,12 @@ export const SiteBatch = z.strictObject({
   stays: z.array(address).max(KNOWLEDGE_BATCH_LIMITS.references).optional(),
   /**
    * Of a MediaWiki, an article of {@link SiteNext} `kept` that could not be read, or not with all that may stay: its text stays as it is, but for these pictures, by the addresses of their credits.
-   * The wiki has just said that they are not free any more, or names no licence for them (#902).
+   * The wiki has just said that they are not free any more, or names no licence for them (#902). With `unread` it is one of `before`, which was not read and counts as such (#911).
    */
   without: z
     .strictObject({
       listed: address,
+      unread: KnowledgeUnread.shape.code.optional(),
       files: z
         .array(
           z.strictObject({
@@ -250,6 +253,12 @@ export type SiteBatch = z.infer<typeof SiteBatch>;
 /** The licence below a picture, and the page of its file. */
 const KeptCredit = z.object({ text: z.string(), address: z.string() });
 
+const KeptArticle = z.object({
+  ...{ address, credits: z.array(KeptCredit).min(1) },
+  /** Of one in `kept`: other pictures did not come last time (`isOpen` of a page), so it is read once more, and must not lose those it has. */
+  isOpen: z.literal(true).optional(),
+});
+
 /** The addresses to read next, in their order; none: there is nothing left. */
 export const SiteNext = z.object({
   addresses: z.array(address).max(SITE_BATCH_LIMITS.next),
@@ -259,10 +268,9 @@ export const SiteNext = z.object({
    * Those of them that have not changed since the state in use, with the licences their pictures stand under there: a licence can change without the article. Only when
    * one has, the article is read again.
    */
-  kept: z
-    .array(z.object({ address, credits: z.array(KeptCredit).min(1) }))
-    .max(SITE_BATCH_LIMITS.next)
-    .default([]),
+  kept: z.array(KeptArticle).max(SITE_BATCH_LIMITS.next).default([]),
+  /** The others that the state in use has with pictures. Should such an article not be read, its old text stays, and only then the licences of its pictures are asked for (#911). */
+  before: z.array(KeptArticle).max(SITE_BATCH_LIMITS.next).default([]),
 });
 
 export type SiteNext = z.infer<typeof SiteNext>;

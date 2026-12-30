@@ -3,6 +3,7 @@ import {
   DictionaryBatch,
   KNOWLEDGE_BATCH_BYTES,
   KNOWLEDGE_BATCH_LIMITS,
+  KNOWLEDGE_FAILED_THIS_TIME,
   KNOWLEDGE_REPORT_EXAMPLES,
   type KnowledgeAction,
   KnowledgeBatch,
@@ -109,13 +110,11 @@ export interface Ending {
   ) => ReadonlyMap<string, string | null>;
 }
 
-/** What failed this time only: a page of a wiki keeps the text it has. Whatever else was not read is gone. */
-const FAILED_THIS_TIME: ReadonlySet<KnowledgeUnread["code"]> = new Set([
-  "too-large",
-  "too-slow",
-  "unreadable",
-  "limit",
-]);
+/**
+ * Pages of a batch whose text is the one in use, with less in it, by their reference. With a code it could not be read this time, and its day is that of before; `null`: it was found
+ * unchanged.
+ */
+export type OldTexts = ReadonlyMap<string, KnowledgeUnread["code"] | null>;
 
 type LostCode = KnowledgeLost["code"];
 export type PictureAnswer =
@@ -366,6 +365,7 @@ export class KnowledgeEntrance {
     input: unknown,
     within?: Within,
     ending?: Ending | "stays-open",
+    oldTexts: OldTexts = new Map(),
   ): Promise<BatchAnswer> {
     const parsed = KnowledgeBatch.safeParse(input);
     if (!parsed.success) return { refused: { code: "schema" } };
@@ -404,7 +404,7 @@ export class KnowledgeEntrance {
     }
     try {
       const status = await this.db.transaction(async (tx) => {
-        const answer = await this.store(tx, stateId, number, batch, pages, slow);
+        const answer = await this.store(tx, stateId, number, batch, pages, slow, oldTexts);
         if (answer.isNew) await within?.(tx);
         return answer.status;
       });
@@ -482,6 +482,7 @@ export class KnowledgeEntrance {
     batch: KnowledgeBatch,
     pages: readonly { input: KnowledgePageInput; pictures: readonly string[]; index: number }[],
     slow: readonly KnowledgeUnread[],
+    oldTexts: OldTexts = new Map(),
   ): Promise<{ readonly status: StateRow["status"]; readonly isNew: boolean }> {
     // The source, its system, the state: in this order, as everybody. The source keeps its element until the batch is stored.
     const [source] = await tx
@@ -531,6 +532,7 @@ export class KnowledgeEntrance {
                 position: knowledgeStatePages.position,
                 readAt: knowledgeStatePages.readAt,
                 fingerprint: knowledgePages.fingerprint,
+                revision: knowledgePages.revision,
                 bytes: knowledgePages.bytes,
                 pictures: knowledgePages.pictures,
               })
@@ -602,7 +604,13 @@ export class KnowledgeEntrance {
       key: string;
       input: Pick<KnowledgePageInput, "reference" | "parent" | "position">;
       row: ReturnType<typeof pageRow>;
+      readAt?: Date | undefined;
     }[] = [];
+    const countUnread = (reference: string, code: KnowledgeUnread["code"]) => {
+      report.unread = { ...report.unread, [code]: (report.unread[code] ?? 0) + 1 };
+      if (report.unreadExamples.length < KNOWLEDGE_REPORT_EXAMPLES)
+        report.unreadExamples = [...report.unreadExamples, { reference, code }];
+    };
     for (const { input, pictures: shown, index } of pages) {
       if (removed.has(input, isWiki)) {
         report.removed++;
@@ -614,7 +622,10 @@ export class KnowledgeEntrance {
       bytes += row.bytes;
       for (const { code, count } of input.lost)
         report.lost = { ...report.lost, [code]: (report.lost[code] ?? 0) + count };
-      if (old?.fingerprint === row.fingerprint) {
+      const isSame = old?.fingerprint === row.fingerprint;
+      // Everything was read again, and it lacks its pictures only for today: that has to be noted, and not in the page that is in use.
+      const opens = isOpen(row.revision) && !isOpen(old?.revision ?? null);
+      if (old !== undefined && isSame && !opens) {
         report.same++;
         for (const hash of shown) brought.add(hash);
         put(key, old.page, placeOf(input), now);
@@ -628,10 +639,14 @@ export class KnowledgeEntrance {
         brought.add(hash);
       }
       if (old === undefined) report.added++;
+      else if (isSame) report.same++;
       else report.changed++;
-      if (removed.hadAt(input.reference))
+      const failed = oldTexts.get(input.reference);
+      // What somebody took out there was another text than the one in use.
+      if (failed === undefined && removed.hadAt(input.reference))
         Object.assign(report, withPlaces(report, [{ key, original: input.original }]));
-      fresh.push({ key, input, row });
+      if (failed) countUnread(input.reference, failed);
+      fresh.push({ key, input, row, readAt: failed ? old?.readAt : undefined });
     }
     for (const { reference, place } of batch.stays) {
       const key = pageKey(reference);
@@ -660,9 +675,7 @@ export class KnowledgeEntrance {
         report.removed++;
         continue;
       }
-      report.unread = { ...report.unread, [code]: (report.unread[code] ?? 0) + 1 };
-      if (report.unreadExamples.length < KNOWLEDGE_REPORT_EXAMPLES)
-        report.unreadExamples = [...report.unreadExamples, { reference, code }];
+      countUnread(reference, code);
       if (!isWiki) {
         // Never the text of an older edition under the name of the new one.
         if (known === undefined) continue;
@@ -676,7 +689,7 @@ export class KnowledgeEntrance {
         });
         continue;
       }
-      const old = FAILED_THIS_TIME.has(code) ? inUse.get(key) : undefined;
+      const old = KNOWLEDGE_FAILED_THIS_TIME.has(code) ? inUse.get(key) : undefined;
       if (old === undefined) continue;
       // The day stays that of its text.
       bytes += old.bytes;
@@ -692,8 +705,8 @@ export class KnowledgeEntrance {
         .values(fresh.map(({ row }) => row))
         .returning({ id: knowledgePages.id, reference: knowledgePages.reference });
       const ids = new Map(made.map(({ id, reference }) => [reference, id]));
-      for (const { key, input } of fresh)
-        put(key, ids.get(input.reference) as number, placeOf(input), now);
+      for (const { key, input, readAt = now } of fresh)
+        put(key, ids.get(input.reference) as number, placeOf(input), readAt);
     }
     if (places.length > 0) await tx.insert(knowledgeStatePages).values(places);
     const pictureBytes = state.pictureBytes + (await bringPictures(tx, stateId, [...brought]));
@@ -912,6 +925,7 @@ export class KnowledgeEntrance {
         .set({ status: "gone" })
         .where(eq(knowledgeStates.id, source.liveState));
       await rememberGone(tx, source.liveState, state, this.now());
+      await closeOpen(tx, source.liveState, state);
     }
     await tx
       .update(knowledgeStates)
@@ -1141,10 +1155,28 @@ type PageContent = Pick<
   "title" | "text" | "original" | "version" | "date" | "revision" | "lost" | "unread"
 >;
 
-/** What tells whether a page has changed in anything. */
+/** The revision of an article of a wiki that lacks pictures which may come another day: none that its list ever names, so that the next update reads it again (#924). */
+export const openRevision = (revision: string) => `${revision}+`;
+const isOpen = (revision: string | null) => /^\d+\+$/.test(revision ?? "");
+
+/**
+ * The open articles that an update has read once more, and that are the same as before, are open no longer: not before it is in use, or one that comes to nothing would cost them their
+ * chance. A page that was read has the day of that; one that could not be read keeps its own, and stays open. Who had everything read again wants the chance anew.
+ */
+async function closeOpen(tx: Database, before: string, now: string): Promise<void> {
+  await tx.execute(sql`
+    update knowledge_pages p set revision = rtrim(p.revision, '+')
+    from knowledge_state_pages n
+    join knowledge_state_pages b on b.state = ${before}::uuid and b.key = n.key and b.page = n.page and b.read_at <> n.read_at
+    join knowledge_sites s on s.state = n.state and s.only_changed
+    where n.state = ${now}::uuid and p.id = n.page and p.revision ~ '^[0-9]+[+]$'`);
+}
+
+/** What tells whether a page has changed in anything. That it is open is no change. */
 export function fingerprintOf(page: PageContent): string {
   // In this order for good: it is compared with what is stored.
-  const { title, text, original, version, date, revision, lost, unread } = page;
+  const { title, text, original, version, date, lost, unread } = page;
+  const revision = page.revision?.replace(/^(\d+)\+$/, "$1") ?? null;
   const content = { title, text, original, version, date, revision, lost, unread };
   return createHash("sha256").update(JSON.stringify(content)).digest("hex");
 }

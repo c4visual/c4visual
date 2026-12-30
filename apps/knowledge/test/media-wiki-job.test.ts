@@ -692,6 +692,7 @@ describe("the licences of pictures that are there already (#822)", () => {
     instead?: Instead,
     coversPictures = false,
     refused: (batch: SiteBatch) => boolean = () => false,
+    changed: readonly string[] = [],
   ) => {
     const covered = (looked: MediaWikiLooked): MediaWikiRun => ({
       ...(runOf(looked) as Extract<MediaWikiRun, { way: "interface" }>),
@@ -704,6 +705,7 @@ describe("the licences of pictures that are there already (#822)", () => {
     const w = await wikiWorld(instead, { articles: ARTICLES_NOW, ...before, ...later });
     for (const { reference, text } of first.pagesRead()) w.inUse.set(reference, text);
     w.refuseWhen(refused);
+    for (const title of changed) w.changed.add(`${HOST}/wiki/${title}`);
     await w.read({ start: HOME, mediaWiki, pictures: true });
     return {
       ...{ w, first },
@@ -917,6 +919,184 @@ describe("the licences of pictures that are there already (#822)", () => {
       expect(w.batches.flatMap(({ unread }) => unread)).toEqual([
         { listed: `${HOST}/wiki/Hauptseite`, code: "unreadable" },
       ]);
+    });
+  });
+
+  describe("an article that has changed and cannot be read (#911)", () => {
+    const free = { files: files(() => FREE) };
+    const barred = {
+      files: files((name) => (name === "D.png" ? FREE : { ...FREE, NonFree: "1" })),
+    };
+    const isAway = (path: string) => /action=parse.*pageid=[12]\b/.test(path);
+    /** All three have changed; the first two fail as `instead` says. */
+    const changed = async (instead: Instead, later: Wiki = barred) => {
+      const all = ["Hauptseite", "Seite_1", "Seite_2"];
+      const { asked, w } = await update(free, later, instead, false, undefined, all);
+      return {
+        asked: asked("titles=").length,
+        without: w.batches.flatMap(({ without }) => without ?? []),
+        unread: w.batches.flatMap(({ unread }) => unread),
+        read: w.pagesRead().map(({ title }) => title),
+        closed: w.batches.at(-1)?.closed,
+      };
+    };
+    const [one, two] = ["Hauptseite", "Seite_1"].map((title) => `${HOST}/wiki/${title}`);
+
+    test("keeps its old text without what is not free any more, asked for all of them with one question", async () => {
+      const files = [{ code: "picture-not-free" }];
+      expect(await changed((path) => (isAway(path) ? { status: 500 } : undefined))).toMatchObject({
+        ...{ asked: 1, unread: [], read: ["Seite 2"], closed: undefined },
+        without: [
+          { listed: one, unread: "unreadable", files },
+          { listed: two, unread: "unreadable", files },
+        ],
+      });
+    });
+
+    test("stays whole when all is free, and when the wiki does not say it", async () => {
+      const unread = [{ listed: one }, { listed: two }];
+      const free = { files: files(() => FREE) };
+      expect(
+        await changed((path) => (isAway(path) ? { status: 500 } : undefined), free),
+      ).toMatchObject({ asked: 1, without: [], unread });
+      expect(
+        await changed((path) =>
+          isAway(path) || path.includes("titles=") ? { status: 500 } : undefined,
+        ),
+      ).toMatchObject({ asked: 1, without: [], unread, closed: undefined });
+    });
+
+    test("ends no update as the last ones of a list, when their pictures cannot be asked for either", async () => {
+      const answer = await changed((path) =>
+        /action=parse.*pageid=[23]\b/.test(path) || path.includes("titles=")
+          ? { status: 500 }
+          : undefined,
+      );
+      expect(answer).toMatchObject({ without: [], unread: { length: 2 }, closed: undefined });
+    });
+
+    test("many of them in a row with the longest pauses: the server still hears of it in time", async () => {
+      const names = Array.from({ length: 12 }, (_, at) => `F${at}.png`);
+      const all = {
+        articles: names.map((name, at) => articleOf(at, [name])),
+        files: names.map((name) => ({ name, about: FREE })),
+      };
+      // The site answers, so nothing is tried again; but no answer is an article.
+      const { w } = await update(
+        all,
+        {},
+        (path) =>
+          path === "/robots.txt"
+            ? { body: "User-agent: *\nCrawl-delay: 120" }
+            : /action=parse.*pageid=/.test(path)
+              ? {
+                  headers: { "content-type": "application/json" },
+                  body: JSON.stringify({ parse: { title: "X", pageid: 999, text: "" } }),
+                }
+              : undefined,
+        false,
+        undefined,
+        all.articles.map(({ title }) => title.replaceAll(" ", "_")),
+      );
+      expect(w.batches.flatMap(({ unread }) => unread)).toHaveLength(12);
+      expect(w.silence()).toBeLessThan(7);
+    });
+
+    test("is not asked about when it was read, or when the wiki does not have it any more", async () => {
+      expect(await changed(() => undefined)).toMatchObject({
+        asked: 0,
+        unread: [],
+        read: { length: 3 },
+      });
+      const gone = await changed((path) =>
+        isAway(path)
+          ? {
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ error: { code: "nosuchpageid", info: "…" } }),
+            }
+          : undefined,
+      );
+      expect(gone).toMatchObject({
+        ...{ asked: 0, without: [] },
+        unread: [{ code: "not-found" }, { code: "not-found" }],
+      });
+    });
+  });
+
+  test("an article that lacks a picture only for today says so, and no other one (#924)", async () => {
+    const articles = [articleOf(0, ["A.png"]), articleOf(1, ["D.png"])];
+    const says = async (instead: Instead, about: InventedFile["about"] = FREE) => {
+      const files = [
+        { name: "A.png", about },
+        { name: "D.png", about: FREE },
+      ];
+      const w = await wikiWorld(instead, { articles, files });
+      const mediaWiki = runOf(lookedOf(await w.look(HOME)));
+      w.batches.length = 0;
+      await w.read({ start: HOME, mediaWiki, pictures: true });
+      return w.batches.flatMap(({ pages }) => pages.map(({ isOpen = false }) => isOpen));
+    };
+    const fails = (what: RegExp, status: number) => (path: string) =>
+      what.test(path) ? { status } : undefined;
+    expect(await says(() => undefined)).toEqual([false, false]);
+    // Nobody could ask for its pictures; the server of the picture has a bad day.
+    expect(
+      await says(fails(/generator=images.*pageids=1\b|pageids=1\b.*generator=images/, 500)),
+    ).toEqual([true, false]);
+    expect(await says(fails(/\/A\.png\//, 503))).toEqual([true, false]);
+    // These say something about the picture, and tomorrow the same.
+    expect(await says(fails(/\/A\.png\//, 404))).toEqual([false, false]);
+    expect(await says(() => undefined, { NonFree: "1" })).toEqual([false, false]);
+  });
+
+  test("one that is read once more for the pictures it lacks loses none of those it has (#924)", async () => {
+    const articles = [articleOf(0, ["A.png", "D.png"])];
+    const all = [
+      { name: "A.png", about: FREE },
+      { name: "D.png", about: FREE },
+    ];
+    const again = async (instead?: Instead, files: readonly InventedFile[] = all) => {
+      const first = await wikiWorld(
+        (path) => (path.includes("/D.png/") ? { status: 503 } : undefined),
+        { articles, files: all },
+      );
+      const mediaWiki = runOf(lookedOf(await first.look(HOME)));
+      first.batches.length = 0;
+      await first.read({ start: HOME, mediaWiki, pictures: true });
+      const w = await wikiWorld(instead, { articles, files });
+      for (const { reference, text } of first.pagesRead()) w.inUse.set(reference, text);
+      w.open.add(HOME);
+      await w.read({ start: HOME, mediaWiki, pictures: true });
+      const names = (text = "") => [...text.matchAll(/Datei:(\w\.png)/g)].map(([, name]) => name);
+      return {
+        shows: w.pagesRead().map(({ text }) => names(text)),
+        stays: w.batches.flatMap(({ stays = [] }) => stays),
+        without: w.batches.flatMap(({ without }) => without ?? []),
+        unread: w.batches.flatMap(({ unread }) => unread),
+      };
+    };
+    const nothing = { shows: [], stays: [], without: [], unread: [] };
+    const fails = (what: string) => (path: string) =>
+      path.includes(what) ? { status: 500 } : undefined;
+    // It is read although no licence has changed, and now the other one is there.
+    expect(await again()).toEqual({ ...nothing, shows: [["A.png", "D.png"]] });
+    // Its host is away again: the article is what it was.
+    expect(await again(fails("/D.png/"))).toEqual({ ...nothing, shows: [["A.png"]] });
+    // Today it would be the other one, or both.
+    expect(await again(fails("/A.png/"))).toEqual({ ...nothing, stays: [HOME] });
+    expect(await again(fails("generator=images"))).toEqual({ ...nothing, stays: [HOME] });
+    // Not read at all it is tried again, and a licence counts all the same.
+    expect(await again(fails("action=parse"))).toMatchObject({
+      ...nothing,
+      unread: [{ listed: HOME }],
+    });
+    const barred = [
+      { name: "A.png", about: { NonFree: "1" } },
+      { name: "D.png", about: FREE },
+    ];
+    expect(await again(fails("action=parse"), barred)).toMatchObject({
+      ...nothing,
+      without: [{ listed: HOME, unread: "unreadable", files: [{ code: "picture-not-free" }] }],
     });
   });
 

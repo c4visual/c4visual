@@ -520,6 +520,7 @@ describe("a MediaWiki over its interface", () => {
       addresses: [at("Hauptseite"), at("Bestellung")],
       pageIds: [1, 2],
       kept: [],
+      before: [],
     });
     // Stopped in the middle of the list, it begins the list again.
     await w.site("POST", "/pause");
@@ -641,7 +642,7 @@ describe("a MediaWiki over its interface", () => {
       `![Maske](picture:${hash})\\\n[${licence}](${file(name).replaceAll("(", "%28").replaceAll(")", "%29")})`;
 
     /** Two articles with pictures and one without are in use; an update is told the same list. */
-    const updateOf = async () => {
+    const updateOf = async (later?: readonly Named[]) => {
       const w = await siteWorld();
       const first = await begin(w);
       const named: Named[] = [
@@ -670,7 +671,8 @@ describe("a MediaWiki over its interface", () => {
       // An update is another day: what it found unchanged is told by that.
       w.later(60_000);
       const update = await begin(w, true);
-      await update.batch({ ...NOTHING, articles });
+      const now = later?.map((one) => listed(...one)) ?? articles;
+      await update.batch({ ...NOTHING, articles: now });
       await update.batch({ ...NOTHING, isListed: true });
       return { w, update, page, red, blue };
     };
@@ -777,6 +779,160 @@ describe("a MediaWiki over its interface", () => {
       await w.use(w.id);
       // Without a picture there is nothing left to ask for; the one that was taken out is only on the list of the wiki.
       expect(await (await again()).next()).toEqual([other]);
+    });
+
+    test("one that has changed and was not read keeps its old text and day, counts as not read, and loses the same pictures (#911)", async () => {
+      const { w, update, blue } = await updateOf([
+        ["Hauptseite", 1, 11],
+        ["Bestellung", 2, 21],
+        ["Rechnung", 3, 31],
+      ]);
+      const [one, other] = [at("Bestellung"), at("Rechnung")];
+      const { kept, before } = (await update.nextRaw()).json;
+      expect(kept).toEqual([]);
+      const a = { text: "CC BY 4.0", address: file("A_%281%29.png") };
+      expect(before).toEqual(
+        expect.arrayContaining([
+          { address: one, credits: [a, { ...a, address: file("B.png") }] },
+          { address: other, credits: [a] },
+        ]),
+      );
+      const out = [{ address: a.address, code: "picture-not-free" }];
+      const without = { listed: one, files: out, unread: "unreadable" };
+      expect(await update.batch({ ...NOTHING, without })).toBe("stored");
+      // One the wiki does not have any more goes, whatever else is said of it.
+      const gone = { listed: other, files: out, unread: "not-found" };
+      expect(await update.batch({ ...NOTHING, without: gone })).toBe("stored");
+      expect(await update.batch({ ...NOTHING, pages: [article("Hauptseite", 1, 11)] })).toBe(
+        "stored",
+      );
+      expect(await update.end()).toBe("ended");
+      const state = await w.state();
+      expect(state.report).toMatchObject({
+        ...{ unread: { unreadable: 1, "not-found": 1 }, same: 0, changed: 2, gone: 1 },
+        ...{ picturesGone: 1, lost: { "picture-not-free": 1 } },
+        unreadExamples: [{ reference: one }, { reference: other }],
+      });
+      const rows = await w.server.db
+        .select()
+        .from(knowledgeStatePages)
+        .innerJoin(knowledgePages, eq(knowledgePages.id, knowledgeStatePages.page))
+        .where(eq(knowledgePages.reference, one));
+      expect(rows).toHaveLength(2);
+      const [old, cut] = rows.sort((x, y) => x.knowledge_pages.id - y.knowledge_pages.id);
+      expect(cut?.knowledge_pages).toMatchObject({
+        ...{ text: shows(blue, "B.png"), pictures: [blue], revision: "20" },
+      });
+      expect(cut?.knowledge_state_pages).toMatchObject({
+        readAt: old?.knowledge_state_pages.readAt,
+        address: old?.knowledge_state_pages.address,
+      });
+      // Taken out for good meanwhile, it is missing from nothing any more.
+      const key = await w.addressOf(w.id, one);
+      expect((await w.call(w.expert, "DELETE", `${w.id}/pages/${key}`)).status).toBe(204);
+      expect((await w.state()).report).toMatchObject({ changed: 1 });
+      expect((await w.state()).report.unread).toEqual({ "not-found": 1 });
+    });
+
+    test("one that lacks pictures only for today is read once more by the next update, and not for ever (#924)", async () => {
+      const w = await siteWorld();
+      const one = at("Bestellung");
+      const said = async (revision: number, onlyChanged = true) => {
+        w.later(60_000);
+        const run = await begin(w, onlyChanged);
+        const articles = [listed("Hauptseite", 1, 10), listed("Bestellung", 2, revision)];
+        await run.batch({ ...NOTHING, articles });
+        await run.batch({ ...NOTHING, isListed: true });
+        return run;
+      };
+      type Run = Awaited<ReturnType<typeof said>>;
+      const finish = async (run: Run, more: object) => {
+        expect(await run.batch({ ...NOTHING, ...more })).toBe("stored");
+        expect(await run.end()).toBe("ended");
+        const { report } = await w.state();
+        expect((await w.use(w.id)).status).toBe(200);
+        return report;
+      };
+      const first = await said(20, false);
+      const { hash } = await first.picture(Buffer.from(files.png, "base64"));
+      const lacks = (revision: number, text = shows(hash, "A.png")) => {
+        const page = article("Bestellung", 2, revision);
+        return { ...page, page: { ...page.page, text }, isOpen: true };
+      };
+      await finish(first, { pages: [article("Hauptseite", 1, 10), lacks(20)] });
+
+      // Read once more, but it keeps what it has: the container is told so.
+      const credits = [{ text: "CC BY 4.0", address: file("A.png") }];
+      const second = await said(20);
+      expect((await second.nextRaw()).json).toMatchObject({
+        addresses: [one],
+        kept: [{ address: one, credits, isOpen: true }],
+        before: [],
+      });
+      expect(await w.progress()).toMatchObject({ left: 1, questions: 1 });
+      // Read with its pictures in an update that comes to nothing, it is still open for the next one.
+      const whole = lacks(20, `${shows(hash, "A.png")}\n\n${shows(hash, "B.png")}`);
+      expect((await second.picture(Buffer.from(files.png, "base64"))).hash).toBe(hash);
+      expect(await second.batch({ ...NOTHING, pages: [{ ...whole, isOpen: undefined }] })).toBe(
+        "stored",
+      );
+      expect(await second.end()).toBe("ended");
+      const refused = (await w.state()).id;
+      expect(
+        (await w.call(w.expert, "POST", `${w.id}/state/refuse`, { state: refused })).status,
+      ).toBeLessThan(300);
+      const retry = await said(20);
+      expect((await retry.nextRaw()).json.kept).toMatchObject([{ address: one, isOpen: true }]);
+      // The others did not come this time either. Nothing has changed by that, and now it rests.
+      expect(await finish(retry, { pages: [lacks(20)] })).toMatchObject({ same: 2, changed: 0 });
+      const third = await said(20);
+      expect((await third.nextRaw()).json.kept).toEqual([{ address: one, credits }]);
+      await finish(third, { stays: [one] });
+
+      // With a change it gets the chance anew; it stays as it is when those it has would not come.
+      await finish(await said(21), { pages: [lacks(21, `Neu\n\n${shows(hash, "A.png")}`)] });
+      const fifth = await said(21);
+      expect((await fifth.nextRaw()).json.kept).toMatchObject([{ isOpen: true }]);
+      expect(await finish(fifth, { stays: [one] })).toMatchObject({ same: 2, changed: 0 });
+      const sixth = await said(21);
+      expect((await sixth.nextRaw()).json.kept).toEqual([{ address: one, credits }]);
+      await finish(sixth, { stays: [one] });
+
+      // Who has everything read again gives it the chance anew, also when nothing else has changed.
+      const all = await said(21, false);
+      expect((await all.picture(Buffer.from(files.png, "base64"))).hash).toBe(hash);
+      const same = [article("Hauptseite", 1, 10), lacks(21, `Neu\n\n${shows(hash, "A.png")}`)];
+      expect(await finish(all, { pages: same })).toMatchObject({ same: 2, changed: 0 });
+      expect((await (await said(21)).nextRaw()).json.kept).toMatchObject([{ isOpen: true }]);
+    });
+
+    test("an open one that was not read stays open, also when one of its pictures has to go", async () => {
+      const w = await siteWorld();
+      const one = at("Bestellung");
+      const first = await begin(w);
+      await first.batch({ ...NOTHING, articles: [listed("Bestellung", 2, 20)], isListed: true });
+      const { hash } = await first.picture(Buffer.from(files.png, "base64"));
+      const page = article("Bestellung", 2, 20);
+      const text = `${shows(hash, "A.png")}\n\n${shows(hash, "B.png")}`;
+      await first.batch({
+        ...NOTHING,
+        pages: [{ ...page, page: { ...page.page, text }, isOpen: true }],
+      });
+      await first.end();
+      await w.use(w.id);
+      w.later(60_000);
+      const next = await begin(w, true);
+      await next.batch({ ...NOTHING, articles: [listed("Bestellung", 2, 20)] });
+      await next.batch({ ...NOTHING, isListed: true });
+      const out = [{ address: file("A.png"), code: "picture-not-free" }];
+      const without = { listed: one, files: out, unread: "unreadable" };
+      expect(await next.batch({ ...NOTHING, without })).toBe("stored");
+      await next.end();
+      const rows = await w.server.db.select().from(knowledgePages);
+      expect(rows.map(({ revision, text }) => [revision, text.includes("A.png")])).toEqual([
+        ["20+", true],
+        ["20+", false],
+      ]);
     });
 
     test("what its licence keeps out by now is counted with its page, for the update and once it is in use", async () => {

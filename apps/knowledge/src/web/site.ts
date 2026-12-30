@@ -66,6 +66,14 @@ export class PageUnread extends Error {
 export const LONGEST_PAUSE_MS = 2 * 60_000;
 /** So many pages in a row that say no, or do not answer, and the run ends. */
 const IN_A_ROW = 3;
+/** What keeps a picture from coming today only. */
+const NOT_NOW: ReadonlySet<NotFetched["reason"]> = new Set([
+  "name",
+  "proxy",
+  "connection",
+  "certificate",
+  "too-slow",
+]);
 const REST_AFTER_ERROR_MS = 10_000;
 const PAGE_BYTES = 10 * 1024 * 1024;
 const PICTURE_BYTES = 10 * 1024 * 1024;
@@ -80,7 +88,7 @@ export class Site<Page extends ReadPage> {
   /** Whether the file with reservations of rights could be asked for: somebody should hear it when an error kept us from it. */
   readonly hasAskedReservations: boolean;
   /** The rules of other hosts, where pictures lie. */
-  readonly #others = new Map<string, Robots | undefined>();
+  readonly #others = new Map<string, Robots | "silent" | undefined>();
   /** Hosts whose pictures did not come, and how often in a row. */
   readonly #silent = new Map<string, number>();
   #refused = 0;
@@ -259,19 +267,21 @@ export class Site<Page extends ReadPage> {
     return [...new Set(others.map(({ host }) => host))].sort();
   }
 
-  /** The bytes of a picture, or why there are none. It never ends the run: a page is worth reading without it. */
-  async picture(address: string): Promise<Buffer | "missing" | "too-large" | "type"> {
+  /** The bytes of a picture, or why there are none; `later`: its host did not answer, and may do so another day. It never ends the run: a page is worth reading without it. */
+  async picture(address: string): Promise<Buffer | "missing" | "later" | "too-large" | "type"> {
     const { client, signal } = this.#options;
     const { origin } = new URL(address);
     // Each one that hangs costs a minute, and a page may show hundreds.
     const silent = this.#silent.get(origin) ?? 0;
-    if (silent >= IN_A_ROW) return "missing";
-    const isAllowed = async (to: string) => {
-      const { pathname, search } = new URL(to);
-      return (await this.#rulesOf(new URL(to).origin))?.allows(pathname + search) === true;
-    };
-    if (origin === this.origin ? this.#isForbidden(address) : !(await isAllowed(address)))
-      return "missing";
+    if (silent >= IN_A_ROW) return "later";
+    if (origin === this.origin) {
+      if (this.#isForbidden(address)) return "missing";
+    } else {
+      const { pathname, search } = new URL(address);
+      const rules = await this.#rulesOf(origin);
+      if (rules === "silent") return "later";
+      if (rules?.allows(pathname + search) !== true) return "missing";
+    }
     try {
       const answer = await client.get(address, {
         ...{ bytes: PICTURE_BYTES, types: PICTURES, signal },
@@ -280,25 +290,29 @@ export class Site<Page extends ReadPage> {
           new URL(to).origin === origin && (origin !== this.origin || !this.#isForbidden(to)),
       });
       this.#silent.delete(origin);
+      if (answer.status >= 500 || answer.status === 429) return "later";
       if (answer.status !== 200 || isReservedByHeaders(answer.headers)) return "missing";
       return answer.body;
     } catch (error) {
       if (!(error instanceof NotFetched)) throw error;
       if (error.reason === "too-large" || error.reason === "type") return error.reason;
       if (error.reason !== "elsewhere") this.#silent.set(origin, silent + 1);
-      return "missing";
+      return NOT_NOW.has(error.reason) ? "later" : "missing";
     }
   }
 
-  /** `undefined` when the host cannot be asked for its rules: then nothing is taken from it. */
-  async #rulesOf(origin: string): Promise<Robots | undefined> {
+  /** Without its rules nothing is taken from a host. `silent`: it did not answer, and may do so another day; `undefined`: it wants no readers, or this install may not ask it. */
+  async #rulesOf(origin: string): Promise<Robots | "silent" | undefined> {
     if (origin === this.origin) return this.robots;
     if (!this.#others.has(origin)) {
       const rules = await robotsOf(origin, this.#options).catch((error: unknown) => {
-        if (error instanceof SiteClosed) return undefined;
-        throw error;
+        if (!(error instanceof SiteClosed)) throw error;
+        const { reason, failure } = error;
+        const isToday = failure === undefined || NOT_NOW.has(failure);
+        return reason === "robots-unreachable" && isToday ? "silent" : undefined;
       });
-      this.#others.set(origin, rules?.isReserved === true ? undefined : rules);
+      const isReserved = typeof rules === "object" && rules.isReserved;
+      this.#others.set(origin, isReserved ? undefined : rules);
     }
     return this.#others.get(origin);
   }

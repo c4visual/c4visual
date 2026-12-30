@@ -227,7 +227,7 @@ export async function countFiles(
 /**
  * A state of a wiki against the one in use: the numbers of its report and the pages behind them, so that they cannot differ. `by`: once it has ended its pages have
  * their addresses, and by them a page is told wherever it stands; while it is filled, places are all there is. A page that could not be read stands there as it was,
- * with its day, and is neither changed nor the same.
+ * with its day, and is neither changed nor the same, unless a picture had to go from it (#911). One that is only open for another reading (`openRevision`) has a row of its own and is the same.
  */
 export async function compareWiki(
   db: Database,
@@ -243,7 +243,7 @@ export async function compareWiki(
   for (const one of fresh) {
     const earlier = before.get(one[by]);
     if (earlier === undefined) added.push(one.key);
-    else if (earlier.page !== one.page) changed.push(one.key);
+    else if (earlier.fingerprint !== one.fingerprint) changed.push(one.key);
     else if (earlier.readAt.getTime() !== one.readAt.getTime()) same++;
   }
   const gone = old.filter((one) => !now.has(one[by])).map(({ key }) => key);
@@ -258,10 +258,11 @@ const placesOf = (db: Database, state: string) =>
     .select({
       key: knowledgeStatePages.key,
       address: knowledgeStatePages.address,
-      page: knowledgeStatePages.page,
+      fingerprint: knowledgePages.fingerprint,
       readAt: knowledgeStatePages.readAt,
     })
     .from(knowledgeStatePages)
+    .innerJoin(knowledgePages, eq(knowledgePages.id, knowledgeStatePages.page))
     .where(eq(knowledgeStatePages.state, state))
     .orderBy(asc(knowledgeStatePages.position), asc(knowledgeStatePages.key));
 

@@ -300,7 +300,7 @@ interface Leaving extends Pick<Page, "original" | "reference"> {
   readonly readAt: Date;
 }
 
-/** Those of `pages`, which leave a prepared state of a wiki, that its report counts as not read: such a page stands there as it is in use, with its day. */
+/** Those of `pages`, which leave a prepared state of a wiki, that its report counts as not read: such a page stands there with the day it has in use, also when a picture had to go from it. */
 async function unreadOfWiki(
   tx: Database,
   { base, report }: StateRow,
@@ -310,7 +310,6 @@ async function unreadOfWiki(
   const inUse = await tx
     .select({
       key: knowledgeStatePages.key,
-      page: knowledgeStatePages.page,
       readAt: knowledgeStatePages.readAt,
     })
     .from(knowledgeStatePages)
@@ -320,11 +319,10 @@ async function unreadOfWiki(
         sql`${knowledgeStatePages.key} = any(${sql.param(pages.map(({ key }) => key))}::text[])`,
       ),
     );
-  const before = new Map(inUse.map((one) => [one.key, one]));
+  const before = new Map(inUse.map(({ key, readAt }) => [key, readAt]));
   const codes = new Map(report.unreadExamples.map(({ reference, code }) => [reference, code]));
-  return pages.flatMap(({ key, id, reference, readAt }) => {
-    const old = before.get(key);
-    const isUnread = old?.page === id && old.readAt.getTime() === readAt.getTime();
+  return pages.flatMap(({ key, reference, readAt }) => {
+    const isUnread = before.get(key)?.getTime() === readAt.getTime();
     return isUnread ? [{ reference, code: codes.get(reference) }] : [];
   });
 }
