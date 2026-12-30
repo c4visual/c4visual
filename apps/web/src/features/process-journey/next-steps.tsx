@@ -35,7 +35,6 @@ import {
   type Ref,
   useEffect,
   useId,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -151,10 +150,20 @@ export function NextStepsSection(props: {
   const body = useRef<HTMLDivElement>(null);
   const [room] = useState(() => Number(readPreference(HEIGHT_PREFERENCE)) || 0);
   const isLoaded = next !== undefined;
-  useLayoutEffect(() => {
+  useEffect(() => {
+    if (!isOpen || !isLoaded) return;
     // To the fraction of a pixel, which `offsetHeight` rounds away.
-    const height = isOpen && isLoaded ? body.current?.getBoundingClientRect().height : undefined;
-    if (height !== undefined && height > 0) writePreference(HEIGHT_PREFERENCE, String(height));
+    const measure = () => body.current?.getBoundingClientRect().height ?? 0;
+    // Drawn once, it asks for its fonts; in the fallback font it is another height.
+    measure();
+    let isGone = false;
+    void document.fonts?.ready.then(() => {
+      const height = isGone ? 0 : measure();
+      if (height > 0) writePreference(HEIGHT_PREFERENCE, String(height));
+    });
+    return () => {
+      isGone = true;
+    };
   }, [isOpen, isLoaded]);
 
   const missing =
