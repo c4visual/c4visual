@@ -7512,6 +7512,18 @@
       "zip": "Ein anderer Weg ist eine Zip-Datei mit den Seiten, wenn das Unternehmen sie haben darf."
     },
     "state": {
+      "changes": {
+        "added": "Neue Seiten",
+        "below": "unter „<foreign>{{title}}</foreign>“",
+        "changed": "Geänderte Seiten",
+        "changedText": "Text, Titel oder Angaben zur Seite sind anders als im bisherigen Stand, oder ein Link führt woanders hin.",
+        "gone": "Weggefallene Seiten",
+        "goneText": "Im neuen Stand gibt es sie nicht mehr. Die Links führen zu den Seiten, die jetzt noch in Verwendung sind.",
+        "mark": {
+          "added": "Neu",
+          "changed": "Geändert"
+        }
+      },
       "complete": "Neuer Stand, vorbereitet {{by}} am {{date}}",
       "filling": "Ein neuer Stand wird gerade vorbereitet, {{by}} seit {{date}}",
       "hidden": "Öffnen kann ihn nur diese Person; Bilder daraus sehen auch Admins. Verwerfen können Sie ihn trotzdem.",
@@ -7524,8 +7536,8 @@
       "refuseText": "Was vorbereitet wurde, wird gelöscht.",
       "removed_one": "{{number}} Seite wurde früher endgültig entfernt und bleibt draußen.",
       "removed_other": "{{number}} Seiten wurden früher endgültig entfernt und bleiben draußen.",
-      "report_one": "{{pages}} Seite: {{added}} neu, {{changed}} geändert, {{gone}} fallen weg.",
-      "report_other": "{{pages}} Seiten: {{added}} neu, {{changed}} geändert, {{gone}} fallen weg.",
+      "report_one": "{{pages}} Seite: <added>{{added}} neu</added>, <changed>{{changed}} geändert</changed>, <gone>{{gone}} weggefallen</gone>.",
+      "report_other": "{{pages}} Seiten: <added>{{added}} neu</added>, <changed>{{changed}} geändert</changed>, <gone>{{gone}} weggefallen</gone>.",
       "samePlace_one": "An einer Stelle wurde früher eine Seite endgültig entfernt, und jetzt steht dort ein anderer Text. Sehen Sie im Original nach, bevor Sie den Stand verwenden:",
       "samePlace_other": "An {{number}} Stellen wurde früher eine Seite endgültig entfernt, und jetzt steht dort ein anderer Text. Sehen Sie im Original nach, bevor Sie den Stand verwenden:",
       "schedule": "vom Zeitplan",

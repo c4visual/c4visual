@@ -651,6 +651,21 @@ test.each([
   await reads("Wählen Sie eine Seite im Inhaltsverzeichnis.");
 });
 
+test("the table of contents of a prepared state says in words which pages are new or changed", async () => {
+  const levels = {
+    top: [[row("a"), { ...row("b"), change: "added" }, { ...row("c"), change: "changed" }]],
+  } as const;
+  const api = server({ source: source({ maintenance: preparedFor(true) }), levels });
+  await open(api, `${at("a")}?prepared=true`, { session: session({ role: "expert" }) });
+  await waitFor(() =>
+    expect(
+      within(tree())
+        .getAllByRole("link")
+        .map(({ textContent }) => textContent),
+    ).toEqual(["Page a", "Page b Neu", "Page c Geändert"]),
+  );
+});
+
 test("a prepared state is marked, asks for its own pages, and its links stay in it", async () => {
   const api = server({
     source: source({

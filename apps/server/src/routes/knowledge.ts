@@ -233,6 +233,10 @@ export function registerKnowledgeRoutes(
     sources.openState({ principal: principalOf(request) }, params.id),
   );
 
+  addContractRoute(app, API.knowledgeChanges, ({ params, query }, request) =>
+    sources.changes({ principal: principalOf(request) }, params.id, query),
+  );
+
   addContractRoute(app, API.useKnowledgeState, async ({ params, body }, request) => {
     const principal = principalOf(request);
     await entrance.use(principal, transportOf(request), params.id, body);

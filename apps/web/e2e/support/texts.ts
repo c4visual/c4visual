@@ -24,5 +24,8 @@ function translator(locale: Locale) {
 /** `t(key, options)` of the app, for the suite's locale. */
 export const t = translator(LOCALE);
 
+/** A text with marks for a link or a button in it (`Trans`), as it reads on the page. */
+export const plain = (text: string) => text.replace(/<\/?\w+>/g, "");
+
 /** `t` in English, for a spec that switches the UI language (DE/EN in the top bar). */
 export const tEn = translator("en");

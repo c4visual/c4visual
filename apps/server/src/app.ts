@@ -1436,6 +1436,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     hasRef: async (ref) => (await models.resolve(ref)) !== null,
     pictures,
     recordAudit,
+    held: () => knowledgeJobs.heldSubjects(),
     ...(deps.now ? { now: deps.now } : {}),
   });
   registerKnowledgeRoutes(app, {

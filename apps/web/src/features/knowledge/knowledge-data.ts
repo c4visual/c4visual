@@ -1,6 +1,7 @@
 /** Knowledge sources (ADR-0053, #660): the queries and writes of a system's or module's page. */
 import {
   type ChangeKnowledgeFileRequest,
+  type KnowledgeChange,
   type KnowledgeMaintenance,
   type KnowledgeSource,
   type KnowledgeSourceFacts,
@@ -57,6 +58,20 @@ export const knowledgeStateQuery = (id: string, state: string) =>
   queryOptions({
     queryKey: [...KNOWLEDGE_KEY, "state", id, state],
     queryFn: ({ signal }) => callApi(ROUTES.knowledgeState, { params: { id }, signal }),
+  });
+
+/** The pages behind one number of the report, in parts. */
+export const knowledgeChangesQuery = (id: string, state: string, what: KnowledgeChange) =>
+  infiniteQueryOptions({
+    queryKey: [...KNOWLEDGE_KEY, "changes", id, state, what],
+    queryFn: ({ signal, pageParam }) =>
+      callApi(ROUTES.knowledgeChanges, {
+        params: { id },
+        query: { what, ...(pageParam === null ? {} : { after: pageParam }) },
+        signal,
+      }),
+    initialPageParam: null as string | null,
+    getNextPageParam: ({ next }) => next,
   });
 
 /** One source by the id in the address of its pages, wherever it hangs today. */

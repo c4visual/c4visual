@@ -120,10 +120,18 @@ hundreds of thousands of pages.
   or why it went. (Whoever compares the day with the one the pages in use came in can tell that a page went by itself.) Only after `readable`, and never for a prepared state. A page of a wiki that comes back is forgotten there.
 - **Links are never rewritten in the text,** which is compared and hashed: a page answers `links`, what is written and the address it leads to in this state.
 
+**Which pages a prepared state changes** (#805): `GET …/state/changes?what=added|changed|gone`, and `change` on a page of its tree. Files are told by `compareEdition`, a wiki by the addresses of its pages (`wikiDifferences`), so the lists are the numbers of the report. Nothing is
+stored: `KnowledgeSourceService.compared` keeps the last four comparisons for a minute, each for the state as it was. No answer in the first state of a source, where all is new, and while a job reads a file or a wiki, when what is still to come would look gone. The same rule as for `counts` of the list of files, or the card would show numbers without pages.
+
 **Finding a page again** (`editions.ts`, pure), in this order:
 
-1. By its path **and** its title, in a zip, also when its old text stands elsewhere now (#828). Not when the text went along with the same title or one that only counts further („Kapitel 2“, „Anhang B“): an export numbers its files, and with a chapter put in at the front path and title
-   both stay where they are and only the text tells. Nor when text after text went one path further and every title stayed („Erster Teil“, „Zweiter Teil“). And a title that stands there more than once counts only when the pages its texts went to and came from kept their path and title, too. A title that only repeats the name of the file (`isCalledAfterFile`) is none here.
+1. By its path **and** its title, in a zip, also when its old text stands elsewhere now (#828): `a.html` „Buchen“ is written anew, and `b.html` „Prüfen“ holds the old text of `a.html`; both keep their addresses. Four limits, because an export that numbers its files looks the same when a
+   chapter is put in at the front: path and title stay where they are, and only the text tells.
+   - **The title only counts** (`uncounted`): `01.html` „Kapitel 1“, `02.html` „Kapitel 2“. The text of `01` stands in `02` now, and the two titles differ in nothing but the number, so the address goes with the text. The same for „Anhang A“ and „Anhang B“, and for one title on every page.
+   - **Every text went one path further** (`further`): `01.html` „Erster Teil“, `02.html` „Zweiter Teil“, `03.html` „Dritter Teil“. No number tells it, but the text of `01` stands in `02`, that of `02` in `03`, and every title stayed: a row of two steps or more goes with the text. One step
+     alone is the case above, and two pages that swapped their texts are a ring; both keep path and title.
+   - **The title is the name of the file** (`isCalledAfterFile`): the reader calls `buchen.html` „buchen“ when it has no title, which says nothing its path does not say.
+   - **The title stands there more than once** (`stayed`): „Übersicht“ in every folder. It may be at the same path by chance, so the pages the texts went to and came from have to have kept their path and title, too.
 2. By its text where that stands alone.
 3. By its reference where that names it in every edition (the page of the file itself, a page of a zip by its path), unless a title that stands once in each edition waits for its page at another path. A page with others below it is found here in any case: without it no title
    below it counts.
