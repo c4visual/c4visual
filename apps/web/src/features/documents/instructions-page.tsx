@@ -30,6 +30,7 @@ import { Chip, PanelMessage, Segmented } from "../views/ui/panel";
 import { StateMessage } from "../views/view-frame";
 import { WordImportButton } from "../word-import/word-import-button";
 import { AiDraftLink } from "./ai-draft-links";
+import { ApprovalMark } from "./approval-mark";
 import { DocumentLinks } from "./document-links";
 import { MarkedText, useDocumentPlace, useDocumentSearch } from "./document-search";
 import { StandingMark, UnsureNote, useDocumentStates } from "./document-standing";
@@ -332,6 +333,7 @@ function Instructions({
               compiled={compiled}
               currentRef={currentRef}
               department={department}
+              isSearching={query.trim() !== ""}
             />
           ))}
         </div>
@@ -412,6 +414,7 @@ function DocumentHits(props: {
             <span className="block break-words text-[13px] text-text-muted">
               {placeOf(props.compiled, document)}
             </span>
+            <ApprovalMark currentRef={props.currentRef} document={document} states={states} />
             <StandingMark document={document} states={states} />
             {passage !== null && (
               <p className="m-0 mt-1 max-w-[80ch] break-words text-text-2" lang={content}>
@@ -437,6 +440,8 @@ function GroupCard(props: {
   readonly currentRef: string;
   /** The department the page is filtered by. */
   readonly department: OrgKey | undefined;
+  /** Texts of others may stand below then, so each document says whether it applies. */
+  readonly isSearching: boolean;
 }) {
   const { t } = useTranslation();
   const content = useContentLocale();
@@ -458,7 +463,11 @@ function GroupCard(props: {
           </p>
         )}
       </div>
-      <DocumentLinks documents={group.documents} currentRef={currentRef} />
+      <DocumentLinks
+        documents={group.documents}
+        currentRef={currentRef}
+        approval={props.isSearching}
+      />
       {group.key === undefined && list !== "systems" && (
         <ProcessFromDocumentsButton
           currentRef={currentRef}

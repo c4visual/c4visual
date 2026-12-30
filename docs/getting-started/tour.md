@@ -120,7 +120,7 @@ Sign in as `management`.
    the tab **Instructions**: the step has an instruction and a test case. Click Bestellung anlegen: the text opens beside the flow,
    and above it stands who took it over. *Find a word inside the texts*: back on
    **Instructions**, type EK-2140, an error number of the ERP, into the field on top; the passages show under the names. Below them, **Knowledge about systems** names the ERP. Click it: **Knowledge** on its page shows the
-   company's own guide first and then the vendor's page, marked **Not approved** ([Knowledge about your systems](../model/knowledge-sources.md#where-everybody-finds-this)). *Print*:
+   company's own guide first and then the vendor's page, marked **From the vendor** ([Knowledge about your systems](../model/knowledge-sources.md#where-everybody-finds-this)). *Print*:
    open Bestellung anlegen and choose **Print**. The QR code on the sheet opens the version that is valid that day
    ([Read and print an instruction](../use/read-the-architecture.md#read-and-print-an-instruction)). In the read-only demo the button is
    called **Expand instructions**, and the sheet has no QR code.

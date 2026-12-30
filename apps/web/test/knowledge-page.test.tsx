@@ -158,6 +158,9 @@ async function open(
 }
 
 const about = () => document.querySelector("[data-knowledge-about]") as HTMLElement;
+/** What the page says in one line about whose text it is. */
+const whose = () =>
+  [...document.querySelectorAll("[data-origin]")].map(({ textContent }) => textContent);
 const fact = (name: string) =>
   within(about()).getByText(name, { selector: "dt" }).nextElementSibling?.textContent;
 const tree = () => screen.getByRole("navigation", { name: "Inhaltsverzeichnis" });
@@ -183,8 +186,11 @@ test("a page of a wiki says whose it is, how far it can be trusted and when it w
     "en",
   );
   const words = about().textContent;
-  expect(words).toContain("Nicht freigegeben.");
-  expect(words).toContain("Beschreibt den Standard des Herstellers, nicht unsere Anpassungen.");
+  expect(words).toContain(
+    "Das Wiki von Beispiel AG. Hat Ihr Unternehmen eine eigene Anleitung dazu, gilt diese.",
+  );
+  expect(words).toContain("Beschreibt den Standard des Herstellers, nicht Ihre Anpassungen.");
+  expect(whose()).toEqual(["Vom Hersteller · Version 24"]);
   expect(words).toContain("Auszug, vereinfacht.");
   expect(words).toContain("2 Tabellen vereinfacht, 1 Diagramm fehlt");
   expect(fact("System oder Modul")).toBe("ERP");
@@ -228,6 +234,53 @@ test("a page of a file names its edition and its place, and is no excerpt while 
   expect(about().textContent).not.toContain("veraltet");
   expect(about().textContent).not.toContain("Standard des Herstellers");
   expect(screen.queryByRole("link", { name: /^Zum Original/ })).toBeNull();
+});
+
+test.each([
+  ["files", "vendor", "Beispiel AG", "Vom Hersteller", "Das Handbuch von Beispiel AG. "],
+  ["files", "vendor", null, "Vom Hersteller", "Ein Handbuch des Herstellers. "],
+  ["wiki", "vendor", null, "Vom Hersteller", "Das Wiki des Herstellers. "],
+  ["files", "other", "Beispiel eV", "Von außerhalb", "Eine Unterlage von Beispiel eV, nicht vom "],
+  ["wiki", "other", "Beispiel eV", "Aus dem Internet", "Das Wiki von Beispiel eV, nicht vom Herst"],
+  ["files", "other", null, "Von außerhalb", "Eine Unterlage von außerhalb, nicht vom Hersteller. "],
+  ["wiki", "other", null, "Aus dem Internet", "Ein Wiki aus dem Internet, nicht vom Hersteller. "],
+  ["files", "own", "Muster", "Interne Unterlage", "In C4visual hat sie niemand freigegeben. "],
+  ["wiki", "own", null, "Interne Unterlage", "In C4visual hat es niemand freigegeben. "],
+] as const)(
+  "%s of %s (%s) name their origin",
+  async (kind, publisher, rightsHolder, mark, says) => {
+    const details = { kind, publisher, rightsHolder, version: null } as const;
+    await open(
+      server({ source: source(details), pages: [page("a"), page("b", { version: "7.2" })] }),
+    );
+    // Nobody knows the version: only the origin stands there.
+    expect(whose()).toEqual([mark]);
+    expect(about().textContent).toContain(says);
+    expect(about().textContent).toContain(
+      publisher === "own"
+        ? "Gibt es eine freigegebene Anleitung dazu, gilt diese."
+        : "Hat Ihr Unternehmen eine eigene Anleitung dazu, gilt diese.",
+    );
+    expect(document.body.textContent).not.toMatch(/Nicht freigegeben|Gilt in Ihrem Unternehmen/);
+  },
+);
+
+test("whose text it is stands first on the page and is read out at the heading a hit leads to", async () => {
+  const api = server({ pages: [page("a", { version: "7.2", text: "Eins\n\n## Zwei\n\nDrei" })] });
+  await open(api, `${at("a")}?at=1`);
+  const heading = await screen.findByRole("heading", { name: "Zwei" });
+  await waitFor(() => expect(document.activeElement).toBe(heading));
+  // The version of the page goes before that of its source, and it stands there once.
+  expect(whose()).toEqual(["Vom Hersteller · Version 7.2"]);
+  const says = (one: Element) =>
+    document.getElementById(one.getAttribute("aria-describedby") ?? "")?.textContent;
+  expect(says(heading)).toBe("Vom Hersteller · Version 7.2");
+  // Told once.
+  expect(says(article())).toBeUndefined();
+  const line = document.querySelector("[data-whose-word]") as HTMLElement;
+  expect(article().firstElementChild).toBe(line);
+  // Nothing to press in it, and nothing that speaks by itself while somebody scrolls.
+  expect(line.querySelector("a, button, [tabindex], [aria-live], [role=status]")).toBeNull();
 });
 
 test("an old edition says of when it is", async () => {

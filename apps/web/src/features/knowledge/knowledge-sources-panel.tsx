@@ -49,7 +49,7 @@ import {
   useSameAge,
 } from "./knowledge-data";
 import { NamedPages } from "./named-pages";
-import { originalText } from "./original";
+import { OriginMark } from "./origin";
 import { siteQuery } from "./site-data";
 import { ReadSite, SiteButton, SiteProgress } from "./site-reading";
 import { HeldUpdate, SiteUpdates, UseWithBasis, updatesQuery } from "./site-updates";
@@ -158,7 +158,7 @@ function Part(props: {
     >
       <div className="flex flex-wrap items-center gap-3 border-border border-b px-[18px] py-3">
         <h3 className="m-0 font-semibold text-sm">{t("knowledge.title")}</h3>
-        <span className="text-[13px] text-text-3">{t("knowledge.hint")}</span>
+        <span className="text-[13px] text-text-3">{t("knowledge.origin.approvedFirst")}</span>
         {props.actions !== undefined && <div className="ml-auto">{props.actions}</div>}
       </div>
       {props.children}
@@ -260,7 +260,7 @@ function SourceCard(props: {
             source.name
           )}
         </h4>
-        <Chip>{t("knowledge.notApproved")}</Chip>
+        <OriginMark of={details} />
         {props.isElsewhere && <Place {...props} />}
         {details.ended && <Chip>{t("knowledge.ended")}</Chip>}
         {edits && (

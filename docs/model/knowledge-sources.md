@@ -9,7 +9,7 @@ company's own documents: as a **knowledge source** („Wissensquelle“) of the 
 |---|---|---|
 | Your own documents | Your departments and IT write and approve them in C4visual | They come first, always |
 | Data dictionary („Datenlexikon“) | The list of tables and columns from the system's database | Says what the database has, not what it means for you |
-| Knowledge sources | The vendor's manual, a wiki, files | Describes the standard, not your adaptations. Nobody has approved it, and every page says so |
+| Knowledge sources | The vendor's manual, a wiki, files | Describes the standard, not your adaptations. Every page says whose it is, and that your own instruction comes first |
 
 Labels in `„…“` are quoted as the English interface shows them, with the German one beside it where it helps.
 
@@ -197,13 +197,30 @@ need not be missing in the database: the list need not be complete. Experts and 
 
 When something on a page is wrong, choose „Wrong or missing?“ („Stimmt nicht oder fehlt?“). The report goes to the system, with title and address of the page in it already.
 
+### How to see what applies
+
+Texts by others say at every result and on every page whose they are. Your own documents stand above them:
+
+| Mark | What it means |
+|---|---|
+| „Applies in your company“ („Gilt in Ihrem Unternehmen“) | A document of your company, approved for the step or system as it is today. Beside it stands which department approved it |
+| „From the vendor“ („Vom Hersteller“) | Describes the standard. If your company has its own instruction for this, that one applies |
+| „From the internet“ („Aus dem Internet“) | From a wiki that is not the vendor's |
+| „From outside your company“ („Von außerhalb“) | A file by somebody else, not the vendor |
+| „Internal document“ („Interne Unterlage“) | A file or wiki of your company that was brought in as a source. Nobody has approved it in C4visual |
+| „From the database schema“ („Aus dem Datenbankschema“) | The list of tables and columns |
+
+A document of your company without a mark is in use as well. Whether it is approved, and by whom, stands at the top of its page ([Read an instruction](../use/read-the-architecture.md#read-and-print-an-instruction)).
+
+A source has its version beside it, when it is known. On the page of a source the mark stays at the top while you read, also when a result has led you into the middle of the text.
+
 ## Search it
 
 At the top of **Knowledge** on the page of a system or module stands one search field for everything about it. The results come in the order in which you can trust them:
 
 1. **Documents of the company**, always in the version you have open.
 2. **Tables and columns**, in **Expert** mode only.
-3. **Knowledge sources**. Each result says „Not approved“, and names the source, the chapter and the page or slide it stands on, the version, and when it was read or brought in.
+3. **Knowledge sources**. Each result says whose it is, for example „From the vendor · version 7.2“ ([the marks](#how-to-see-what-applies)), and names the source, the chapter and the page or slide it stands on, and when it was read or brought in.
 
 A result opens the page at the chapter with the passage. When other systems have something for the same words, they are named below, and a click searches there.
 

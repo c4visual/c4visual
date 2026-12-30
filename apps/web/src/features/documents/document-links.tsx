@@ -4,6 +4,7 @@ import { useContentLocale } from "../../i18n/use-locale";
 import { cn } from "../../lib/utils";
 import { enumLabel, usePlainT } from "../views/text";
 import { Chip } from "../views/ui/panel";
+import { ApprovalMark } from "./approval-mark";
 import { StandingMark, useDocumentStates } from "./document-standing";
 import type { GroupedDocument } from "./instructions-data";
 
@@ -15,6 +16,8 @@ export function DocumentLinks(props: {
   readonly kinds?: boolean;
   /** Side by side where there is room, read down each column. */
   readonly columns?: boolean;
+  /** Whether each says if it applies: where texts of others stand near. */
+  readonly approval?: boolean;
 }) {
   const { t } = useTranslation();
   const pt = usePlainT();
@@ -64,6 +67,9 @@ export function DocumentLinks(props: {
               <span className="block break-words text-[13px] text-text-muted">
                 {facts.join(" · ")}
               </span>
+            )}
+            {props.approval === true && (
+              <ApprovalMark currentRef={props.currentRef} document={document} states={states} />
             )}
             <StandingMark document={document} states={states} />
           </li>
