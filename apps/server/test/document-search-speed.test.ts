@@ -1,6 +1,7 @@
 // How long a search in many documents takes (#566), over REST, in the database of the tests and, with C4V_TEST_DATABASE_URL, in a real PostgreSQL (as
 // test/postgres.test.ts). Machines differ by three times, those of CI too, so nothing is said in milliseconds: a search is compared with a plain look through the same
-// texts on the same machine at the same time (#893).
+// texts on the same machine at the same time (#893). That counts on PostgreSQL alone, which CI always has: in the database of the tests, a PostgreSQL in WebAssembly,
+// the proportions depend on the processor. So without C4V_TEST_DATABASE_URL nobody sees here that the search has become slower.
 import { randomBytes } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -18,10 +19,11 @@ import { createOwnedPostgresDatabase, dropOwnedPostgresDatabase } from "./owned-
 const DOCUMENTS = 250;
 const SIZE = 20 * 1024;
 const ROUNDS = 5;
-/** So many times as long as the plain look the search may look through the texts: in the middle between its state before #886, which was too slow, and the one after it. */
-const TEXTS_MAX = { "test database": 4.5, PostgreSQL: 3.6 };
-/** The whole answer, with a part that does not grow with the texts. It was 5.3 at most. */
-const ANSWER_MAX = 12;
+/**
+ * On PostgreSQL, how many times as long as the plain look the search may take in the texts, in the middle between its state before #886, which was too slow, and the one
+ * after it; and the whole answer, with a part that does not grow with the texts. That was 5.5 at most.
+ */
+const TIMES_MAX = { texts: 3.6, answer: 12 };
 /** For the case that everything has become slow together. */
 const LIMIT_MS = 5000;
 const QUERIES = [
@@ -94,7 +96,7 @@ async function measure(
   app: FastifyInstance,
   execute: (query: SQL) => PromiseLike<unknown>,
   cookie: string,
-  where: keyof typeof TEXTS_MAX,
+  where: "test database" | "PostgreSQL",
 ): Promise<void> {
   const search = async (query: string) => {
     const answer = await app.inject({
@@ -161,13 +163,14 @@ async function measure(
     process.stderr.write(lines.map((line) => `document search, ${where}, ${line}\n`).join(""));
   }
   for (const { query, ms, texts, answer } of results) {
-    expect(texts, `${query}: in the texts, times the plain look`).toBeLessThan(TEXTS_MAX[where]);
-    expect(answer, `${query}: times the plain look`).toBeLessThan(ANSWER_MAX);
     expect(ms, `${query}: ms`).toBeLessThan(LIMIT_MS);
+    if (where !== "PostgreSQL") continue;
+    expect(texts, `${query}: in the texts, times the plain look`).toBeLessThan(TIMES_MAX.texts);
+    expect(answer, `${query}: times the plain look`).toBeLessThan(TIMES_MAX.answer);
   }
 }
 
-test("a search takes no more than some plain looks through all texts", {
+test("a search answers right and in some seconds at most", {
   timeout: 30_000,
 }, async () => {
   const server = await startServer({ config: { repoPath } });
@@ -175,29 +178,33 @@ test("a search takes no more than some plain looks through all texts", {
   await measure(server.app, (query) => server.db.execute(query), cookie, "test database");
 });
 
-test.skipIf(!adminUrl)("and so it does on PostgreSQL", { timeout: 30_000 }, async () => {
-  const url = new URL(adminUrl as string);
-  const name = `c4v_search_${randomBytes(6).toString("hex")}`;
-  await createOwnedPostgresDatabase(adminUrl as string, name);
-  url.pathname = `/${name}`;
-  const connection = connectDatabase(url.toString());
-  try {
-    await migrateDatabase(connection.db);
-    const app = await buildApp(testConfig({ repoPath }), {
-      db: connection.db,
-      scryptParams: FAST_SCRYPT,
-      logStream: { write: () => {} },
-    });
+test.skipIf(!adminUrl)(
+  "on PostgreSQL it takes no more than some plain looks through all texts",
+  { timeout: 30_000 },
+  async () => {
+    const url = new URL(adminUrl as string);
+    const name = `c4v_search_${randomBytes(6).toString("hex")}`;
+    await createOwnedPostgresDatabase(adminUrl as string, name);
+    url.pathname = `/${name}`;
+    const connection = connectDatabase(url.toString());
     try {
-      await app.ready();
-      const server = { db: connection.db, app } as unknown as Parameters<typeof sessionFor>[0];
-      const { cookie } = await sessionFor(server, [{ role: "viewer" }]);
-      await measure(app, (query) => connection.db.execute(query), cookie, "PostgreSQL");
+      await migrateDatabase(connection.db);
+      const app = await buildApp(testConfig({ repoPath }), {
+        db: connection.db,
+        scryptParams: FAST_SCRYPT,
+        logStream: { write: () => {} },
+      });
+      try {
+        await app.ready();
+        const server = { db: connection.db, app } as unknown as Parameters<typeof sessionFor>[0];
+        const { cookie } = await sessionFor(server, [{ role: "viewer" }]);
+        await measure(app, (query) => connection.db.execute(query), cookie, "PostgreSQL");
+      } finally {
+        await app.close();
+      }
     } finally {
-      await app.close();
+      await connection.close();
+      await dropOwnedPostgresDatabase(adminUrl as string, name);
     }
-  } finally {
-    await connection.close();
-    await dropOwnedPostgresDatabase(adminUrl as string, name);
-  }
-});
+  },
+);
