@@ -543,6 +543,7 @@
           "missing_key": "The key is missing"
         },
         "hint": "These switches exist already",
+        "lastContact": "{{state}}, last heard from {{at}}",
         "loading": "loading …",
         "meaningState": {
           "broken": "Failed",
@@ -963,6 +964,7 @@
       "state": {
         "connected": "Connected",
         "off": "Not set up",
+        "quiet": "No contact right now",
         "unreachable": "Not reachable",
         "version": "Different versions",
         "waiting": "Not in touch yet"

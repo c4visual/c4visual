@@ -435,7 +435,6 @@ test("an admin sees how far the index is and has it made anew", async () => {
   expect((await w.call(admin, "GET", url)).json).toEqual({
     passages: 7,
     complete: true,
-    meaning: "no-container",
     vectors: 0,
   });
   expect((await w.call(w.expert, "GET", url)).status).toBe(403);

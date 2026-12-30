@@ -27,6 +27,16 @@ export const KnowledgeContainerState = z.enum(KNOWLEDGE_CONTAINER_STATES);
 
 export type KnowledgeContainerState = z.infer<typeof KnowledgeContainerState>;
 
+/** Why the search goes by words alone: switched off, no container in touch, one with too little memory, one that reads a file, a model that does not work. `on`: it also goes by meaning. */
+export const KNOWLEDGE_MEANING_STATES = [
+  "on",
+  "off",
+  "no-container",
+  "memory",
+  "busy",
+  "broken",
+] as const;
+
 export const KNOWLEDGE_JOB_STATUSES = ["waiting", "running", "done", "failed"] as const;
 
 /**
@@ -68,6 +78,10 @@ export type KnowledgeJobStatus = z.infer<typeof KnowledgeJobStatus>;
 /** Answer of `knowledgeContainer` and `startKnowledgeSelfTest`. */
 export const KnowledgeContainerResponse = z.object({
   state: KnowledgeContainerState,
+  /** Of a connected one: it has not asked for longer than it ever waits. It may restart, or have gone. */
+  quiet: z.boolean(),
+  /** The search by meaning, which needs the container: `no-container` whenever that is not connected or `quiet`. */
+  meaning: z.enum(KNOWLEDGE_MEANING_STATES),
   /** The server's own version. */
   serverVersion: z.string(),
   /** The container's, as of its last contact. */
