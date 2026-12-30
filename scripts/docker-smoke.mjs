@@ -62,6 +62,7 @@ import { checkSearchModel } from "./search-model-smoke.mjs";
 import {
   checkAppData,
   checkKnowledge,
+  differingTables,
   errorLines,
   FILLED_AT_START,
   lostRows,
@@ -672,11 +673,11 @@ async function createProposals(cookie, main) {
 }
 
 /** Execute bounded fixture SQL only in this stack's disposable database. */
-async function fixtureSql(sql) {
+async function fixtureSql(sql, database = "c4visual") {
   return (
     await exec(
       "postgres",
-      ["psql", "-X", "-v", "ON_ERROR_STOP=1", "-Atq", "-U", "c4visual", "-d", "c4visual"],
+      ["psql", "-X", "-v", "ON_ERROR_STOP=1", "-Atq", "-U", "c4visual", "-d", database],
       {
         input: Buffer.from(sql, "utf8"),
       },
@@ -1024,6 +1025,36 @@ export function backupBundleArgs(override) {
 /** The backup guide's dump, with its fast compression (#816), which the restore below reads back. */
 export const BACKUP_DUMP = "pg_dump -U c4visual -d c4visual -Fc --compress=zstd:1".split(" ");
 
+/** The guide's restore of such a dump, into `database`. */
+const restoreDump = (database) =>
+  `pg_restore --exit-on-error --single-transaction -U c4visual -d ${database}`.split(" ");
+
+/**
+ * The guide's dump of the filled database, restored into an empty one beside it: every row of every table is
+ * back (#816). `backupAndRestore` restores a whole install, but not every table has rows there. The app is
+ * stopped, and `tables` is what it left.
+ */
+async function checkDumpHoldsAllTables(tables, from) {
+  const database = "smoke_restore";
+  const dump = await exec("postgres", BACKUP_DUMP);
+  await exec("postgres", ["createdb", "-U", "c4visual", database]);
+  try {
+    await exec("postgres", restoreDump(database), { input: dump, quiet: true });
+    const restored = await readTables((sql) => fixtureSql(sql, database));
+    const differing = differingTables(tables, restored);
+    const names = Object.keys(tables);
+    const empty = names.filter((name) => tables[name].length === 0);
+    const rows = Object.values(tables).reduce((sum, { length }) => sum + length, 0);
+    check(
+      differing.length === 0,
+      `the guide's dump of ${from} brings back all ${rows} rows of ${names.length - empty.length} tables${differing.map((name) => ` (${name})`).join("")}`,
+    );
+    console.log(`--   tables without a row, so not tried: ${empty.join(", ") || "none"}`);
+  } finally {
+    await exec("postgres", ["dropdb", "-U", "c4visual", "--if-exists", database]);
+  }
+}
+
 /** Whether `file` exists and is not empty, the restore's `test -s`. */
 function nonEmpty(file) {
   return existsSync(file) && statSync(file).size > 0;
@@ -1189,24 +1220,10 @@ async function backupAndRestore(cookie, commit, proposals, interview, picture, d
   await stack.up({ services: ["postgres"] });
   const ready = (await exec("postgres", POSTGRES_READY)).toString("utf8").trim();
   check(ready.endsWith("accepting connections"), `restore: postgres answers over TCP (${ready})`);
-  await compose(
-    [
-      "exec",
-      "-T",
-      "postgres",
-      "pg_restore",
-      "--exit-on-error",
-      "--single-transaction",
-      "-U",
-      "c4visual",
-      "-d",
-      "c4visual",
-    ],
-    {
-      input: readFileSync(DUMP),
-      quiet: true,
-    },
-  );
+  await compose(["exec", "-T", "postgres", ...restoreDump("c4visual")], {
+    input: readFileSync(DUMP),
+    quiet: true,
+  });
   await compose(
     [
       "run",
@@ -2298,6 +2315,7 @@ async function upgradeFrom(from, options, pulled) {
       unseeded.length === 0,
       `every table of ${from} has a row, or is named in UNSEEDED_TABLES${unseeded.map((table) => ` (${table})`).join("")}`,
     );
+    await checkDumpHoldsAllTables(before.tables, from);
     writeFileSync(next.envFile, withImage(readFileSync(old.envFile, "utf8"), next.image));
     stack = next;
     console.log(`Upgrading ${project} to ${next.image} ...`);
