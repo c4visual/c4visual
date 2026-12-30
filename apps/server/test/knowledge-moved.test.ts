@@ -221,3 +221,16 @@ test("a page that is taken out of the prepared state changes no other number, al
   expect(removed.status).toBe(204);
   expect(await report()).toMatchObject({ added: 0, changed: 1, same: 2, gone: 0 });
 });
+
+test("another article at the place of one that has an address of its own takes that address: counted as changed, and nothing is new or gone", async () => {
+  const { w, id, report, next } = await world();
+  await next([article("A", 1), article("B", 2), article("C", 3)]);
+  await w.use(id);
+  await next([article("A_neu", 1), article("A", 4)], { stays: ["B", "C"] });
+  await w.use(id);
+  const own = await w.addressOf(id, at("A"));
+  expect(own).not.toBe(pageKey(at("A")));
+  await next([article("A", 9)], { stays: ["A_neu", "B", "C"] });
+  expect(await report()).toMatchObject({ added: 0, changed: 1, same: 3, gone: 0 });
+  expect(await w.addressOf(id, at("A"), true)).toBe(own);
+});
