@@ -10,11 +10,12 @@ import {
   useApprovals,
 } from "./document-approvals-fixtures.ts";
 import { writeCommits } from "./git-seed.ts";
+import { sessionFor } from "./helpers.ts";
 import { UPLOAD_TIMEOUT } from "./model-fixtures.ts";
 
 vi.setConfig({ testTimeout: UPLOAD_TIMEOUT });
 
-const { start } = useApprovals();
+const { start, startServer } = useApprovals();
 const TEXTS = 25;
 const FILE = "departments/lager/lager.c4v";
 const numbers = Array.from({ length: TEXTS }, (_, at) => at);
@@ -173,4 +174,28 @@ test("an answer during which the sweep came to its end says that it is old", asy
   expect(
     (await statesOf(s, "main")).every(({ changed, unsure }) => changed && unsure === undefined),
   ).toBe(true);
+});
+
+test("after a restart an install that has its records shows no guess, not even in its first answer", async () => {
+  const { s } = await adopted();
+  await s.app.documentApprovals.sweep();
+  // The same data and repository in a new server, which has looked at nothing yet.
+  const again = await startServer({
+    config: { repoPath: s.repoPath },
+    database: s.server,
+    deps: { workspace: s.workspace, documentApprovals: { settleMs: 60_000 } },
+  });
+  await again.app.ready();
+  const sweep = vi.spyOn(again.app.documentApprovals, "sweep");
+  const { cookie } = await sessionFor(again, [{ role: "expert" }]);
+  const answer = await again.app.inject({
+    method: "GET",
+    url: `${refUrl("main")}/documents/states`,
+    headers: { cookie },
+  });
+  const { documents } = answer.json() as DocumentStatesResponse;
+  const mine = documents.filter(({ document }) => document.startsWith("document:lager."));
+  expect(mine).toHaveLength(TEXTS);
+  expect(mine.every(({ changed, unsure }) => changed && unsure === undefined)).toBe(true);
+  expect(sweep).not.toHaveBeenCalled();
 });
