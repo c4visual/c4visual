@@ -1,6 +1,7 @@
 // The files of one upload on the card of their source (#661): choosing them with both answers, what became of each, and the decision.
 import type {
   KnowledgeFile,
+  KnowledgeFilesAnswers,
   KnowledgeFilesResponse,
   KnowledgeOpenState,
   KnowledgeSource,
@@ -8,7 +9,7 @@ import type {
 import { type CompileResult, compile } from "@c4visual/engine";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { beforeAll, expect, test } from "vitest";
-import { type ApiRequest, json, REFS, renderApp, session } from "./helpers";
+import { type ApiRequest, apiErrorResponse, json, REFS, renderApp, session } from "./helpers";
 import { queriesSettled } from "./settle";
 
 const STATE = "0b0c7a52-6b8e-4c0e-9d3f-2f1f5a5a0002";
@@ -44,9 +45,16 @@ const file = (name: string, over: Partial<KnowledgeFile> = {}): KnowledgeFile =>
 });
 const waiting: Partial<KnowledgeFile> = { status: "waiting", pages: 0, page: null, reason: null };
 
+const ANSWERS: KnowledgeFilesAnswers = {
+  ...{ basis: "contract", text: "Wartungsvertrag 12", ai: false },
+  rightsHolder: "Beispiel ERP AG",
+};
+
 async function open(
   files: readonly KnowledgeFile[] | null,
   options: {
+    /** What holds for the prepared files; a test may change it as somebody else would. */
+    readonly answers?: KnowledgeFilesAnswers;
     readonly confirmed?: KnowledgeFilesResponse["confirmed"];
     readonly container?: boolean;
     readonly most?: number;
@@ -64,10 +72,7 @@ async function open(
   const list = `/api/v1/knowledge/sources/${id}`;
   const asked: ApiRequest[] = [];
   let there = files === null ? null : files.map((one) => ({ ...one }));
-  const answers = {
-    ...({ basis: "contract", text: "Wartungsvertrag 12", ai: false } as const),
-    rightsHolder: "Beispiel ERP AG",
-  };
+  const answers = options.answers ?? { ...ANSWERS };
   const prepared: KnowledgeOpenState = {
     ...{ id: STATE, status: "filling", reason: null, preparedBy: "Eva Beispiel" },
     ...{ preparedKind: "person", since: AT, changedAt: AT, visible: true },
@@ -127,7 +132,7 @@ async function open(
         return json(200, { sources: [source()], container: options.container ?? true });
       if (request.url === `${list}/state`)
         return json(200, {
-          ...{ ...prepared, pages: 241, live: null, dictionary: null },
+          ...{ ...prepared, pages: 241, live: null, dictionary: null, answers },
           report: {
             ...{ added: 241, changed: 0, same: 0, gone: 0, removed: 0, samePlace: 0 },
             ...{
@@ -388,7 +393,77 @@ test("the decision says for which files which answers are confirmed", async () =
     "2 Dateien, die jetzt in Verwendung sind, fallen weg:alt.pdfpreise.pdf",
   );
   await user.click(within(dialog).getByRole("button", { name: "Neuen Stand verwenden" }));
-  await waitFor(() => expect(asked[0]?.body).toEqual({ state: STATE, changedAt: AT, live: null }));
+  // With what was shown, so that the server can tell when others hold by then.
+  await waitFor(() =>
+    expect(asked[0]?.body).toEqual({
+      ...{ state: STATE, changedAt: AT, live: null },
+      answers: ANSWERS,
+    }),
+  );
+});
+
+test("an answer that changed meanwhile is asked about once more, and nothing is used before (#943)", async () => {
+  const answers = { ...ANSWERS };
+  const { user, region, asked } = await open([file("a.pdf")], {
+    answers,
+    answer: ({ url, body }) => {
+      if (!url.endsWith("/state/use")) return undefined;
+      if ((body as { answers: typeof ANSWERS }).answers.ai) return json(500, {});
+      answers.ai = true;
+      return apiErrorResponse(409, "knowledge_answers_changed");
+    },
+  });
+  await user.click(await within(region).findByRole("button", { name: "Neuen Stand verwenden" }));
+  const use = async () =>
+    user.click(
+      within(await screen.findByRole("dialog")).getByRole("button", {
+        name: "Neuen Stand verwenden",
+      }),
+    );
+  const said = "Eine der Antworten hat sich inzwischen geändert.";
+  expect((await screen.findByRole("dialog")).textContent).toContain("Auszüge an eine KI: Nein.");
+  expect(screen.queryByText(said, { exact: false })).toBeNull();
+  await use();
+  expect((await screen.findByRole("alert")).textContent).toContain(said);
+  expect(screen.getByRole("dialog").textContent).toContain("Auszüge an eine KI: Ja.");
+  // Whoever does not want that leaves, and nothing says that something went wrong.
+  await user.click(screen.getByRole("button", { name: "Abbrechen" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(screen.queryByRole("alert")).toBeNull();
+  await user.click(within(region).getByRole("button", { name: "Neuen Stand verwenden" }));
+  expect((await screen.findByRole("dialog")).textContent).not.toContain(said);
+  await use();
+  await waitFor(() => expect(asked).toHaveLength(2));
+  expect(asked.map(({ body }) => (body as { answers: typeof ANSWERS }).answers.ai)).toEqual([
+    false,
+    true,
+  ]);
+});
+
+test("answers that change while the question is open are not swapped in silence (#943)", async () => {
+  const answers = { ...ANSWERS };
+  const { user, region, queryClient } = await open([file("a.pdf")], { answers });
+  await user.click(await within(region).findByRole("button", { name: "Neuen Stand verwenden" }));
+  await screen.findByRole("dialog");
+  answers.ai = true;
+  await queryClient.invalidateQueries();
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "Eine der Antworten hat sich inzwischen geändert.",
+  );
+  expect(screen.getByRole("dialog").textContent).toContain("Auszüge an eine KI: Ja.");
+});
+
+test("without the list of files nobody is asked: the question could not say for what (#943)", async () => {
+  let isBroken = false;
+  const { region, queryClient } = await open([file("a.pdf")], {
+    answer: ({ url, method }) =>
+      isBroken && method === "GET" && url.endsWith("/files") ? json(500, {}) : undefined,
+  });
+  await within(region).findByRole("button", { name: "Neuen Stand verwenden" });
+  isBroken = true;
+  await queryClient.resetQueries();
+  await queriesSettled(queryClient);
+  expect(within(region).queryByRole("button", { name: "Neuen Stand verwenden" })).toBeNull();
 });
 
 test("a file that stays was confirmed with other answers: the question names them before the new ones hold for it", async () => {

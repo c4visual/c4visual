@@ -33,6 +33,7 @@ import { compareEdition } from "./addresses.ts";
 import {
   EMPTY_REPORT,
   fingerprintOf,
+  holdingAnswers,
   type KnowledgeEntrance,
   pageKey,
   seesState,
@@ -46,6 +47,7 @@ import {
   lockState,
   lockStates,
   openState,
+  type SourceRow,
   type StateRow,
 } from "./rows.ts";
 import { settle } from "./tree.ts";
@@ -93,7 +95,8 @@ export class KnowledgeFiles {
     principal: Pick<Principal, "userId">,
     source: string,
   ): Promise<KnowledgeFilesResponse> {
-    const { live } = await this.source(source);
+    const row = await this.source(source);
+    const live = row.liveState;
     const found = await openState(this.db, source);
     // Of another person's upload nobody learns more than that there is one.
     const isTheirs =
@@ -108,7 +111,7 @@ export class KnowledgeFiles {
       .orderBy(desc(knowledgeConfirmations.id))
       .limit(1);
     return {
-      open: isTheirs ? await this.opened(found) : null,
+      open: isTheirs ? await this.opened(found, row) : null,
       inUse: live === null ? [] : (await filesInUse(this.db, live)).map(({ row }) => row),
       confirmed:
         confirmed === undefined
@@ -123,7 +126,10 @@ export class KnowledgeFiles {
     };
   }
 
-  private async opened(state: StateRow): Promise<KnowledgeFilesResponse["open"]> {
+  private async opened(
+    state: StateRow,
+    source: SourceRow,
+  ): Promise<KnowledgeFilesResponse["open"]> {
     const rows = await this.db
       .select()
       .from(knowledgeStateFiles)
@@ -149,7 +155,7 @@ export class KnowledgeFiles {
       state: state.id,
       changedAt: state.changedAt.toISOString(),
       live: state.base,
-      answers: state.answers as KnowledgeFilesAnswers,
+      answers: holdingAnswers(state, source) as KnowledgeFilesAnswers,
       files: rows.map((row) => fileOf(row, addresses.get(pageKey(row.name)) ?? null, isHeld)),
       fallingAway: await this.fallingAway(state, rows),
       counts: isHeld ? null : await this.counts(state),
@@ -687,7 +693,7 @@ export class KnowledgeFiles {
 
   private async source(id: string) {
     const [source] = await this.db
-      .select({ kind: knowledgeSources.kind, live: knowledgeSources.liveState })
+      .select()
       .from(knowledgeSources)
       .where(and(eq(knowledgeSources.id, id), sql`${knowledgeSources.deletedAt} is null`));
     if (source === undefined) throw notFound();
