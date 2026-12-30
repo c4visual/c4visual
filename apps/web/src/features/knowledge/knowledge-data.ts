@@ -124,6 +124,14 @@ export const knowledgePageQuery = (reading: KnowledgeReading, page: string) =>
       }),
   });
 
+/** Which page in use a page of the prepared state is compared with. */
+export const knowledgePageInUseQuery = (source: string, page: string) =>
+  queryOptions({
+    queryKey: [...KNOWLEDGE_KEY, "page-in-use", source, page],
+    queryFn: ({ signal }) =>
+      callApi(ROUTES.knowledgePageInUse, { params: { id: source, page }, signal }),
+  });
+
 /** What the page offers: `maintains` sees what is prepared, `edits` changes something, here and in this mode. */
 export function useKnowledgeRights(ref: string) {
   const session = useSession().data;

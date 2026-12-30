@@ -5,6 +5,7 @@ import {
   type ProposalListItem,
   ProposalsResponse,
   ProposedDocumentsResponse,
+  REPEAT_HEADER,
   SaveWordImportResponse,
   WordImport,
   WordImportFileText,
@@ -294,6 +295,44 @@ describe("the proposals of an import", () => {
     // The folder keeps the letter case it has; Windows knows only one of the two.
     expect(await s.read(`${ANLEITUNGEN}/annahme-pruefen.md`)).toBe("# A\n");
     expect(await s.read("departments/lager/testfaelle/annahme-testen.md")).toBe("# C\n");
+  });
+
+  test("the same request again, as a browser sends it when the connection breaks, saves and merges once (#979)", async () => {
+    const s = await setup();
+    const { id, files } = await s.bringIn(s.expert, { a: "# A\n", b: "# B\n" });
+    let ids = 0;
+    const thrice = async (url: string, payload: object) => {
+      const key = `00000000-0000-4000-8000-${String(++ids).padStart(12, "0")}`;
+      const send = async () => {
+        const headers = { cookie: s.expert.cookie, [REPEAT_HEADER]: key };
+        const answer = await s.server.app.inject({
+          ...{ method: "POST", url: `/api/v1${url}`, headers, payload },
+        });
+        return { status: answer.statusCode, body: answer.json() };
+      };
+      const all = [...(await Promise.all([send(), send()])), await send()];
+      expect(all[0]?.status, JSON.stringify(all[0]?.body)).toBe(200);
+      expect(all[1]).toEqual(all[0]);
+      // Without the memory the import is gone by now.
+      expect(all[2]).toEqual(all[0]);
+      return all[0]?.body;
+    };
+    const saved = await thrice(`/word-imports/${id}/proposals`, {
+      ...{ target: "main", base: s.commits[0], locale: "de" },
+      files: [
+        instruction(files.a, "Annahme prüfen", lager),
+        instruction(files.b, "Paket packen", { process: "process:versenden" }),
+      ],
+    });
+    expect(saved.proposals).toHaveLength(2);
+    const { proposals } = await s.list(s.expert, `import=${id}`);
+    expect(proposals).toHaveLength(2);
+    const merged = await thrice("/proposals/merge-import", {
+      import: id,
+      proposals: proposals.map(({ number, head }) => ({ number, expectedHead: head })),
+    });
+    expect(merged).toMatchObject({ refused: [], waiting: [] });
+    expect(merged.merged).toHaveLength(2);
   });
 
   test.each(ORDERS)(

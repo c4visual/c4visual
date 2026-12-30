@@ -18,7 +18,7 @@ database.
 | Text search (`german`) | under 1 ms | no: `ORA-00942` becomes `ora` and `-00942`, „freigabe“ misses „Bestellfreigabe“ | yes |
 
 A whole answer over REST takes 45 to 145 ms there. `test/document-search-speed.test.ts` compares on PostgreSQL, so in CI, how long a
-search looks through 250 texts with a plain look through the same ones (#893): machines differ by three times. In PGlite the proportions depend on the processor, so there it only prints them. Should a company reach tens of thousands of texts, a trigram index on `words` can be added
+search looks through 250 texts with a plain look through the same ones (#893): machines differ by three times. What is over the limit is measured again, up to three times in all, and the best counts (#988): work beside it makes one measurement slow, a slow search every one. In PGlite the proportions depend on the processor, so there it only prints them. Should a company reach tens of thousands of texts, a trigram index on `words` can be added
 where the right is there; nothing else would change.
 
 **The index makes itself.** `document_texts` has one row for each content id, shared by every version that holds the

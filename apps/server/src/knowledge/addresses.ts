@@ -28,6 +28,8 @@ export interface EditionComparison {
   readonly addresses: ReadonlyMap<string, string>;
   readonly counts: Record<"added" | "changed" | "same" | "gone", number>;
   readonly differences: Differences;
+  /** What each page of the state stands below, by their places. */
+  readonly below: ReadonlyMap<string, string | null>;
 }
 
 /** Which pages a state changes, by their places in the order of the source; those that are gone by their place in the state in use. */
@@ -183,6 +185,7 @@ export async function compareEdition(
     counts: { added: added.length, changed: changed.size, same: isSame, gone: gone.length },
     // Those whose links lead elsewhere stand among the others, not behind them.
     differences: { added, changed: inOrder.filter((key) => changed.has(key)), gone },
+    below: new Map(fresh.map(({ key, below }) => [key, below])),
   };
 }
 
@@ -233,7 +236,7 @@ export async function compareWiki(
   db: Database,
   { id, base }: Pick<StateRow, "id" | "base">,
   by: "address" | "key" = "address",
-): Promise<Pick<EditionComparison, "counts" | "differences">> {
+): Promise<Pick<EditionComparison, "counts" | "differences" | "below">> {
   const [old, fresh] = [base === null ? [] : await placesOf(db, base), await placesOf(db, id)];
   const before = new Map(old.map((one) => [one[by], one]));
   const now = new Set(fresh.map((one) => one[by]));
@@ -250,7 +253,39 @@ export async function compareWiki(
   return {
     counts: { added: added.length, changed: changed.length, same, gone: gone.length },
     differences: { added, changed, gone },
+    below: new Map(fresh.map(({ key, below }) => [key, below])),
   };
+}
+
+export type Inside = Record<"added" | "changed", number>;
+
+/**
+ * How many new and changed pages stand below each page, at any depth, for those that have some. From the leaves up, each page once, whatever the depth; pages that stand below each
+ * other in a ring get none.
+ */
+export function countInside(
+  below: EditionComparison["below"],
+  at: ReadonlyMap<string, keyof Inside>,
+): Map<string, Inside> {
+  const waits = new Map<string, number>();
+  for (const above of below.values())
+    if (above !== null) waits.set(above, (waits.get(above) ?? 0) + 1);
+  const inside = new Map<string, Inside>();
+  const ready = [...below.keys()].filter((key) => !waits.has(key));
+  for (let key = ready.pop(); key !== undefined; key = ready.pop()) {
+    const above = below.get(key) ?? null;
+    if (above === null) continue;
+    const own = inside.get(key) ?? { added: 0, changed: 0 };
+    const change = at.get(key);
+    const sum = inside.get(above) ?? { added: 0, changed: 0 };
+    sum.added += own.added + (change === "added" ? 1 : 0);
+    sum.changed += own.changed + (change === "changed" ? 1 : 0);
+    if (sum.added + sum.changed > 0) inside.set(above, sum);
+    const left = (waits.get(above) ?? 1) - 1;
+    waits.set(above, left);
+    if (left === 0) ready.push(above);
+  }
+  return inside;
 }
 
 const placesOf = (db: Database, state: string) =>
@@ -258,6 +293,7 @@ const placesOf = (db: Database, state: string) =>
     .select({
       key: knowledgeStatePages.key,
       address: knowledgeStatePages.address,
+      below: knowledgeStatePages.below,
       fingerprint: knowledgePages.fingerprint,
       readAt: knowledgeStatePages.readAt,
     })

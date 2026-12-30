@@ -10,7 +10,7 @@ import {
   PayloadTooLargeDetails,
 } from "@c4visual/api-contract";
 import type { ResourceKey } from "@c4visual/i18n";
-import { ApiRequestError } from "../../lib/api";
+import { ApiRequestError, isOutcomeUnknown } from "../../lib/api";
 
 /** Why an import call failed, as the dialog shows it: an i18n key with its params. */
 export interface ImportProblem {
@@ -117,9 +117,10 @@ export function importProblem(error: unknown, ref: string, department?: string):
       return problem("import.errors.refChanged", { ref }, true);
     case "compile_errors": {
       const details = CompileErrorsDetails.safeParse(error.details);
-      return problem("import.errors.compileErrors", {
-        count: details.success ? details.data.introduced.length : 1,
-      });
+      // Without them the ref moved: the preview offers no save that brings errors.
+      return details.success
+        ? problem("import.errors.compileErrors", { count: details.data.introduced.length })
+        : problem("import.errors.refChanged", { ref }, true);
     }
     case "invalid_changes": {
       const details = InvalidChangesDetails.safeParse(error.details);
@@ -142,6 +143,21 @@ export function importProblem(error: unknown, ref: string, department?: string):
     default:
       return problem("import.errors.failed");
   }
+}
+
+/**
+ * The message when nobody could say whether a save came in (`outcome_unknown`): for "Übernehmen" the plan tells, for a
+ * proposal the list in the "Prüfung". `undefined` for any other failure.
+ */
+export function unknownOutcome(
+  error: unknown,
+  ref: string,
+  save: "commit" | "propose",
+): ImportProblem | undefined {
+  if (!isOutcomeUnknown(error)) return undefined;
+  return save === "commit"
+    ? problem("import.errors.commitUnknown", { ref }, true)
+    : problem("shell.unknown.proposal");
 }
 
 /**

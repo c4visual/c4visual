@@ -792,8 +792,8 @@ Experts and admins, in Key-User and Expert mode. Its entries, by kind in this or
   an offer, not a task: with nothing else left the panel says „Nichts wartet.“ and still shows them.
 - **The list belongs to the open version.** One line for each other one, `main` or a scenario, names how many proposals, places with reports and texts with
   a changed step wait there, and opens Mein Bereich in it. A proposal or a snapshot has no list.
-- **A version whose texts cannot be read** three times in a row is named, the open one instead of „Nichts wartet.“: nobody knows then whether one of its texts
-  waits. It is tried again, and the server's log says why.
+- **A version that cannot be read**, its texts three times in a row or the places of its reports once, is named, the open one instead of „Nichts wartet.“: nobody
+  knows then whether more waits in it. It is tried again, and the server's log says why.
 - **The number at „Mein Bereich“** in the sidebar counts the entries of all departments the viewer is a KeyUser of.
   A line names each other department of the viewer in which something waits.
 - **„Zu prüfen“** keeps the findings, grouped by what they are about.
@@ -1304,7 +1304,7 @@ ref compares (`compare` in the address, a scenario from its branch point); a pro
   whether excerpts may go to an AI, and since when how many pages are in use. On what basis the company keeps a copy only Experts and admins see. Readers see the panel once there is a source; Experts and admins always, with
   the sentence that new content waits for the knowledge container while it is not connected. They add up to 20 sources („Wissensquelle anlegen“), where the dialog asks the two questions with
   „Nein“ chosen for the AI, and change or delete them. A prepared new state says who prepared it, what is new, changed and gone and what
-  was not read, and names each place where a page was once taken out for good and another text stands now; an Expert presses „Neuen Stand verwenden“ or „Neuen Stand verwerfen“. An upload of somebody else can only be refused.
+  was not read, and names each place where a page was once taken out for good and another text stands now; an Expert presses „Neuen Stand verwenden“ or „Neuen Stand verwerfen“. An upload of somebody else can only be refused. In the contents of the prepared pages a folder says how many new and changed ones are in it (#936), and a changed page has the switch „Neuer Stand“ and „Was sich geändert hat“, which compares it with the one in use as versions of a document are compared.
 - **A site is read again** (#663) with „Jetzt aktualisieren“, for a MediaWiki also „Alles neu lesen“, or by itself every week or month („Automatisch aktualisieren“, „Nie“ until an Expert chooses). The card says when the next one is due, or what a due one waits for. A finished update is
   used by itself, unless it is incomplete, has fewer than half of the pages, names another licence, has new text where a page was removed for good, or the original is said to exist no more: then the card says which, and for another licence „Neuen Stand verwenden“ asks for the basis again.
 - **A source of the kind „Wiki“ is filled from its address** (#662) with „Seiten aus dem Internet lesen“, once both questions are answered, the container is connected and a host is allowed; without a host the card names the setting.

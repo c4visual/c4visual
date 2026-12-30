@@ -203,6 +203,7 @@ export type ActionProblemKey =
   | "invalidReason"
   | "invalidTexts"
   | "network"
+  | "unknown"
   | "failed";
 
 /**
@@ -362,6 +363,9 @@ export function actionProblem(
       return problem(action === "edit" ? "invalidTexts" : "invalidReason", target, false);
     case "network_error":
       return problem("network", target, false);
+    // The dialog stays with what was typed in it.
+    case "outcome_unknown":
+      return problem("unknown", target, false);
     default:
       return problem("failed", target, false);
   }

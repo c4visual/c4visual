@@ -139,6 +139,7 @@ export type CommentErrorKey =
   | "proposals.review.conversation.error.gone"
   | "proposals.review.conversation.error.invalid"
   | "proposals.review.conversation.error.generic"
+  | "shell.unknown.comment"
   | typeof HEAD_MISSING_KEY;
 
 export function commentErrorKey(error: unknown): CommentErrorKey {
@@ -159,6 +160,8 @@ export function commentErrorKey(error: unknown): CommentErrorKey {
       // An anchored comment needs the head commit to check the element: gone after a
       // partial restore, an admin must restore the backup.
       return HEAD_MISSING_KEY;
+    case "outcome_unknown":
+      return "shell.unknown.comment";
     default:
       return "proposals.review.conversation.error.generic";
   }

@@ -49,6 +49,8 @@ export function budgetSentText(t: TFunction, sent: boolean): string {
 export function draftErrorText(t: TFunction, error: unknown): string {
   if (!(error instanceof ApiRequestError)) return t("explore.processMap.report.draft.error.failed");
   switch (error.code) {
+    case "outcome_unknown":
+      return t("shell.unknown.proposal");
     case "ai_unavailable": {
       const details = AiUnavailableDetails.safeParse(error.details);
       return t(

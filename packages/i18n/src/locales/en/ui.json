@@ -2954,6 +2954,7 @@
       "refNotFound": "The version {{ref}} does not exist.",
       "tooLarge": "The change is too large.",
       "tooMany": "At most {{max}} changes at once. Send part of them, then the rest.",
+      "unknown": "It is not known whether this arrived: the connection to the server broke off. “Try again” is safe: it creates nothing twice.",
       "unsafePath": "The path {{path}} is not allowed: no leading /, no \\, no :, no empty, . or .. parts and no .git. Windows must also be able to check out every name: no device name (con, prn, aux, nul, com1–9, lpt1–9), none of < > \" | ? *, no dot or space at the end, and no name that differs from another only in upper and lower case."
     },
     "forms": {
@@ -4121,6 +4122,7 @@
       "elementsNone": "No elements changed.",
       "elementsRemoved": "Removed",
       "errors": {
+        "commitUnknown": "It is not known whether the changes arrived in {{ref}}: the connection to the server broke off. They are kept here. Look in {{ref}} before you save again.",
         "compileErrors": "The server refused the save: the changes bring new errors. Fix them and save again.",
         "documentTooLarge": "{{path}} is too large: the text of a document may have at most 1 MB.",
         "duplicatePath": "The path {{path}} occurs twice.",
@@ -5839,7 +5841,8 @@
       "errors": {
         "failed": "The company could not be set up. Nothing was saved; the server log has the details.",
         "forbidden": "Only experts and admins can set up a company.",
-        "started": "main has a first state by now. Reload the page."
+        "started": "main has a first state by now. Reload the page.",
+        "unknown": "It is not known whether everything was created: the connection to the server broke off. Reload the page before you try again."
       },
       "name": "Company name",
       "nameEmpty": "Enter the name of your company.",
@@ -6176,6 +6179,7 @@
     },
     "errors": {
       "caseTwin": "Windows and macOS treat {{path}} and {{twin}} as the same file or folder name. Rename one of them before merging or saving.",
+      "commitUnknown": "It is not known whether the changes arrived in {{ref}}: the connection to the server broke off. “Check again” shows it: if it says “The spreadsheet changes nothing in {{ref}}”, they are there.",
       "compileErrors": "The server refuses the import: it would bring new errors ({{count}}). Nothing was saved.",
       "departmentNotFound": "{{ref}} has no department {{department}}.",
       "empty": "The file contains no values.",
@@ -6794,7 +6798,8 @@
         "processArchived": "The process is archived. No interview is created for it.",
         "processNotInDepartment": "On main, the process does not belong to this department. Choose it again.",
         "stateChanged": "The interview status changed. Access was not revoked. Reload the current state.",
-        "unavailable": "The interview assistant is currently unavailable. No interview was started."
+        "unavailable": "The interview assistant is currently unavailable. No interview was started.",
+        "unknown": "It is not known whether this arrived: the connection to the server broke off. Reload the page and look among the interviews before you try again."
       },
       "expires": "Expires",
       "invite": "Invite",
@@ -7339,6 +7344,23 @@
     "page": {
       "choose": "Choose a page in the table of contents.",
       "date": "Date",
+      "difference": {
+        "before": "State so far",
+        "changes": "What has changed",
+        "date": "Date of the page now: {{after}}. Before: {{before}}.",
+        "error": "The page as it was could not be loaded.",
+        "links": "The text is the same. Only links lead elsewhere.",
+        "lost": "Something else than before was lost in reading. Now: {{after}}. Before: {{before}}.",
+        "new": "New state",
+        "none": "none given",
+        "nothing": "nothing",
+        "sameText": "Text, pictures and links are the same.",
+        "title": "New title: “<foreign>{{after}}</foreign>”. Before: “<foreign>{{before}}</foreign>”.",
+        "unread": "One of the two versions could not be read, so there is no comparison.",
+        "unseen": "Text, title, pictures and links are the same. Only something that cannot be seen here has changed, for example the number of the version in the original.",
+        "version": "Version now: {{after}}. Before: {{before}}.",
+        "view": "What is shown of the page"
+      },
       "doubtful": "The order of the text on this page is uncertain. Please look at the original: {{place}}.",
       "ended": "The original no longer exists.",
       "excerpt": "Excerpt, simplified.",
@@ -7658,6 +7680,11 @@
         "changedText": "Text, title or details of the page differ from the state in use, or a link leads somewhere else.",
         "gone": "Pages that are gone",
         "goneText": "The new state no longer has them. The links lead to the pages that are still in use now.",
+        "inside": {
+          "added": "inside: {{added}} new",
+          "both": "inside: {{changed}} changed, {{added}} new",
+          "changed": "inside: {{changed}} changed"
+        },
         "mark": {
           "added": "New",
           "changed": "Changed"
@@ -8368,6 +8395,7 @@
         "proposalChanged": "<b>The proposal has changed.</b> New commits arrived since you opened it. The page now shows the new state; please review it again.",
         "targetChanged": "<b>{{target}} has changed.</b> The page now shows the check against the new state; please review again.",
         "targetGone": "<b>The target {{target}} no longer exists.</b> The proposal cannot be merged.",
+        "unknown": "<b>It is not known whether this arrived.</b> The connection to the server broke off. Reload the page and look at the state of the proposal before you try again.",
         "unrelatedHistories": "<b>No shared history with {{target}}.</b> The proposal cannot be merged, not even after an update.",
         "unsafePath": "The path {{path}} is not allowed: no leading /, no \\, no :, no empty, . or .. parts and no .git. Windows must also be able to check out every name: no device name (con, prn, aux, nul, com1–9, lpt1–9), none of < > \" | ? *, no dot or space at the end, and no name that differs from another only in upper and lower case."
       },
@@ -8403,7 +8431,8 @@
         "newErrors_other": "The counter-change would bring {{count}} new errors to {{target}}; nothing was created. Later changes use what #{{number}} added:",
         "notFound": "{{target}} no longer exists.",
         "notOnTarget": "The merge commit of #{{number}} is not in the history of {{target}}. Make the counter-change by hand.",
-        "tooLarge": "The counter-change is too large for one proposal. Make it by hand."
+        "tooLarge": "The counter-change is too large for one proposal. Make it by hand.",
+        "unknown": "It is not known whether the proposal was created: the connection to the server broke off. Look under Review whether it is there before you try again."
       },
       "filesList": "Files of the counter-change",
       "files_one": "{{count}} file changes:",
@@ -8500,7 +8529,8 @@
       "refused": "Still open:",
       "take_one": "Accept {{count}} proposal",
       "take_other": "Accept {{count}} proposals",
-      "title": "Proposals of a Word import"
+      "title": "Proposals of a Word import",
+      "unknown": "The connection to the server broke off. It is not known which proposals were still merged; the list shows it once it has reloaded."
     },
     "interview": {
       "evidenceUnavailable": "The original interview evidence cannot be verified. No process details are inferred from it.",
@@ -9480,6 +9510,7 @@
         "tooLarge": "The upload is too large.",
         "tooLargeBytes": "The upload is too large (at most {{max}} MB).",
         "tooManyFiles": "The upload has too many files (at most {{max}}).",
+        "unknown": "It is not known whether the files arrived in {{ref}}: the connection to the server broke off. Look in {{ref}} before you upload them again.",
         "unsafePath": "The path {{path}} is not allowed: no leading /, no \\, no :, no empty, . or .. parts and no .git. Windows must also be able to check out every name: no device name (con, prn, aux, nul, com1–9, lpt1–9), none of < > \" | ? *, no dot or space at the end, and no name that differs from another only in upper and lower case.",
         "uploadExpired": "The check has expired. Check the files again."
       },
@@ -9644,11 +9675,13 @@
     },
     "errors": {
       "archiveConflict": "The scenario's archive name was just taken. Please try again.",
+      "archiveUnknown": "It is not known whether the scenario was archived: the connection to the server broke off. Reload the page and look in the ref switcher before you try again.",
       "busy": "A git push to this scenario is still running. Please try again in a few seconds.",
       "failed": "That did not work. Please try again.",
       "forbidden": "You do not have permission for this.",
       "moved": "The scenario has just changed. Please try again.",
-      "notFound": "This ref no longer exists. The ref switcher is being reloaded."
+      "notFound": "This ref no longer exists. The ref switcher is being reloaded.",
+      "unknown": "It is not known whether this was created: the connection to the server broke off. Reload the page and look in the ref switcher before you try again."
     },
     "forkNotice_one": "<b>main has changed since the branch point ({{count}} commit).</b>",
     "forkNotice_other": "<b>main has changed since the branch point ({{count}} commits).</b>",
@@ -9664,6 +9697,7 @@
         "forbidden": "You may not bring this proposal up to date.",
         "moved": "The scenario or the proposal changed meanwhile. It has been reloaded.",
         "notFound": "The scenario or its open proposal no longer exists.",
+        "unknown": "It is not known whether the proposal was updated: the connection to the server broke off. The note now shows the current state.",
         "upToDate": "The proposal already contains the scenario."
       },
       "merged": "Merged into main with proposal #{{number}}.",
@@ -9747,6 +9781,7 @@
         "conflict": "<b>There is a conflict with {{target}} now.</b> Update again and resolve the conflicts.",
         "moved": "<b>The scenario or {{target}} has changed meanwhile.</b> The notice now shows the current state; please update again.",
         "notFound": "<b>This scenario or {{target}} no longer exists.</b> The ref switcher is being reloaded.",
+        "unknown": "<b>It is not known whether this arrived.</b> The connection to the server broke off. Reload the page and look at the state of the scenario before you try again.",
         "unrelatedHistories": "<b>No shared history with {{target}}.</b> The scenario cannot be updated.",
         "upToDate": "<b>Already up to date.</b> The scenario already contains the state of {{target}}."
       }
@@ -10072,6 +10107,12 @@
       "label": "Theme",
       "light": "Light theme",
       "system": "System setting"
+    },
+    "unknown": {
+      "comment": "It is not known whether the comment arrived: the connection to the server broke off. Your text stays here. Look whether it is among the comments before you send it again.",
+      "list": "It is not known whether this arrived: the connection to the server broke off. Look in the list before you try again.",
+      "page": "It is not known whether this arrived: the connection to the server broke off. Reload the page and look before you try again.",
+      "proposal": "It is not known whether the proposal was created: the connection to the server broke off. Look under Review whether it is there before you try again."
     }
   },
   "testCases": {

@@ -20,7 +20,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
-import { DialogNote, DialogSection } from "../../components/dialog-parts";
+import { DialogAnswer, DialogNote, DialogSection } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
@@ -34,7 +34,7 @@ import { PROPOSALS_QUERY_KEY } from "../proposals/queries";
 import { useCompiled } from "../views/compiled";
 import { dslPath, nameOf } from "../views/names";
 import { Chip, Segmented } from "../views/ui/panel";
-import { changedPreview, type ImportProblem, importProblem } from "./errors";
+import { changedPreview, type ImportProblem, importProblem, unknownOutcome } from "./errors";
 import { IMPORT_ACCEPT, importFormat, readImportFile } from "./file";
 import { ImportMovedDialog } from "./import-moved-dialog";
 import {
@@ -389,8 +389,9 @@ function ImportFlow(props: {
       setStep({ kind: "done", result });
     } catch (error) {
       const next = changedPreview(error);
-      if (next === undefined) setProblem(problemOf(error));
-      else setMoved(next);
+      if (next === undefined) {
+        setProblem(unknownOutcome(error, currentRef, "commit") ?? problemOf(error));
+      } else setMoved(next);
     }
   };
 
@@ -416,7 +417,7 @@ function ImportFlow(props: {
       void queryClient.invalidateQueries({ queryKey: PROPOSALS_QUERY_KEY });
       setStep({ kind: "proposed", proposal });
     } catch (error) {
-      setProblem(problemOf(error));
+      setProblem(unknownOutcome(error, currentRef, "propose") ?? problemOf(error));
     }
   };
 
@@ -523,12 +524,14 @@ function ImportFlow(props: {
             </p>
           </div>
         )}
-        {problem !== null && (
+      </div>
+      {problem !== null && (
+        <DialogAnswer>
           <DialogNote className="leading-normal" role="alert">
             {t(problem.key, problem.params)}
           </DialogNote>
-        )}
-      </div>
+        </DialogAnswer>
+      )}
       <div className="flex flex-wrap items-center justify-end gap-2 border-border border-t px-[18px] py-3">
         {step.kind === "select" && (
           <>

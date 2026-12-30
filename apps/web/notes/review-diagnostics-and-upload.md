@@ -155,7 +155,13 @@
   its `Content-Disposition`; a refusal is the route's `ApiRequestError`) and previews it as a
   picked `.xlsx`; from there it is any import ("Übernehmen", "Als Vorschlag speichern"). A failure
   is step 1's note and the picker stays; a file picked meanwhile wins (`pickSeq`). `open` clears
-  `start`. **Late answers**: every pick (and a new department) raises `pickSeq` and ends
+  `start`. **A lost answer** (#939): the saves are `once` routes, which `callApi` never sends twice. When the connection breaks or
+  a proxy answers in the server's place, it asks `requestOutcome` how the save ended (`ASK_PAUSES_MS`, about 20 seconds
+  while the asking fails too, and at most `MOST_RUNNING` answers `running`, about 5 minutes), so the dialog shows the true end, also a refusal.
+  This holds for every `once` route
+  (#961; `isOutcomeUnknown`, the shared words `shell.unknown.*`; every place that saves is in `test/outcome-unknown.test.ts`): never
+  "failed", never a cleared field, and `DialogAnswer` keeps the message above the buttons. When nobody knows (`outcome_unknown`), `unknownOutcome` says that, never "hat nicht geklappt": after "Übernehmen" with
+  "Erneut prüfen", whose plan tells; after a proposal with the way to the "Prüfung". **Late answers**: every pick (and a new department) raises `pickSeq` and ends
   `detecting`; a CSV file's detection, the starter's load and "Prüfen" take their answer or error
   only while their `pickSeq` is still the latest, so an older file never becomes the preview and
   "Wird geprüft …" never stays behind. A department's import binds its department into the

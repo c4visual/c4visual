@@ -546,6 +546,8 @@ export const KnowledgeTreePage = z.object({
   children: count,
   /** In a prepared state, of a page that is new or another one than in use. Never in the first state of a source, where all are new. */
   change: z.enum(["added", "changed"]).optional(),
+  /** How many such pages stand below it, at any depth; absent without one. Those that fall away stand in no contents. */
+  inside: z.object({ added: count, changed: count }).optional(),
 });
 
 export type KnowledgeTreePage = z.infer<typeof KnowledgeTreePage>;
@@ -598,6 +600,16 @@ export const KnowledgePage = z.object({
 });
 
 export type KnowledgePage = z.infer<typeof KnowledgePage>;
+
+/** What a page of a prepared state is compared with. */
+export const KnowledgePageInUse = z.object({
+  /** Its address in the state in use; `null` for a page that is not marked as changed. */
+  before: KnowledgePageKey.nullable(),
+  /** `links` of the prepared page, with the address each page has once the state is used: only then the pages of files get back the one they had. */
+  links: z.array(z.object({ page: KnowledgePageKey, key: KnowledgePageKey })),
+});
+
+export type KnowledgePageInUse = z.infer<typeof KnowledgePageInUse>;
 
 /** `details` of `knowledge_page_gone`: since when the address leads to no page. Whether the page fell away or was taken out it does not say. */
 export const KnowledgePageGoneDetails = z.object({ since: IsoDateTime });

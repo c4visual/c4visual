@@ -123,6 +123,13 @@ export function scenarioRefreshProblem(
       }
       case "ref_not_found":
         return scenarioProblem("notFound", from);
+      // The notice stays, and with it the decisions of a conflict.
+      case "outcome_unknown":
+        return {
+          key: "scenarios.refresh.problem.unknown",
+          params: { target: from },
+          reload: false,
+        };
     }
   }
   const problem = refreshProblem(error, from);

@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { useLocale } from "../../i18n/use-locale";
-import { ApiRequestError } from "../../lib/api";
+import { ApiRequestError, isOutcomeUnknown } from "../../lib/api";
 import { isForbidden } from "../../lib/auth";
 import { docsUrl } from "../../lib/help";
 import { formatDateTime } from "../account/api-tokens";
@@ -79,7 +79,9 @@ export function MailPage() {
           {t(
             test.error instanceof ApiRequestError && test.error.code === "conflict"
               ? "admin.mail.testOff"
-              : "admin.mail.testError",
+              : isOutcomeUnknown(test.error)
+                ? "shell.unknown.page"
+                : "admin.mail.testError",
           )}
         </p>
       )}

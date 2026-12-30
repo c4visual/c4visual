@@ -1,6 +1,6 @@
 import { randomInt } from "node:crypto";
 import { normalizeLocalUsername, type UserRole } from "@c4visual/api-contract";
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
 import { localAccounts, roleAssignments, users } from "../db/schema.ts";
 import type { LocalAdmin } from "./local-admin.ts";
@@ -347,14 +347,25 @@ export async function setLocalAccountDisabled(
   userId: string,
   disabledAt: Date | null,
 ): Promise<{ readonly changed: boolean } | null> {
+  // One statement: of two requests at once only one changes it, and only that one is audited (#979).
+  const changed = await db
+    .update(localAccounts)
+    .set({ disabledAt })
+    .where(
+      and(
+        eq(localAccounts.userId, userId),
+        disabledAt === null
+          ? isNotNull(localAccounts.disabledAt)
+          : isNull(localAccounts.disabledAt),
+      ),
+    )
+    .returning({ userId: localAccounts.userId });
+  if (changed.length > 0) return { changed: true };
   const [current] = await db
-    .select({ disabledAt: localAccounts.disabledAt })
+    .select({ userId: localAccounts.userId })
     .from(localAccounts)
     .where(eq(localAccounts.userId, userId));
-  if (current === undefined) return null;
-  if ((current.disabledAt === null) === (disabledAt === null)) return { changed: false };
-  await db.update(localAccounts).set({ disabledAt }).where(eq(localAccounts.userId, userId));
-  return { changed: true };
+  return current === undefined ? null : { changed: false };
 }
 
 /**

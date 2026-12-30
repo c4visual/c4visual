@@ -39,6 +39,13 @@ export interface WaitingReport {
   readonly owner: OrgKey | null;
 }
 
+/** What {@link ReaderReportService.waiting} knows. */
+export interface WaitingReports {
+  readonly reports: readonly WaitingReport[];
+  /** The versions (refs) whose reports could not be placed just now: only those known before are told, where they stood then. */
+  readonly unread: readonly string[];
+}
+
 export interface ReaderReportServiceDeps {
   readonly db: Database;
   readonly models: ModelService;
@@ -238,10 +245,10 @@ export class ReaderReportService {
 
   /**
    * Every open report, for the list of what waits (`waiting/service.ts`), which gives each only to those who may read it. A version that
-   * cannot be read costs the others nothing: its open reports are told as they were last.
+   * cannot be read costs the others nothing: its open reports are told as they were last, and it is named, since others may be missing.
    */
-  async waiting(): Promise<WaitingReport[]> {
-    if (this.deps.publicDemo) return [];
+  async waiting(): Promise<WaitingReports> {
+    if (this.deps.publicDemo) return { reports: [], unread: [] };
     await this.settle();
     const rows = await this.db
       .select()
@@ -252,6 +259,7 @@ export class ReaderReportService {
     const versions = Map.groupBy(rows, ({ ref }) => ref);
     for (const ref of this.told.keys()) if (!versions.has(ref)) this.told.delete(ref);
     const found: WaitingReport[] = [];
+    const unread: string[] = [];
     for (const [ref, open] of versions) {
       const before = this.told.get(ref);
       if ((before?.restsUntil ?? 0) <= this.now().getTime()) {
@@ -269,10 +277,11 @@ export class ReaderReportService {
           this.told.set(ref, { reports: before?.reports ?? [], restsUntil });
         }
       }
+      unread.push(ref);
       const ids = new Set(open.map(({ id }) => id));
       found.push(...(before?.reports ?? []).filter(({ report }) => ids.has(report.id)));
     }
-    return found.sort(newestFirst);
+    return { reports: found.sort(newestFirst), unread };
   }
 
   /** What is told about `rows`, the newest day first. */

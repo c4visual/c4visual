@@ -275,6 +275,24 @@ export interface Word extends Run {
   readonly key: string;
 }
 
+/** What stands around a number and is none of it: brackets, quotation marks and the end of a sentence. */
+const AROUND = /[()[\]{}„“”"»«‚‘’'.,;:!?…]/;
+
+/**
+ * The words, signs and spaces of a text. What has no space in it and holds a digit is one word: with „5“ struck beside a new „6“ in front of „.000“ somebody who reads quickly sees
+ * 56.000. So are dates, times and codes, 24.12, 14:30 and LA-01, and 50 000 with its space.
+ */
+function piecesOf(text: string): string[] {
+  const runs = text.match(/\s+|[^\s\p{L}\p{N}]*\d{1,3}(?:[ \u00a0\u202f]\d{3}(?!\d))+\S*|\S+/gu);
+  return (runs ?? []).flatMap((run) => {
+    if (!/\p{N}/u.test(run)) return run.match(/\s+|[\p{L}\p{N}_]+|[^\s\p{L}\p{N}_]/gu) ?? [];
+    let [start, end] = [0, run.length];
+    while (start < end && AROUND.test(run[start] as string)) start++;
+    while (end > start && AROUND.test(run[end - 1] as string)) end--;
+    return [...run.slice(0, start), run.slice(start, end), ...run.slice(end)];
+  });
+}
+
 const WORDS = new WeakMap<readonly Inline[], readonly Word[]>();
 
 /** The words of a line, worked out once: a removed line is held against many new ones. */
@@ -284,9 +302,11 @@ export function wordsOf(line: readonly Inline[]): readonly Word[] {
     words = tidy(runsOf(line), true).flatMap((run): Word[] => {
       const { piece } = run;
       if (piece.kind !== "text") return [{ ...run, key: wordKey(run) }];
-      return (piece.text.match(/\s+|[\p{L}\p{N}_]+|[^\s\p{L}\p{N}_]/gu) ?? []).map((text) => {
+      return piecesOf(piece.text).map((text) => {
         const word: Run = { ...run, piece: { kind: "text", text } };
-        return { ...word, key: wordKey(word) };
+        // The kind of the space inside 50 000 is not seen either.
+        const seen: Run = { ...run, piece: { kind: "text", text: text.replace(/\s+/g, " ") } };
+        return { ...word, key: wordKey(seen) };
       });
     });
     WORDS.set(line, words);

@@ -6,10 +6,12 @@
 
 import type { Block, Inline } from "@c4visual/markdown";
 import { createContext, Fragment, type ReactNode, useContext, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
+import { useLocale } from "../../i18n/use-locale";
 import { cn } from "../../lib/utils";
 import { Segmented } from "../views/ui/panel";
-import { BothSides, type Side } from "./compare-dialog";
+import { BothSides, type ReadSide, type Side } from "./compare-dialog";
 import { CELL_LOOK, QUOTE_LOOK } from "./document-look";
 import {
   Blocks,
@@ -21,6 +23,7 @@ import {
   ItemFrame,
   isNotLoaded,
   ListFrame,
+  type PageLink,
   RowFrame,
   TableFrame,
   TextFrame,
@@ -53,10 +56,33 @@ export function TextDifference(props: {
   /** The level of the texts' first-level headings. */
   readonly headingLevel?: number;
 }) {
+  const { before, after } = props;
+  const [old, now] = useMarkdownTrees(before.text, after.text);
+  return (
+    <TreeDifference {...props} before={{ ...before, tree: old }} after={{ ...after, tree: now }} />
+  );
+}
+
+/** {@link TextDifference} of texts that were read already. */
+export function TreeDifference(props: {
+  readonly before: ReadSide;
+  readonly after: ReadSide;
+  readonly headingLevel?: number;
+  readonly PageLink?: PageLink;
+  /** Whether two texts of which no part is left stand beside each other, and not one struck through above the other. */
+  readonly sidesWhenApart?: boolean;
+  /**
+   * Where the legend stands, for a page with a switch of its own that shows the whole text, too: then there is no second switch here, and only the changed passages are shown. `null`
+   * while that place is not there yet.
+   */
+  readonly legendIn?: HTMLElement | null;
+  /** The language of the texts, when it is not the one of the app. */
+  readonly lang?: string | undefined;
+}) {
   const { t } = useTranslation();
   const [view, setView] = useState<"changes" | "whole">("changes");
-  const { before, after, headingLevel = 3 } = props;
-  const [old, now] = useMarkdownTrees(before.text, after.text);
+  const { before, after, headingLevel = 3, PageLink, lang, legendIn } = props;
+  const [old, now] = [before.tree, after.tree];
   const parts = useMemo(() => {
     const [former, present] = [blocksOf(old), blocksOf(now)];
     return former === undefined || present === undefined
@@ -78,14 +104,20 @@ export function TextDifference(props: {
       </p>
     );
   }
-  if (parts === undefined) {
+  const has = (state: PartState) => parts?.some((part) => part.state === state) === true;
+  const areApart =
+    props.sidesWhenApart === true &&
+    has("removed") &&
+    has("added") &&
+    parts?.every(({ state }) => state === "removed" || state === "added") === true;
+  if (parts === undefined || areApart) {
     return (
       <div className="space-y-4">
         {/* Not a word about the texts while nobody has read them. */}
         {!isNotLoaded(old) && !isNotLoaded(now) && (
           <p className="text-sm text-text-muted">{t("documents.difference.sideBySide")}</p>
         )}
-        <BothSides left={{ ...before, tree: old }} right={{ ...after, tree: now }} />
+        <BothSides left={before} right={after} PageLink={PageLink} lang={lang} />
       </div>
     );
   }
@@ -95,26 +127,40 @@ export function TextDifference(props: {
   return (
     <ShownContext value={shown}>
       <div className="space-y-4" data-text-difference="">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px]">
-          <Segmented
-            label={t("documents.difference.view")}
-            options={[
-              { value: "changes", label: t("documents.difference.changes") },
-              { value: "whole", label: t("documents.difference.whole") },
-            ]}
-            value={view}
-            onChange={setView}
-          />
-          <span aria-hidden="true" className="flex gap-3">
-            <span className={ADDED}>{t("documents.difference.legendAdded")}</span>
-            <span className={REMOVED}>{t("documents.difference.legendRemoved")}</span>
-          </span>
+        {legendIn === undefined ? (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px]">
+            <Segmented
+              label={t("documents.difference.view")}
+              options={[
+                { value: "changes", label: t("documents.difference.changes") },
+                { value: "whole", label: t("documents.difference.whole") },
+              ]}
+              value={view}
+              onChange={setView}
+            />
+            <Legend />
+          </div>
+        ) : (
+          legendIn !== null && createPortal(<Legend />, legendIn)
+        )}
+        <div lang={lang}>
+          <TextFrame pictures={pictures} PageLink={PageLink}>
+            <BlockDifferences parts={parts} keepHeadings />
+          </TextFrame>
         </div>
-        <TextFrame pictures={pictures}>
-          <BlockDifferences parts={parts} keepHeadings />
-        </TextFrame>
       </div>
     </ShownContext>
+  );
+}
+
+/** What the marks mean; whoever does not see them hears the words at each part. */
+function Legend() {
+  const { t } = useTranslation();
+  return (
+    <span aria-hidden="true" className="flex gap-3 text-[13px]" data-difference-legend="">
+      <span className={ADDED}>{t("documents.difference.legendAdded")}</span>
+      <span className={REMOVED}>{t("documents.difference.legendRemoved")}</span>
+    </span>
   );
 }
 
@@ -162,8 +208,13 @@ function withGaps<T>(
 /** The word for those who do not see the marks. */
 function Spoken({ state }: { readonly state: PartState | "rewritten" }) {
   const { t } = useTranslation();
+  const { locale } = useLocale();
   if (state !== "added" && state !== "removed") return null;
-  return <span className="sr-only">{t(`documents.difference.${state}`)} </span>;
+  return (
+    <span className="sr-only" lang={locale}>
+      {t(`documents.difference.${state}`)}{" "}
+    </span>
+  );
 }
 
 function BlockDifferences(props: {
@@ -198,6 +249,9 @@ function PartView({ part, heading }: { readonly part: BlockDifference; readonly 
         className={cn("block no-underline", part.state === "added" ? ADDED_PART : REMOVED_PART)}
       >
         <Spoken state={part.state} />
+        {part.block.kind === "paragraph" && hasPicture(part.block.children) && (
+          <PictureWord state={part.state} />
+        )}
         <Blocks blocks={blocks} heading={heading} />
       </Mark>
     );
@@ -268,14 +322,23 @@ function PieceView({
     // Apart from its neighbour: a "2" struck beside a new "3" must not read as 23.
     <Mark className={cn("mx-0.5 rounded-sm", state === "added" ? ADDED : REMOVED)}>
       <Spoken state={state} />
-      {/* Neither a line below nor one through a picture shows on it. */}
-      {hasPicture(nodes) && (
-        <span className="my-1 block w-fit rounded border border-border-control border-dashed px-2 text-[13px] text-text-2">
-          {t(`documents.difference.picture.${state}`)}
-        </span>
-      )}
+      {hasPicture(nodes) && <PictureWord state={state} />}
       <Inlines nodes={nodes} />
     </Mark>
+  );
+}
+
+/** Neither a line below nor one through a picture shows on it, and a pale one is only another colour: this says what became of it. */
+function PictureWord({ state }: { readonly state: "added" | "removed" }) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  return (
+    <span lang={locale} className="my-1 block">
+      {/* A box of its own in the line: only then the line through a removed part does not go through this, too. */}
+      <span className="inline-block rounded border border-border-control border-dashed px-2 text-[13px] text-text-2">
+        {t(`documents.difference.picture.${state}`)}
+      </span>
+    </span>
   );
 }
 

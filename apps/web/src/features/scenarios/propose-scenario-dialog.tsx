@@ -221,7 +221,11 @@ function ProposeBody(props: {
             })}
           </p>
         )}
-        {note !== undefined && <ProblemNote>{t(`scenarios.propose.errors.${note}`)}</ProblemNote>}
+        {note !== undefined && (
+          <ProblemNote>
+            {t(note === "unknown" ? "shell.unknown.proposal" : `scenarios.propose.errors.${note}`)}
+          </ProblemNote>
+        )}
       </div>
       <div className="flex flex-wrap items-center justify-end gap-2 border-border border-t px-[18px] py-3">
         <Button onClick={props.onClose}>{t("scenarios.propose.cancel")}</Button>

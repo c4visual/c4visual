@@ -21,5 +21,9 @@ score: it reads no score and changes no finding.
   that is `open` because there is no instruction yet; the page joins checks with the same reason and never guesses it. An open report counts in every case; with a `propertyScale review_status` nobody can say which word means agreed.
 - **The order is an assumption.** Nobody measures what people do with it (C4visual sends no usage data), so it has to be asked for.
 - **`marks`** name what a step rests on, one per finding, by keys and a digest. A finding about a text is the same for all processes the text serves. A mark changes when its finding does, so a step that was put aside comes back, and one that has got
-  more to it comes back with what is new.
+  more to it comes back with what is new. That something is gone brings nothing back (#983): each way in `besides` has a mark beside that of its handover, which names no handover, since it moves between them, and the finding is put aside when all its marks are; the reports at a place stay so as long as
+  there are no more of them and none of a later day (`coversReports`). What was put aside with 0.6.5 stays so or comes back once.
+- **`kept`** is what the page remembers from now on: without what is settled, and for reports what is open now, so that one more is noticed after others were answered. What could not be loaded settles nothing.
+- **One case stays open on purpose:** at the same place and on the same day, one report is answered and another one comes, in whatever order: the new one stays put aside, or goes there when the older one is answered. A reader is told how many are open and the day of the last one, and no more
+  ([ADR-0052](../../../docs/adr/0052-readers-report-mistakes-without-a-name.md) §4), so the two look the same. An id or a digest of a report in that answer would tell them apart and needs a change of the ADR first.
 - No texts: a rule is a code, its sentences stand in `packages/i18n` (`explore.processMap.nextSteps`), put together in the web's `next-steps-text.ts`.

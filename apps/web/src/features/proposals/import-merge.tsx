@@ -18,7 +18,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
-import { ApiRequestError, callApi, refQueryKey, refsQuery, useSession } from "../../lib/api";
+import {
+  ApiRequestError,
+  callApi,
+  isOutcomeUnknown,
+  refQueryKey,
+  refsQuery,
+  useSession,
+} from "../../lib/api";
 import { useAudience } from "../../preferences/audience-provider";
 import { notApproved } from "./document-review";
 import { TakenOverNote } from "./proposal-action-dialogs";
@@ -43,7 +50,7 @@ export interface ImportMergeOutcome {
   readonly merged: number;
   readonly refused: readonly Refused[];
   /** Why not all were handled: the request itself failed. */
-  readonly broken?: "network" | "forbidden" | "failed" | undefined;
+  readonly broken?: "network" | "forbidden" | "unknown" | "failed" | undefined;
 }
 
 export function useImportMerge(
@@ -109,7 +116,13 @@ export function useImportMerge(
       }
     } catch (error) {
       const code = error instanceof ApiRequestError ? error.code : undefined;
-      broken = code === "network_error" ? "network" : code === "forbidden" ? "forbidden" : "failed";
+      broken = isOutcomeUnknown(error)
+        ? "unknown"
+        : code === "network_error"
+          ? "network"
+          : code === "forbidden"
+            ? "forbidden"
+            : "failed";
     }
     setChosen(new Set(left.map(({ number }) => number)));
     setOutcome({ of: wordImport, outcome: { merged, refused, broken } });

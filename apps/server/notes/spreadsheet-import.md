@@ -161,6 +161,7 @@ submit.
   checks with `propose`, `ProposalService.create` with the origin `import`, the plan's compile as
   `staged` and the operations and summaries stored (`proposal_operations`). Migration
   `0026_import_origin` adds `import` to the origin checks of `audit_events` and `proposals`.
+- **A lost answer** (#939): the three saves run once per id ([lost answers](lost-answers.md)).
 - **Body limit:** the base64 of a file at `C4V_UPLOAD_MAX_MB` plus 1 MiB; the reader refuses a
   larger file with 413 `payload_too_large` (`PayloadTooLargeDetails`).
 - **Speed:** the time grows with the number of operations and with the size of the files they change, since a changed file is parsed

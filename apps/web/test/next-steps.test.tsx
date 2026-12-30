@@ -430,6 +430,47 @@ describe("putting a step aside", () => {
   });
 });
 
+test("reports that were put aside come back for a new one, not for one that was answered (#983)", async () => {
+  const of = (count: number, latest: string) => [
+    { element: "process:packen", step: "a", count, latest },
+  ];
+  const user = session({ role: "expert" }).user.id;
+  const place = placeOf("main", "valueStream:o2c");
+  // Kept by 0.6.5 of two steps: comes back once, and is forgotten.
+  writePutAside(user, place, ["reportOpen process:packen a:2:2026-12-20,b:1:2026-12-20"]);
+  const options: Parameters<typeof open>[0] = { reports: of(2, "2026-12-20") };
+  const app = await open(options);
+  const element = await section(app);
+  const isShown = () => stepsIn(element).some(([rule]) => rule === "reportOpen");
+  const answer = async (reports: ReturnType<typeof of>) => {
+    options.reports = reports;
+    await app.queryClient.invalidateQueries({ queryKey: openReportsQuery("main").queryKey });
+  };
+  const button = { name: /^Zurückstellen: Leser haben zu „Packen“/ } as const;
+  expect(isShown()).toBe(true);
+  await waitFor(() => expect(readPutAside(user, place)).toEqual([]));
+
+  await app.user.click(within(element).getByRole("button", button));
+  await waitFor(() => expect(isShown()).toBe(false));
+  expect(readPutAside(user, place)).toEqual(["reportOpen process:packen a:2:2026-12-20"]);
+  await answer(of(1, "2026-12-18"));
+  // Seen with one less, that one is what is known from now on.
+  await waitFor(() =>
+    expect(readPutAside(user, place)).toEqual(["reportOpen process:packen a:1:2026-12-18"]),
+  );
+  expect(isShown()).toBe(false);
+  await answer(of(2, "2026-12-20"));
+  await waitFor(() => expect(isShown()).toBe(true));
+
+  await app.user.click(within(element).getByRole("button", button));
+  await waitFor(() => expect(isShown()).toBe(false));
+  await waitFor(() =>
+    expect(readPutAside(user, place)).toEqual(["reportOpen process:packen a:2:2026-12-20"]),
+  );
+  await answer(of(1, "2026-12-21"));
+  await waitFor(() => expect(isShown()).toBe(true));
+});
+
 test("a report of a reader comes first, and leads to where the reports stand", async () => {
   const reports = [{ element: "process:buchen", step: "a", count: 2, latest: "2026-12-20" }];
   const element = await section(await open({ reports }));
@@ -500,7 +541,7 @@ describe("a question that fails after an older answer", () => {
     await app.user.click(
       within(element).getByRole("button", { name: /^Zurückstellen: Leser haben zu „Packen“/ }),
     );
-    await waitFor(() => expect(readPutAside(user, place)).toHaveLength(1));
+    await waitFor(() => expect(readPutAside(user, place)).not.toEqual([]));
     // All that is known is put aside: that these are all is not claimed any more either.
     for (const button of within(element).getAllByRole("button", { name: /^Zurückstellen: / }))
       await app.user.click(button);
@@ -837,15 +878,18 @@ describe("the sentences", () => {
   });
 });
 
-test("the reports of a place change with their number and their day, not with their order", () => {
-  const at = (step: string, count: number) => ({
-    element: "process:a",
+test("the reports of a place are told with their steps, as often as there are any", () => {
+  const at = (element: string, step?: string) => ({
+    element,
     step,
-    count,
+    count: 1,
     latest: "2026-12-01",
   });
-  const of = (...open: object[]) => reportsOf({ open } as never).get("process:a");
-  expect(of(at("x", 1), at("y", 2))).toBe(of(at("y", 2), at("x", 1)));
-  expect(of(at("x", 1))).not.toBe(of(at("x", 2)));
-  expect(of()).toBeUndefined();
+  const found = reportsOf({
+    open: [at("process:a", "x"), at("document:d"), at("process:a")],
+  } as never);
+  expect([...found].map(([element, all]) => [element, ...all.map(({ step }) => step)])).toEqual([
+    ["process:a", "x", undefined],
+    ["document:d", undefined],
+  ]);
 });

@@ -7,7 +7,13 @@ import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { DEFAULT_REF } from "../../lib/refs";
 import { differingBlocks } from "./differing-blocks";
-import { blocksOf, MarkdownView, type TextTree, useMarkdownTrees } from "./document-markdown";
+import {
+  blocksOf,
+  MarkdownView,
+  type PageLink,
+  type TextTree,
+  useMarkdownTrees,
+} from "./document-markdown";
 import { documentTextQuery } from "./queries";
 
 /**
@@ -82,10 +88,17 @@ export function TextSides({ left, right }: { readonly left: Side; readonly right
 }
 
 /** A side whose text was read already, as `useMarkdownTree` says it. */
-type ReadSide = Side & { readonly tree: TextTree };
+export type ReadSide = Side & { readonly tree: TextTree };
 
 /** {@link TextSides} of texts that were read already. */
-export function BothSides({ left, right }: { readonly left: ReadSide; readonly right: ReadSide }) {
+export function BothSides(props: {
+  readonly left: ReadSide;
+  readonly right: ReadSide;
+  readonly PageLink?: PageLink | undefined;
+  /** The language of both texts, when it is not the one of the app. */
+  readonly lang?: string | undefined;
+}) {
+  const { left, right, PageLink, lang } = props;
   const [before, after] = [blocksOf(left.tree), blocksOf(right.tree)];
   const marks = useMemo(
     () =>
@@ -101,13 +114,16 @@ export function BothSides({ left, right }: { readonly left: ReadSide; readonly r
       {sides.map(({ title, ...side }) => (
         <section key={title} aria-label={title} className="min-w-0">
           <h2 className="mb-3 border-border border-b pb-2 font-semibold text-base">{title}</h2>
-          <MarkdownView
-            text={side.text}
-            tree={side.tree}
-            pictures={side.pictures}
-            headingLevel={3}
-            {...(side.marked === undefined ? {} : { marked: side.marked })}
-          />
+          <div lang={lang}>
+            <MarkdownView
+              text={side.text}
+              tree={side.tree}
+              pictures={side.pictures}
+              headingLevel={3}
+              {...(side.marked === undefined ? {} : { marked: side.marked })}
+              {...(PageLink === undefined ? {} : { PageLink })}
+            />
+          </div>
         </section>
       ))}
     </div>

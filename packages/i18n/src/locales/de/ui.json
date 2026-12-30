@@ -2954,6 +2954,7 @@
       "refNotFound": "Die Version {{ref}} gibt es nicht.",
       "tooLarge": "Die Änderung ist zu groß.",
       "tooMany": "Höchstens {{max}} Änderungen auf einmal. Senden Sie einen Teil, dann den Rest.",
+      "unknown": "Ob das angekommen ist, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. „Erneut versuchen“ ist sicher: Es legt nichts doppelt an.",
       "unsafePath": "Der Pfad {{path}} ist nicht erlaubt: kein / am Anfang, kein \\, kein :, keine leeren, . oder .. Teile und kein .git. Außerdem muss sich jeder Name unter Windows auschecken lassen: kein Gerätename (con, prn, aux, nul, com1–9, lpt1–9), keines der Zeichen < > \" | ? *, kein Punkt oder Leerzeichen am Ende und kein Name, der sich von einem anderen nur in der Groß- und Kleinschreibung unterscheidet."
     },
     "forms": {
@@ -4121,6 +4122,7 @@
       "elementsNone": "Keine Elemente geändert.",
       "elementsRemoved": "Entfernt",
       "errors": {
+        "commitUnknown": "Ob die Änderungen in {{ref}} angekommen sind, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. Hier bleiben sie erhalten. Sehen Sie in {{ref}} nach, bevor Sie noch einmal speichern.",
         "compileErrors": "Der Server lehnt das Speichern ab: Die Änderungen bringen neue Fehler. Beheben Sie sie und speichern Sie erneut.",
         "documentTooLarge": "{{path}} ist zu groß: Der Text eines Dokuments darf höchstens 1 MB haben.",
         "duplicatePath": "Der Pfad {{path}} kommt doppelt vor.",
@@ -5839,7 +5841,8 @@
       "errors": {
         "failed": "Das Unternehmen konnte nicht angelegt werden. Es wurde nichts gespeichert; das Server-Log enthält die Details.",
         "forbidden": "Nur Experten und Administratoren können ein Unternehmen anlegen.",
-        "started": "main hat inzwischen einen ersten Stand. Laden Sie die Seite neu."
+        "started": "main hat inzwischen einen ersten Stand. Laden Sie die Seite neu.",
+        "unknown": "Ob alles angelegt wurde, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. Laden Sie die Seite neu, bevor Sie es noch einmal versuchen."
       },
       "name": "Name des Unternehmens",
       "nameEmpty": "Geben Sie den Namen Ihres Unternehmens ein.",
@@ -6176,6 +6179,7 @@
     },
     "errors": {
       "caseTwin": "Windows und macOS behandeln {{path}} und {{twin}} als denselben Datei- oder Ordnernamen. Benennen Sie einen der beiden vor dem Übernehmen oder Speichern um.",
+      "commitUnknown": "Ob die Änderungen in {{ref}} angekommen sind, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. „Erneut prüfen“ zeigt es: Steht dort „Die Tabelle ändert nichts an {{ref}}“, sind sie da.",
       "compileErrors": "Der Server lehnt die Übernahme ab: Sie brächte neue Fehler ({{count}}). Es wurde nichts gespeichert.",
       "departmentNotFound": "{{ref}} kennt die Abteilung {{department}} nicht.",
       "empty": "Die Datei enthält keine Werte.",
@@ -6794,7 +6798,8 @@
         "processArchived": "Der Prozess ist archiviert. Zu ihm wird kein Interview angelegt.",
         "processNotInDepartment": "Der Prozess gehört im Hauptstand nicht zu dieser Abteilung. Wählen Sie ihn erneut.",
         "stateChanged": "Der Interviewstatus hat sich geändert. Der Zugang wurde nicht widerrufen. Laden Sie den aktuellen Stand erneut.",
-        "unavailable": "Der Interview-Assistent ist derzeit nicht verfügbar. Es wurde kein Interview gestartet."
+        "unavailable": "Der Interview-Assistent ist derzeit nicht verfügbar. Es wurde kein Interview gestartet.",
+        "unknown": "Ob das angekommen ist, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. Laden Sie die Seite neu und sehen Sie bei den Interviews nach, bevor Sie es noch einmal versuchen."
       },
       "expires": "Gültig bis",
       "invite": "Einladen",
@@ -7339,6 +7344,23 @@
     "page": {
       "choose": "Wählen Sie eine Seite im Inhaltsverzeichnis.",
       "date": "Datum",
+      "difference": {
+        "before": "Bisheriger Stand",
+        "changes": "Was sich geändert hat",
+        "date": "Datum der Seite jetzt: {{after}}. Bisher: {{before}}.",
+        "error": "Die bisherige Seite konnte nicht geladen werden.",
+        "links": "Der Text ist gleich. Nur Links führen woanders hin.",
+        "lost": "Beim Einlesen ging anderes verloren als bisher. Jetzt: {{after}}. Bisher: {{before}}.",
+        "new": "Neuer Stand",
+        "none": "keine Angabe",
+        "nothing": "nichts",
+        "sameText": "Text, Bilder und Links sind gleich.",
+        "title": "Neuer Titel: „<foreign>{{after}}</foreign>“. Bisher: „<foreign>{{before}}</foreign>“.",
+        "unread": "Eine der beiden Fassungen konnte nicht gelesen werden. Deshalb gibt es keinen Vergleich.",
+        "unseen": "Text, Titel, Bilder und Links sind gleich. Geändert hat sich nur etwas, das hier nicht zu sehen ist, zum Beispiel die Nummer der Fassung im Original.",
+        "version": "Version jetzt: {{after}}. Bisher: {{before}}.",
+        "view": "Was von der Seite gezeigt wird"
+      },
       "doubtful": "Die Reihenfolge des Textes auf dieser Seite ist unsicher. Bitte sehen Sie im Original nach: {{place}}.",
       "ended": "Das Original gibt es nicht mehr.",
       "excerpt": "Auszug, vereinfacht.",
@@ -7658,6 +7680,11 @@
         "changedText": "Text, Titel oder Angaben zur Seite sind anders als im bisherigen Stand, oder ein Link führt woanders hin.",
         "gone": "Weggefallene Seiten",
         "goneText": "Im neuen Stand gibt es sie nicht mehr. Die Links führen zu den Seiten, die jetzt noch in Verwendung sind.",
+        "inside": {
+          "added": "darin {{added}} neu",
+          "both": "darin {{changed}} geändert, {{added}} neu",
+          "changed": "darin {{changed}} geändert"
+        },
         "mark": {
           "added": "Neu",
           "changed": "Geändert"
@@ -8368,6 +8395,7 @@
         "proposalChanged": "<b>Der Vorschlag hat sich geändert.</b> Seit Sie ihn geöffnet haben, kamen neue Commits dazu. Die Seite zeigt jetzt den neuen Stand; bitte prüfen Sie ihn erneut.",
         "targetChanged": "<b>{{target}} hat sich geändert.</b> Die Seite zeigt jetzt die Prüfung gegen den neuen Stand; bitte prüfen Sie erneut.",
         "targetGone": "<b>Das Ziel {{target}} gibt es nicht mehr.</b> Der Vorschlag lässt sich nicht übernehmen.",
+        "unknown": "<b>Ob das angekommen ist, ist nicht bekannt.</b> Die Verbindung zum Server ist abgebrochen. Laden Sie die Seite neu und sehen Sie nach, wie der Vorschlag steht, bevor Sie es noch einmal versuchen.",
         "unrelatedHistories": "<b>Keine gemeinsame Geschichte mit {{target}}.</b> Der Vorschlag lässt sich nicht übernehmen, auch nicht nach einer Aktualisierung.",
         "unsafePath": "Der Pfad {{path}} ist nicht erlaubt: kein / am Anfang, kein \\, kein :, keine leeren, . oder .. Teile und kein .git. Außerdem muss sich jeder Name unter Windows auschecken lassen: kein Gerätename (con, prn, aux, nul, com1–9, lpt1–9), keines der Zeichen < > \" | ? *, kein Punkt oder Leerzeichen am Ende und kein Name, der sich von einem anderen nur in der Groß- und Kleinschreibung unterscheidet."
       },
@@ -8403,7 +8431,8 @@
         "newErrors_other": "Die Gegenänderung brächte {{count}} neue Fehler auf {{target}}; nichts wurde angelegt. Spätere Änderungen verwenden, was #{{number}} hinzugefügt hat:",
         "notFound": "Den Stand {{target}} gibt es nicht mehr.",
         "notOnTarget": "Der Merge-Commit von #{{number}} liegt nicht in der Historie von {{target}}. Machen Sie die Gegenänderung von Hand.",
-        "tooLarge": "Die Gegenänderung ist zu groß für einen Vorschlag. Machen Sie sie von Hand."
+        "tooLarge": "Die Gegenänderung ist zu groß für einen Vorschlag. Machen Sie sie von Hand.",
+        "unknown": "Ob der Vorschlag angelegt wurde, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. Sehen Sie in der Prüfung nach, ob er dort steht, bevor Sie es noch einmal versuchen."
       },
       "filesList": "Dateien der Gegenänderung",
       "files_one": "{{count}} Datei ändert sich:",
@@ -8500,7 +8529,8 @@
       "refused": "Offen geblieben:",
       "take_one": "{{count}} Vorschlag übernehmen",
       "take_other": "{{count}} Vorschläge übernehmen",
-      "title": "Vorschläge eines Word-Imports"
+      "title": "Vorschläge eines Word-Imports",
+      "unknown": "Die Verbindung zum Server ist abgebrochen. Welche Vorschläge noch übernommen wurden, ist nicht bekannt; die Liste zeigt es, sobald sie neu geladen ist."
     },
     "interview": {
       "evidenceUnavailable": "Die ursprünglichen Interview-Belege können nicht verifiziert werden. Daraus werden keine Ablaufdetails abgeleitet.",
@@ -9480,6 +9510,7 @@
         "tooLarge": "Der Upload ist zu groß.",
         "tooLargeBytes": "Der Upload ist zu groß (höchstens {{max}} MB).",
         "tooManyFiles": "Der Upload hat zu viele Dateien (höchstens {{max}}).",
+        "unknown": "Ob die Dateien in {{ref}} angekommen sind, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. Sehen Sie in {{ref}} nach, bevor Sie sie noch einmal hochladen.",
         "unsafePath": "Der Pfad {{path}} ist nicht erlaubt: kein / am Anfang, kein \\, kein :, keine leeren, . oder .. Teile und kein .git. Außerdem muss sich jeder Name unter Windows auschecken lassen: kein Gerätename (con, prn, aux, nul, com1–9, lpt1–9), keines der Zeichen < > \" | ? *, kein Punkt oder Leerzeichen am Ende und kein Name, der sich von einem anderen nur in der Groß- und Kleinschreibung unterscheidet.",
         "uploadExpired": "Die Prüfung ist abgelaufen. Prüfen Sie die Dateien erneut."
       },
@@ -9644,11 +9675,13 @@
     },
     "errors": {
       "archiveConflict": "Der Archivname des Szenarios war gerade belegt. Bitte erneut versuchen.",
+      "archiveUnknown": "Ob das Szenario archiviert wurde, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. Laden Sie die Seite neu und sehen Sie in der Stand-Auswahl nach, bevor Sie es noch einmal versuchen.",
       "busy": "Gerade läuft noch ein git push auf dieses Szenario. Bitte in einigen Sekunden erneut versuchen.",
       "failed": "Das hat nicht geklappt. Bitte erneut versuchen.",
       "forbidden": "Dafür fehlt Ihnen die Berechtigung.",
       "moved": "Das Szenario hat sich gerade geändert. Bitte erneut versuchen.",
-      "notFound": "Diesen Stand gibt es nicht mehr. Die Stand-Auswahl wird neu geladen."
+      "notFound": "Diesen Stand gibt es nicht mehr. Die Stand-Auswahl wird neu geladen.",
+      "unknown": "Ob das angelegt wurde, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. Laden Sie die Seite neu und sehen Sie in der Stand-Auswahl nach, bevor Sie es noch einmal versuchen."
     },
     "forkNotice_one": "<b>main hat sich seit dem Abzweig geändert ({{count}} Commit).</b>",
     "forkNotice_other": "<b>main hat sich seit dem Abzweig geändert ({{count}} Commits).</b>",
@@ -9664,6 +9697,7 @@
         "forbidden": "Sie dürfen diesen Vorschlag nicht nachziehen.",
         "moved": "Szenario oder Vorschlag haben sich inzwischen geändert. Der Stand ist neu geladen.",
         "notFound": "Das Szenario oder sein offener Vorschlag existiert nicht mehr.",
+        "unknown": "Ob der Vorschlag nachgezogen wurde, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. Der Hinweis zeigt jetzt den aktuellen Stand.",
         "upToDate": "Der Vorschlag enthält das Szenario schon."
       },
       "merged": "Mit Vorschlag #{{number}} in main übernommen.",
@@ -9747,6 +9781,7 @@
         "conflict": "<b>Inzwischen gibt es einen Konflikt mit {{target}}.</b> Aktualisieren Sie noch einmal und entscheiden Sie die Konflikte.",
         "moved": "<b>Das Szenario oder {{target}} hat sich inzwischen geändert.</b> Der Hinweis zeigt jetzt den aktuellen Stand; bitte aktualisieren Sie noch einmal.",
         "notFound": "<b>Dieses Szenario oder {{target}} gibt es nicht mehr.</b> Die Stand-Auswahl wird neu geladen.",
+        "unknown": "<b>Ob das angekommen ist, ist nicht bekannt.</b> Die Verbindung zum Server ist abgebrochen. Laden Sie die Seite neu und sehen Sie nach, wie das Szenario steht, bevor Sie es noch einmal versuchen.",
         "unrelatedHistories": "<b>Keine gemeinsame Geschichte mit {{target}}.</b> Das Szenario lässt sich nicht aktualisieren.",
         "upToDate": "<b>Schon aktuell.</b> Das Szenario enthält den Stand von {{target}} bereits."
       }
@@ -10072,6 +10107,12 @@
       "label": "Design",
       "light": "Helles Design",
       "system": "Systemeinstellung"
+    },
+    "unknown": {
+      "comment": "Ob der Kommentar angekommen ist, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. Ihr Text bleibt stehen. Sehen Sie nach, ob er bei den Kommentaren steht, bevor Sie ihn noch einmal senden.",
+      "list": "Ob das angekommen ist, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. Sehen Sie in der Liste nach, bevor Sie es noch einmal versuchen.",
+      "page": "Ob das angekommen ist, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. Laden Sie die Seite neu und sehen Sie nach, bevor Sie es noch einmal versuchen.",
+      "proposal": "Ob der Vorschlag angelegt wurde, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. Sehen Sie in der Prüfung nach, ob er dort steht, bevor Sie es noch einmal versuchen."
     }
   },
   "testCases": {

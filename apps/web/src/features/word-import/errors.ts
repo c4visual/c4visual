@@ -117,6 +117,7 @@ function general({ code, details }: Refused | ApiRequestError): WordImportProble
     case "word_import_not_found":
       return { key: "wordImport.errors.word_import_not_found" };
     case "network_error":
+    case "outcome_unknown":
       return { key: "wordImport.save.network" };
     case "unauthenticated":
       return { key: "wordImport.save.sessionEnded" };

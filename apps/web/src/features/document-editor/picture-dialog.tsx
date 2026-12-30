@@ -14,7 +14,7 @@ import { useMutation } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import { type FormEvent, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { DialogNote } from "../../components/dialog-parts";
+import { DialogAnswer, DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { ApiRequestError, callApi } from "../../lib/api";
@@ -151,8 +151,12 @@ export function PictureDialog(props: {
               {t("documents.write.picture.hint")}
             </span>
             {there === undefined && <DialogNote>{t("documents.write.picture.privacy")}</DialogNote>}
-            {problem !== undefined && <DialogNote role="alert">{problem}</DialogNote>}
           </div>
+          {problem !== undefined && (
+            <DialogAnswer>
+              <DialogNote role="alert">{problem}</DialogNote>
+            </DialogAnswer>
+          )}
           <div className="flex flex-wrap items-center justify-end gap-2 border-border border-t px-[18px] py-3">
             {props.more > 0 && (
               <span className="mr-auto text-[13px] text-text-3">

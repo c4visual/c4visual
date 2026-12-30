@@ -89,10 +89,103 @@ describe("route table", () => {
     }
   });
 
+  /** Every `POST` that is not `once`, by the reason. */
+  const NOT_ONCE: Readonly<Record<string, readonly (keyof typeof ROUTES)[]>> = {
+    "They only read, or keep something for some minutes that nobody misses.": [
+      "previewEdits",
+      "previewRefresh",
+      "previewScenarioRefresh",
+      "previewImport",
+      "previewLocalImport",
+      "searchKnowledge",
+      "searchDictionary",
+      "searchDocuments",
+      "checkAiConnection",
+      "stageUpload",
+      "addWordImportFile",
+      "addDocumentDraftFile",
+      "keepDraftPictures",
+      "markAiTexts",
+      "uploadPicture",
+      "placeDictionaryFile",
+      "placeKnowledgeFile",
+      "openKnowledgeFiles",
+      "lookAtKnowledgeSite",
+    ],
+    "Never: their answers are secrets, or belong to a sign-in.": [
+      "createApiToken",
+      "createLocalAccount",
+      "resetLocalAccountPassword",
+      "login",
+      "loginWithNewPassword",
+      "logout",
+      "changePassword",
+      "publicDemoSession",
+      "decideOAuthAuthorization",
+    ],
+    "Never: the report of a reader names no person (ADR-0052).": ["createReaderReport"],
+    "Never: the answer names an invited person (#979). A second invitation is refused.": [
+      "createInterviewInvitation",
+      "createPendingInterviewInvitation",
+      "startOwnInterview",
+    ],
+    "An interview has ids and a writer of its own (ADR-0017).": [
+      "interviewTurn",
+      "beginInterview",
+      "acquireInterviewWriter",
+      "heartbeatInterviewWriter",
+      "pauseInterview",
+      "resumeInterview",
+      "cancelInterview",
+      "revokeInterviewProposalAccess",
+      "acquireInterviewReviewWriter",
+      "prepareInterviewConfirmation",
+      "confirmInterview",
+      "reopenInterview",
+      "submitInterview",
+      "correctInterviewDraft",
+      "setInterviewProcess",
+    ],
+    "The same run is shared, or its result is found.": [
+      "createValueStreamReport",
+      "createValueStreamIdeaDraft",
+      "startDocumentDraft",
+      "startTestCaseDraft",
+    ],
+    "Tried twice at once and once later (2026-12-30): the same answer again, and nothing is written twice.":
+      [
+        "redactProposal",
+        "restoreInterviewBriefing",
+        "startKnowledgeSelfTest",
+        "rebuildKnowledgeIndex",
+        "disableLocalAccount",
+        "enableLocalAccount",
+        "pauseKnowledgeSite",
+        "removePictures",
+        "allowPicture",
+      ],
+  };
+
+  test("whatever is saved with a POST comes in once, or says here why not (#979)", () => {
+    const all = Object.entries<RouteDescriptor>(ROUTES);
+    const once = all.filter(([, route]) => route.once === true);
+    const posts = all.filter(([, route]) => route.method === "POST").map(([name]) => name);
+    const named = Object.values(NOT_ONCE).flat();
+    // A new route that saves something: `once: true`, or a reason above.
+    expect([...once.map(([name]) => name), ...named].sort()).toEqual(posts.sort());
+    for (const [name, route] of once) {
+      // The answer is kept in memory and told again, to somebody it belongs to.
+      expect(route.role, name).not.toBe("public");
+      expect(routeErrorCodes(route), name).toContain("conflict");
+    }
+    expect(routeErrorCodes(ROUTES.previewImport)).not.toContain("conflict");
+  });
+
   // ADR-0024's table. Routes appended later declare their scope in their own story and add it
   // here; a route missing from this list fails the test.
   test("token scopes follow ADR-0024: reads and previews read, proposals propose, main commit", () => {
     const expected: Readonly<Record<string, string>> = {
+      requestOutcome: "none",
       proposalInterview: "none",
       myInterviewProposals: "none",
       interviewProposal: "none",
@@ -121,6 +214,7 @@ describe("route table", () => {
       knowledgePicture: "read",
       knowledgeState: "none",
       knowledgeChanges: "none",
+      knowledgePageInUse: "none",
       sendKnowledgeFile: "none",
       useKnowledgeState: "none",
       moveKnowledgeSource: "none",

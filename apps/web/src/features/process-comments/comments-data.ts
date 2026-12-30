@@ -14,7 +14,7 @@ import {
 } from "@c4visual/api-contract";
 import type { ProcessKey } from "@c4visual/model";
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
-import { callApi } from "../../lib/api";
+import { callApi, isOutcomeUnknown } from "../../lib/api";
 
 /** The prefix of every comment query: a write invalidates it as a whole. */
 export const PROCESS_COMMENTS_KEY = ["process-comments"] as const;
@@ -64,9 +64,9 @@ export function openCommentsPerStep(
 }
 
 /**
- * The comment writes; each refreshes every comment query once it is done. A reply, a state and a
- * delete refresh also when refused (`onSettled`): a refusal often means the shown thread is
- * stale, as a reply another person wrote (#425).
+ * The comment writes; each refreshes every comment query once it is done, also when refused: a refusal
+ * often means the shown thread is stale, as a reply another person wrote (#425), and a comment whose
+ * answer got lost may be there (#961).
  */
 export function useCommentWrites() {
   const client = useQueryClient();
@@ -86,7 +86,7 @@ export function useCommentWrites() {
           body: input.body,
         },
       }),
-    onSuccess: settled,
+    onSettled: settled,
   });
   const reply = useMutation({
     mutationFn: (input: { readonly id: string; readonly body: string }) =>
@@ -127,3 +127,8 @@ export function isCommentBody(text: string): boolean {
 }
 
 export const COMMENT_BODY_MAX = 2000;
+
+/** The words for a comment or reply that failed. */
+export function commentProblem(error: unknown) {
+  return isOutcomeUnknown(error) ? "shell.unknown.comment" : "explore.comments.error";
+}

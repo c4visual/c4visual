@@ -134,7 +134,13 @@ function NameForm(props: Parameters<typeof ProfileNameDialog>[0]) {
         )}
         {problem !== undefined && problem !== "taken" && (
           <DialogNote role="alert">
-            {t(problem === "gone" ? "admin.colours.gone" : "admin.errors.failed")}
+            {t(
+              problem === "gone"
+                ? "admin.colours.gone"
+                : problem === "unknown"
+                  ? "shell.unknown.list"
+                  : "admin.errors.failed",
+            )}
           </DialogNote>
         )}
       </div>

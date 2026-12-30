@@ -22,6 +22,7 @@ describe("demo load contract", () => {
       path: "/api/v1/admin/demo",
       role: "admin",
       tokenScope: "commit",
+      once: true,
       status: 201,
       response: RefsResponse,
       errors: [
@@ -55,6 +56,7 @@ describe("demo refs contract", () => {
       path: "/api/v1/admin/demo-refs",
       role: "admin",
       tokenScope: "commit",
+      once: true,
       status: 201,
       response: RefsResponse,
       errors: ["conflict", "picture_store_full"],
