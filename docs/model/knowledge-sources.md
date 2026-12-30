@@ -149,7 +149,8 @@ A page rather shows less than something wrong. What is missing or uncertain stan
 
 | Mark | What it means |
 |---|---|
-| „The order of the text on this page is uncertain. Please look at the original: manual.pdf, page 12.“ | In the original the text stands in columns or boxes, and C4visual is not certain what comes first. Sentences may be mixed up. The original counts |
+| „The order of the text on this page is uncertain. Please look at the original: manual.pdf, page 12.“ | In the original the text stands in columns or boxes, and C4visual is not certain what comes first. Sentences may be mixed up. Or the page goes on beside another one, as a wide sheet does: then the names of its rows stand on an earlier page. The original counts |
+| „1 page missing from the file“ | The file names this page and does not have it, so it is damaged. The other pages are read. Get the file once more from where it came |
 | „2 tables as printed“ | Which value belongs to which column was not certain. So the lines stand as they are printed, with their gaps |
 | „1 page only as a picture“ | A scanned page. You see it as a picture, and the search finds nothing in it, unless the next mark stands with it |
 | „1 text recognised automatically“ | The text below the picture comes from a scanner, and the search finds it. Letters and numbers may be wrong; if in doubt, the picture counts |

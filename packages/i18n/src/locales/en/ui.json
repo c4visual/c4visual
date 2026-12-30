@@ -7251,6 +7251,8 @@
         "layout-doubtful_other": "{{number}} pages whose order is uncertain",
         "link_one": "{{number}} link leads nowhere",
         "link_other": "{{number}} links lead nowhere",
+        "page-missing_one": "{{number}} page missing from the file",
+        "page-missing_other": "{{number}} pages missing from the file",
         "picture-animated_one": "{{number}} animated picture is missing",
         "picture-animated_other": "{{number}} animated pictures are missing",
         "picture-cropped_one": "{{number}} cropped picture is there as a whole",
