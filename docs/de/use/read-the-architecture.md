@@ -174,8 +174,8 @@ System?**, was noch daran hängt; [Sehen, was an einem System
 hängt](kpis.md#sehen-was-an-einem-system-hängt) erklärt es. Dazwischen steht unter **Wissen** alles, was es über das System zu lesen gibt: die Systemanleitungen, unter
 **Anleitungen zu den Schritten in diesem System** die Arbeitsanweisungen und Testfälle aller Schritte, die darin laufen, und die Wissensquellen, die
 andere geschrieben haben und die niemand im Unternehmen freigegeben hat. Das Feld oben durchsucht alles davon auf einmal ([Darin suchen](../model/knowledge-sources.md#darin-suchen)). Gibt es zu
-einem System nichts, sehen Leser **Wissen** nicht. Wählen Sie in einem Prozess einen Schritt und öffnen Sie **Anleitungen**: Der Link **Wissen zu …**
-darunter führt hierher.
+einem System nichts, sehen Leser **Wissen** nicht. Öffnen Sie in einem Prozess **Anleitungen**: Der Link **Wissen zu …**
+darunter führt vom markierten Schritt hierher.
 
 ![Wissen auf der Seite des ERP: ein Suchfeld, die Systemanleitung zu bekannten Fehlermeldungen, die Anleitungen zu den Schritten darin und darunter die Tabellenliste und das Wiki des Herstellers, beide als nicht freigegeben gekennzeichnet](../../img/system-knowledge-de.png "Wissen zum ERP. Die Dokumente des eigenen Unternehmens stehen zuerst.")
 

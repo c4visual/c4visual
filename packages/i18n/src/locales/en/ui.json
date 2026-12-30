@@ -543,6 +543,7 @@
           "missing_key": "The key is missing"
         },
         "hint": "These switches exist already",
+        "lastContact": "{{state}}, last heard from {{at}}",
         "loading": "loading …",
         "meaningState": {
           "broken": "Failed",
@@ -964,6 +965,7 @@
       "state": {
         "connected": "Connected",
         "off": "Not set up",
+        "quiet": "No contact right now",
         "unreachable": "Not reachable",
         "version": "Different versions",
         "waiting": "Not in touch yet"
@@ -7262,6 +7264,8 @@
         "layout-doubtful_other": "{{number}} pages whose order is uncertain",
         "link_one": "{{number}} link leads nowhere",
         "link_other": "{{number}} links lead nowhere",
+        "page-missing_one": "{{number}} page missing from the file",
+        "page-missing_other": "{{number}} pages missing from the file",
         "picture-animated_one": "{{number}} animated picture is missing",
         "picture-animated_other": "{{number}} animated pictures are missing",
         "picture-cropped_one": "{{number}} cropped picture is there as a whole",
@@ -7630,6 +7634,8 @@
       "noMore": "This source cannot be read again from its site.",
       "now": "Update now",
       "nowNamed": "Update “{{name}}” now",
+      "picturesGone_one": "Since the last update, pictures are missing on one page: the wiki no longer releases them or names no licence.",
+      "picturesGone_other": "Since the last update, pictures are missing on {{number}} pages: the wiki no longer releases them or names no licence.",
       "waits": {
         "busy": "It begins once the other site that is being read has been read.",
         "container": "It begins once the knowledge container is connected.",

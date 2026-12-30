@@ -27,7 +27,13 @@
   the file whose licence was asked, never the address in the article. Not free: always out. A mark that cannot be understood counts as not free. No licence: out, unless somebody has said that the one of the wiki covers it. The reading keeps that licence (`coveredBy`), and when the wiki names another one by now it covers nothing. No name of a maker is asked for.
   Shown as a small sign it comes in that size, by the address in the article, but only when that lies in the folder of this very file (`signOf`). Another page of a PDF is not read (`isPartOfFile`): the interface was asked for the first.
   An address from the interface goes the way of any picture: allowed hosts only, and their own `robots.txt`. An article whose pictures could not be asked for comes without them; after three in a row nobody asks any more in this run.
-- **An update that asks only for changed articles (`only_changed`) sees no licence that changed later:** it changes no revision. Reading all anew does.
+- **An update that asks only for changed articles (`only_changed`) asks for the licences of the pictures it keeps** (#822): a licence changes no revision. The server gives such articles out as `kept`, with the licences that stand below their
+  pictures; `MediaWiki.rights` asks for up to fifty files with one question, each file once per run. Only when one has another licence, is not free any more or is gone, its article is read again; all others `stays`. What the interface does not say stays
+  as it is until the next update. The questions fit into `MAX_ADDRESS`, or `WebClient` would refuse them. After two in a row without an answer nobody asks any more in this run: a third would close it, and a wiki that
+  never answers this could not be updated again. When no file of a store on another host is there, the store is away and not its files.
+  **An article that is read again only for a licence has not changed, so nobody would read it again** (`checked`): when it or a picture that may stay does not come, the text in use stays; when another picture has to go, the article comes without its revision, and
+  the next update reads it once more. `barred` names with a page the files its licences kept out, so that the server can say which of them it had.
+  A picture that was left out once and is free by now comes only when its article changes or all is read anew.
 
 **One way out.** Everything asked of a site goes through `WebClient.get`: pages, pictures, `robots.txt` and each redirect. `scripts/architecture.test.mjs` finds another way. Each request
 

@@ -48,7 +48,8 @@ const MAX_REDIRECTS = 5;
 const REDIRECTS_MS = 5 * 60_000;
 /** Of an answer that is no success so much is enough to tell a puzzle from a mistake. */
 const ERROR_BYTES = 256 * 1024;
-const MAX_ADDRESS = 2000;
+/** Letters of an address that is asked for at most. */
+export const MAX_ADDRESS = 2000;
 
 export class WebClient {
   readonly #options: WebClientOptions;

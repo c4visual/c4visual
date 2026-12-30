@@ -142,7 +142,7 @@ test("the restore asks postgres over TCP, as compose.yaml's healthcheck does, be
   );
   const up = restore.indexOf('await stack.up({ services: ["postgres"] });');
   const ready = restore.indexOf('await exec("postgres", POSTGRES_READY)', up);
-  const pgRestore = restore.indexOf('"pg_restore"');
+  const pgRestore = restore.indexOf('restoreDump("c4visual")');
   expect(up).toBeGreaterThan(0);
   expect(ready).toBeGreaterThan(up);
   expect(pgRestore).toBeGreaterThan(ready);

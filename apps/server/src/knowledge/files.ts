@@ -1004,6 +1004,8 @@ function minus(all: KnowledgeReport, part: KnowledgeReport, file?: string): Know
     unread: lessCounts(all.unread, part.unread),
     unreadExamples: unreadExamples.slice(0, KNOWLEDGE_REPORT_EXAMPLES),
     samePlaces: (all.samePlaces ?? []).filter(({ key }) => !places.has(key)),
+    // Only an update of a wiki has these.
+    ...{ picturesGone: 0, picturesGoneFrom: [] },
   };
 }
 

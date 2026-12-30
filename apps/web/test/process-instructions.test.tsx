@@ -171,6 +171,8 @@ async function open(
     states?: DocumentStatesResponse["documents"];
     /** Names of the knowledge sources of whatever is asked for. */
     sources?: readonly string[];
+    /** The answer with them waits for it. */
+    asking?: Promise<void>;
   } = {},
 ) {
   const written: unknown[] = [];
@@ -185,6 +187,7 @@ async function open(
     routes: async ({ method, url, body }: ApiRequest) => {
       if (url.startsWith("/api/v1/knowledge/sources?")) {
         asked.push(new URL(url, "http://localhost").searchParams.get("element") ?? "");
+        await options.asking;
         const about = { element: "element:erp", ai: false, details: null };
         const id = (at: number) => `0b0c7a52-6b8e-4c0e-9d3f-2f1f5a5a000${at}`;
         return json(200, {
@@ -241,7 +244,7 @@ async function open(
     },
   });
   await viewsSettled(app.queryClient);
-  await queriesSettled(app.queryClient);
+  if (options.asking === undefined) await queriesSettled(app.queryClient);
   return { ...app, written, read, asked };
 }
 
@@ -369,22 +372,94 @@ describe("„Anleitungen“ in the rail", () => {
   });
 
   test("below a step's documents one link leads to the knowledge about its system, with what there is", async () => {
-    localStorage.setItem("c4v.processRail.tab", "instructions");
-    const { asked } = await open({ sources: ["Hersteller-Wiki"] });
+    const { user, asked } = await open({ sources: ["Hersteller-Wiki"] });
     const way = () => within(rail()).queryByRole("link", { name: "Wissen zu ERP" });
-    // Nothing chosen: nobody is asked about any system.
-    expect([way(), asked]).toEqual([null, []]);
-    await choose("S_pruefen");
+    // Only the comments are seen: nobody is asked about any system.
+    expect(asked).toEqual([]);
+    await user.click(tab(/^Anleitungen/));
+    // The page marks its first step, and nobody has clicked on it (#806). The list stays the whole one.
+    expect(bpmn.props?.highlighted).toEqual(["Z_erfassen"]);
+    expect(cards()).toHaveLength(7);
     await waitFor(() => expect(way()?.parentElement?.textContent).toContain("1 Wissensquelle"));
     // Those of the steps in it, each once.
     expect(way()?.parentElement?.textContent).toMatch(
       /Wissen zu ERP \d+ Dokumente, 1 Wissensquelle$/,
     );
     expect(way()?.getAttribute("href")).toBe("/r/main/e/element%3Aerp#knowledge");
+    // Among the documents of that step, whose name stands above them.
+    const group = () => way()?.closest<HTMLElement>("[data-document-group]")?.dataset.documentGroup;
+    expect(group()).toBe("Z_erfassen");
+    await choose("S_pruefen");
+    expect(group()).toBe("S_pruefen");
     expect(asked).toEqual(["element:erp"]);
     // A drawn task without a step has no system.
     await choose("A_ablegen");
     expect(way()).toBeNull();
+  });
+
+  test.each([
+    ["with a source", ["Hersteller-Wiki"]],
+    ["without one", []],
+  ])(
+    "a process without a document, its marked step in a system %s: „keine Dokumente“ only where there is nothing",
+    async (_, sources) => {
+      localStorage.setItem("c4v.processRail.tab", "instructions");
+      const vertrieb = "departments/vertrieb/vertrieb.c4v";
+      const other = await compile(
+        new Map(files)
+          .set("catalog/mes.c4v", 'system mes "MES" {}\n')
+          .set(
+            vertrieb,
+            (files.get(vertrieb) ?? "").replace(
+              'step suchen "Suchen" { manual }',
+              'step suchen "Suchen" { system mes }',
+            ),
+          ),
+        [...texts].map(([path, text]) => documentFileOf(path, text)),
+      );
+      const answered = Promise.withResolvers<void>();
+      await open({ process: "still", result: other, sources, asking: answered.promise });
+      const none = () => within(rail()).queryByText("Zu diesem Prozess gibt es keine Dokumente.");
+      // Not while nobody knows yet.
+      expect(none()).toBeNull();
+      await act(async () => answered.resolve());
+      if (sources.length > 0) {
+        const way = await within(rail()).findByRole("link", { name: "Wissen zu MES" });
+        expect(none()).toBeNull();
+        expect(way.closest("section")?.querySelector("h3")?.textContent).toBe("Schritt „Suchen“");
+      } else {
+        await waitFor(() => expect(none()).toBeTruthy());
+        expect(within(rail()).queryByRole("link", { name: "Wissen zu MES" })).toBeNull();
+      }
+    },
+  );
+
+  test("where the marked step has no document of its own, its knowledge stands first, below its name", async () => {
+    localStorage.setItem("c4v.processRail.tab", "instructions");
+    const vertrieb = "departments/vertrieb/vertrieb.c4v";
+    const source = (files.get(vertrieb) ?? "").replaceAll(
+      'describes angebot step "Z_erfassen"',
+      'describes angebot step "S_pruefen"',
+    );
+    const other = await compile(
+      new Map(files).set(vertrieb, source),
+      [...texts].map(([path, text]) => documentFileOf(path, text)),
+    );
+    const { user } = await open({ result: other });
+    expect(bpmn.props?.highlighted).toEqual(["Z_erfassen"]);
+    const headings = () =>
+      within(rail())
+        .getAllByRole("heading", { level: 3 })
+        .map(({ textContent }) => textContent);
+    const way = () => within(rail()).getByRole("link", { name: "Wissen zu ERP" });
+    expect(headings().slice(0, 2)).toEqual(["Schritt „Erfassen“", "Zum ganzen Prozess"]);
+    expect(way().closest("section")?.querySelector("h3")?.textContent).toBe("Schritt „Erfassen“");
+    // Chosen, its name is the heading of the whole panel, and stands there once.
+    await choose("Z_erfassen");
+    expect(headings()).toEqual(["Schritt „Erfassen“"]);
+    expect(way()).toBeTruthy();
+    await user.click(within(rail()).getByRole("button", { name: /^Alle Anleitungen/ }));
+    expect(headings().slice(0, 2)).toEqual(["Schritt „Erfassen“", "Zum ganzen Prozess"]);
   });
 
   test("„Alle Anleitungen“ widens the list and keeps the focus; the same step chosen again narrows it", async () => {

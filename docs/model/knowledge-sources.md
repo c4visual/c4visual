@@ -82,6 +82,7 @@ When the site forbids it, there is no way around it here. A zip of the pages is 
 ### Reading a wiki again
 
 Once a wiki is in use, the source has **Update now**, and for a MediaWiki **Read everything again** as well. You need the second one when a template has changed: no number of an article changes with it, so an update does not notice.
+Every update asks for the **licences of the pictures** of a MediaWiki. One that has changed stands below the picture afterwards. When the wiki does not call a picture free any more, or names no licence for it any more, it is left out, and the source says on which pages.
 **Update by itself** is **Never** until an Expert chooses **Weekly** or **Monthly**. Before each update the hosts allowed then count, and what the site's `robots.txt` says then.
 
 A finished update is used by itself. It waits for an Expert
@@ -151,7 +152,8 @@ A page rather shows less than something wrong. What is missing or uncertain stan
 
 | Mark | What it means |
 |---|---|
-| „The order of the text on this page is uncertain. Please look at the original: manual.pdf, page 12.“ | In the original the text stands in columns or boxes, and C4visual is not certain what comes first. Sentences may be mixed up. The original counts |
+| „The order of the text on this page is uncertain. Please look at the original: manual.pdf, page 12.“ | In the original the text stands in columns or boxes, and C4visual is not certain what comes first. Sentences may be mixed up. Or the page goes on beside another one, as a wide sheet does: then the names of its rows stand on an earlier page. The original counts |
+| „1 page missing from the file“ | The file names this page and does not have it, so it is damaged. The other pages are read. Get the file once more from where it came |
 | „2 tables as printed“ | Which value belongs to which column was not certain. So the lines stand as they are printed, with their gaps |
 | „1 page only as a picture“ | A scanned page. You see it as a picture, and the search finds nothing in it, unless the next mark stands with it |
 | „1 text recognised automatically“ | The text below the picture comes from a scanner, and the search finds it. Letters and numbers may be wrong; if in doubt, the picture counts |
@@ -186,7 +188,7 @@ Never correct a page from outside: C4visual does not let you, because the next e
 On the page of a system or module everything there is about it stands under **Knowledge**. The order is the one in which you can rely on it: first your company's own documents about the system, then the instructions and test cases of the steps that run in it,
 last the knowledge sources, which others wrote. A system shows the sources of its modules as well, a module those of its system.
 
-From your work you get there from a process: choose a step and open **Instructions**. Below them **Knowledge about …** leads to the step's system and says how many documents and sources there are.
+From your work you get there from a process: choose a step and open **Instructions**. Below them **Knowledge about …** leads to the step's system and says how many documents and sources there are. Until you choose a step, it is the one the page marks by itself.
 
 The tables and columns of a data dictionary show in **Expert** mode. Search for a name, from three characters on also for a part of one or a word of a description. Beside each column stands the field your model stores in it. A name that is not in the list
 need not be missing in the database: the list need not be complete. Experts and admins also open **Differences to the model** there.
