@@ -6944,6 +6944,12 @@
       "everyone": "Alle, die sich anmelden, können die Seiten dieser Quelle lesen.",
       "help": "Handbücher, ein Wiki oder eigene Dateien über dieses System. Nichts davon gilt als freigegeben.",
       "kindStays": "Bleibt, solange die Quelle Inhalt hat.",
+      "mandatory": "Pflichtfeld",
+      "next": {
+        "dictionary": "Hier geht es erst um die Angaben. Die Liste bringen Sie nach dem Speichern ein: mit „{{button}}“ bei der neuen Quelle.",
+        "files": "Hier geht es erst um die Angaben. Die Dateien wählen Sie nach dem Speichern: mit „{{button}}“ bei der neuen Quelle.",
+        "wiki": "Hier geht es erst um die Angaben. Die Adresse geben Sie nach dem Speichern ein: mit „{{button}}“ bei der neuen Quelle."
+      },
       "noAdvice": "C4visual gibt keine Rechtsberatung. Achten Sie auf Verträge, Geheimhaltung, vorbehaltene Rechte und personenbezogene Daten.",
       "outdatedHelp": "Danach steht das als Hinweis auf den Seiten. Bei Dateien zählt die Ausgabe, sonst das letzte Einlesen.",
       "outdatedHelpDictionary": "Danach erinnert „Zu erledigen“ daran, eine neue Liste einzubringen.",

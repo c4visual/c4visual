@@ -6944,6 +6944,12 @@
       "everyone": "Everyone who signs in can read the pages of this source.",
       "help": "Manuals, a wiki or files of your own about this system. None of it counts as approved.",
       "kindStays": "Stays as long as the source has content.",
+      "mandatory": "Required",
+      "next": {
+        "dictionary": "This is about the details first. You bring in the list after saving, with “{{button}}” at the new source.",
+        "files": "This is about the details first. You choose the files after saving, with “{{button}}” at the new source.",
+        "wiki": "This is about the details first. You enter the address after saving, with “{{button}}” at the new source."
+      },
       "noAdvice": "C4visual gives no legal advice. Mind contracts, confidentiality, reserved rights and personal data.",
       "outdatedHelp": "From then on the pages say so. For files the edition counts, otherwise the last reading.",
       "outdatedHelpDictionary": "From then on “To do” is a reminder to bring in a new list.",

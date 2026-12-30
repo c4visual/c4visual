@@ -42,21 +42,23 @@ export function DictionaryUploadDialog(props: {
   };
   return (
     <Dialog open onOpenChange={(open) => !open && !busy && props.onClose()}>
-      <DialogContent className="w-[640px]">
+      <DialogContent className="flex w-[640px] flex-col">
         <div className="border-border border-b px-[18px] py-3.5">
           <DialogTitle>{t("knowledge.dictionary.bringIn")}</DialogTitle>
           <DialogDescription>{t("knowledge.dictionary.help")}</DialogDescription>
         </div>
-        <div className="flex max-h-[65vh] flex-col gap-5 overflow-y-auto px-[18px] py-4">
+        <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-[18px] py-4">
           <DialogSection title={t("knowledge.dictionary.file")}>
             <Field
               id={`${id}-file`}
               label={t("knowledge.dictionary.choose")}
+              required
               help={t("knowledge.dictionary.fileHelp")}
             >
               <input
                 id={`${id}-file`}
                 type="file"
+                required
                 accept={FILES}
                 disabled={busy}
                 aria-invalid={noFile !== undefined}

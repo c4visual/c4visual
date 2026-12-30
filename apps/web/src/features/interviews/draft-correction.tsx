@@ -349,18 +349,19 @@ export function DraftCorrection(props: {
     errorFields.includes(field) ? (problemText ?? localError) : undefined;
   return (
     <Dialog open onOpenChange={(open) => !open && !pending && props.onClose()}>
-      <DialogContent className="sm:max-w-xl">
+      <DialogContent className="flex flex-col sm:max-w-xl">
         <div className="space-y-2 border-border border-b px-[18px] py-4">
           <DialogTitle>{t("interview.chat.correctionTitle")}</DialogTitle>
           <DialogDescription>{t("interview.chat.correctionNote")}</DialogDescription>
         </div>
         <form
+          className="flex min-h-0 flex-1 flex-col"
           onSubmit={(event) => {
             event.preventDefault();
             void save();
           }}
         >
-          <div className="max-h-[60vh] space-y-4 overflow-y-auto p-[18px]">
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-[18px]">
             {changed && !uncertain && (
               <DialogNote role="status">{t("interview.chat.correctionChanged")}</DialogNote>
             )}

@@ -36,6 +36,13 @@ const NEW: KnowledgeSourceFacts = {
   outdatedMonths: KNOWLEDGE_OUTDATED_MONTHS,
 };
 
+/** The button on the card of a new source that brings its content in. */
+const BRINGS_IN = {
+  files: "knowledge.files.bringIn",
+  wiki: "knowledge.site.read",
+  dictionary: "knowledge.dictionary.bringIn",
+} as const;
+
 /** What the dialog offers; another number that is stored is offered, too. */
 const OUTDATED_CHOICES = [3, 6, 12, 24, 36, 60];
 
@@ -46,6 +53,8 @@ export function SourceDialog(props: {
   readonly source: KnowledgeSource | undefined;
   /** Whether a dictionary may be named here: only for a system, and only one. */
   readonly takesDictionary: boolean;
+  /** Whether content can come in now. */
+  readonly container: boolean;
   readonly onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -126,18 +135,29 @@ export function SourceDialog(props: {
 
   return (
     <Dialog open onOpenChange={(open) => !open && !busy && props.onClose()}>
-      <DialogContent className="w-[640px]">
+      <DialogContent className="flex w-[640px] flex-col">
         <div className="border-border border-b px-[18px] py-3.5">
           <DialogTitle>
             {t(props.source === undefined ? "knowledge.add" : "knowledge.dialog.edit")}
           </DialogTitle>
           <DialogDescription>{t("knowledge.dialog.help")}</DialogDescription>
         </div>
-        <div ref={body} className="flex max-h-[65vh] flex-col gap-5 overflow-y-auto px-[18px] py-4">
+        <div
+          ref={body}
+          className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-[18px] py-4"
+        >
+          {props.source === undefined && (
+            <DialogNote>
+              {props.container
+                ? t(`knowledge.dialog.next.${facts.kind}`, { button: t(BRINGS_IN[facts.kind]) })
+                : t("knowledge.waits")}
+            </DialogNote>
+          )}
           <DialogSection title={t("knowledge.dialog.source")}>
-            <Field id={`${id}-name`} label={t("knowledge.field.name")}>
+            <Field id={`${id}-name`} label={t("knowledge.field.name")} required>
               <input
                 id={`${id}-name`}
+                required
                 type="text"
                 maxLength={120}
                 value={facts.name}

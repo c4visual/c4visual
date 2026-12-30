@@ -76,7 +76,7 @@ export function SiteDialog(props: {
 
   return (
     <Dialog open onOpenChange={(open) => !open && !start.isPending && props.onClose()}>
-      <DialogContent className="flex max-h-[calc(100dvh-32px)] w-[640px] flex-col">
+      <DialogContent className="flex w-[640px] flex-col">
         <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-[18px] py-4">
           <div>
             <DialogTitle>{t("knowledge.site.title", { name: source.name })}</DialogTitle>

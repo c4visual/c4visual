@@ -121,16 +121,17 @@ export function FilesDialog(props: {
   };
   return (
     <Dialog open onOpenChange={(isOpen) => !isOpen && !busy && props.onClose()}>
-      <DialogContent className="w-[640px]">
+      <DialogContent className="flex w-[640px] flex-col">
         <div className="border-border border-b px-[18px] py-3.5">
           <DialogTitle>{t("knowledge.files.bringIn")}</DialogTitle>
           <DialogDescription>{t("knowledge.files.help")}</DialogDescription>
         </div>
-        <div className="flex max-h-[65vh] flex-col gap-5 overflow-y-auto px-[18px] py-4">
+        <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-[18px] py-4">
           <DialogSection title={t("knowledge.files.title")}>
             <Field
               id={`${id}-files`}
               label={t("knowledge.files.choose")}
+              required={inUse.length === 0}
               help={t("knowledge.files.chooseHelp", {
                 number: number.format(limits.files),
                 size: megabytes,
@@ -140,6 +141,7 @@ export function FilesDialog(props: {
                 id={`${id}-files`}
                 type="file"
                 multiple
+                required={inUse.length === 0}
                 accept={ACCEPT}
                 disabled={busy}
                 aria-invalid={problem !== undefined}
@@ -203,9 +205,10 @@ export function FilesDialog(props: {
           <DialogNote>
             {t("knowledge.files.answersHold")} {t("knowledge.files.sameRights")}
           </DialogNote>
-          <Field id={`${id}-holder`} label={t("knowledge.files.rightsHolder")}>
+          <Field id={`${id}-holder`} label={t("knowledge.files.rightsHolder")} required>
             <input
               id={`${id}-holder`}
+              required
               value={holder}
               maxLength={LABEL_MAX}
               disabled={busy}
@@ -661,9 +664,10 @@ function CorrectDialog(props: {
           <DialogDescription className="break-words">{file.name}</DialogDescription>
         </div>
         <div className="flex flex-col gap-4 px-[18px] py-4">
-          <Field id={`${id}-title`} label={t("knowledge.files.titleField")}>
+          <Field id={`${id}-title`} label={t("knowledge.files.titleField")} required>
             <input
               id={`${id}-title`}
+              required
               value={title}
               maxLength={TITLE_MAX}
               disabled={busy}

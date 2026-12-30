@@ -310,6 +310,36 @@ test("naming a source asks both questions, and trying again goes on where it fai
   expect(api.asked[3]?.body).toEqual({ ai: false });
 });
 
+test("naming a source says when its content comes, by its kind, and which fields have to be filled in", async () => {
+  const { user, unmount } = await open(server([], { container: true }));
+  const add = async () => {
+    await user.click(within(await panel()).getByRole("button", { name: "Wissensquelle anlegen" }));
+    return within(await screen.findByRole("dialog", { name: "Wissensquelle anlegen" }));
+  };
+  const form = await add();
+  const says = (text: string) => expect(form.getByText(text)).toBeTruthy();
+  says(
+    "Hier geht es erst um die Angaben. Die Dateien wählen Sie nach dem Speichern: mit „Dateien einbringen“ bei der neuen Quelle.",
+  );
+  await user.selectOptions(form.getByLabelText("Art"), "wiki");
+  says(
+    "Hier geht es erst um die Angaben. Die Adresse geben Sie nach dem Speichern ein: mit „Seiten aus dem Internet lesen“ bei der neuen Quelle.",
+  );
+  const required = [...document.querySelectorAll<HTMLInputElement>("[role=dialog] [required]")];
+  expect(required.map(({ labels }) => labels?.[0]?.textContent)).toEqual([
+    "Name",
+    "Grundlage der Kopie",
+    "Welche genau?",
+  ]);
+  expect(form.getAllByText("Pflichtfeld")).toHaveLength(3);
+  unmount();
+  // Without the container no button follows.
+  await open(server([]));
+  const waits = await add();
+  expect(waits.queryByText(/nach dem Speichern/)).toBeNull();
+  expect(waits.getByText(/Neuer Inhalt kommt über den Wissens-Container/)).toBeTruthy();
+});
+
 test("an answer that did not change is not given again", async () => {
   const api = server([source()]);
   const { user } = await open(api);
