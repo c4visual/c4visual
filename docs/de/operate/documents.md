@@ -43,6 +43,9 @@ Was auf sie wartet, sehen Key-User unter **Zu erledigen** in **Mein Bereich**. I
 E-Mail, wenn ein Text wartet, und montags eine Zusammenfassung
 ([wer welche E-Mail bekommt und wann die erste kommt](email-notifications.md#was-sich-mit-version-061-ändert)).
 
+Steht dort, dass sich die Texte einer Version gerade nicht lesen lassen, versucht es der Server von selbst wieder. Bleibt es dabei, nennt `docker compose logs c4visual`
+den Grund in den Zeilen `texts of a version not looked up`.
+
 ### Wer einen Text freigegeben hat, sehen alle
 
 Jedes Dokument zeigt und druckt **den Namen der Person**, die seinen Text freigegeben oder übernommen hat, mit dem Datum.

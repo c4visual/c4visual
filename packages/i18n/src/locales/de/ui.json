@@ -10759,6 +10759,10 @@
         "tests": "Testfälle"
       }
     },
+    "unread": {
+      "here": "Von dieser Version lassen sich die Texte gerade nicht lesen. Ob einer davon zu prüfen ist, steht deshalb nicht in der Liste. Es wird in einigen Minuten wieder versucht. Bleibt es dabei, findet ein Admin den Grund im Protokoll des Servers.",
+      "there": "Von {{refs}} lassen sich die Texte gerade nicht lesen. Dort kann mehr warten, als hier steht."
+    },
     "update": {
       "decide": "Seit {{date}} wartet ein neuer Stand auf eine Entscheidung.",
       "due": "Die Aktualisierung vom {{date}} steht noch aus.",

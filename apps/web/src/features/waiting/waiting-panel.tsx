@@ -45,7 +45,7 @@ export function WaitingPanel(props: {
   /** The version the page shows. */
   readonly commit: string | undefined;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { currentRef, scope } = props;
   const waiting = useQuery(waitingQuery(currentRef, scope, props.commit));
   const answer = waiting.data;
@@ -56,6 +56,10 @@ export function WaitingPanel(props: {
       ? []
       : (number?.departments ?? []).filter(({ department }) => department !== scope);
   const count = answer?.entries.length ?? 0;
+  const unread = answer?.unread ?? [];
+  // Then „Nichts wartet.“ and a 0 would say more than anybody knows.
+  const isUnread = unread.some((ref) => ref === currentRef);
+  const unreadElsewhere = unread.filter((ref) => ref !== currentRef);
   const title = useRef<HTMLHeadingElement>(null);
   // A click on „Gilt weiterhin“ takes its row along: the focus then goes to the heading, not to the top of the page.
   const focus = useFocusAfterCard(count, () => title.current);
@@ -68,7 +72,9 @@ export function WaitingPanel(props: {
     >
       <h2 ref={title} tabIndex={-1} className="m-0 font-semibold text-base outline-none">
         {t("waiting.title")}
-        {answer !== undefined && <span className="font-normal text-text-muted"> · {count}</span>}
+        {answer !== undefined && !(isUnread && count === 0) && (
+          <span className="font-normal text-text-muted"> · {count}</span>
+        )}
       </h2>
       {answer === undefined ? (
         waiting.isError ? (
@@ -78,7 +84,7 @@ export function WaitingPanel(props: {
         )
       ) : (
         <>
-          {count === 0 && answer.complete && <Quiet>{t("waiting.empty")}</Quiet>}
+          {count === 0 && answer.complete && !isUnread && <Quiet>{t("waiting.empty")}</Quiet>}
           {WAITING_KINDS.map((kind) => {
             const entries = answer.entries.filter((entry) => entry.kind === kind);
             return entries.length === 0 ? null : (
@@ -86,8 +92,9 @@ export function WaitingPanel(props: {
             );
           })}
           {!answer.complete && <Quiet role="status">{t("waiting.checking")}</Quiet>}
+          {isUnread && <Quiet role="status">{t("waiting.unread.here")}</Quiet>}
           <Unconfirmed {...props} unconfirmed={answer.unconfirmed} />
-          {answer.elsewhere.length + others.length > 0 && (
+          {answer.elsewhere.length + others.length + unreadElsewhere.length > 0 && (
             <ul className="m-0 flex list-none flex-col gap-1.5 border-border border-t p-0 pt-3">
               {others.map((other) => (
                 <OtherDepartment
@@ -100,6 +107,13 @@ export function WaitingPanel(props: {
               {answer.elsewhere.map((there) => (
                 <Elsewhere key={there.ref} there={there} scope={scope} />
               ))}
+              {unreadElsewhere.length > 0 && (
+                <li className="text-[13px] text-text-3" data-unread-elsewhere="">
+                  {t("waiting.unread.there", {
+                    refs: listOf(i18n.language, unreadElsewhere.map(refDisplayName)),
+                  })}
+                </li>
+              )}
             </ul>
           )}
         </>
@@ -721,6 +735,9 @@ function OtherDepartment(props: {
   );
 }
 
+const listOf = (language: string, parts: readonly string[]) =>
+  new Intl.ListFormat(language, { type: "conjunction" }).format(parts);
+
 function Elsewhere(props: { readonly there: WaitingElsewhere; readonly scope: WaitingScope }) {
   const { t, i18n } = useTranslation();
   const { there, scope } = props;
@@ -735,7 +752,7 @@ function Elsewhere(props: { readonly there: WaitingElsewhere; readonly scope: Wa
         ]
       : []),
   ];
-  const list = new Intl.ListFormat(i18n.language, { type: "conjunction" }).format(parts);
+  const list = listOf(i18n.language, parts);
   const params = { ref: there.ref };
   return (
     <li className="text-[13px] text-text-2" data-elsewhere={there.ref}>

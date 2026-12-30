@@ -189,6 +189,11 @@ export const WaitingResponse = z.object({
   }),
   /** The other open versions with something in them, `main` first. */
   elsewhere: z.array(WaitingElsewhere),
+  /**
+   * The versions, `ref` too, whose texts could not be read again and again: nobody waits for them (`complete`), and what is to do about
+   * their texts is not known. They are tried again.
+   */
+  unread: z.array(WritableRef),
   complete: z.boolean(),
 });
 

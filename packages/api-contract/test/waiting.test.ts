@@ -40,6 +40,7 @@ describe("what waits (#573)", () => {
       entries: [],
       unconfirmed: { count: 0, changed: 0, places: [] },
       elsewhere: [],
+      unread: [],
       complete: true,
     };
     expect(WaitingResponse.parse(empty)).toEqual(empty);
