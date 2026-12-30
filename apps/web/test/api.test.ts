@@ -151,6 +151,29 @@ describe("a save whose answer gets lost (#939)", () => {
     expect(requests[1]).toEqual({ method: "GET", url: `/api/v1/requests/${id}`, id: undefined });
   });
 
+  test("a save that answers without a body (204) came in as well", async () => {
+    const answers = [torn, () => json(200, { state: "ended", status: 204 })];
+    let sent = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        const answer = answers[Math.min(sent++, 1)]?.();
+        if (answer instanceof Error) throw answer;
+        return answer;
+      }),
+    );
+    const result = callApi(ROUTES.refuseKnowledgeState, {
+      params: { id: "00000000-0000-4000-8000-000000000001" },
+      body: { state: "00000000-0000-4000-8000-000000000002" },
+    }).then(
+      () => "came in",
+      (error: unknown) => error,
+    );
+    await vi.runAllTimersAsync();
+    expect(await result).toBe("came in");
+    expect(sent).toBe(2);
+  });
+
   test("a refusal that got lost is the save's own refusal", async () => {
     const refusal = { code: "ref_changed", message: "moved", details: { preview: 1 } };
     const { result } = await save(torn, ended(409, refusal));
