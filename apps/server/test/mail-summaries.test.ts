@@ -16,7 +16,7 @@ const DAY = 24 * HOUR;
 /** What waits, as the test sets it: entries of each department, `experts` for the Experts' list. */
 function board() {
   const entries: { id: string; kind: WaitingKind; of: string; ref?: string }[] = [];
-  const state = { complete: true, asked: 0 };
+  const state = { complete: true, partial: false, asked: 0 };
   const waiting = async () => {
     state.asked += 1;
     return (person: WaitingPerson): WaitingForPerson => {
@@ -35,7 +35,7 @@ function board() {
           first === undefined
             ? undefined
             : { ref: first.ref ?? "main", experts: first.of === "experts" },
-        complete: state.complete,
+        ...{ complete: state.complete, partial: state.partial },
       };
     };
   };
@@ -209,6 +209,67 @@ describe("the summary", () => {
     b.entries.push(...entries);
     b.state.complete = true;
     h.advance(5 * MINUTE);
+    await h.mail.tick();
+    expect(h.sent).toHaveLength(1);
+  });
+
+  test("what a version had that was left out on a Monday is not new when it can be read again", async () => {
+    const b = board();
+    const h = await harness({ waiting: b.waiting });
+    await h.person({ role: "keyuser", department: "lager" });
+    await h.mail.tick();
+    const old = { id: "old", kind: "changed", of: "lager" } as const;
+    const leaveOut = () => {
+      b.entries.splice(b.entries.indexOf(old), 1);
+      b.state.partial = true;
+    };
+    const readAgain = () => {
+      b.entries.push(old);
+      b.state.partial = false;
+    };
+    b.entries.push(old);
+    // The first note is one of a whole list.
+    leaveOut();
+    h.advance(TO_MONDAY);
+    await h.mail.tick();
+    readAgain();
+    h.advance(7 * DAY);
+    await h.mail.tick();
+    leaveOut();
+    h.advance(7 * DAY);
+    await h.mail.tick();
+    readAgain();
+    h.advance(7 * DAY);
+    await h.mail.tick();
+    expect(h.sent).toEqual([]);
+    // Something new in another version is told all the same.
+    leaveOut();
+    b.entries.push({ id: "new", kind: "report", of: "lager" });
+    h.advance(7 * DAY);
+    await h.mail.tick();
+    expect(h.sent).toHaveLength(1);
+  });
+
+  test("a mail that waits for the mail server is not dropped because its version is left out", async () => {
+    const b = board();
+    const h = await harness({ waiting: b.waiting });
+    await h.person({ role: "keyuser", department: "lager" });
+    await h.mail.tick();
+    h.advance(TO_MONDAY);
+    await h.mail.tick();
+    b.entries.push({ id: "x", kind: "changed", of: "lager" });
+    h.advance(7 * DAY);
+    h.fail = "SMTP down";
+    await h.mail.tick();
+    h.fail = null;
+    const entries = b.entries.splice(0);
+    b.state.partial = true;
+    h.advance(10 * MINUTE);
+    await h.mail.tick();
+    expect(h.sent).toEqual([]);
+    b.entries.push(...entries);
+    b.state.partial = false;
+    h.advance(10 * MINUTE);
     await h.mail.tick();
     expect(h.sent).toHaveLength(1);
   });
