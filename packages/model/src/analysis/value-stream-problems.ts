@@ -5,7 +5,7 @@ import { pr005 } from "../rules/pr/pr-005";
 import type { Process } from "../types/process";
 import { type ProcessRuleContext, processJourney, relatedData, sequenceOf } from "./journey";
 import { isLocalElement, masterDataLineage } from "./lineage";
-import { factOrigin } from "./semantic-model";
+import { factChain, factOrigin } from "./semantic-model";
 import { systemOf } from "./system-of";
 
 // What the model knows about the work of some processes and is a problem there (#826): data handed over by hand, local tools that wait for a review, and
@@ -67,10 +67,10 @@ export function workProblems(
   );
 
   // Data carried by hand into or out of a local tool is that tool's problem already.
-  const told = new Set(byHand.flatMap(({ tool }) => tool ?? []));
+  const carriedTools = new Set(byHand.flatMap(({ tool }) => tool ?? []));
   const localTools = journeys.flatMap(({ process, steps }) =>
     [...new Set(steps.flatMap(({ system }) => system ?? []))]
-      .filter((system) => isLocalElement(model, system) && !told.has(system))
+      .filter((system) => isLocalElement(model, system) && !carriedTools.has(system))
       .map((tool): WorkProblem => {
         const step = steps.find(({ system }) => system === tool)?.id ?? "";
         return {
@@ -96,7 +96,8 @@ export function workProblems(
       ),
     );
   const gaps = lineages.flatMap((one) => one.gaps);
-  // C4V-PR-005 also reports a system that gets master data and is only not named as its user: there nothing is missing but the entry.
+  // C4V-PR-005 also reports a system that gets master data and is only not named as its user: there nothing is missing but the entry. Any part answers a whole
+  // object here: which other part the system needs is said nowhere.
   const unexplained = new Set(
     pr005
       .check(model, context)
@@ -108,11 +109,18 @@ export function workProblems(
     gaps
       .filter((gap) => systemOf(model, gap.consumer) === system && related(data).includes(gap.data))
       .map((gap) => gap.data);
+  /**
+   * Whether what is `written` in a system answers `data` there: itself, or the object of a part, never another part of it; for a whole object any part, as an
+   * object-level consumer needs at least one; for a line also its header, with which it comes.
+   */
+  const answers = (written: ReadonlySet<DataKey> | undefined, data: DataKey) =>
+    written !== undefined &&
+    [...related(data), ...factChain(model, data)].some((key) => written.has(key));
   // Both look at one process alone: what a step of any process enters in the system is there.
-  const entered = new Set(
+  const entered = bySystem(
     activeProcesses(model).flatMap(({ steps }) =>
       steps.flatMap(({ system, writes }) =>
-        system === undefined ? [] : writes.map((data) => `${data} ${systemOf(model, system)}`),
+        system === undefined ? [] : writes.map((data) => [systemOf(model, system), data] as const),
       ),
     ),
   );
@@ -122,10 +130,11 @@ export function workProblems(
       if (to === undefined || isLocalElement(model, to)) return [];
       const missing = [...new Set(reads)].flatMap((data) => {
         if (isHandedOver(process, step, data)) return [];
-        if (related(data).some((key) => entered.has(`${key} ${to}`))) return [];
+        // Each part that is known to be missing by itself: that another one is entered there does not bring it.
         const parts = gapsAt(to, data);
-        if (parts.length > 0) return parts;
-        return unexplained.has(`${process.key} ${step} ${data}`) ? [data] : [];
+        const open =
+          parts.length > 0 || !unexplained.has(`${process.key} ${step} ${data}`) ? parts : [data];
+        return open.filter((one) => !answers(entered.get(to), one));
       });
       return [...new Set(missing)].flatMap((data): WorkProblem[] => {
         const [from, ...others] = homesOf(model, lineages, data);
@@ -141,24 +150,48 @@ export function workProblems(
     }),
   );
 
-  // What a system never gets is said where somebody carries data into or out of it by hand anyway, once, and not again where a step of its own says it.
-  const said = new Set(
-    [...byHand, ...undelivered].flatMap(({ way }) =>
-      way === undefined ? [] : related(way.data).map((data) => `${data} ${way.to}`),
+  // What a system never gets is said where somebody carries data into or out of it by hand anyway, once, and not again where a step of its own says it. Of an
+  // object that is read, only the part somebody has written is carried over.
+  const said = bySystem([
+    ...journeys.flatMap(({ handovers, steps }) =>
+      handovers
+        .filter(({ medienbruch }) => medienbruch)
+        .flatMap(({ data, fromIndex, toSystem }) => {
+          const writes = steps[fromIndex]?.writes ?? [];
+          const carried = writes.includes(data)
+            ? [data]
+            : writes.filter((key) => related(data).includes(key));
+          return carried.map((key) => [toSystem, key] as const);
+        }),
     ),
-  );
+    ...undelivered.flatMap(({ way }) => (way === undefined ? [] : [[way.to, way.data] as const])),
+  ]);
+  const told = new Set<string>();
   const handovers = byHand.map((one): WorkProblem => {
     const besides = gaps.flatMap(({ data, consumer }): DataWay[] => {
       const to = systemOf(model, consumer);
       const key = `${data} ${to}`;
-      if ((to !== one.way?.from && to !== one.way?.to) || said.has(key)) return [];
-      said.add(key);
+      if ((to !== one.way?.from && to !== one.way?.to) || told.has(key)) return [];
+      if (answers(said.get(to), data) || answers(entered.get(to), data)) return [];
+      told.add(key);
       return [{ data, to }];
     });
     // Not part of what it rests on: it moves to another handover when an earlier one comes or goes.
     return { ...one, besides };
   });
   return [...handovers, ...localTools, ...undelivered];
+}
+
+/** The data of each system. */
+function bySystem(
+  pairs: readonly (readonly [LandscapeKey, DataKey])[],
+): ReadonlyMap<LandscapeKey, ReadonlySet<DataKey>> {
+  const found = new Map<LandscapeKey, Set<DataKey>>();
+  for (const [system, data] of pairs) {
+    const known = found.get(system) ?? new Set();
+    found.set(system, known.add(data));
+  }
+  return found;
 }
 
 /** The systems that lead the data or create it, by key: with more than one nobody can say where it comes from. */
