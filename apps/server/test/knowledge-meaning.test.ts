@@ -305,7 +305,7 @@ test("an admin sees why the search goes by words alone", async () => {
   const w = await world();
   const admin = await sessionFor(w.server, [{ role: "admin" }]);
   const state = async () =>
-    (await w.call(admin, "GET", "/api/v1/admin/knowledge-index")).json.meaning;
+    (await w.call(admin, "GET", "/api/v1/admin/knowledge-container")).json.meaning;
   // Whoever searches is told only where the same search may find more later, and only where there is a text for it.
   const why = async () => (await w.search("Lager")).withoutMeaning;
   await w.inUse({ Lager: "Das Lager" });

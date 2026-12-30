@@ -15,7 +15,11 @@ import type { InjectOptions } from "fastify";
 import { describe, expect, test, vi } from "vitest";
 import { createApiToken } from "../src/auth/api-tokens.ts";
 import { KNOWLEDGE_MAX_WAITING } from "../src/knowledge-jobs/guard.ts";
-import { ContainerPresence, KNOWLEDGE_GONE_MS } from "../src/knowledge-jobs/presence.ts";
+import {
+  ContainerPresence,
+  KNOWLEDGE_GONE_MS,
+  KNOWLEDGE_QUIET_MS,
+} from "../src/knowledge-jobs/presence.ts";
 import { addRoute, ROUTES } from "../src/routes/descriptors.ts";
 import { buildInfo } from "../src/version.ts";
 import { png } from "./fixtures/pictures.ts";
@@ -400,6 +404,29 @@ describe("the page for admins", () => {
       const response = await server.app.inject({ method, url, headers: { cookie } });
       expect(response.statusCode, url).toBe(403);
     }
+  });
+
+  test("one that has stopped is not called connected for long, and the search by meaning says the same", async () => {
+    let now = Date.parse("2026-12-28T08:00:00Z");
+    const server = await withContainer({ deps: { now: () => new Date(now) } });
+    const { page } = await admin(server);
+    const said = async () => {
+      const { state, quiet, meaning } = await page();
+      return [state, quiet, meaning];
+    };
+    expect(await said()).toEqual(["waiting", false, "no-container"]);
+    const asks = () => ask(server, KNOWLEDGE_JOBS_PATHS.wait, { lane: "none" });
+    await asks();
+    expect(await said()).toEqual(["connected", false, "on"]);
+    // As long as a restart, or a request that waits: nothing to say.
+    now += KNOWLEDGE_QUIET_MS;
+    expect(await said()).toEqual(["connected", false, "on"]);
+    now += 1000;
+    expect(await said()).toEqual(["connected", true, "no-container"]);
+    now += KNOWLEDGE_GONE_MS - KNOWLEDGE_QUIET_MS;
+    expect(await said()).toEqual(["unreachable", false, "no-container"]);
+    await asks();
+    expect(await said()).toEqual(["connected", false, "on"]);
   });
 
   test("says since when the container is gone, also after a restart of the server", async () => {
