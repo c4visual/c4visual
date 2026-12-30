@@ -7,6 +7,7 @@ import {
 import { eq } from "drizzle-orm";
 import { describe, expect, test, vi } from "vitest";
 import { readerReports, roleAssignments } from "../src/db/schema.ts";
+import type { Places } from "../src/reader-reports/places.ts";
 import { UPLOAD_TIMEOUT } from "./model-fixtures.ts";
 import {
   DOCUMENT,
@@ -513,7 +514,8 @@ describe("a version that cannot be read", () => {
       );
     // A new one on `main` shows at once.
     await w.report(w.viewer, DOCUMENT);
-    const reports = await w.server.app.readerReports.waiting();
+    const { reports, unread } = await w.server.app.readerReports.waiting();
+    expect(unread).toEqual([SCENARIO]);
     expect(reports.map(({ report }) => report.ref).sort()).toEqual(["main", "main", SCENARIO]);
     const tried = compiles.mock.calls.filter(([commit]) => commit === broken).length;
     expect(tried).toBeGreaterThan(0);
@@ -521,7 +523,51 @@ describe("a version that cannot be read", () => {
     await w.server.app.readerReports.waiting();
     expect(compiles.mock.calls.filter(([commit]) => commit === broken)).toHaveLength(tried);
     await w.server.db.delete(readerReports).where(eq(readerReports.ref, SCENARIO));
-    expect(await w.server.app.readerReports.waiting()).toHaveLength(2);
+    expect(await w.server.app.readerReports.waiting()).toMatchObject({
+      ...{ reports: [{}, {}], unread: [] },
+    });
+  });
+
+  test("its reports that nobody could place are missing: the list and the mail are told so, until they can be read", async () => {
+    const w = await world();
+    await w.report(w.viewer, DOCUMENT, { ref: SCENARIO });
+    await w.list(w.keyuser);
+    // Only the places of the reports: the texts of the version can be read.
+    const places = Reflect.get(w.server.app.readerReports, "places") as Places;
+    const placeAt = places.at.bind(places);
+    const head = await w.server.app.models.resolve(SCENARIO);
+    const failing = vi
+      .spyOn(places, "at")
+      .mockImplementation((version, read) =>
+        version === head ? Promise.reject(new Error("no compile")) : placeAt(version, read),
+      );
+    await w.report(w.viewer, STEP, { ref: SCENARIO });
+    const said = async (ref: string) => {
+      const { complete, unread, entries } = await w.list(w.keyuser, "org:lager", ref);
+      return { complete, unread, reports: entries.filter(({ kind }) => kind === "report").length };
+    };
+    const mail = async () => {
+      const person = { role: "keyuser", departments: ["lager"], via: "session" } as const;
+      const { partial, counts } = (await w.server.app.waiting.everything())(person);
+      return { partial, reports: counts.get("report") };
+    };
+    // The one that was known stays.
+    expect(await said(SCENARIO)).toEqual({ complete: true, unread: [SCENARIO], reports: 1 });
+    expect(await said("main")).toEqual({ complete: true, unread: [SCENARIO], reports: 0 });
+    expect(await mail()).toEqual({ partial: true, reports: 1 });
+    failing.mockRestore();
+    w.wait(5 * MINUTE);
+    expect(await said(SCENARIO)).toEqual({ complete: true, unread: [], reports: 2 });
+    expect(await mail()).toEqual({ partial: false, reports: 2 });
+  });
+
+  test("reports about a proposal are missing in the version it goes to", async () => {
+    const w = await world();
+    const { number } = await w.propose(w.expert, { [SCAN]: "# Neu\n" });
+    await w.report(w.viewer, DOCUMENT, { ref: `proposal/${number}` });
+    const places = Reflect.get(w.server.app.readerReports, "places") as Places;
+    vi.spyOn(places, "at").mockRejectedValue(new Error("no compile"));
+    expect((await w.list(w.keyuser)).unread).toEqual(["main"]);
   });
 
   test("reports that cannot be read cost nobody the list, which has those last known", async () => {
@@ -532,11 +578,13 @@ describe("a version that cannot be read", () => {
     vi.spyOn(w.server.app.readerReports, "waiting").mockRejectedValue(new Error("no compile"));
     const answer = await w.call(w.keyuser, "GET", `${MAIN}?for=org:lager`);
     expect(answer.status).toBe(200);
-    expect(WaitingResponse.parse(answer.body)).toMatchObject({ complete: false });
+    expect(WaitingResponse.parse(answer.body)).toMatchObject({ complete: false, unread: [] });
     expect(await w.count(w.keyuser)).toBe(2);
     // Nobody waits for them for ever.
     const later = await w.call(w.keyuser, "GET", `${MAIN}?for=org:lager`);
-    expect(WaitingResponse.parse(later.body)).toMatchObject({ complete: true });
+    expect(WaitingResponse.parse(later.body)).toMatchObject({
+      ...{ complete: true, unread: ["main", SCENARIO] },
+    });
   });
 });
 

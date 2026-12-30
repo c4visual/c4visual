@@ -792,8 +792,8 @@ Experts and admins, in Key-User and Expert mode. Its entries, by kind in this or
   an offer, not a task: with nothing else left the panel says „Nichts wartet.“ and still shows them.
 - **The list belongs to the open version.** One line for each other one, `main` or a scenario, names how many proposals, places with reports and texts with
   a changed step wait there, and opens Mein Bereich in it. A proposal or a snapshot has no list.
-- **A version whose texts cannot be read** three times in a row is named, the open one instead of „Nichts wartet.“: nobody knows then whether one of its texts
-  waits. It is tried again, and the server's log says why.
+- **A version that cannot be read**, its texts three times in a row or the places of its reports once, is named, the open one instead of „Nichts wartet.“: nobody
+  knows then whether more waits in it. It is tried again, and the server's log says why.
 - **The number at „Mein Bereich“** in the sidebar counts the entries of all departments the viewer is a KeyUser of.
   A line names each other department of the viewer in which something waits.
 - **„Zu prüfen“** keeps the findings, grouped by what they are about.

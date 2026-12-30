@@ -26,7 +26,11 @@ import type { SourceToUpdate } from "../knowledge/updates.ts";
 import type { ModelService } from "../model/model-service.ts";
 import { approverOf } from "../proposals/approval-answers.ts";
 import type { OpenForApproval, ProposalService } from "../proposals/proposal-service.ts";
-import type { ReaderReportService, WaitingReport } from "../reader-reports/service.ts";
+import type {
+  ReaderReportService,
+  WaitingReport,
+  WaitingReports,
+} from "../reader-reports/service.ts";
 import {
   TEXTS_WAIT_MS,
   type Version,
@@ -61,7 +65,12 @@ interface Snapshot {
   readonly versions: readonly Version[];
   readonly proposals: readonly OpenForApproval[];
   /** `current`: as they are now, not as last looked up. */
-  readonly reports: { readonly open: readonly WaitingReport[]; readonly current: boolean };
+  readonly reports: {
+    readonly open: readonly WaitingReport[];
+    readonly current: boolean;
+    /** The versions and proposals (refs) whose reports may be missing: they could not be placed. `all`: none could be read at all. */
+    readonly unread: readonly string[] | "all";
+  };
   readonly texts: Awaited<ReturnType<VersionTexts["read"]>>;
   /** `current`: not still being looked up. */
   readonly homeless: {
@@ -88,7 +97,7 @@ export interface WaitingForPerson {
   /** The version the mail opens, and whether its list is the one of the Experts. */
   readonly open: { readonly ref: string; readonly experts: boolean } | undefined;
   readonly complete: boolean;
-  /** A version that cannot be read was left out: something in it may wait all the same. */
+  /** A version could not be read, or not all of it: more may wait in it. */
   readonly partial: boolean;
 }
 
@@ -105,7 +114,7 @@ export class WaitingService {
   /** A look at the reports that outlived its request: the next ones do not start another beside it. */
   private lateReports: Promise<unknown> | undefined;
   /** The reports as last looked up: a slow moment must not make entries come and go. */
-  private lastReports: readonly WaitingReport[] = [];
+  private lastReports: WaitingReports = { reports: [], unread: [] };
 
   /** Where the systems of the sources are, as last looked up, and a look that outlived its request. */
   private lastPlaces: KnowledgePlaces = { homeless: [], versions: new Map() };
@@ -169,7 +178,7 @@ export class WaitingService {
         };
         return line.proposals + line.reports + line.changed === 0 ? [] : [line];
       }),
-      unread: all.versions.flatMap(({ ref: of }) => (all.texts.get(of)?.leftOut ? [of] : [])),
+      unread: unreadIn(all),
       complete: isComplete(all) && (scope !== "experts" || all.homeless.current),
     };
   }
@@ -202,7 +211,12 @@ export class WaitingService {
 
   /** The open reports, as last known while they are being looked up: a version that is compiled for the first time holds up nobody. */
   private async openReports(): Promise<Snapshot["reports"]> {
-    if (this.lateReports !== undefined) return { open: this.lastReports, current: false };
+    const last = (current: boolean): Snapshot["reports"] => ({
+      open: this.lastReports.reports,
+      current,
+      unread: this.reportFailures >= REPORT_FAILURES ? "all" : this.lastReports.unread,
+    });
+    if (this.lateReports !== undefined) return last(false);
     const looking = this.deps.reports.waiting().then(
       (found) => {
         this.reportFailures = 0;
@@ -223,7 +237,7 @@ export class WaitingService {
     });
     const current = (await within(late, TEXTS_WAIT_MS)) === true;
     if (!isDone) this.lateReports = late;
-    return { open: this.lastReports, current };
+    return last(current);
   }
 
   private async read(open: string | undefined): Promise<Snapshot> {
@@ -494,6 +508,18 @@ function isComplete({ proposals, reports, texts }: Snapshot): boolean {
   );
 }
 
+/** The versions in which something may wait that nobody could read: texts of theirs, or reports, also those about a proposal to them. */
+function unreadIn({ versions, texts, reports, proposals }: Snapshot): string[] {
+  const targets = new Map(proposals.map(({ row }) => [row.ref, row.targetRef]));
+  const ofReports =
+    reports.unread === "all"
+      ? undefined
+      : new Set(reports.unread.map((ref) => targets.get(ref) ?? ref));
+  return versions
+    .map(({ ref }) => ref)
+    .filter((ref) => texts.get(ref)?.leftOut === true || (ofReports?.has(ref) ?? true));
+}
+
 function forPerson(all: Snapshot, person: WaitingPerson): WaitingForPerson {
   const scopes: WaitingScope[] = person.departments.map((id) => `org:${id}` as OrgKey);
   if (person.role !== null && hasRole(person.role, "expert")) scopes.push("experts");
@@ -519,7 +545,7 @@ function forPerson(all: Snapshot, person: WaitingPerson): WaitingForPerson {
     ids: [...ids.keys()].map(shortHash).sort(compareStrings),
     open,
     complete: isComplete(all),
-    partial: [...all.texts.values()].some(({ leftOut }) => leftOut),
+    partial: unreadIn(all).length > 0,
   };
 }
 
