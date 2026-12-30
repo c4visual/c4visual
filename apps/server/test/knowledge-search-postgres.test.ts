@@ -3,7 +3,7 @@
 import { randomBytes } from "node:crypto";
 import { KNOWLEDGE_QUERY_LENGTH_MAX } from "@c4visual/api-contract";
 import { sql } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, onTestFinished, test } from "vitest";
 import { connectDatabase, type DatabaseConnection } from "../src/db/client.ts";
 import { migrateDatabase } from "../src/db/migrate.ts";
 import { KnowledgeSearch } from "../src/search/knowledge-search.ts";
@@ -132,6 +132,8 @@ describe.skipIf(!adminUrl)("20,000 passages", () => {
         const tx = new Promise<On>((resolve) => {
           begun = resolve;
         });
+        // Also when the test fails on the way: an open one would hold up the end of the file.
+        onTestFinished(() => end());
         const all = db.transaction(async (one) => {
           await one.execute(sql`select id from knowledge_sources for share`);
           begun(one);
