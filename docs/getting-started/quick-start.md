@@ -121,7 +121,7 @@ Vertrieb, and a change Julia proposes there waits for `expert` or `admin` under 
   step, across six departments.
 - *An instruction.* **Instructions**, then Bestellung anlegen: the text with its picture, who took it over and the step it
   belongs to. **Print** adds a QR code; on your company's server it opens the version valid that day.
-- *What others wrote.* <kbd>Ctrl K</kbd>, then ERP: under **Knowledge** its page has the company's own guide and, not approved, the
+- *What others wrote.* <kbd>Ctrl K</kbd>, then ERP: under **Knowledge** its page has the company's own guide and below it, marked **From the vendor**, the
   wiki of an invented vendor.
 - *Search.* <kbd>Ctrl K</kbd> (<kbd>⌘ K</kbd> on a Mac) finds every system, process and master data
   object, words inside the instructions and the code of a finding.

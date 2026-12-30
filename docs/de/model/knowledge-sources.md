@@ -9,7 +9,7 @@ geschrieben haben: als **Wissensquelle** des Systems oder eines seiner Module.
 |---|---|---|
 | Eigene Dokumente | Ihre Abteilungen und die IT schreiben sie in C4visual und geben sie frei | Sie gelten immer zuerst |
 | Datenlexikon | Die Liste der Tabellen und Spalten aus der Datenbank des Systems | Sagt, was die Datenbank enthält, nicht, was es für Sie bedeutet |
-| Wissensquellen | Das Handbuch des Herstellers, ein Wiki, Dateien | Beschreiben den Standard, nicht Ihre Anpassungen. Niemand hat sie freigegeben, und jede Seite sagt das |
+| Wissensquellen | Das Handbuch des Herstellers, ein Wiki, Dateien | Beschreiben den Standard, nicht Ihre Anpassungen. Jede Seite sagt, von wem sie ist, und dass Ihre eigene Anleitung vorgeht |
 
 Sie möchten nur lesen und suchen, was schon da ist? Dann gehen Sie gleich zu [Wo alle das finden](#wo-alle-das-finden). Alles davor ist für die, die Wissen einbringen.
 
@@ -195,13 +195,30 @@ heißt das nicht, dass er in der Datenbank fehlt: Die Liste muss nicht vollstän
 
 Stimmt auf einer Seite etwas nicht, wählen Sie **Stimmt nicht oder fehlt?**. Der Hinweis geht zum System, Titel und Adresse der Seite stehen schon darin.
 
+### Woran Sie erkennen, was gilt
+
+Texte von anderen sagen an jedem Treffer und auf jeder Seite, von wem sie sind. Ihre eigenen Dokumente stehen darüber:
+
+| Kennzeichen | Bedeutung |
+|---|---|
+| **Gilt in Ihrem Unternehmen** | Ein Dokument Ihres Unternehmens, freigegeben für den Schritt oder das System, wie es heute ist. Daneben steht, welche Abteilung es freigegeben hat |
+| **Vom Hersteller** | Beschreibt den Standard. Hat Ihr Unternehmen eine eigene Anleitung dazu, gilt diese |
+| **Aus dem Internet** | Aus einem Wiki, das nicht vom Hersteller ist |
+| **Von außerhalb** | Eine Datei von jemand anderem, nicht vom Hersteller |
+| **Interne Unterlage** | Eine Datei oder ein Wiki aus Ihrem Unternehmen, als Quelle eingebracht. In C4visual hat sie niemand freigegeben |
+| **Aus dem Datenbankschema** | Die Liste der Tabellen und Spalten |
+
+Ein Dokument Ihres Unternehmens ohne Kennzeichen ist auch in Gebrauch. Ob und von wem es freigegeben ist, steht auf seiner Seite oben ([Eine Anleitung lesen](../use/read-the-architecture.md#eine-anleitung-lesen-und-drucken)).
+
+Bei einer Quelle steht die Version daneben, wenn sie bekannt ist. Auf der Seite einer Quelle bleibt das Kennzeichen oben stehen, während Sie lesen, auch wenn ein Treffer Sie mitten in den Text geführt hat.
+
 ## Darin suchen
 
 Auf der Seite eines Systems oder Moduls steht oben in **Wissen** ein Suchfeld für alles, was es dazu gibt. Die Treffer stehen in der Reihenfolge, in der Sie ihnen trauen können:
 
 1. **Dokumente des Unternehmens**, immer in der Version, die Sie geöffnet haben.
 2. **Tabellen und Spalten**, nur im Modus **Expert**.
-3. **Wissensquellen**. An jedem Treffer steht „Nicht freigegeben“, dazu die Quelle, das Kapitel und die Seite oder Folie, die Version und wann er gelesen oder eingelesen wurde.
+3. **Wissensquellen**. An jedem Treffer steht, von wem er ist, zum Beispiel „Vom Hersteller · Version 7.2“ ([die Kennzeichen](#woran-sie-erkennen-was-gilt)), dazu die Quelle, das Kapitel und die Seite oder Folie und wann er gelesen oder eingelesen wurde.
 
 Ein Treffer öffnet die Seite bei dem Kapitel mit der Fundstelle. Gibt es zu denselben Wörtern etwas in anderen Systemen, stehen diese darunter, und ein Klick sucht dort.
 

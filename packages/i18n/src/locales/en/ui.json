@@ -2420,9 +2420,12 @@
       "titleRevise": "Revise {{name}} with AI"
     },
     "approval": {
+      "applies": "Applies in your company",
       "approved": "Approved by {{person}} on {{date}}",
       "approvedOwn": "The text and its approval are by the same person.",
       "approvedUnnamed": "Approved on {{date}}",
+      "byDepartment": "Approved by {{department}}",
+      "byIt": "Approved by IT",
       "git": "(through git)",
       "none": "Not approved yet",
       "proposed": "Proposal, not approved yet",
@@ -6964,7 +6967,7 @@
       "basis": "On what basis may the company keep a copy?",
       "edit": "Edit the knowledge source",
       "everyone": "Everyone who signs in can read the pages of this source.",
-      "help": "Manuals, a wiki or files of your own about this system. If there is an approved instruction for this, that one applies.",
+      "help": "Manuals, a wiki or files of your own about this system. $t(knowledge.origin.approvedFirst)",
       "kindStays": "Stays as long as the source has content.",
       "mandatory": "Required",
       "next": {
@@ -7224,7 +7227,6 @@
       "withoutPictures": "Read again without pictures",
       "withoutPicturesNamed": "Read “{{name}}” again without pictures"
     },
-    "hint": "Not approved in C4visual",
     "incomplete": "Incomplete: reading did not come to its end.",
     "kind": {
       "dictionary": "Data dictionary",
@@ -7240,8 +7242,35 @@
     "moveText": "The knowledge source then belongs to the system or module you choose, with its pages. Every version that has it shows the source there. Pages that were removed for good there do not come along.",
     "moveTitle": "Move “{{name}}”?",
     "none": "No knowledge source yet. Manuals or the vendor's wiki can stand here.",
-    "notApproved": "Not approved",
     "notHere": "Not in this version",
+    "origin": {
+      "about": {
+        "files": {
+          "other": "A document by {{holder}}, not from the vendor.",
+          "otherUnnamed": "A document from outside your company, not from the vendor.",
+          "own": "A document of your company. Nobody has approved it in C4visual.",
+          "vendor": "The manual of {{holder}}.",
+          "vendorUnnamed": "A manual of the vendor."
+        },
+        "wiki": {
+          "other": "The wiki of {{holder}}, not from the vendor.",
+          "otherUnnamed": "A wiki from the internet, not from the vendor.",
+          "own": "A wiki of your company. Nobody has approved it in C4visual.",
+          "vendor": "The wiki of {{holder}}.",
+          "vendorUnnamed": "The vendor's wiki."
+        }
+      },
+      "approvedFirst": "If there is an approved instruction for this, that one applies.",
+      "dictionary": "From the database schema",
+      "other": {
+        "files": "From outside your company",
+        "wiki": "From the internet"
+      },
+      "own": "Internal document",
+      "ownFirst": "If your company has its own instruction for this, that one applies.",
+      "vendor": "From the vendor",
+      "withVersion": "{{origin}} · version {{version}}"
+    },
     "page": {
       "choose": "Choose a page in the table of contents.",
       "date": "Date",
@@ -7326,7 +7355,6 @@
       },
       "lostList": "Different from the original: {{parts}}.",
       "noText": "This page has no text.",
-      "notApproved": "Not approved. Your company's approved instructions come first.",
       "notHere": "This page is not here.",
       "original": "Original",
       "otherPage": "another page",
@@ -7371,7 +7399,7 @@
         "type": "This format is not read.",
         "unreadable": "It could not be read."
       },
-      "vendorStandard": "Describes the vendor's standard, not our adaptations."
+      "vendorStandard": "Describes the vendor's standard, not your adaptations."
     },
     "place": {
       "more_one": "and one more place",
@@ -7421,7 +7449,7 @@
       "documents": "Documents of the company",
       "elsewhere": "Also found in other systems",
       "everywhere": "Knowledge about systems",
-      "everywhereHelp": "Manuals, wikis and tables that belong to systems. Not approved in C4visual.",
+      "everywhereHelp": "Manuals, wikis and tables that belong to systems. $t(knowledge.origin.approvedFirst)",
       "failed": "The search did not work.",
       "inSystem": "Search in one system",
       "indexing": "The search is still being prepared. Results may be missing; they appear by themselves.",
@@ -7437,7 +7465,6 @@
       "rest_one": "Show one more result",
       "rest_other": "Show {{count}} more results",
       "uploaded": "Uploaded on {{date}}",
-      "version": "Version {{version}}",
       "versionUnknown": "Version unknown",
       "wayTo": "Knowledge about {{name}}"
     },
@@ -7618,8 +7645,7 @@
       "key": "Key",
       "keyUnknown": "Not said",
       "loadError": "The list could not be loaded.",
-      "mark": "From the database schema, uploaded on {{date}}, not approved",
-      "markNoDate": "From the database schema, not approved",
+      "mark": "From the database schema, uploaded on {{date}}",
       "match": {
         "begins": "Begins like this",
         "column": "Column",

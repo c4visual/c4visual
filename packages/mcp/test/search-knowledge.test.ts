@@ -90,6 +90,7 @@ const inSource = (source: string, element: string) => ({
 const page = (change: Partial<KnowledgePageHit> = {}): KnowledgePageHit => ({
   ...inSource(MANUAL, "element:erp.einkauf"),
   ...{ key: PAGE, title: "Reverse a receipt", version: null, date: "2014-05-01" },
+  publisher: "vendor",
   original: { kind: "file", file: "einkauf.pdf", page: 12 },
   ...{ readAt: DAY, outdated: true, heading: 2, weak: false },
   path: ["Reverse a receipt", "After the invoice"],

@@ -69,8 +69,8 @@ what is sent and the configured retention. IT handles the
 
 ## Does what stands under **Knowledge** count, and do we need a second container for it?
 
-Your company's own documents count. Manuals, wikis and lists of tables from others stand below them, marked
-**Not approved**. Reading them and searching them by words needs no second container; bringing new ones in and
+Your company's own documents count. Manuals, wikis and lists of tables from others stand below them and say
+whose they are: **From the vendor**, for example. Reading them and searching them by words needs no second container; bringing new ones in and
 searching by meaning does ([The knowledge container](../operate/knowledge-container.md#do-you-need-it)). No
 search goes to an AI provider, and an AI client reads a source only after somebody has said yes for it
 ([Knowledge about your systems](../model/knowledge-sources.md)).

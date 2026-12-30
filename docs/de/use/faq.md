@@ -72,7 +72,7 @@ er erklärt, was übertragen wird und welche Aufbewahrung eingestellt ist. Die
 ## Gilt, was unter **Wissen** steht, und brauchen wir dafür einen zweiten Container?
 
 Es gelten die eigenen Dokumente Ihres Unternehmens. Handbücher, Wikis und Tabellenlisten von anderen stehen
-darunter, mit **Nicht freigegeben**. Sie zu lesen und nach Wörtern zu durchsuchen braucht keinen zweiten
+darunter und sagen, von wem sie sind: **Vom Hersteller**, zum Beispiel. Sie zu lesen und nach Wörtern zu durchsuchen braucht keinen zweiten
 Container, neue einzubringen und nach Sinn zu suchen schon
 ([Der Wissens-Container](../operate/knowledge-container.md#brauchen-sie-ihn)). Keine Suche geht an einen
 KI-Anbieter, und ein KI-Client liest eine Quelle erst, wenn jemand dafür Ja gesagt hat

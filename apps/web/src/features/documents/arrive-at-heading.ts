@@ -10,11 +10,19 @@ export const headingNumber = (value: unknown): number | undefined =>
 export interface HeadingToReach {
   readonly heading: number;
   readonly way: string;
+  /** The id of what is read out with it: whoever arrives here has passed the top of the page. */
+  readonly describedBy?: string | undefined;
 }
 
-export function useHeadingToReach(heading: number | undefined): HeadingToReach | undefined {
+export function useHeadingToReach(
+  heading: number | undefined,
+  describedBy?: string,
+): HeadingToReach | undefined {
   const way = useLocation({ select: ({ state }) => state.__TSR_key ?? "" });
-  return useMemo(() => (heading === undefined ? undefined : { heading, way }), [heading, way]);
+  return useMemo(
+    () => (heading === undefined ? undefined : { heading, way, describedBy }),
+    [heading, way, describedBy],
+  );
 }
 
 /** Only its letters and digits, without the address of a link: what a heading has in its text and on the page alike. */
@@ -54,6 +62,7 @@ export function useArriveAtHeading(
       const heading = frame.current && drawnHeading(frame.current, text, at.heading);
       if (!heading) return;
       heading.tabIndex = -1;
+      if (at.describedBy !== undefined) heading.setAttribute("aria-describedby", at.describedBy);
       heading.scrollIntoView({ block: "start" });
       heading.focus({ preventScroll: true });
     };

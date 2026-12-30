@@ -8,6 +8,7 @@ import { chosenValue } from "../element/element-command";
 import type { Compiled } from "../views/compiled";
 import { tableName } from "./dictionary-data";
 import { KNOWLEDGE_ID } from "./knowledge-section-id";
+import { OF_DICTIONARY, type Origin, originOfHit, originText } from "./origin";
 import { placeText } from "./original";
 import { elementName, type KnowledgeFound } from "./search-data";
 
@@ -30,8 +31,8 @@ export function KnowledgeCommandGroup(props: {
   const systems = found.systems.slice(0, SYSTEMS);
   const tables = found.tables.hits.slice(0, TABLES);
   const icon = <BookOpenIcon aria-hidden="true" className="size-4" strokeWidth={1.8} />;
-  const hint = (element: ElementKey, place: string) =>
-    [t("knowledge.notApproved"), elementName(compiled, element), place].join(" · ");
+  const hint = (of: Origin, element: ElementKey, place: string) =>
+    [originText(t, of), elementName(compiled, element), place].join(" · ");
   return (
     <CommandGroup heading={t("knowledge.search.everywhere")}>
       {systems.map(({ element }, index) => (
@@ -64,7 +65,7 @@ export function KnowledgeCommandGroup(props: {
         >
           {icon}
           <b className="max-w-[60%] shrink-0 truncate font-mono">{tableName(hit.table)}</b>
-          <CommandItemHint>{hint(hit.element, hit.sourceName)}</CommandItemHint>
+          <CommandItemHint>{hint(OF_DICTIONARY, hit.element, hit.sourceName)}</CommandItemHint>
         </CommandItem>
       ))}
       {found.pages.hits.map((hit, index) => (
@@ -85,7 +86,7 @@ export function KnowledgeCommandGroup(props: {
             <span className="truncate text-[13px] text-text-3">
               {/* First, since the line is cut at its end. */}
               {hit.weak && `${t("knowledge.search.loose")} · `}
-              {hint(hit.element, placeText(t, hit))}
+              {hint(originOfHit(hit), hit.element, placeText(t, hit))}
             </span>
             {hit.passage.length > 0 && (
               <span className="line-clamp-2 text-[13px] text-text-3">
