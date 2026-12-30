@@ -1186,7 +1186,7 @@ reports what is not there with **Wrong or missing?**.
 | `POST /api/v1/knowledge/sources/:id/tables/search`, `GET /api/v1/knowledge/sources/:id/tables/:table` | Tables of a dictionary, or one with its columns |
 | `POST /api/v1/knowledge/search` | The search over everything, with the documents of `main` |
 
-For a document the search over everything gives the state (`state`: the first three values of the [table above](#the-documents-of-a-step)). Here too, `demo` stands beside an approval that came with the demo company; `unsure` means that the state
+For a document the search over everything gives the state (`state`: `approved` or `taken-over`, as in the [table above](#the-documents-of-a-step)). Here too, `demo` stands beside an approval that came with the demo company; `unsure` means that the state
 is still being looked up, as shortly after a repository was adopted, and a guess until then. When one does not hold, the field is not there.
 
 **Pictures:** with a yes a token gets the pictures of a page over the API. An MCP client never gets one, only its description.

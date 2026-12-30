@@ -101,8 +101,13 @@ test("the search over everything says of the same documents that it does not kno
   const hits = await search();
   expect(hits).toHaveLength(TEXTS);
   const unsure = hits.filter((one) => one.unsure);
+  const named = (all: readonly { readonly document: string }[]) =>
+    all.map(({ document }) => document).sort();
   expect(unsure.length).toBeGreaterThan(0);
   expect(unsure.length).toBeLessThan(TEXTS);
+  // The list may know more a moment later, since the sweep is on its way, but never less.
+  const listed = (await statesOf(s, "main")).filter((one) => one.unsure);
+  expect(named(unsure)).toEqual(expect.arrayContaining(named(listed)));
   // Not there at all where it does not hold, so an answer reads as it did before.
   expect(hits.filter((one) => "unsure" in one)).toEqual(unsure);
 
