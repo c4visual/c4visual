@@ -31,7 +31,9 @@ import {
 } from "./dictionary";
 import {
   AnswersChange,
+  ChangedAnswers,
   ConfirmedFiles,
+  changedAnswers,
   FallingAway,
   FilesDialog,
   isUsable,
@@ -494,9 +496,8 @@ function PreparedState(props: {
   useSameAge(source.id, open.changedAt, files?.changedAt);
   const answersQuestion = useFilesQuestion(state, files);
   /** The answers as they stood when the question was opened: a list that is loaded again may bring others below the hand of whoever reads them. */
-  const [askedWith, setAskedWith] = useState<string>();
-  const holding = JSON.stringify(state?.answers ?? null);
-  const areOthers = props.isAskedAgain || (askedWith !== undefined && askedWith !== holding);
+  const [askedWith, setAskedWith] = useState<KnowledgeStateResponse["answers"]>(null);
+  const holding = state?.answers ?? null;
   const done = open.status !== "filling";
   const isSite = !done && source.details?.kind === "wiki";
   const site = useQuery({ ...siteQuery(source.id), enabled: isSite });
@@ -672,9 +673,19 @@ function PreparedState(props: {
             .filter((text) => text !== undefined)
             .join(" ")}
           action={t("knowledge.state.use")}
-          error={areOthers && t("knowledge.state.answersChanged")}
+          error={
+            askedWith !== null &&
+            holding !== null &&
+            (props.isAskedAgain || changedAnswers(askedWith, holding).length > 0) && (
+              <ChangedAnswers before={askedWith} now={holding} />
+            )
+          }
           busy={busy}
-          onConfirm={() => props.onUse(state)}
+          onConfirm={() => {
+            // From here on these are the ones the person has seen last.
+            setAskedWith(holding);
+            props.onUse(state);
+          }}
           onClose={props.onClose}
         >
           <FallingAway names={files?.fallingAway ?? []} />

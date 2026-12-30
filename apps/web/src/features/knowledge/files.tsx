@@ -13,7 +13,7 @@ import type {
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Fragment, useEffect, useId, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import {
   DialogNote,
   DialogSection,
@@ -875,6 +875,52 @@ export function useFilesQuestion(
     ...{ count, number: new Intl.NumberFormat(locale).format(count) },
     ...{ ...answers, holder: rightsHolder },
   });
+}
+
+type Holding = NonNullable<KnowledgeStateResponse["answers"]>;
+
+/** Which answers are others by now. The basis and its text are one: a text alone does not say what it is about. */
+export function changedAnswers(before: Holding, now: Holding): ("ai" | "basis" | "rightsHolder")[] {
+  return [
+    ...(before.ai !== now.ai ? (["ai"] as const) : []),
+    ...(before.basis !== now.basis || before.text !== now.text ? (["basis"] as const) : []),
+    ...(before.rightsHolder !== now.rightsHolder ? (["rightsHolder"] as const) : []),
+  ];
+}
+
+/** Which answer somebody has changed since the person saw it, from what to what: in the question „Nein“ and „Ja“ stand in the same place and are read over. */
+export function ChangedAnswers(props: { readonly before: Holding; readonly now: Holding }) {
+  const { t } = useTranslation();
+  const { before, now } = props;
+  const changed = changedAnswers(before, now);
+  const said = (what: (typeof changed)[number], of: Holding) =>
+    what === "ai"
+      ? t(of.ai ? "knowledge.ai.yes" : "knowledge.ai.no")
+      : what === "basis"
+        ? `${t(`knowledge.basis.${of.basis}`)} (${of.text})`
+        : (of.rightsHolder ?? "");
+  return (
+    <div data-knowledge-answers-changed="">
+      {changed.map((what) => (
+        <p key={what} className="m-0 break-words">
+          <Trans
+            i18nKey="knowledge.state.answerChanged"
+            values={{
+              what: t(`knowledge.field.${what}`),
+              ...{ before: said(what, before), now: said(what, now) },
+            }}
+            components={{ b: <strong /> }}
+            // What somebody typed may have a „<“ in it.
+            tOptions={{ interpolation: { escapeValue: true } }}
+            shouldUnescape
+          />
+        </p>
+      ))}
+      <p className="m-0">
+        {t(changed.length === 0 ? "knowledge.state.answersBack" : "knowledge.state.notUsedYet")}
+      </p>
+    </div>
+  );
 }
 
 /**
