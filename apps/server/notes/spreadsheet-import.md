@@ -163,10 +163,19 @@ submit.
   `0026_import_origin` adds `import` to the origin checks of `audit_events` and `proposals`.
 - **Body limit:** the base64 of a file at `C4V_UPLOAD_MAX_MB` plus 1 MiB; the reader refuses a
   larger file with 413 `payload_too_large` (`PayloadTooLargeDetails`).
-- **Speed:** 500 operations (250 systems and 250 interfaces) take about 3 s per request on an
-  idle machine (`test/import-limit.test.ts`: preview and commit in one test, under the example
-  upload's timeout). Each operation relinks the file it grew; the `dsl` planners' declaration
-  lookups are cached per syntax tree.
+- **Speed:** the time grows with the number of operations and with the size of the workspace. After each operation the changed file
+  is parsed again, and every file that refers to anything in it is linked again: in the demo company 32 of the 51 `.c4v` files for a
+  new system, 18 for a new interface. The preview plans once, the commit once more. Measured on 2026-12-30 with the engine's
+  `applyOperations` alone, half new systems and half new interfaces, on a fast desktop computer with other work beside it:
+
+  | Operations | Workspace of 4 small files | Demo company |
+  |---|---|---|
+  | 124 | 0.5 s | 5.4 s |
+  | 250 | 1.2 s | 10.3 s |
+  | 500 | 3.5 s | 23.7 s |
+
+  Compiling the result once takes 0.2 s in the demo company. The `dsl` planners' declaration lookups are cached per syntax tree. #870 is
+  the issue for it. `test/import-limit.test.ts` says nothing about the speed: its 500 operations mostly change small files.
 - **Template** (`importTemplate` of `@c4visual/import`, route `importTemplate` in `routes/imports.ts`,
   `importTemplateOf` in `write/imports.ts`: every viewer-up reading role over REST,
   token scope `read`, no grant-only access; `authorizeChange(read)`, then `ModelService.getCompiled` of

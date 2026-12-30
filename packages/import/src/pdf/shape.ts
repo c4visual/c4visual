@@ -95,18 +95,81 @@ export function shapeOf(
   return { box, isBox, edges: Float64Array.from(edges), evenOdd };
 }
 
+/** Edges from which on a shape is looked through by height. */
+const MANY = 64;
+const BANDS_MAX = 512;
+
+/** Which edges reach into each of the bands a shape is cut into from bottom to top: those of band `at` stand from `starts[at]` to `starts[at + 1]` in `all`. */
+interface Bands {
+  readonly count: number;
+  readonly starts: Uint32Array;
+  readonly all: Uint32Array;
+}
+const bandsBy = new WeakMap<Shape, Bands>();
+
+function bandsOf(shape: Shape): Bands {
+  const known = bandsBy.get(shape);
+  if (known !== undefined) return known;
+  const { edges, box } = shape;
+  const some = edges.length / 4;
+  const high = box[3] - box[1];
+  let bands: Bands;
+  for (let count = Math.min(BANDS_MAX, Math.ceil(some / 8)); ; count = Math.floor(count / 2)) {
+    const bandOf = (y: number) => bandAt(shape, count, y);
+    const starts = new Uint32Array(count + 1);
+    let total = 0;
+    const each = (see: (edge: number, band: number) => void) => {
+      for (let edge = 0; edge < some; edge++) {
+        const [y0, y1] = [edges[4 * edge + 1] as number, edges[4 * edge + 3] as number];
+        const last = bandOf(Math.max(y0, y1));
+        for (let band = bandOf(Math.min(y0, y1)); band <= last; band++) see(edge, band);
+      }
+    };
+    each((_, band) => {
+      total++;
+      starts[band + 1] = (starts[band + 1] as number) + 1;
+    });
+    // Tall edges reach into many bands: with fewer of them the memory stays that of the shape.
+    if (total > 8 * some && count > 1 && high > 0) continue;
+    for (let band = 0; band < count; band++)
+      starts[band + 1] = (starts[band + 1] as number) + (starts[band] as number);
+    const next = starts.slice();
+    const all = new Uint32Array(total);
+    each((edge, band) => {
+      all[next[band] as number] = edge;
+      next[band] = (next[band] as number) + 1;
+    });
+    bands = { count, starts, all };
+    break;
+  }
+  bandsBy.set(shape, bands);
+  return bands;
+}
+
+const bandAt = ({ box: [, y0, , y1] }: Shape, count: number, y: number): number =>
+  Math.min(count - 1, Math.max(0, Math.floor(((y - y0) / (y1 - y0 || 1)) * count)));
+
 /** Where a level line crosses a shape: beginnings and ends of the stretches inside, one after the other. */
-export function stretches({ edges, evenOdd }: Shape, y: number): number[] {
+export function stretches(shape: Shape, y: number): number[] {
+  const { edges, evenOdd, box } = shape;
+  if (y < box[1] || y > box[3]) return [];
   const crossings: { readonly x: number; readonly way: number }[] = [];
-  for (let at = 0; at < edges.length; at += 4) {
+  const cross = (at: number) => {
     const [x0, y0, x1, y1] = [
       edges[at] as number,
       edges[at + 1] as number,
       edges[at + 2] as number,
       edges[at + 3] as number,
     ];
-    if (y0 <= y === y1 <= y) continue;
+    if (y0 <= y === y1 <= y) return;
     crossings.push({ x: x0 + ((y - y0) / (y1 - y0)) * (x1 - x0), way: y0 < y1 ? 1 : -1 });
+  };
+  if (edges.length < 4 * MANY) for (let at = 0; at < edges.length; at += 4) cross(at);
+  else {
+    const { count, starts, all } = bandsOf(shape);
+    const band = bandAt(shape, count, y);
+    for (let at = starts[band] as number; at < (starts[band + 1] as number); at++)
+      cross(4 * (all[at] as number));
   }
   crossings.sort((a, b) => a.x - b.x);
   const inside: number[] = [];
