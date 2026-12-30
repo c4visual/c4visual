@@ -67,6 +67,21 @@ describe("the memory of saves", () => {
     expect(JSON.stringify(outcome)).not.toContain("disk");
   });
 
+  test("a save that throws at once has ended too", async () => {
+    let now = 0;
+    const memory = new RequestMemory(() => now);
+    const refused = (): Promise<string> => {
+      throw new ApiProblem("invalid_changes", "nothing to do");
+    };
+    for (let time = 0; time < 2; time++)
+      await expect(memory.run(keyOf(1), 200, refused)).rejects.toMatchObject({
+        code: "invalid_changes",
+      });
+    expect(await memory.outcome(keyOf(1), 0)).toMatchObject({ state: "ended", status: 422 });
+    now = REPEAT_LIMITS.keptMs;
+    expect(await memory.outcome(keyOf(1), 0)).toBeUndefined();
+  });
+
   test("another content, another person and changed rights get no answer", async () => {
     const memory = new RequestMemory();
     await memory.run(keyOf(1), 200, async () => "saved");

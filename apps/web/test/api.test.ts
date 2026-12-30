@@ -1,6 +1,12 @@
 import { ROUTES } from "@c4visual/api-contract";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { ApiRequestError, ASK_PAUSES_MS, callApi, isClientError } from "../src/lib/api";
+import {
+  ApiRequestError,
+  ASK_PAUSES_MS,
+  callApi,
+  isClientError,
+  MOST_RUNNING,
+} from "../src/lib/api";
 import { createQueryClient } from "../src/lib/query-client";
 import { apiErrorResponse, json, REFS } from "./helpers";
 
@@ -161,6 +167,16 @@ describe("a save whose answer gets lost (#939)", () => {
       "POST",
       ...ASK_PAUSES_MS.map(() => "GET"),
     ]);
+  });
+
+  test("a save that never ends: the page stops asking", async () => {
+    // Also when the asking breaks now and then.
+    for (const answers of [[running], [running, running, torn, running]]) {
+      const { result, requests } = await save(torn, ...answers);
+      expect(result).toMatchObject({ code: "outcome_unknown" });
+      const broken = answers.length > 1 ? 1 : 0;
+      expect(requests).toHaveLength(1 + MOST_RUNNING + broken);
+    }
   });
 
   test("an answer that came is taken as it is, also a refusal", async () => {

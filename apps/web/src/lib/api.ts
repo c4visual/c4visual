@@ -83,9 +83,15 @@ type CallArgs<R extends RouteDescriptor> =
 
 /**
  * The pauses before the page asks again how a save ended, while the asking fails as well: some 20 seconds, and as long
- * as the asking takes. While the server answers that the save runs, the page goes on asking.
+ * as the asking takes.
  */
 export const ASK_PAUSES_MS: readonly number[] = [500, 1000, 2000, 3000, 5000, 5000, 5000];
+
+/**
+ * How often the server may answer that the save still runs. It waits 5 seconds before it does, so the page gives up after
+ * some 5 minutes: no limit of the server ends every save that hangs.
+ */
+export const MOST_RUNNING = 60;
 
 /**
  * Calls a route and validates the answer against the route's response schema. A save (`once` route) whose answer gets
@@ -115,14 +121,17 @@ export async function callApi<R extends RouteDescriptor>(
 
 /** How the save `id` ended; `undefined` when the server does not know it or cannot be asked. */
 async function endOfSave(id: string, signal: AbortSignal | undefined) {
+  let running = 0;
   for (const pause of ASK_PAUSES_MS) {
     await new Promise((resolve) => setTimeout(resolve, pause));
     signal?.throwIfAborted();
     try {
-      for (;;) {
+      while (running < MOST_RUNNING) {
         const outcome = await send(ROUTES.requestOutcome, { params: { id }, signal });
         if (outcome.state === "ended") return outcome;
+        running++;
       }
+      return undefined;
     } catch (error) {
       if (!(error instanceof ApiRequestError)) throw error;
       if (!error.answerLost) return undefined;

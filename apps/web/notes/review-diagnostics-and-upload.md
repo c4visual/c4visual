@@ -157,7 +157,7 @@
   is step 1's note and the picker stays; a file picked meanwhile wins (`pickSeq`). `open` clears
   `start`. **A lost answer** (#939): the saves are `once` routes, which `callApi` never sends twice. When the connection breaks or
   a proxy answers in the server's place, it asks `requestOutcome` how the save ended (`ASK_PAUSES_MS`, about 20 seconds
-  while the asking fails too, and as long as the server says `running`), so the dialog shows the true end, also a refusal.
+  while the asking fails too, and at most `MOST_RUNNING` answers `running`, about 5 minutes), so the dialog shows the true end, also a refusal.
   When nobody knows (`outcome_unknown`), `unknownOutcome` says that, never "hat nicht geklappt": after "Übernehmen" with
   "Erneut prüfen", whose plan tells; after a proposal with the way to the "Prüfung". **Late answers**: every pick (and a new department) raises `pickSeq` and ends
   `detecting`; a CSV file's detection, the starter's load and "Prüfen" take their answer or error

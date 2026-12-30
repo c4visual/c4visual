@@ -72,7 +72,8 @@ export class RequestMemory {
     if (!this.makeRoom(key.userId)) return work();
     const entry: Entry = { key, running: undefined, ended: undefined };
     this.entries.set(nameOf(key), entry);
-    const running = work();
+    // Also a `work` that throws at once ends as a rejection: an entry always runs or has ended.
+    const running = (async () => work())();
     entry.running = running;
     try {
       const answer = await running;
