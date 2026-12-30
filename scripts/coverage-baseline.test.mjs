@@ -1,8 +1,24 @@
 // The weekly coverage run's comparison with its baseline (scripts/coverage-baseline.mjs).
 
-import { existsSync, readFileSync } from "node:fs";
-import { expect, test } from "vitest";
-import { baselineOf, coverageDrops } from "./coverage-baseline.mjs";
+import { spawnSync } from "node:child_process";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, onTestFinished, test } from "vitest";
+import {
+  baselineOf,
+  coverageDrops,
+  raisedBaseline,
+  withoutBaseline,
+} from "./coverage-baseline.mjs";
 
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
 
@@ -35,12 +51,52 @@ test("only a clear drop fails: more than a point, and more than a handful of lin
   expect(drops(row("packages/model", [48, 50], [45, 50]))).toEqual([]);
 });
 
-test("a new workspace needs no baseline, and one whose tests are gone is a finding", () => {
+test("a workspace without a baseline is a finding, and so is one whose tests are gone (#819)", () => {
   const model = row("packages/model", [990, 1000], [900, 1000]);
-  expect(coverageDrops(summary(model, row("packages/new", [0, 100], [0, 100])), baseline)).toEqual(
-    [],
-  );
+  const added = summary(model, row("packages/new", [0, 100], [0, 100]));
+  expect(withoutBaseline(added, baseline)).toEqual([
+    expect.stringMatching(/^packages\/new: no baseline yet/),
+  ]);
+  expect(coverageDrops(added, baseline)).toEqual([]);
+  expect(withoutBaseline(summary(model), baseline)).toEqual([]);
   expect(coverageDrops(summary(), baseline)).toEqual([expect.stringMatching(/^packages\/model: /)]);
+});
+
+test("the comparison itself fails without a baseline, not only its parts (#819)", () => {
+  const committed = JSON.parse(read("scripts/coverage-baseline.json"));
+  const compare = (workspaces) => {
+    const root = mkdtempSync(join(tmpdir(), "c4visual-coverage-"));
+    onTestFinished(() => rmSync(root, { recursive: true, force: true }));
+    mkdirSync(join(root, "scripts"));
+    mkdirSync(join(root, "coverage/workspaces"), { recursive: true });
+    for (const file of ["coverage-baseline.mjs", "coverage-baseline.json"])
+      copyFileSync(new URL(file, import.meta.url), join(root, "scripts", file));
+    writeFileSync(join(root, "coverage/workspaces/summary.json"), JSON.stringify({ workspaces }));
+    return spawnSync(process.execPath, [join(root, "scripts/coverage-baseline.mjs")], {
+      encoding: "utf8",
+    });
+  };
+  const full = Object.keys(committed).map((name) => row(name, [100, 100], [100, 100]));
+  expect(compare(full).status).toBe(0);
+  const more = compare([...full, row("packages/new", [100, 100], [100, 100])]);
+  expect(more.status).toBe(1);
+  expect(more.stderr).toContain("packages/new: no baseline yet");
+});
+
+test("raising takes higher numbers and new workspaces, and lowers none", () => {
+  const before = {
+    "packages/b": { lines: 90, branches: 80 },
+    "packages/z": { lines: 1, branches: 1 },
+  };
+  const measured = summary(
+    row("packages/b", [95, 100], [70, 100]),
+    row("packages/a", [60, 100], [50, 100]),
+  );
+  expect(Object.entries(raisedBaseline(measured, before))).toEqual([
+    ["packages/a", { lines: 60, branches: 50 }],
+    ["packages/b", { lines: 95, branches: 80 }],
+    ["packages/z", { lines: 1, branches: 1 }],
+  ]);
 });
 
 test("the committed baseline names workspaces with a test suite", () => {
