@@ -236,6 +236,8 @@ interface Finding {
   readonly cause: string;
   readonly place: NextStepPlace;
   readonly way?: DataWay;
+  /** What the step reads where the way leads. */
+  readonly reads?: readonly DataKey[];
   readonly besides?: readonly DataWay[];
   readonly tool?: LandscapeKey;
   readonly mark: string;
@@ -253,13 +255,18 @@ function stepsOf(model: CompanyModel, findings: readonly Finding[]): NextStep[] 
   return [...steps.values()].map((all) => {
     const [{ rule, tool }] = all as [Finding];
     const ways = distinct(all.flatMap(({ way }) => way ?? []));
+    const readsOf = (one: DataWay) =>
+      new Set(
+        all.flatMap(({ way, reads = [] }) =>
+          way?.data === one.data && way.to === one.to ? reads : [],
+        ),
+      );
     return {
       ...{ rule, places: distinct(all.map(({ place }) => place)) },
-      ways: rule === "undelivered" ? withoutRepeats(model, ways, true) : ways,
+      ways: rule === "undelivered" ? withoutRepeats(model, ways, readsOf) : ways,
       besides: withoutRepeats(
         model,
         all.flatMap(({ besides = [] }) => besides),
-        false,
       ),
       ...(tool === undefined ? {} : { tool }),
       marks: all.map(({ mark }) => mark),
@@ -268,30 +275,28 @@ function stepsOf(model: CompanyModel, findings: readonly Finding[]): NextStep[] 
 }
 
 /**
- * A whole object and its parts on the way into the same system are the same thing said twice: the object is enough. With `namesSource` the parts say more
- * where they come from different systems, so then it is they, as long as every part is among them.
+ * A whole object and its parts on the way into the same system are the same thing said twice. The object is enough where nothing of it is there: a step reads
+ * the whole of it, or every part of it is missing. Otherwise it only stands for the parts that are read, and these are named; so they are when they come from
+ * different systems, which the object cannot say. Where neither says everything, both stay. `readsOf`: what the steps read there; left out: nothing is there.
  */
 function withoutRepeats(
   model: CompanyModel,
   ways: readonly DataWay[],
-  namesSource: boolean,
+  readsOf?: (way: DataWay) => ReadonlySet<DataKey>,
 ): DataWay[] {
-  const find = (data: DataKey, into: LandscapeKey) =>
-    ways.find((way) => way.data === data && way.to === into);
-  const lacksSource = ({ from }: DataWay) => namesSource && from === undefined;
-  return ways.filter((way) => {
-    const element = model.elements[way.data];
-    if (element?.kind === "attributeGroup") {
-      const whole = find(element.parent, way.to);
-      return whole === undefined || lacksSource(whole);
-    }
-    const parts = relatedData(model)(way.data).filter((key) => key !== way.data);
-    return !(
-      lacksSource(way) &&
-      parts.length > 0 &&
-      parts.every((part) => find(part, way.to) !== undefined)
-    );
+  const repeated = ways.flatMap((whole) => {
+    const parts = relatedData(model)(whole.data).filter((key) => key !== whole.data);
+    const named = ways.filter(({ data, to }) => to === whole.to && parts.includes(data));
+    if (model.elements[whole.data]?.kind !== "masterData" || named.length === 0) return [];
+    const reads = readsOf?.(whole);
+    const isNamed = (part: DataKey) => named.some(({ data }) => data === part);
+    if (reads === undefined) return named;
+    const isNothingThere =
+      reads.has(whole.data) || parts.every((part) => reads.has(part) || isNamed(part));
+    if (isNothingThere && whole.from !== undefined) return named;
+    return parts.every(isNamed) || [...reads].every(isNamed) ? [whole] : [];
   });
+  return ways.filter((way) => !repeated.includes(way));
 }
 
 /** Built the same way, equal ones have the same text. */
@@ -487,7 +492,7 @@ function brokenTextOf(
 }
 
 function problemOf(problem: WorkProblem, all: readonly Facts[]): Finding {
-  const { rule, cause, process, step, way, besides, tool, basis } = problem;
+  const { rule, cause, process, step, way, reads, besides, tool, basis } = problem;
   const stage = all.find((one) => one.process === process)?.standing.stage as StageKey;
   const about = [process.key, step, way?.from, way?.data, way?.to, tool].filter(Boolean).join(" ");
   return {
@@ -497,6 +502,7 @@ function problemOf(problem: WorkProblem, all: readonly Facts[]): Finding {
       ...(rule === "localTool" && tool !== undefined ? { tool } : {}),
     },
     ...(way === undefined ? {} : { way }),
+    ...(reads === undefined ? {} : { reads }),
     besides,
     ...(rule === "handover" && tool !== undefined ? { tool } : {}),
     mark: `${rule} ${about} ${digest(basis)}`,
