@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import type { KnowledgeChange } from "@c4visual/api-contract";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
 import { knowledgePages, knowledgeStatePages } from "../db/schema.ts";
@@ -16,16 +17,21 @@ export const newAddress = (
   state: Pick<StateRow, "id" | "base">,
   isWiki: boolean,
   key: string,
-): string =>
-  isWiki || state.base === null
-    ? key
-    : createHash("sha256").update(`${state.id} ${key}`).digest("hex").slice(0, 32);
+): string => (isWiki || state.base === null ? key : freshAddress(state, key));
+
+/** An address nobody ever had. */
+export const freshAddress = ({ id }: Pick<StateRow, "id">, key: string): string =>
+  createHash("sha256").update(`${id} ${key}`).digest("hex").slice(0, 32);
 
 export interface EditionComparison {
   /** By the place of a page: the address it had, for each that was there before and does not have it yet. */
   readonly addresses: ReadonlyMap<string, string>;
   readonly counts: Record<"added" | "changed" | "same" | "gone", number>;
+  readonly differences: Differences;
 }
+
+/** Which pages a state changes, by their places in the order of the source; those that are gone by their place in the state in use. */
+export type Differences = Readonly<Record<KnowledgeChange, readonly string[]>>;
 
 const pagesOf = (tx: Database, state: string) =>
   tx
@@ -112,7 +118,11 @@ export async function compareEdition(
   const before = Map.groupBy(old, fileOf);
   const now = Map.groupBy(fresh, fileOf);
   const addresses = new Map<string, string>();
-  const counts = { added: 0, changed: 0, same: 0, gone: 0 };
+  const added: string[] = [];
+  const changed = new Set<string>();
+  const gone: string[] = [];
+  /** File by file, since the positions of pages begin anew in each. */
+  const inOrder: string[] = [];
   const same: { readonly key: string; readonly partner: string }[] = [];
   for (const file of new Set([...before.keys(), ...now.keys()])) {
     const rows = before.get(file) ?? [];
@@ -125,18 +135,20 @@ export async function compareEdition(
         return old === undefined ? [] : [[key, old]];
       }),
     );
-    const match = matchEdition(editionOf(rows), editionOf(pages), known);
+    const edition = editionOf(pages);
+    inOrder.push(...edition.map(({ key }) => key));
+    const match = matchEdition(editionOf(rows), edition, known);
     const addressAt = new Map(rows.map(({ key, address }) => [key, address]));
     for (const [key, partner] of match.partners)
       if (!known.has(key)) addresses.set(key, addressAt.get(partner) as string);
     // The report counts these on their own.
     const unread = new Set(pages.flatMap(({ key, unread }) => (unread === null ? [] : [key])));
     const read = (keys: readonly string[]) => keys.filter((key) => !unread.has(key));
-    counts.added += read(match.added).length;
-    counts.changed += read(match.changed).length;
+    added.push(...read(match.added));
+    for (const key of read(match.changed)) changed.add(key);
     for (const key of read(match.same))
       same.push({ key, partner: match.partners.get(key) as string });
-    counts.gone += match.gone.length;
+    gone.push(...match.gone);
   }
   // Only now every page has its address, and the same words may lead to another page (#830).
   const addressBefore = new Map(old.map(({ key, address }) => [key, address]));
@@ -158,20 +170,24 @@ export async function compareEdition(
             base,
             linked.map(({ partner }) => partner),
           );
-    const changed = linked.filter(({ key, partner }) => {
+    for (const { key, partner } of linked) {
       const before = ledTo.get(partner) ?? [];
-      return leadsTo
-        .get(key)
-        ?.some((place, link) => addressNow.get(place) !== addressBefore.get(before[link] ?? ""));
-    }).length;
-    counts.changed += changed;
-    counts.same += part.length - changed;
+      const places = leadsTo.get(key) ?? [];
+      if (places.some((to, link) => addressNow.get(to) !== addressBefore.get(before[link] ?? "")))
+        changed.add(key);
+    }
   }
-  return { addresses, counts };
+  const isSame = same.filter(({ key }) => !changed.has(key)).length;
+  return {
+    addresses,
+    counts: { added: added.length, changed: changed.size, same: isSame, gone: gone.length },
+    // Those whose links lead elsewhere stand among the others, not behind them.
+    differences: { added, changed: inOrder.filter((key) => changed.has(key)), gone },
+  };
 }
 
 /** Gives the pages at these places their address. */
-async function writeAddresses(
+export async function writeAddresses(
   tx: Database,
   state: string,
   addresses: EditionComparison["addresses"],
@@ -195,7 +211,7 @@ async function writeAddresses(
   }
 }
 
-type Counts = Partial<EditionComparison["counts"]>;
+export type Counts = Partial<EditionComparison["counts"]>;
 
 /** The numbers of a state of files when it ends or loses a page afterwards. Its pages get back the address they had with it: that needs every page of a file. */
 export async function countFiles(
@@ -208,24 +224,34 @@ export async function countFiles(
   return counts;
 }
 
-/**
- * The numbers of a prepared state of a wiki from its pages, as `store` counts them while they come in: for one that lost pages. A page that could not be read
- * stands there as it was, with its day, and is none of them.
- */
-export async function countWiki(
-  tx: Database,
-  { id, base, status }: Pick<StateRow, "id" | "base" | "status">,
-): Promise<Counts> {
-  const { rows } = (await tx.execute(sql`
-    select count(*) filter (where b.key is null)::int as added,
-      count(*) filter (where b.page <> p.page)::int as changed,
-      count(*) filter (where b.page = p.page and b.read_at <> p.read_at)::int as same
-    from knowledge_state_pages p
-    left join knowledge_state_pages b on b.state = ${base}::uuid and b.key = p.key
-    where p.state = ${id}`)) as unknown as { rows: Counts[] };
-  // What is gone is known when it has ended.
-  return { ...rows[0], ...(status === "filling" ? {} : { gone: await goneOf(tx, base, id) }) };
+/** Which pages a state of a wiki that has ended changes: by their addresses, which such a page keeps. */
+export async function wikiDifferences(
+  db: Database,
+  { id, base }: { readonly id: string; readonly base: string },
+): Promise<Differences> {
+  const [old, fresh] = [await placesOf(db, base), await placesOf(db, id)];
+  const before = new Map(old.map(({ address, page }) => [address, page]));
+  const now = new Set(fresh.map(({ address }) => address));
+  const keys = (rows: typeof fresh) => rows.map(({ key }) => key);
+  const isChanged = ({ address, page }: (typeof fresh)[number]) =>
+    before.has(address) && before.get(address) !== page;
+  return {
+    added: keys(fresh.filter(({ address }) => !before.has(address))),
+    changed: keys(fresh.filter(isChanged)),
+    gone: keys(old.filter(({ address }) => !now.has(address))),
+  };
 }
+
+const placesOf = (db: Database, state: string) =>
+  db
+    .select({
+      key: knowledgeStatePages.key,
+      address: knowledgeStatePages.address,
+      page: knowledgeStatePages.page,
+    })
+    .from(knowledgeStatePages)
+    .where(eq(knowledgeStatePages.state, state))
+    .orderBy(asc(knowledgeStatePages.position), asc(knowledgeStatePages.key));
 
 /** How many pages of the state were read. */
 async function readIn(tx: Database, state: string): Promise<number> {

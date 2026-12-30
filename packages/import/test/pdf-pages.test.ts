@@ -121,6 +121,38 @@ test("a page that is there is never called missing, however its object is writte
   expect(await pagesOf(inside)).toEqual(["1 Seite 1", "2 Seite 2", "3 Seite 3", "4 Seite 1"]);
 });
 
+test("a page whose content is not in the file is named like one that is missing, an empty one is not", async () => {
+  const content = "/Contents 8 0 R";
+  for (const other of ["/Contents 88 0 R", "/Contents [88 0 R 89 0 R]"])
+    expect(await pagesOf(FILE.replace(content, other))).toEqual([
+      "1 Seite 1",
+      null,
+      "3 Seite 3",
+      "4 Seite 4",
+    ]);
+  // Packed, and with a list of its own for the parts.
+  expect(await pagesOf(packed("5 0 R 7 0 R 9 0 R").replace("\n8 0 obj", "\n98 0 obj"))).toEqual([
+    "1 Seite 1",
+    null,
+    "3 Seite 3",
+  ]);
+  const list = FILE.replace(content, "/Contents 90 0 R").replace(
+    "\nxref",
+    "\n90 0 obj\n[88 0 R]\nendobj\nxref",
+  );
+  expect(await pagesOf(list)).toEqual(["1 Seite 1", null, "3 Seite 3", "4 Seite 4"]);
+  // Nothing in it, no content named, and a list with nothing in it.
+  for (const empty of [
+    FILE.replace(
+      /8 0 obj\n<<[^>]*>>\nstream\n.*?\nendstream/s,
+      "8 0 obj\n<< /Length 0 >>\nstream\n\nendstream",
+    ),
+    FILE.replace(content, ""),
+    FILE.replace(content, "/Contents []"),
+  ])
+    expect(await pagesOf(empty)).toEqual(["1 Seite 1", "2 ", "3 Seite 3", "4 Seite 4"]);
+});
+
 test("a file made to cost much when its pages are looked for costs little", async () => {
   const gone = FILE.replace(KIDS, "/Kids [5 0 R 77 0 R 9 0 R 11 0 R]");
   const stream = (entries: string, data: string) => {

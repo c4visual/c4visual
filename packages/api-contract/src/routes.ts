@@ -152,6 +152,8 @@ import {
   CreateKnowledgeSourceRequest,
   KnowledgeAiRequest,
   KnowledgeBasisRequest,
+  KnowledgeChangesQuery,
+  KnowledgeChangesResponse,
   KnowledgeFilePlace,
   KnowledgePage,
   KnowledgePageParams,
@@ -2990,6 +2992,17 @@ export const ROUTES = {
     status: 200,
     request: { params: KnowledgeSourceParams },
     response: KnowledgeStateResponse,
+    errors: ["not_found"],
+  },
+  /** Which pages of the prepared state are new or changed, and which of the state in use fall away. */
+  knowledgeChanges: {
+    method: "GET",
+    path: "/api/v1/knowledge/sources/:id/state/changes",
+    role: "expert",
+    tokenScope: "none",
+    status: 200,
+    request: { params: KnowledgeSourceParams, query: KnowledgeChangesQuery },
+    response: KnowledgeChangesResponse,
     errors: ["not_found"],
   },
   /** „Neuen Stand verwenden“: everything the source shows changes in one step. */

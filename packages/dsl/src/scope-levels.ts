@@ -206,7 +206,8 @@ function headerOf(record: ast.TransactionData): ast.TransactionData | undefined 
  * statement) the header. `undefined` when that segment does not resolve or references nothing (a
  * field without `references`): the hop then resolves nothing. Only the segment before is read; the
  * linker links a path's segments in source order, so it is resolved already (no recursion over
- * the hops).
+ * the hops). In a file left unlinked (`updateUnlinked`) that holds for whoever reads the hops in their
+ * order; reading the last one first resolves the others on the way, one call deeper each.
  */
 export function hopObject(hop: ast.PathHop): RecordObject | undefined {
   return referencedObject(segmentBefore(hop));

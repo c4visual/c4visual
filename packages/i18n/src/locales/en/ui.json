@@ -2371,6 +2371,20 @@
         "contradictions": "Contradictions to the model",
         "contradictionsHelp": "This is how the AI sees it. Find out who is right: the file or the model.",
         "discard": "Discard draft",
+        "figures": {
+          "after": "In the draft",
+          "all": "Show all {{count}}",
+          "before": "Before",
+          "fewer": "Show the first {{count}} only",
+          "help_one": "Check that the rule still holds and is still complete.",
+          "help_other": "Check that the rules still hold and are still complete.",
+          "missing": "Missing in the draft",
+          "notCompared": "Which sentences with numbers have changed cannot be shown here. Compare them with the present text yourself.",
+          "number": "Another number or limit",
+          "title_one": "One sentence with a number has changed",
+          "title_other": "{{count}} sentences with numbers have changed",
+          "wording": "Worded differently"
+        },
         "insert": "Insert",
         "insertHint": "A picture goes where the cursor stands in the text.",
         "insertNamed": "Insert picture {{number}}",
@@ -7268,6 +7282,8 @@
         "page-missing_other": "{{number}} pages missing from the file",
         "picture-animated_one": "{{number}} animated picture is missing",
         "picture-animated_other": "{{number}} animated pictures are missing",
+        "picture-covered_one": "{{number}} picture is there as a whole, on the slide something lies over it",
+        "picture-covered_other": "{{number}} pictures are there as a whole, on the slide something lies over them",
         "picture-cropped_one": "{{number}} cropped picture is there as a whole",
         "picture-cropped_other": "{{number}} cropped pictures are there as a whole",
         "picture-missing_one": "{{number}} picture is missing",
@@ -7529,6 +7545,18 @@
       "zip": "Another way is a zip file with the pages, if the company may have them."
     },
     "state": {
+      "changes": {
+        "added": "New pages",
+        "below": "below “<foreign>{{title}}</foreign>”",
+        "changed": "Changed pages",
+        "changedText": "Text, title or details of the page differ from the state in use, or a link leads somewhere else.",
+        "gone": "Pages that are gone",
+        "goneText": "The new state no longer has them. The links lead to the pages that are still in use now.",
+        "mark": {
+          "added": "New",
+          "changed": "Changed"
+        }
+      },
       "complete": "New state, prepared {{by}} on {{date}}",
       "filling": "A new state is being prepared, {{by}} since {{date}}",
       "hidden": "Only this person can open it; admins also see any pictures from it. You can refuse it all the same.",
@@ -7541,8 +7569,8 @@
       "refuseText": "What was prepared is deleted.",
       "removed_one": "{{number}} page was removed for good earlier and stays out.",
       "removed_other": "{{number}} pages were removed for good earlier and stay out.",
-      "report_one": "{{pages}} page: {{added}} new, {{changed}} changed, {{gone}} gone.",
-      "report_other": "{{pages}} pages: {{added}} new, {{changed}} changed, {{gone}} gone.",
+      "report_one": "{{pages}} page: <added>{{added}} new</added>, <changed>{{changed}} changed</changed>, <gone>{{gone}} gone</gone>.",
+      "report_other": "{{pages}} pages: <added>{{added}} new</added>, <changed>{{changed}} changed</changed>, <gone>{{gone}} gone</gone>.",
       "samePlace_one": "At one place a page was removed for good earlier, and another text stands there now. Look at the original before you use the state:",
       "samePlace_other": "At {{number}} places a page was removed for good earlier, and another text stands there now. Look at the original before you use the state:",
       "schedule": "by the schedule",

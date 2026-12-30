@@ -24,5 +24,16 @@ function translator(locale: Locale) {
 /** `t(key, options)` of the app, for the suite's locale. */
 export const t = translator(LOCALE);
 
+/** What the card of a prepared knowledge state says, as it reads on the page: in the resource each number stands in a mark of its own, for its button. */
+export const knowledgeReport = (
+  of: Readonly<Record<"pages" | "added" | "changed" | "gone", number>>,
+) =>
+  t("knowledge.state.report", {
+    ...{ count: of.pages, pages: `${of.pages}`, added: `${of.added}` },
+    ...{ changed: `${of.changed}`, gone: `${of.gone}` },
+  })
+    .split(/<\/?(?:added|changed|gone)>/)
+    .join("");
+
 /** `t` in English, for a spec that switches the UI language (DE/EN in the top bar). */
 export const tEn = translator("en");

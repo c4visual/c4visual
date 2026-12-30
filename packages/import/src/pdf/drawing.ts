@@ -512,6 +512,8 @@ export async function readDrawing(
     readonly alpha: number;
     readonly blend: Blend;
     readonly masks: readonly Mask[];
+    /** Of a group that is multiplied onto the page: what lay on the page before it. */
+    readonly before?: number | undefined;
   }
   const groups: (Around & { readonly mask: Mask | undefined })[] = [];
   /** How strong everything around makes what is drawn now, and in which way. */
@@ -713,6 +715,7 @@ export async function readDrawing(
     const masks = [...now.masks, ...around.masks];
     // Its own way of mixing: a group is mixed with the page when it is finished, with its letters on its ground.
     const mixing = now.blend;
+    const { before } = around;
     const standingOf = ([x0, y0, x1, y1]: Box): Standing => {
       let [same, other, unknown] = [0, 0, 0];
       for (let i = 0; i < LOOKS; i++)
@@ -722,6 +725,8 @@ export async function readDrawing(
           const below = ground.sight(x, y, masks);
           const through = throughAll(masks, x, y);
           let [most, isKnown] = [0, below >= 0 && through !== undefined];
+          // Multiplied with all of its group white becomes what lies below the group. Nobody can say more than that such a letter may be gone.
+          const page = before === undefined ? undefined : ground.sight(x, y, masks, before);
           for (const ink of inks) {
             const colour =
               ink.colour === UNKNOWN ? (ink.paint?.(x, y)?.colour ?? UNKNOWN) : ink.colour;
@@ -733,7 +738,10 @@ export async function readDrawing(
                   ? darkened(colour, below)
                   : UNKNOWN;
             if (own < 0 || below < 0) isKnown = false;
-            else most = Math.max(most, difference(own, below) * ink.alpha * (through ?? 1));
+            else {
+              if (page !== undefined && mayBecome(own, page, below)) isKnown = false;
+              most = Math.max(most, difference(own, below) * ink.alpha * (through ?? 1));
+            }
           }
           if (most < FAINT && (isKnown || through === 0)) same++;
           else if (isKnown && most >= CONTRAST) other++;
@@ -785,6 +793,7 @@ export async function readDrawing(
       const isSeen = isThere && inks.some((ink) => standsOut(ink.colour, below, ink.alpha));
       const isOnMany =
         mixing !== "over" ||
+        before !== undefined ||
         masks.length > 0 ||
         below === UNKNOWN ||
         inks.some((ink) => ink.colour === UNKNOWN);
@@ -933,6 +942,7 @@ export async function readDrawing(
           around = {
             ...{ alpha: strength(), blend: blendNow() },
             masks: [...around.masks, ...now.masks],
+            before: blendNow() === "marker" ? (around.before ?? ground.mark) : undefined,
           };
         now.masks = [];
         if (box) now.clip = both(now.clip, boxAfter(times(now.matrix, own ?? IDENTITY), box));
@@ -949,7 +959,10 @@ export async function readDrawing(
             lastMask = group.mask;
           }
           if (group !== undefined)
-            around = { alpha: group.alpha, blend: group.blend, masks: group.masks };
+            around = {
+              ...{ alpha: group.alpha, blend: group.blend, masks: group.masks },
+              before: group.before,
+            };
         }
         back();
         break;
@@ -1180,6 +1193,8 @@ export async function readDrawing(
   const unseen: Letter[] = [];
   const doubtful: Letter[] = [];
   const recognised: Letter[] = [];
+  /** The words a scanner has recognised. */
+  const scanned: Letter[][] = [];
   // How an annotation looks that the file does not say it of, each viewer decides: a pen stroke or a line may lie anywhere in its box.
   const drawn = new Set(
     list.fnArray.flatMap((fn, at) =>
@@ -1250,13 +1265,32 @@ export async function readDrawing(
       texts.push(...seen);
       unseen.push(...below);
       if (standing === "perhaps" || seen.some((one) => one.isFaint)) doubtful.push(...seen);
-    } else if (word.every(isScanners))
-      for (const part of partedAt(word, SPACE)) {
-        const own = shownIn(part, sights);
-        (own === "no" ? unseen : recognised).push(...part);
-        if (own === "perhaps") doubtful.push(...part);
-      }
+    } else if (word.every(isScanners)) scanned.push(...partedAt(word, SPACE));
     else unseen.push(...word);
+  }
+  const shown = scanned.map((part) => shownIn(part, sights));
+  /** How bright the letters of a word and its paper differ, for the ones beside a word that nobody can tell. */
+  const contrasts = new Map<number, number>();
+  const contrastAt = (at: number) => {
+    const known = contrasts.get(at) ?? contrastIn(scanned[at] as Letter[], sights);
+    contrasts.set(at, known);
+    return known;
+  };
+  /** The words that show what print looks like on this page, by their places. */
+  const told = shown.flatMap((own, at) => (own === "yes" || own === "perhaps" ? [at] : []));
+  let next = 0;
+  for (const [at, part] of scanned.entries()) {
+    let own = shown[at];
+    if (own === "print?") {
+      // Print as bright as its paper stands among more of it, a name somebody has made unreadable among other print.
+      while ((told[next] ?? Infinity) < at) next++;
+      const near = told.slice(Math.max(0, next - BESIDE), next + BESIDE).map(contrastAt);
+      const faint = near.filter((contrast) => contrast < 1.5 * CONTRAST).length;
+      own = faint > 0 && faint >= 0.5 * near.length ? "perhaps" : "no";
+    }
+    // One by one: a page may have more letters than fit into one call.
+    for (const letter of part) (own === "no" ? unseen : recognised).push(letter);
+    if (own === "perhaps") doubtful.push(...part);
   }
   return {
     ...{ width, height, pictures, covered: ground.covered, rules, shapes },
@@ -1442,9 +1476,12 @@ const brightness = (colour: number): number =>
 /**
  * Whether the picture shows nothing where a scanner has recognised a word, or not all of it: somebody has blackened, wiped out, blurred or pixelated it in the
  * picture itself and left the text. It shows one colour there, below most of the word (a bar may end a little before it) or for longer than any letter is wide,
- * or it shows no strokes of letters.
+ * or it shows no strokes of letters. "print?": it would be "no", and its colours may be those of print as bright as its paper.
  */
-function shownIn(word: readonly Letter[], sights: readonly Sight[]): "yes" | "no" | "perhaps" {
+function shownIn(
+  word: readonly Letter[],
+  sights: readonly Sight[],
+): "yes" | "no" | "perhaps" | "print?" {
   if (!word.some(({ text }) => /[\p{L}\p{N}]/u.test(text))) return "yes";
   const box: Box = [
     Math.min(...word.map((one) => one.box[0])),
@@ -1460,37 +1497,134 @@ function shownIn(word: readonly Letter[], sights: readonly Sight[]): "yes" | "no
   const steps = Math.min(ALONG, Math.max(ACROSS, Math.ceil(6 * long)));
   const seen = new Int32Array(steps * ACROSS);
   let isSharp = true;
+  /** At so much of the way along the word and across it. */
+  const colourAt = (along: number, across: number): number => {
+    const x = box[0] + (isUpright ? across : along) * wide;
+    const y = box[1] + (isUpright ? along : across) * high;
+    for (const sight of own) {
+      const found = sight.colourAt(x, y);
+      if (found === undefined) continue;
+      isSharp &&= sight.dots * size >= DOTS;
+      return found;
+    }
+    return WHITE;
+  };
   for (let step = 0; step < steps; step++) {
     const along = 0.05 + (0.9 * (step + 0.5)) / steps;
     for (let at = 0; at < ACROSS; at++) {
       // Only the middle of its height: above and below may be other lines, or the end of the bar.
       const across = 0.25 + (0.5 * (at + 0.5)) / ACROSS;
-      const x = box[0] + (isUpright ? across : along) * wide;
-      const y = box[1] + (isUpright ? along : across) * high;
-      let colour = WHITE;
-      for (const { colourAt, dots } of own) {
-        const found = colourAt(x, y);
-        if (found === undefined) continue;
-        colour = found;
-        isSharp &&= dots * size >= DOTS;
-        break;
-      }
-      seen[step * ACROSS + at] = colour;
+      seen[step * ACROSS + at] = colourAt(along, across);
     }
   }
   const step = (0.9 * long) / steps;
-  if (showsOneColour(seen, long / size, 1)) return "no";
+  let middle: number | undefined;
+  /** Whether the paper goes on so many sizes of the letters away: before (-1) or behind (1) the word, or below and above its line. */
+  const goesOn = (side: number, away: number, isBeside: boolean): boolean => {
+    const there = Int32Array.from({ length: 8 * ACROSS }, (_, at) => {
+      const [some, other] = [(at % 8) / 8, (Math.floor(at / 8) + 0.5) / ACROSS];
+      const room = isBeside ? long : Math.min(wide, high);
+      const by = ((away + 0.3 * some) * size) / room;
+      const far = side < 0 ? -by : 1 + by;
+      return isBeside ? colourAt(far, 0.25 + 0.5 * other) : colourAt(other, far);
+    });
+    middle ??= middleOf(seen);
+    return difference(middleOf(there), middle) < 2 * CONTRAST;
+  };
+  /** Print as bright as its paper: its colours differ, and those of the paper go on around it. Around a bar the paper has another colour. */
+  const mayBePrint = () =>
+    colourSpread(seen) >= PRINT &&
+    [-1, 1].some((side) => [0.2, 1, 2].every((away) => goesOn(side, away, true))) &&
+    [-1, 1].some((side) => goesOn(side, 0.9, false));
+  if (showsOneColour(seen, long / size, 1)) return mayBePrint() ? "print?" : "no";
   // JPEG blurs the colours of a bar, and leaves its brightness. Print on a paper as bright as itself looks nearly the same.
   if (showsOneColour(seen, long / size, HUE))
-    return showsStrokes(seen, step, size, CONTRAST) ? "perhaps" : "no";
+    return showsStrokes(seen, step, size, CONTRAST) ? "perhaps" : mayBePrint() ? "print?" : "no";
   const text = word.map((one) => one.text).join("");
-  if (text.length < 3 || !isSharp || showsStrokes(seen, step, size)) return "yes";
+  // "in" and "1." have next to no strokes that could be missing, and stand in every scan.
+  const isTiny = text.length < 3 && text.replace(NARROW, "").length < 2;
+  if (isTiny || showsStrokes(seen, step, size)) return "yes";
+  if (!isSharp) return "perhaps";
   // Few strokes are what "F-7" and "iii" have, too. Only a word of other letters is sure to have more.
   return /^[("\u201e\u201a\u00bb]*\p{L}{4,}[.,;:!?)"\u201c\u2018\u00ab]*$/u.test(text) &&
     text.replace(/[^\p{L}]|[IJLTfijlrt]/gu, "").length > 3
-    ? "no"
+    ? mayBePrint()
+      ? "print?"
+      : "no"
     : "perhaps";
 }
+
+/** Signs of few strokes, and those that are neither letters nor digits. */
+const NARROW = /[^\p{L}\d]|[IJLTfijlrt1]/gu;
+
+/** From which difference on, of 255, the colours of a word are more than what JPEG makes of one. */
+const PRINT = 20;
+/** The part of a word that may be another colour without a letter there: dust, the end of a bar. */
+const RARE = 0.07;
+
+/** So many words before and behind one are asked how print looks there, the nearest that can be read. */
+const BESIDE = 12;
+
+/** How much brighter the brightest places of a word are than the darkest, but for a few. */
+function contrastIn(word: readonly Letter[], sights: readonly Sight[]): number {
+  const values: number[] = [];
+  for (const { box } of word) {
+    const own = sights.findLast((sight) => touches(sight.box, box));
+    for (let at = 0; at < 48; at++) {
+      const [x, y] = [((at % 8) + 0.5) / 8, (Math.floor(at / 8) + 0.5) / 6];
+      const colour = own?.colourAt(box[0] + x * (box[2] - box[0]), box[1] + y * (box[3] - box[1]));
+      if (colour !== undefined) values.push(brightness(colour));
+    }
+  }
+  values.sort((a, b) => a - b);
+  const valueAt = (part: number) => values[Math.floor(part * (values.length - 1))] ?? 0;
+  return valueAt(1 - RARE) - valueAt(RARE);
+}
+
+/** Whether a colour that is laid on `page` with a marker, multiplied or as the darker one of both, may look like `ground` then. */
+function mayBecome(colour: number, page: number, ground: number): boolean {
+  if (page < 0) return true;
+  const [own, below, seen] = [parts(colour), parts(page), parts(ground)];
+  return seen.every((part, at) => {
+    const [a, b] = [own[at] as number, below[at] as number];
+    return part > (a * b) / 255 - FAINT && part < Math.min(a, b) + FAINT;
+  });
+}
+
+/** How far most of the colours differ in what is red, green and blue in them, whatever their brightness. */
+function colourSpread(seen: Int32Array): number {
+  const views = [
+    (colour: number) => (colour >> 16) - ((colour >> 8) & 255),
+    (colour: number) => (colour & 255) - ((colour >> 8) & 255),
+    (colour: number) => (colour >> 16) - (colour & 255),
+  ];
+  const some = someOf(seen);
+  return Math.max(
+    ...views.map((view) => {
+      const sorted = some.map(view).sort();
+      const valueAt = (part: number) => sorted[Math.floor(part * (sorted.length - 1))] as number;
+      return valueAt(1 - RARE) - valueAt(RARE);
+    }),
+  );
+}
+
+/** Enough of many colours to say how most of them are. */
+function someOf(seen: Int32Array): Int32Array {
+  // No divisor of the places across, so that all of these are among them.
+  const by = Math.floor(seen.length / 700 / ACROSS) * ACROSS + 1;
+  return by === 1
+    ? seen
+    : Int32Array.from({ length: Math.floor(seen.length / by) }, (_, at) => seen[at * by] as number);
+}
+
+/** The middle one of the reds, greens and blues. */
+const middleOf = (seen: Int32Array): number =>
+  [16, 8, 0].reduce((all, by) => {
+    const sorted = someOf(seen)
+      .map((colour) => (colour >> by) & 255)
+      .sort();
+    return (all << 8) + (sorted[sorted.length >> 1] as number);
+  }, 0);
 
 /** Whether most of a word lies on one colour, or more of it than a letter is wide. `long`: its length, in sizes of its letters; `hue`: so many times {@link CONTRAST} its red, green and blue may differ. */
 function showsOneColour(seen: Int32Array, long: number, hue: number): boolean {

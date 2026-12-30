@@ -68,6 +68,12 @@
   added, moved into the layout and back, removed, on the compiler's own services and on shared
   services where another caller builds a document for every changed file (as a language server
   does for an open buffer or a file event); each step `toStrictEqual`s `compile(files)`.
+- **The same answer as the plain way** (`test/apply-operations-same.test.ts`, #870): `applyOperations` against `test/one-by-one.ts`, which links
+  the whole workspace after every operation and compiles from scratch. The lists are made up from the elements of an example company
+  (`test/random-operations.ts`: a maker for every kind of operation, so a new kind does not compile without one; many operations name what the ones before
+  them made). Compared to the letter: the whole answer, refused operations at their index, and that two halves one after the other leave the same files. Some cases
+  are an interview, bring files of their own, have a file with a syntax error or a document without `kind`. A few seeds run in the suite. Whoever changes how
+  a list is planned runs thousands (`test/compare-lists.ts` says how), in both companies, and gives a list that differs its seed in the test.
 - **Applying operations** (`test/apply-operations.test.ts`): on the example, `setDescription`
   changes one line and introduces nothing; a refusal returns its index; the result is the same
   with or without `base` and for a reordered `FileSet`; an extra `.bpmn` change is included,

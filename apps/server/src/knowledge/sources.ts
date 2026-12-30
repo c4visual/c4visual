@@ -12,6 +12,8 @@ import {
   KNOWLEDGE_SOURCES_MAX,
   type KnowledgeAction,
   type KnowledgeBasisRequest,
+  type KnowledgeChangesQuery,
+  type KnowledgeChangesResponse,
   type KnowledgeMaintenance,
   type KnowledgePage,
   type KnowledgePageGoneDetails,
@@ -32,14 +34,17 @@ import {
   type LandscapeKey,
   picturesOf,
 } from "@c4visual/model";
-import { and, asc, eq, inArray, isNull, ne, type SQL, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, ne, type SQL, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import type { Principal, Transport } from "../auth/permissions.ts";
 import type { Database } from "../db/client.ts";
 import {
   KNOWLEDGE_OPEN_STATUSES,
   knowledgeGonePages,
   knowledgePages,
+  knowledgeSitePages,
   knowledgeSources,
+  knowledgeStateFiles,
   knowledgeStatePages,
   knowledgeStatePictures,
   knowledgeStates,
@@ -49,6 +54,7 @@ import {
 import { ApiProblem } from "../errors.ts";
 import type { PictureService, StoredPicture } from "../pictures/service.ts";
 import type { RecordAudit } from "../write/audit.ts";
+import { compareEdition, type Differences, wikiDifferences } from "./addresses.ts";
 import { differencesOf, matchState } from "./dictionary-match.ts";
 import { findTables } from "./dictionary-search.ts";
 import { openStateOf, seesState } from "./entrance.ts";
@@ -73,6 +79,8 @@ export interface KnowledgeSourceServiceDeps {
   readonly hasRef: (ref: string) => Promise<boolean>;
   readonly pictures: Pick<PictureService, "read" | "stateOf" | "drop" | "describe">;
   readonly recordAudit: RecordAudit;
+  /** The states a job fills right now, as {@link KnowledgeFiles} asks for them; without it none. */
+  readonly held?: () => Promise<ReadonlySet<string>>;
   readonly now?: () => Date;
 }
 
@@ -81,6 +89,11 @@ export interface KnowledgeReader {
   readonly principal: Pick<Principal, "userId" | "role" | "tokenId">;
   readonly ai?: boolean;
 }
+
+/** Comparisons that are kept: of the few states that are being looked at. */
+const COMPARISONS = 4;
+/** And so long: a correction in the state in use changes a comparison, and nothing about the prepared one tells it. */
+const COMPARISON_MS = 60_000;
 
 const notFound = () => new ApiProblem("not_found", "No such knowledge source or page");
 
@@ -95,6 +108,17 @@ export class KnowledgeSourceService {
   private readonly deps: KnowledgeSourceServiceDeps;
   private readonly db: Database;
   private readonly now: () => Date;
+
+  /** What was compared last, by the state as it was then. */
+  private readonly comparisons = new Map<
+    string,
+    {
+      readonly until: number;
+      readonly answer: Promise<
+        Differences & { readonly at: ReadonlyMap<string, "added" | "changed"> }
+      >;
+    }
+  >();
 
   constructor(deps: KnowledgeSourceServiceDeps) {
     this.deps = deps;
@@ -452,13 +476,94 @@ export class KnowledgeSourceService {
     };
   }
 
+  /**
+   * Which pages the prepared state changes. `undefined` when there is nothing to compare with, and while pages come in: until a file or a wiki is read to its
+   * end, what is not there yet looks as if it fell away.
+   */
+  private async compared(source: SourceRow, state: StateRow) {
+    const { id, base } = state;
+    if (base === null || state.dictionary !== null) return undefined;
+    if (state.status === "filling") {
+      const files = await this.db
+        .select({ status: knowledgeStateFiles.status })
+        .from(knowledgeStateFiles)
+        .where(eq(knowledgeStateFiles.state, id));
+      if (files.length === 0) return undefined;
+      // One that says so without a job was left behind: that counts as failed, here as in the list of files.
+      const isRead = files.some(({ status }) => status === "reading");
+      if (isRead && (await this.deps.held?.())?.has(id)) return undefined;
+    }
+    const name = `${id} ${base} ${state.changedAt.toISOString()} ${JSON.stringify(state.report)}`;
+    const known = this.comparisons.get(name);
+    const now = this.now().getTime();
+    if (known !== undefined && now < known.until) return known.answer;
+    const found =
+      source.kind === "wiki"
+        ? wikiDifferences(this.db, { id, base })
+        : compareEdition(this.db, { id, base }).then(({ differences }) => differences);
+    const answer = found.then((of) => ({
+      ...of,
+      at: new Map([
+        ...of.added.map((key) => [key, "added"] as const),
+        ...of.changed.map((key) => [key, "changed"] as const),
+      ]),
+    }));
+    // Who looks at a state opens one level after the other. One that failed is asked again.
+    this.comparisons.delete(name);
+    this.comparisons.set(name, { until: now + COMPARISON_MS, answer });
+    answer.catch(() => this.comparisons.delete(name));
+    for (const old of this.comparisons.keys())
+      if (this.comparisons.size > COMPARISONS) this.comparisons.delete(old);
+    return answer;
+  }
+
+  /** The pages behind one number of the report, `KNOWLEDGE_LEVEL_SIZE` at a time. */
+  async changes(
+    reader: KnowledgeReader,
+    id: string,
+    { what, after }: KnowledgeChangesQuery,
+  ): Promise<KnowledgeChangesResponse> {
+    const { source, state } = await this.readable(reader, id, true);
+    const all = (await this.compared(source, state))?.[what] ?? [];
+    const from = Number(after ?? 0);
+    const keys = all.slice(from, from + KNOWLEDGE_LEVEL_SIZE);
+    const of = what === "gone" ? state.base : state.id;
+    if (keys.length === 0 || of === null) return { pages: [], next: null };
+    const [above, aboveText] = [
+      alias(knowledgeStatePages, "above"),
+      alias(knowledgePages, "above_text"),
+    ];
+    const rows = await this.db
+      .select({
+        place: knowledgeStatePages.key,
+        key: knowledgeStatePages.address,
+        title: knowledgePages.title,
+        above: aboveText.title,
+      })
+      .from(knowledgeStatePages)
+      .innerJoin(knowledgePages, eq(knowledgePages.id, knowledgeStatePages.page))
+      .leftJoin(
+        above,
+        and(eq(above.state, knowledgeStatePages.state), eq(above.key, knowledgeStatePages.below)),
+      )
+      .leftJoin(aboveText, eq(aboveText.id, above.page))
+      .where(and(eq(knowledgeStatePages.state, of), inArray(knowledgeStatePages.key, keys)));
+    const at = new Map(rows.map(({ place, ...page }) => [place, page]));
+    const next = from + keys.length;
+    return {
+      pages: keys.flatMap((key) => at.get(key) ?? []),
+      next: next < all.length ? `${next}` : null,
+    };
+  }
+
   /** One level of the tree, `KNOWLEDGE_LEVEL_SIZE` at a time: a wiki may have all its pages on one. */
   async tree(
     reader: KnowledgeReader,
     id: string,
     { parent, after, prepared }: KnowledgeTreeQuery,
   ): Promise<KnowledgeTreeResponse> {
-    const { state } = await this.readable(reader, id, prepared !== undefined);
+    const { source, state } = await this.readable(reader, id, prepared !== undefined);
+    const changes = prepared && (await this.compared(source, state))?.at;
     const last = after === undefined ? undefined : cursorOf(after);
     const rows = await this.db
       .select({
@@ -485,7 +590,9 @@ export class KnowledgeSourceService {
     const pages = rows.slice(0, KNOWLEDGE_LEVEL_SIZE);
     const end = pages.at(-1);
     return {
-      pages: pages.map(({ address, title, children }) => ({ key: address, title, children })),
+      pages: pages.map(({ key, address, title, children }) => ({
+        ...{ key: address, title, children, change: changes?.get(key) },
+      })),
       next: rows.length > pages.length && end !== undefined ? `${end.position}-${end.key}` : null,
     };
   }
@@ -694,6 +801,41 @@ export class KnowledgeSourceService {
       [...text.matchAll(/page:([0-9a-f]{32})/g)].map(([, key]) => key as string),
     );
     const found = await this.addressesOf(state, [...places]);
+    const open = [...places].filter((key) => !found.has(key));
+    if (open.length > 0) {
+      // Of a wiki read page by page: what its reading found behind an address that has no page of its own (`numbers` in `knowledge-jobs/sites.ts`).
+      const leads = await this.db
+        .select({ key: knowledgeSitePages.key, address: knowledgeStatePages.address })
+        .from(knowledgeSitePages)
+        .innerJoin(knowledgeStatePages, eq(knowledgeStatePages.state, knowledgeSitePages.state))
+        .innerJoin(
+          knowledgePages,
+          and(
+            eq(knowledgePages.id, knowledgeStatePages.page),
+            eq(knowledgePages.pageId, knowledgeSitePages.pageId),
+          ),
+        )
+        .where(and(eq(knowledgeSitePages.state, state), inArray(knowledgeSitePages.key, open)))
+        .orderBy(asc(knowledgeSitePages.key), asc(knowledgeStatePages.key));
+      for (const { key, address } of leads) found.set(key, address);
+    }
+    // An article that has moved away has the address of its old place, and a text that has not changed names that one still.
+    const left = open.filter((key) => !found.has(key));
+    if (left.length > 0) {
+      const moved = await this.db
+        .select({ address: knowledgeStatePages.address })
+        .from(knowledgeStatePages)
+        .innerJoin(knowledgePages, eq(knowledgePages.id, knowledgeStatePages.page))
+        .where(
+          and(
+            eq(knowledgeStatePages.state, state),
+            inArray(knowledgeStatePages.address, left),
+            isNotNull(knowledgePages.pageId),
+          ),
+        )
+        .orderBy(asc(knowledgeStatePages.address));
+      for (const { address } of moved) found.set(address, address);
+    }
     return [...found].map(([page, key]) => ({ page, key }));
   }
 

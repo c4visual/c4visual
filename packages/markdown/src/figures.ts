@@ -1,0 +1,545 @@
+import type { Block, Inline } from "./tree";
+
+// Which sentences of an old text that hold a number, an amount or a limit are gone or read differently in a new one (#837). By fixed rules, for German and English: whoever revises
+// a text, or has it revised, sees at a glance where a rule may have changed. It says where to look, never that a rule is wrong, and never that none has changed: it does not find all.
+
+/** `missing`: nothing like it is left. `number`: a number, its unit or its limit is gone or another one. `wording`: the numbers are there, the words are others. */
+export interface ChangedFigure {
+  readonly kind: "missing" | "number" | "wording";
+  readonly before: string;
+  /** What stands in its place now. */
+  readonly after?: string;
+}
+
+const KINDS = ["missing", "number", "wording"] as const;
+
+/** More changed sentences than this and a page would stand still while somebody writes; no instruction for people has so many. */
+const MOST = 4000;
+
+/**
+ * The sentences of `before` with a number that do not stand in `after` any more as they were: first those whose number is gone, each kind in the order of the text. `undefined`: the
+ * texts are too long to compare.
+ */
+export function changedFigures(
+  before: readonly Block[],
+  after: readonly Block[],
+): ChangedFigure[] | undefined {
+  const [oldLines, newLines] = [linesOf(before), linesOf(after)];
+  const isGerman = readsGerman([...oldLines, ...newLines]);
+  const [old, now] = [sentencesOf(oldLines, isGerman), sentencesOf(newLines, isGerman)];
+  // Each sentence of the new text stands for one of the old: of two copies one may be gone.
+  const left = new Set(now);
+  const open = new Set(old);
+  for (const key of ["exact", "loose"] as const) {
+    const there = Map.groupBy(left, (one) => one[key]);
+    for (const one of [...open]) {
+      const same = there.get(one[key])?.shift();
+      if (same === undefined) continue;
+      open.delete(one);
+      left.delete(same);
+    }
+  }
+  const changed = old.filter((one) => one.isRule && open.has(one));
+  if (changed.length > MOST) return undefined;
+  // What the new text leaves open is no rule that took the place of another one.
+  const places = placesOf(now.filter((one) => left.has(one) && !one.isOpen));
+  const partnerOf = partners(places, now.length);
+  const found = changed.map((one): ChangedFigure => {
+    const partner = partnerOf(one);
+    if (partner === undefined) return { kind: "missing", before: one.text };
+    const kind = hasAll(partner.figures, one.figures) ? "wording" : "number";
+    return { kind, before: one.text, after: partner.text };
+  });
+  return KINDS.flatMap((kind) => found.filter((one) => one.kind === kind));
+}
+
+// ---------------------------------------------------------------------------------------------------------- sentences
+
+interface Sentence {
+  readonly text: string;
+  /** Its place among all of the text, from 0 to 1. */
+  readonly at: number;
+  /** Each number with its unit and its limit, `>=5000 eur`. */
+  readonly figures: readonly string[];
+  /** Its words without endings and articles, numbers as `figures` has them. */
+  readonly words: readonly string[];
+  /** The same sentence, whatever its marks and signs. */
+  readonly exact: string;
+  /** The same but for articles, endings and the order of the words in each of its parts. */
+  readonly loose: string;
+  /** It holds a number, or hangs on the sentence before it that does. */
+  readonly isRule: boolean;
+  /** It leaves something open: „Offen: …“. */
+  readonly isOpen: boolean;
+}
+
+/** The text of a line; a new line inside a text is only where the file wraps. */
+const plain = (nodes: readonly Inline[]): string =>
+  nodes
+    .map((node) => {
+      if ("children" in node) return plain(node.children);
+      if (node.kind === "break") return "\n";
+      return node.kind === "text" || node.kind === "code" ? node.text.replace(/\s+/g, " ") : " ";
+    })
+    .join("");
+
+/** The lines of a text; a row of a table is one, since a cell alone says nothing. */
+function linesOf(blocks: readonly Block[]): string[] {
+  return blocks.flatMap((block): string[] => {
+    switch (block.kind) {
+      case "heading":
+        // „2.1 Waage einschalten“: its own number says nothing.
+        return [plain(block.children).replace(/^\s*\d+(?:\.\d+)*\.?\s+(?=\p{L})/u, "")];
+      case "paragraph":
+        return plain(block.children).split("\n");
+      case "list":
+        return block.items.flatMap((item) => linesOf(item.blocks));
+      case "quote":
+        return linesOf(block.blocks);
+      case "table":
+        return [block.head, ...block.rows].map((row) =>
+          row
+            .map((cell) => plain(cell).replace(/\s+/g, " ").trim())
+            .filter((cell) => cell !== "")
+            .join(" – "),
+        );
+      case "code":
+        return block.text.split("\n");
+      default:
+        return [];
+    }
+  });
+}
+
+const GERMAN = /\b(?:der|die|das|und|ist|nicht|mit|den|ein|eine|auf|bei|ab|bis)\b/gi;
+const ENGLISH = /\b(?:the|and|is|not|with|of|to|an|on|at|from|in)\b/gi;
+
+/** In German „1,250“ is a little more than one, in English more than a thousand. */
+function readsGerman(lines: readonly string[]): boolean {
+  let more = 0;
+  for (const line of lines)
+    more += (line.match(GERMAN)?.length ?? 0) - (line.match(ENGLISH)?.length ?? 0);
+  return more >= 0;
+}
+
+/** Words that end with a point and no sentence. */
+const SHORT =
+  /(?:^|[\s(])(?:z\.\s?b|d\.\s?h|u\.\s?a|i\.\s?d\.\s?r|ca|nr|no|abs|abb|kap|art|bzw|usw|etc|evtl|ggf|inkl|exkl|max|min|mind|vgl|std|stk|tel|fig|e\.\s?g|i\.\s?e|approx|incl|[a-z]|\d{1,2})\.$/i;
+
+function partsOf(line: string): string[] {
+  const parts: string[] = [];
+  let part: string[] = [];
+  for (const piece of line
+    .replace(/\s+/g, " ")
+    .trim()
+    .split(/(?<=[.!?]["“”»)]?) /)) {
+    part.push(piece);
+    if (SHORT.test(piece.length > 12 ? piece.slice(-12) : ` ${piece}`)) continue;
+    parts.push(part.join(" "));
+    part = [];
+  }
+  if (part.length > 0) parts.push(part.join(" "));
+  return parts.filter((one) => one !== "");
+}
+
+/** Such a sentence speaks of the limit that the one before it names. */
+const HANGS_ON =
+  /^(?:darunter|darüber|unterhalb|oberhalb|sonst|andernfalls|ansonsten|below (?:that|this|it)|above (?:that|this|it)|otherwise)(?![\p{L}])/iu;
+const OPEN = /^\s*(?:offen|open)\s*:/i;
+
+function sentencesOf(lines: readonly string[], isGerman: boolean): Sentence[] {
+  const all = lines.flatMap((line) => {
+    const isOpen = OPEN.test(line);
+    let isRule = false;
+    return partsOf(line).map((text) => {
+      const said = read(text, isGerman);
+      isRule = said.figures.length > 0 || (isRule && HANGS_ON.test(text));
+      return { ...said, text, isRule, isOpen };
+    });
+  });
+  return all.map(({ clauses, ...one }, at) => {
+    const words = clauses.flat();
+    const parts = clauses.map((clause) => {
+      const content = clause.filter((word) => !SMALL.has(word)).map(stemOf);
+      // „5.000 … Leitung, 50.000 … Geschäftsführung“: with two amounts of one kind their order says which belongs to what.
+      return hasTwoOfAKind(content) ? content.join(" ") : content.sort().join(" ");
+    });
+    return {
+      ...{ ...one, at: at / all.length, exact: words.join(" ") },
+      words: words.filter((word) => !SMALL.has(word)).map(stemOf),
+      // Which part stands first does not matter, but what stands in which part does: „A schließen und B öffnen“.
+      loose: parts.sort().join(" | "),
+    };
+  });
+}
+
+const unitOf = (word: string) => (/\d/.test(word) ? (word.split("_")[1] ?? "") : undefined);
+
+function hasTwoOfAKind(words: readonly string[]): boolean {
+  const units = words.flatMap((word) => unitOf(word) ?? []);
+  return new Set(units).size < units.length;
+}
+
+// ------------------------------------------------------------------------------------------------------------ numbers
+
+const group = (names: Readonly<Record<string, string>>) =>
+  new Map(Object.entries(names).flatMap(([name, all]) => all.split(" ").map((one) => [one, name])));
+
+/** How a number is limited, by the words before it. */
+const LIMITS = group({
+  ">=": "ab mindestens mind min wenigstens frühestens from least minimum ≥ >=",
+  ">": "über mehr oberhalb übersteigt überschreitet übersteigen überschreiten over above exceeds exceed exceeding > more",
+  "<=": "bis höchstens maximal max spätestens innerhalb binnen up most within until ≤ <= maximum",
+  "<": "unter weniger unterhalb unterschreitet unterschreiten below under less fewer <",
+});
+const NOT: Readonly<Record<string, string>> = { ">": "<=", "<": ">=", ">=": "<", "<=": ">" };
+/** Words that may stand between the limit and its number: „bis zu 5“, "more than 5", „innerhalb von 3“. */
+const BETWEEN = new Set("zu zum als von einem einer den dem der to than at of a the".split(" "));
+/** Behind the number: „5.000 EUR oder mehr“. */
+const BEHIND = /^(?:oder|und|or|and) (mehr|höher|darüber|more|above|weniger|darunter|less|below)$/;
+
+const UNITS = group({
+  eur: "eur euro euros €",
+  usd: "usd $ dollar dollars",
+  chf: "chf franken",
+  gbp: "gbp £",
+  "%": "% prozent percent",
+  st: "stück stk stücke pieces pcs piece",
+  sec: "sekunde sekunden s sek seconds second",
+  minute: "min minute minuten minutes",
+  hour: "stunde stunden h std hours hour",
+  day: "tag tage tagen tages day days",
+  workday: "arbeitstag arbeitstage arbeitstagen werktag werktage werktagen workday workdays",
+  week: "woche wochen week weeks",
+  month: "monat monate monaten months month",
+  year: "jahr jahre jahren years year",
+  clock: "uhr o'clock",
+  kg: "kg kilo kilogramm",
+  g: "g gramm",
+  t: "t tonnen tonne",
+  mm: "mm millimeter",
+  cm: "cm zentimeter",
+  m: "m meter metern",
+  l: "l liter litern",
+  ml: "ml milliliter",
+  "°c": "°c",
+  "°f": "°f",
+  "°": "° grad",
+  // Two people, two signatures: a rule as good as an amount.
+  person: "person personen persons people",
+  signature: "unterschrift unterschriften signature signatures",
+  bar: "bar",
+  v: "v volt",
+  ampere: "ampere",
+  kw: "kw",
+  nm: "nm",
+});
+const MONEY = new Set(["eur", "usd", "chf", "gbp"]);
+/** What there may be one of, as a rule: „nach einer Stunde“. */
+const ONE_OF = new Set("sec minute hour day workday week month year person signature".split(" "));
+const ONE = new Set("ein eine einen einem einer eines one".split(" "));
+
+const WORDS = new Map(
+  [
+    "zwei drei vier fünf sechs sieben acht neun zehn elf zwölf",
+    "two three four five six seven eight nine ten eleven twelve",
+  ]
+    .flatMap((all) => all.split(" ").map((word, at) => [word, String(at + 2)] as const))
+    .concat([
+      ["fünfzehn", "15"],
+      ["fifteen", "15"],
+      ["zwanzig", "20"],
+      ["twenty", "20"],
+      ["dreißig", "30"],
+      ["thirty", "30"],
+      ["vierzig", "40"],
+      ["forty", "40"],
+      ["fünfzig", "50"],
+      ["fifty", "50"],
+      ["sechzig", "60"],
+      ["sixty", "60"],
+      ["hundert", "100"],
+      ["tausend", "1000"],
+    ]),
+);
+/** A number behind one of these names a place, and changes with every new line above it. */
+const PLACES = new Set(
+  "schritt schritte schritten punkt punkte punkten abschnitt kapitel kap seite seiten abbildung abb bild tabelle zeile spalte position pos nr nummer version iso din en iec step steps section chapter page pages figure fig table line row column item number no".split(
+    " ",
+  ),
+);
+/** Words that make no other rule: articles, and how a person is spoken to. */
+const SMALL = new Set(
+  "der die das den dem des ein eine einen einem einer eines the a an sie bitte you please".split(
+    " ",
+  ),
+);
+
+const TIME = /^(\d{1,2})[:.](\d{2})$/;
+const DATE = /^\d{1,4}(?:[./-]\d{1,4}){2}$/;
+/** Two capital letters or more and a number are a name: EK-2140, LA-6208, EK21. */
+const CODE = /(?<![\p{L}\d])\p{Lu}{2,}[-_/]?\d[\p{L}\d_/-]*/gu;
+/** A sign that begins or ends a word and is none of it; the sign of a number and of a unit is. */
+const isPartOfWord = (sign: string | undefined) =>
+  sign !== undefined && /[\p{L}\d%°€$£≥≤<>±]/u.test(sign);
+
+function bare(token: string): string {
+  let [start, end] = [0, token.length];
+  while (start < end && !isPartOfWord(token[start])) {
+    if (/[-+]/.test(token[start] as string) && /\d/.test(token[start + 1] ?? "")) break;
+    start++;
+  }
+  while (end > start && !isPartOfWord(token[end - 1])) end--;
+  return token.slice(start, end);
+}
+
+interface Said {
+  /** Its words in small letters, by the parts between commas and „und“; each number is one word with its unit and its limit, `>=5000_eur`. */
+  readonly clauses: string[][];
+  readonly figures: string[];
+}
+
+function read(text: string, isGerman: boolean): Said {
+  const tokens = text
+    .replace(
+      CODE,
+      (code) => ` ${code.replace(/\d/g, (digit) => String.fromCodePoint(0x2460 + Number(digit)))} `,
+    )
+    .replaceAll("²", "2")
+    .replaceAll("³", "3")
+    .replaceAll("−", "-")
+    .toLowerCase()
+    .replace(/[\u00a0\u2009\u202f]/g, " ")
+    // 50 000, as some write it.
+    .replace(/(?<![\d.,])(\d{1,3}) (?=\d{3}(?: \d{3})*(?![\d.,]))/g, "$1\u0001")
+    .replaceAll("\u0001", "")
+    .replace(/°\s?([cf])(?!\p{L})/gu, " °$1 ")
+    .replace(/(\d)\s?([€$£%°])(?![cf](?!\p{L}))/gu, "$1 $2 ")
+    .replace(/(>=|<=|[€$£≥≤<>±])\s?(?=[-+]?\d)/g, " $1 ")
+    .replace(/(\d)\s?[–—]\s?(?=\d)/g, "$1 bis ")
+    .replace(/(?<![\p{L}\d-])(\d[\d.,:]*)\s?-\s?(?=\d[\d.,:]*(?![\p{L}\d-]))/gu, "$1 bis ")
+    // „5kg“ and „5 kg“ are one; „5x“ and „100x200“ stay what they are.
+    .replace(/(?<![\p{L}\d-])([-+]?\d[\d.,]*)(?!x)(\p{L}+\d?)(?![\p{L}\d-])/gu, "$1 $2")
+    .replace(/[,;:](?=\s|$)|\s[–—-]\s/g, " , ")
+    .split(/[\s"“”„»«‚‘()[\]{}…]+/)
+    .map((token) => (token === "," ? token : bare(token)))
+    .filter((token) => token !== "");
+  const clauses: string[][] = [[]];
+  const figures: string[] = [];
+  /** The number before this one named a place: „Schritte 3 bis 5“. */
+  let isPlace = false;
+  for (let at = 0; at < tokens.length; at++) {
+    const token = tokens[at] as string;
+    const clause = clauses.at(-1) as string[];
+    if (token === ",") {
+      if (clause.length > 0) clauses.push([]);
+      continue;
+    }
+    const found = numberAt(tokens, at, isGerman, isPlace);
+    if (found === undefined) {
+      if (/^(?:und|and|oder|or)$/.test(token) && !startsNumber(tokens, at + 1) && clause.length > 0)
+        clauses.push([token]);
+      else {
+        clause.push(WORDS.get(token) ?? token);
+        if (!JOINS.has(token)) isPlace = false;
+      }
+      continue;
+    }
+    isPlace = found === "place";
+    if (found === "place") {
+      clause.push("#");
+      continue;
+    }
+    const { value } = found;
+    // Its currency may stand before it.
+    let start = clause.length;
+    let unit = UNITS.get(tokens[at + 1] ?? "");
+    if (unit !== undefined) at++;
+    else if (MONEY.has(UNITS.get(clause[start - 1] ?? "") ?? ""))
+      unit = UNITS.get(clause[--start] as string);
+    // „5 bis 10 °C“: the first one is in degrees as well.
+    else if (JOINS.has(tokens[at + 1] ?? "") && startsNumber(tokens, at + 2))
+      unit = UNITS.get(tokens[at + 3] ?? "");
+    let limitAt = start - 1;
+    while (limitAt >= start - 2 && BETWEEN.has(clause[limitAt] ?? "")) limitAt--;
+    let limit = LIMITS.get(clause[limitAt] ?? "") ?? "";
+    if (limit !== "" && /^(?:nicht|not|no)$/.test(clause[limitAt - 1] ?? "")) {
+      limit = NOT[limit] ?? "";
+      limitAt--;
+    }
+    if (limit !== "") start = limitAt;
+    else {
+      const [, behind = ""] = BEHIND.exec(tokens.slice(at + 1, at + 3).join(" ")) ?? [];
+      if (behind !== "") {
+        limit = /^(?:weniger|darunter|less|below)$/.test(behind) ? "<=" : ">=";
+        at += 2;
+      }
+    }
+    // The word of the limit is in the figure: „höchstens“ and „max.“ are one.
+    clause.length = Math.max(0, start);
+    const figure = `${limit}${unit === "clock" ? timeOf(value) : value}`;
+    figures.push(unit === undefined ? figure : `${figure} ${unit}`);
+    clause.push(unit === undefined ? figure : `${figure}_${unit}`);
+  }
+  return { clauses: clauses.filter((clause) => clause.length > 0), figures };
+}
+
+/** Words between two numbers of one kind. */
+const JOINS = new Set("bis und to and oder or".split(" "));
+const startsNumber = (tokens: readonly string[], at: number) => /^[-+]?\d/.test(tokens[at] ?? "");
+const timeOf = (value: string) => {
+  const [hour = "", minute = "00"] = value.split(/[:.]/);
+  return `${Number(hour)}:${minute.padEnd(2, "0")}`;
+};
+
+/** The number at this place as `5000` or `2.5`; `place` for one that names a place in the text, `undefined` for any other word. */
+function numberAt(
+  tokens: readonly string[],
+  at: number,
+  isGerman: boolean,
+  isAfterPlace: boolean,
+): { readonly value: string } | "place" | undefined {
+  const token = tokens[at] as string;
+  const [before = "", next = ""] = [tokens[at - 1], tokens[at + 1]];
+  const unit = UNITS.get(next);
+  const isLimited = LIMITS.has(before) || (BETWEEN.has(before) && LIMITS.has(tokens[at - 2] ?? ""));
+  if (ONE.has(token)) return unit !== undefined && ONE_OF.has(unit) ? { value: "1" } : undefined;
+  const word = WORDS.get(token);
+  // „Die zwei Bildschirme“ is no rule yet, „fünf Proben“ is.
+  if (word !== undefined)
+    return word !== "2" || isLimited || unit !== undefined ? { value: word } : undefined;
+  if (!/\d/.test(token)) return undefined;
+  const isPlain = /^\d+(?:\.\d+)*$/.test(token);
+  if (isPlain && unit === undefined && (PLACES.has(before) || (isAfterPlace && JOINS.has(before))))
+    return "place";
+  // So long without a mark between them they are the number of an order, not an amount.
+  if (/^\d{7,}$/.test(token) && unit === undefined && !isLimited) return undefined;
+  if (DATE.test(token)) return { value: token.replace(/(?<!\d)0+(?=\d)/g, "") };
+  const [, hour, minute] = TIME.exec(token) ?? [];
+  if (hour !== undefined && (token.includes(":") || unit === "clock"))
+    return { value: `${Number(hour)}:${minute}` };
+  return { value: amountOf(token, isGerman) };
+}
+
+/** An amount in one form, whatever its marks; anything else with a digit in it as it is written, „100x200x5“. */
+function amountOf(token: string, isGerman: boolean): string {
+  const [, sign = "", digits = ""] = /^([-+]?)(\d+(?:[.,'’]\d+)*)$/.exec(token) ?? [];
+  if (digits === "") return token;
+  const marks = digits.replace(/\d/g, "");
+  const thousands = isGerman ? "." : ",";
+  const last = marks.at(-1);
+  const end = digits.slice(digits.lastIndexOf(last ?? "") + 1);
+  const isWhole =
+    last === undefined ||
+    (end.length === 3 && (last === thousands || /['’]/.test(last) || marks.length > 1));
+  if (isWhole) return sign + digits.replace(/\D/g, "");
+  const whole = digits.slice(0, digits.length - end.length).replace(/\D/g, "");
+  const rest = end.replace(/0+$/, "");
+  return sign + (rest === "" ? whole : `${whole}.${rest}`);
+}
+
+/** A word without its ending, so that „Freigabeblatt drucken“ and „Freigabeblätter druckt“ are not told apart by grammar alone. */
+const stemOf = (word: string) =>
+  word.length > 4 && /^\p{L}+$/u.test(word) ? word.replace(/(?:e[nmrs]|et|st|[enst])$/u, "") : word;
+
+// ----------------------------------------------------------------------------------------------------------- partners
+
+interface Place extends Pick<Sentence, "text" | "at" | "figures" | "words"> {
+  /** Two sentences: one may have become two. */
+  readonly isPair: boolean;
+}
+
+const placesOf = (all: readonly Sentence[]): Place[] =>
+  all.flatMap((one, index): Place[] => {
+    const next = all[index + 1];
+    const single = { ...one, isPair: false };
+    if (next === undefined) return [single];
+    return [
+      single,
+      {
+        ...{ text: `${one.text} ${next.text}`, at: one.at, isPair: true },
+        figures: [...one.figures, ...next.figures],
+        words: [...one.words, ...next.words],
+      },
+    ];
+  });
+
+/** With less in common it is another sentence. */
+const ALIKE = 0.4;
+/** Enough for one that has all the numbers. */
+const ALIKE_WITH_NUMBERS = 0.25;
+const NUMBERS_COUNT = 0.15;
+/** A word that stands in more places than this tells none of them from the others. */
+const RARE = 60;
+/** So many places are looked at for one sentence: those with its rare words, and those about where it stood, as in a table whose rows are alike. */
+const [BY_WORDS, NEARBY] = [20, 12];
+
+function partners(places: readonly Place[], sentences: number) {
+  const index = new Map<string, number[]>();
+  for (const [at, { words }] of places.entries())
+    for (const word of new Set(words)) {
+      const all = index.get(word);
+      if (all === undefined) index.set(word, [at]);
+      else all.push(at);
+    }
+  const near = (one: Sentence): number[] => {
+    let [low, high] = [0, places.length];
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if ((places[middle] as Place).at < one.at) low = middle + 1;
+      else high = middle;
+    }
+    const from = Math.max(0, low - NEARBY);
+    return Array.from(
+      { length: Math.min(places.length, low + NEARBY) - from },
+      (_, at) => from + at,
+    );
+  };
+  return (one: Sentence): Place | undefined => {
+    const hits = new Map<number, number>();
+    for (const word of new Set(one.words)) {
+      const all = index.get(word) ?? [];
+      if (all.length <= RARE) for (const at of all) hits.set(at, (hits.get(at) ?? 0) + 1);
+    }
+    const byWords = [...hits]
+      .sort(([a, x], [b, y]) => y - x || a - b)
+      .slice(0, BY_WORDS)
+      .map(([at]) => at);
+    let best: Place | undefined;
+    let most = 0;
+    for (const at of [...new Set([...byWords, ...near(one)])].sort((a, b) => a - b)) {
+      const place = places[at] as Place;
+      const alike =
+        (2 * commonOf(one.words, place.words)) / (one.words.length + place.words.length);
+      const hasNumbers = one.figures.length > 0 && hasAll(place.figures, one.figures);
+      if (alike < (hasNumbers ? ALIKE_WITH_NUMBERS : ALIKE)) continue;
+      // Of two that are equally alike the one that is nearer to where it stood.
+      const far = Math.abs(place.at - one.at) * Math.min(0.1, 10 / Math.max(1, sentences));
+      const score = alike + (hasNumbers ? NUMBERS_COUNT : 0) - (place.isPair ? 0.05 : 0) - far;
+      if (score > most) [best, most] = [place, score];
+    }
+    return best;
+  };
+}
+
+const counted = (all: readonly string[]) => {
+  const counts = new Map<string, number>();
+  for (const one of all) counts.set(one, (counts.get(one) ?? 0) + 1);
+  return counts;
+};
+
+function commonOf(a: readonly string[], b: readonly string[]): number {
+  const counts = counted(b);
+  let common = 0;
+  for (const one of a) {
+    const left = counts.get(one) ?? 0;
+    if (left === 0) continue;
+    counts.set(one, left - 1);
+    common++;
+  }
+  return common;
+}
+
+/** Whether `all` holds each of `some`, as often as it is there. */
+const hasAll = (all: readonly string[], some: readonly string[]) =>
+  commonOf(some, all) === some.length;

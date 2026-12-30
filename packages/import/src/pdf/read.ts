@@ -25,6 +25,7 @@ import { gridsOf } from "./grid";
 import { blocksByPosition, countSizes, type Sizes, sizesOf } from "./layout";
 import { annotationsOf, openWhole } from "./open";
 import { pictureOf } from "./pictures";
+import { withoutContent } from "./repair";
 import { splitSheets } from "./split";
 import { blocksByTags, type TagNode } from "./tags";
 import { blocksOfTurned } from "./turned";
@@ -32,7 +33,7 @@ import { writePage } from "./write";
 
 /** What a page of the file has and its text does not, or has only in a simpler form. */
 export type PdfLost =
-  /** The file names the page, and it is not in it. */
+  /** The file names the page, and it or its content is not in it. */
   | "page-missing"
   | "table-printed"
   | "table-simplified"
@@ -99,7 +100,7 @@ const DRAWING = 5;
 /** A page that has been read and waits for its neighbours. */
 interface Held {
   readonly number: number;
-  /** The file names it, and it is not there. */
+  /** The file names it, and it is not there, or its content is not. */
   readonly isMissing: boolean;
   readonly drawing: PageDrawing;
   readonly tree: TagNode | null;
@@ -107,6 +108,12 @@ interface Held {
   readonly edges: readonly EdgeText[];
   readonly tooLarge: number;
 }
+
+const showsNothing = (drawing: PageDrawing): boolean =>
+  [
+    ...[drawing.texts, drawing.unseen, drawing.recognised],
+    ...[drawing.pictures, drawing.rules, drawing.shapes],
+  ].every(({ length }) => length === 0);
 
 /** A page that is not in the file. */
 const NOTHING = {
@@ -206,6 +213,21 @@ async function readPages(
     }
     const sizes = { ...sizesOf(letters), signed, exact: signed && isExact(spaces) };
 
+    /** The pages whose content is not in the file. Looked for once, and only when a page shows nothing: pdf.js says nothing of it. */
+    let lacking: ReadonlySet<number> | undefined;
+    const lacksContent = async (drawing: PageDrawing, object: number | undefined) => {
+      if (object === undefined || !showsNothing(drawing)) return false;
+      if (lacking === undefined) {
+        const objects = new Set<number>();
+        for (let number = 1; number <= total; number++) {
+          const { ref } = await pdf.getPage(number);
+          if (ref) objects.add(ref.num);
+        }
+        lacking = withoutContent(await pdf.getData(), objects);
+      }
+      return lacking.has(object);
+    };
+
     const held: Held[] = [];
     let done = 0;
     const pictures = new Map<string, Made>();
@@ -216,7 +238,8 @@ async function readPages(
         const { page, drawing, left } = await draw(number);
         const tree = (await page.getStructTree().catch(() => null)) as TagNode | null;
         held.push({
-          ...{ number, isMissing: false, drawing, tooLarge: left },
+          ...{ number, drawing, tooLarge: left },
+          isMissing: left === 0 && (await lacksContent(drawing, page.ref?.num)),
           tree,
           pictures: await picturesOf(page as unknown as PdfPage, drawing, options, pictures),
           edges: edgeTexts(drawing, number, tree !== null),

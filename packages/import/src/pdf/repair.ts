@@ -25,6 +25,8 @@ const referenceIn = (text: string, key: string): Reference | undefined => {
   return at === -1 || found === null ? undefined : [Number(found[1]), Number(found[2])];
 };
 
+const REFERENCES = /(\d{1,9})\s{1,99}(\d{1,5})\s{1,99}R\b/g;
+
 const isDictionary = (text: string | undefined): text is string => text?.startsWith("<<") === true;
 
 /** Without the comments and spaces before it. */
@@ -112,6 +114,16 @@ class Objects {
     return stripped(about.toString("latin1", 0, end === -1 ? undefined : end));
   }
 
+  /** Whether an object stands for itself in the file, as every stream does. */
+  isPlain(number: number): boolean {
+    let place = this.#places.get(number);
+    while (place?.from !== undefined) place = place.before;
+    return (
+      place !== undefined &&
+      !/^\s*null\b/.test(this.#file.toString("latin1", place.at, place.at + 40))
+    );
+  }
+
   /** Whether so much was looked at that nothing more is said. */
   get isSpent(): boolean {
     return this.#left <= 0;
@@ -181,9 +193,7 @@ function missingPages(objects: Objects, root: Reference): Reference[] | undefine
     const end = kids?.indexOf("]") ?? -1;
     if (kids === undefined || end === -1) return false;
     // One by one: a list may name more of them than anybody counts.
-    for (const [, number, generation] of kids
-      .slice(0, end)
-      .matchAll(/(\d{1,9})\s{1,99}(\d{1,5})\s{1,99}R\b/g))
+    for (const [, number, generation] of kids.slice(0, end).matchAll(REFERENCES))
       if (!walk([Number(number), Number(generation)], depth + 1)) return false;
     return true;
   };
@@ -227,4 +237,33 @@ export function withMissingPages(
     file: new Uint8Array(Buffer.concat([file, Buffer.from(written, "latin1")])),
     missing: new Set(own.keys()),
   };
+}
+
+/**
+ * The ones among these pages, by their objects, that name a content and have none of it in the file. A page that is empty on purpose names one that is there, or
+ * none at all. Nothing is said of a file that costs too much to look through.
+ */
+export function withoutContent(data: Uint8Array, pages: Iterable<number>): Set<number> {
+  const objects = new Objects(Buffer.from(data.buffer, data.byteOffset, data.byteLength));
+  const lacking = new Set<number>();
+  for (const page of pages) {
+    const text = objects.of(page);
+    const at = text?.indexOf("/Contents") ?? -1;
+    if (objects.isSpent) return new Set();
+    if (text === undefined || at === -1) continue;
+    const isPart = (one: string) =>
+      [...one.matchAll(REFERENCES)].some(([, number]) => objects.isPlain(Number(number)));
+    const named = referenceIn(text, "/Contents")?.[0];
+    if (named === undefined) {
+      const list = /^\s*\[([^\]]{0,100000})\]/.exec(text.slice(at + 9, at + 100_100))?.[1];
+      if (list !== undefined && /\d/.test(list) && !isPart(list)) lacking.add(page);
+      continue;
+    }
+    // One reference leads to the content, or to the list of its parts.
+    const found = objects.of(named);
+    const isList = found?.startsWith("[") === true;
+    if (isList ? /\d/.test(found) && !isPart(found.slice(0, 100_000)) : !objects.isPlain(named))
+      lacking.add(page);
+  }
+  return lacking;
 }

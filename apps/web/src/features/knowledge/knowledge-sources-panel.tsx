@@ -38,6 +38,7 @@ import {
   useFilesQuestion,
   VersionStays,
 } from "./files";
+import { ChangeNumbers } from "./knowledge-changes";
 import {
   knowledgeFilesQuery,
   knowledgeSourcesQuery,
@@ -490,6 +491,17 @@ function PreparedState(props: {
       files.files.some(isUsable));
   const changes = { ...state?.report, ...files?.counts };
   const number = new Intl.NumberFormat(locale);
+  const leftOut = state !== undefined && (
+    <>
+      {unread > 0 &&
+        ` ${t("knowledge.state.unread", { count: unread, number: number.format(unread) })}`}
+      {state.report.removed > 0 &&
+        ` ${t("knowledge.state.removed", {
+          count: state.report.removed,
+          number: number.format(state.report.removed),
+        })}`}
+    </>
+  );
   return (
     <div
       className="mt-3 rounded-lg bg-surface-subtle px-3 py-2.5 text-[13px]"
@@ -518,25 +530,38 @@ function PreparedState(props: {
       {state !== undefined && state.dictionary !== null && (
         <DictionaryChanges report={state.dictionary} tables={state.pages} done={done} />
       )}
-      {state !== undefined && state.dictionary === null && (
-        <p className="m-0 mt-1">
-          {/* What is gone is known at the end only. */}
-          {t(isReady ? "knowledge.state.report" : "knowledge.state.soFar", {
-            count: state.pages,
-            pages: number.format(state.pages),
-            added: number.format(changes.added ?? 0),
-            changed: number.format(changes.changed ?? 0),
-            gone: number.format(changes.gone ?? 0),
-          })}
-          {unread > 0 &&
-            ` ${t("knowledge.state.unread", { count: unread, number: number.format(unread) })}`}
-          {state.report.removed > 0 &&
-            ` ${t("knowledge.state.removed", {
-              count: state.report.removed,
-              number: number.format(state.report.removed),
-            })}`}
-        </p>
-      )}
+      {state !== undefined &&
+        state.dictionary === null &&
+        (isReady ? (
+          <ChangeNumbers
+            of={{
+              currentRef,
+              source: source.id,
+              seen,
+              lang: source.details?.language ?? undefined,
+            }}
+            pages={state.pages}
+            counts={{
+              added: changes.added ?? 0,
+              changed: changes.changed ?? 0,
+              gone: changes.gone ?? 0,
+            }}
+            isCompared={state.live !== null}
+          >
+            {leftOut}
+          </ChangeNumbers>
+        ) : (
+          <p className="m-0 mt-1">
+            {/* What is gone is known at the end only. */}
+            {t("knowledge.state.soFar", {
+              count: state.pages,
+              pages: number.format(state.pages),
+              added: number.format(changes.added ?? 0),
+              changed: number.format(changes.changed ?? 0),
+            })}
+            {leftOut}
+          </p>
+        ))}
       {files !== undefined && edits && (
         <PreparedFiles currentRef={currentRef} source={source.id} open={files} />
       )}
