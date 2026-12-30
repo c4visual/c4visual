@@ -7,6 +7,7 @@ import { expect, test } from "vitest";
 test("the package exports exactly the documented runtime API", () => {
   expect(Object.keys(markdown).sort()).toEqual([
     "cleanForeignText",
+    "creditsOf",
     "hasContent",
     "numberedHeadings",
     "picturesIn",

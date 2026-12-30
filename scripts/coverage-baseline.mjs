@@ -1,7 +1,7 @@
 // The weekly coverage report against a committed baseline (.github/workflows/coverage.yml): fails
 // when a workspace's own tests cover clearly less than when the baseline was taken, or when one has no
 // baseline, so a drop is noticed without reading the report every week. No gate on pull requests: the measurement takes
-// about 40 minutes.
+// about 10 minutes.
 //
 //   node scripts/workspace-coverage.mjs       measures and writes coverage/workspaces/summary.json
 //   node scripts/coverage-baseline.mjs        compares it with scripts/coverage-baseline.json

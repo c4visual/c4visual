@@ -86,7 +86,14 @@ async function world(licence: string | null = "https://licence.example/by") {
 describe("the schedule", () => {
   test("is off until an Expert sets it, and begins on its day by itself what was read before", async () => {
     const w = await world();
-    const off = { every: null, dueAt: null, waitsFor: null, haltedSince: null, held: null };
+    const off = {
+      every: null,
+      dueAt: null,
+      waitsFor: null,
+      haltedSince: null,
+      held: null,
+      picturesGone: null,
+    };
     expect(await w.about()).toEqual({ canUpdate: true, byRevision: false, ...off });
     expect((await w.at("PUT", { every: "weekly" }, "", w.viewer)).status).toBe(403);
     expect((await w.at("PUT", { every: "daily" })).status).toBe(400);

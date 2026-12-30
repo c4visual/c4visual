@@ -543,6 +543,7 @@
           "missing_key": "Es fehlt der Schlüssel"
         },
         "hint": "Diese Schalter gibt es schon",
+        "lastContact": "{{state}}, zuletzt gemeldet {{at}}",
         "loading": "wird geladen …",
         "meaningState": {
           "broken": "Fehlgeschlagen",
@@ -963,6 +964,7 @@
       "state": {
         "connected": "Verbunden",
         "off": "Nicht eingerichtet",
+        "quiet": "Gerade kein Kontakt",
         "unreachable": "Nicht erreichbar",
         "version": "Verschiedene Versionen",
         "waiting": "Noch nicht gemeldet"
@@ -7257,6 +7259,8 @@
         "layout-doubtful_other": "{{number}} Seiten mit unsicherer Reihenfolge",
         "link_one": "{{number}} Link ohne Ziel",
         "link_other": "{{number}} Links ohne Ziel",
+        "page-missing_one": "{{number}} Seite fehlt in der Datei",
+        "page-missing_other": "{{number}} Seiten fehlen in der Datei",
         "picture-animated_one": "{{number}} animiertes Bild fehlt",
         "picture-animated_other": "{{number}} animierte Bilder fehlen",
         "picture-cropped_one": "{{number}} zugeschnittenes Bild steht ganz da",
@@ -7625,6 +7629,8 @@
       "noMore": "Diese Quelle lässt sich nicht noch einmal von ihrer Website lesen.",
       "now": "Jetzt aktualisieren",
       "nowNamed": "„{{name}}“ jetzt aktualisieren",
+      "picturesGone_one": "Auf einer Seite fehlen seit der letzten Aktualisierung Bilder: Das Wiki gibt sie nicht mehr frei oder nennt keine Lizenz.",
+      "picturesGone_other": "Auf {{number}} Seiten fehlen seit der letzten Aktualisierung Bilder: Das Wiki gibt sie nicht mehr frei oder nennt keine Lizenz.",
       "waits": {
         "busy": "Sie beginnt, sobald die andere Website gelesen ist, die gerade an der Reihe ist.",
         "container": "Sie beginnt, sobald der Wissens-Container verbunden ist.",

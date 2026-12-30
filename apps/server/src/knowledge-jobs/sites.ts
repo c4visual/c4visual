@@ -1,7 +1,9 @@
 import {
   isPageOfReading,
   KNOWLEDGE_BATCH_LIMITS,
+  KNOWLEDGE_REPORT_EXAMPLES,
   type KnowledgeHost,
+  type KnowledgeReport,
   type KnowledgeSiteLook,
   KnowledgeSiteLooked,
   KnowledgeSiteParameters,
@@ -20,6 +22,7 @@ import {
   SiteNext,
   type StartKnowledgeSiteRequest,
 } from "@c4visual/api-contract";
+import { creditsOf } from "@c4visual/markdown";
 import { and, asc, count, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Principal, Transport } from "../auth/permissions.ts";
 import type { Database } from "../db/client.ts";
@@ -133,6 +136,17 @@ export const siteJob = (
     return SiteNext.parse({
       addresses: rows.map(({ address }) => address),
       pageIds: rows.flatMap(({ pageId }) => pageId ?? []),
+      kept: (
+        await keptAt(
+          db,
+          stateOf(job),
+          rows.map(({ address }) => address),
+        )
+      ).flatMap(({ address, text }) => {
+        // Without them all nobody can tell whether they are the same: then it is read again.
+        const credits = creditsOf(text) ?? [];
+        return credits.length === 0 ? [] : [{ address, credits }];
+      }),
     });
   },
 
@@ -166,6 +180,7 @@ export const siteJob = (
     if (run === undefined) return "ended";
     const step = await stepOf(db, id, run, parsed.data);
     if (step === undefined) return "refused";
+    const gone = await picturesGone(db, run.base, parsed.data.pages);
     // Told again after a stop at the very end: the list that is whole stays the one that counts.
     const isNewList = parsed.data.beginsList === true && !run.isListed;
     let number = run.lastBatch + 1;
@@ -192,6 +207,7 @@ export const siteJob = (
           ...(parsed.data.licence === undefined ? {} : { licence: parsed.data.licence }),
         })
         .where(eq(knowledgeSites.state, id));
+      if (gone.count > 0) await addGone(tx, id, gone);
       await counted(tx);
       // Should this run be given out again, it is one that goes on.
       const before = SiteJobParameters.parse(job.parameters);
@@ -267,15 +283,18 @@ const LOST: Readonly<
 async function stepOf(
   db: Database,
   state: string,
-  { start, mediaWiki, isListed }: Run,
-  { pages, unread, found, articles = [], skipped = [] }: SiteBatch,
+  { start, mediaWiki, isListed, base }: Run,
+  { pages, unread, found, articles = [], stays = [], skipped = [] }: SiteBatch,
 ) {
   // A wiki read over its interface has a list of its own, and any other site has none.
   const byInterface = mediaWiki?.way === "interface" ? mediaWiki : undefined;
   if (byInterface === undefined ? articles.length > 0 : found.length > 0) return undefined;
   const belongs = (address: string) => isPageOfReading({ start, mediaWiki }, address);
-  const listed = [...[...pages, ...unread].map((one) => one.listed), ...skipped].map(pageKey);
+  const listed = [...[...pages, ...unread].map((one) => one.listed), ...stays, ...skipped].map(
+    pageKey,
+  );
   if (new Set(listed).size < listed.length) return undefined;
+  if (stays.length > 0 && !(await mayStay(db, state, base, stays))) return undefined;
   const rows = new Map(
     listed.length === 0
       ? []
@@ -346,7 +365,7 @@ async function stepOf(
   return {
     batch: {
       pages: stored,
-      stays: [],
+      stays: stays.map((reference) => ({ reference })),
       unread: [
         ...unread.flatMap(({ listed: address, code }) =>
           isNew(address) ? [{ reference: address, code }] : [],
@@ -372,8 +391,120 @@ type Run = Pick<
 > & { readonly base: string | null };
 
 /**
+ * The articles with pictures that wait on the list in the very revision the state in use has, and their text there. Such an article is asked for nothing but the licences of its
+ * pictures (#822).
+ */
+const keptArticles = (db: Database, state: string) =>
+  db
+    .select({
+      ...{ key: knowledgeSitePages.key, address: knowledgeSitePages.address },
+      ...{ place: knowledgeSitePages.place, text: knowledgePages.text },
+    })
+    .from(knowledgeSitePages)
+    .innerJoin(knowledgeSites, eq(knowledgeSites.state, knowledgeSitePages.state))
+    .innerJoin(knowledgeStates, eq(knowledgeStates.id, knowledgeSitePages.state))
+    .innerJoin(
+      knowledgeStatePages,
+      and(
+        eq(knowledgeStatePages.state, knowledgeStates.base),
+        eq(knowledgeStatePages.key, knowledgeSitePages.key),
+      ),
+    )
+    .innerJoin(knowledgePages, eq(knowledgePages.id, knowledgeStatePages.page))
+    .where(
+      and(
+        ...[
+          waiting(state),
+          eq(knowledgeSites.onlyChanged, true),
+          eq(knowledgeSites.isListed, true),
+        ],
+        eq(knowledgePages.revision, knowledgeSitePages.revision),
+        sql`cardinality(${knowledgePages.pictures}) > 0`,
+      ),
+    )
+    .as("kept");
+
+async function keptAt(db: Database, state: string, addresses: readonly string[]) {
+  if (addresses.length === 0) return [];
+  const kept = keptArticles(db, state);
+  return db
+    .select({ address: kept.address, text: kept.text })
+    .from(kept)
+    .where(inArray(kept.key, addresses.map(pageKey)))
+    .orderBy(asc(kept.place));
+}
+
+/** Only what was given out as such may stay. One that an Expert has taken out for good since is left to the entrance, which counts it. */
+async function mayStay(
+  db: Database,
+  state: string,
+  base: string | null,
+  stays: readonly string[],
+): Promise<boolean> {
+  const kept = new Set((await keptAt(db, state, stays)).map(({ address }) => address));
+  const others = stays.filter((address) => !kept.has(address)).map(pageKey);
+  if (others.length === 0) return true;
+  if (base === null) return false;
+  const there = and(eq(knowledgeStatePages.state, base), inArray(knowledgeStatePages.key, others));
+  return (await db.$count(knowledgeStatePages, there)) === 0;
+}
+
+/** An address in one form: the text in use has brackets as `%28`, and the wiki may name them as they are. */
+const plainAddress = (address: string) => {
+  try {
+    return decodeURIComponent(address);
+  } catch {
+    return address;
+  }
+};
+
+/** The pages that lost a picture the state in use shows, because the container has left it out for its licence. */
+async function picturesGone(
+  db: Database,
+  base: string | null,
+  pages: SiteBatch["pages"],
+): Promise<Gone> {
+  const none: Gone = { count: 0, pages: [] };
+  const left = pages.filter(({ barred = [] }) => barred.length > 0);
+  if (base === null || left.length === 0) return none;
+  const keys = left.map(({ page }) => pageKey(page.reference));
+  const before = await db
+    .select({ key: knowledgeStatePages.key, text: knowledgePages.text })
+    .from(knowledgeStatePages)
+    .innerJoin(knowledgePages, eq(knowledgePages.id, knowledgeStatePages.page))
+    .where(and(eq(knowledgeStatePages.state, base), inArray(knowledgeStatePages.key, keys)));
+  return left.reduce((all, { page: { reference, original }, barred = [] }) => {
+    const key = pageKey(reference);
+    const credits = creditsOf(before.find((one) => one.key === key)?.text ?? "") ?? [];
+    const shown = new Set(credits.map(({ address }) => plainAddress(address)));
+    if (!barred.some((file) => shown.has(plainAddress(file)))) return all;
+    return { count: all.count + 1, pages: [...all.pages, { key, original }] };
+  }, none);
+}
+
+interface Gone {
+  readonly count: number;
+  readonly pages: KnowledgeReport["picturesGoneFrom"];
+}
+
+async function addGone(tx: Database, state: string, gone: Gone): Promise<void> {
+  const [row] = await tx
+    .select({ report: knowledgeStates.report })
+    .from(knowledgeStates)
+    .where(eq(knowledgeStates.id, state));
+  if (row === undefined) return;
+  const { picturesGone: count = 0, picturesGoneFrom: from = [] } = row.report;
+  const report = {
+    ...row.report,
+    picturesGone: count + gone.count,
+    picturesGoneFrom: [...from, ...gone.pages].slice(0, KNOWLEDGE_REPORT_EXAMPLES),
+  };
+  await tx.update(knowledgeStates).set({ report }).where(eq(knowledgeStates.id, state));
+}
+
+/**
  * Hands the articles that the state in use has in the very revision of the list to the entrance as such that stay, once the list is whole: an earlier part of it may be out of
- * date by then. A stop in between is no harm: those that are left come next time, or are read. Answers the number of the next batch, `undefined` when the state has ended.
+ * date by then. One with pictures waits until their licences have been asked for ({@link keptArticles}). A stop in between is no harm: those that are left come next time, or are read. Answers the number of the next batch, `undefined` when the state has ended.
  */
 async function keepUnchanged(
   db: Database,
@@ -397,7 +528,13 @@ async function keepUnchanged(
         ),
       )
       .innerJoin(knowledgePages, eq(knowledgePages.id, knowledgeStatePages.page))
-      .where(and(waiting(state), eq(knowledgePages.revision, knowledgeSitePages.revision)))
+      .where(
+        and(
+          waiting(state),
+          eq(knowledgePages.revision, knowledgeSitePages.revision),
+          eq(sql`cardinality(${knowledgePages.pictures})`, 0),
+        ),
+      )
       .limit(KNOWLEDGE_BATCH_LIMITS.references);
     if (rows.length === 0) return number;
     const keys = rows.map(({ key }) => key);
@@ -644,10 +781,17 @@ export class KnowledgeSites {
       status: isReading ? "reading" : "paused",
       byPerson: site.byPerson,
       closed: isReading ? null : site.closed,
-      left: await this.db.$count(knowledgeSitePages, waiting(id)),
+      ...(await this.left(id)),
       pause: site.pause,
       startedAt: site.startedAt.toISOString(),
     };
+  }
+
+  private async left(state: string): Promise<Pick<KnowledgeSiteProgress, "left" | "questions">> {
+    const left = await this.db.$count(knowledgeSitePages, waiting(state));
+    const [row] = await this.db.select({ pages: count() }).from(keptArticles(this.db, state));
+    const kept = row?.pages ?? 0;
+    return { left, questions: left - kept + Math.ceil(kept / SITE_BATCH_LIMITS.next) };
   }
 
   private async requireWiki(id: string): Promise<void> {

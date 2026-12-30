@@ -18,7 +18,7 @@ Kubernetes, take the same pair as [Run it on Kubernetes](kubernetes.md#run-it-on
 ## Prepare once
 
 A git bundle and a database dump are each consistent, but
-separate commands do not form one atomic cross-store snapshot. So the backup stops the application while it runs (the more pictures and knowledge sources the database holds, the longer), keeps PostgreSQL
+separate commands do not form one atomic cross-store snapshot. So the backup stops the application while it runs (the more pictures and knowledge sources the database holds, the longer: [how long](#how-long-the-app-is-away)), keeps PostgreSQL
 running, and reads the repository through a one-off helper that mounts the `repo` volume
 read-only, without starting the server.
 
@@ -55,7 +55,7 @@ PAIR=$(mktemp -d "$BACKUP_DIR/$DAY.XXXXXX")
 docker compose stop c4visual
 trap 'status=$?; trap - 0; docker compose up -d --wait c4visual || exit 1; exit "$status"' 0
 docker compose -f compose.yaml -f "$BACKUP_DIR/compose.backup.yaml" run --rm --no-deps -T c4visual git -C /data/repo bundle create - --all > "$PAIR/c4visual-repo-$DAY.bundle"
-docker compose exec -T postgres pg_dump -U c4visual -d c4visual -Fc > "$PAIR/c4visual-db-$DAY.dump"
+docker compose exec -T postgres pg_dump -U c4visual -d c4visual -Fc --compress=zstd:1 > "$PAIR/c4visual-db-$DAY.dump"
 (
 cd "$PAIR"
 git bundle list-heads "c4visual-repo-$DAY.bundle" > /dev/null
@@ -90,6 +90,25 @@ printf '%s\n' "$PAIR"
   The app deletes them within 24 hours, a restored one when it starts; the dump keeps them until you rotate it
   out ([Backups in the security overview](security.md#backup-and-restore)). The same holds for the files somebody uploaded for an
   [AI draft of a document](ai-assistant.md#drafts-of-documents).
+
+### How long the app is away
+
+Nearly all of the time goes into the compression of the dump. Measured with 3,000 MB of pictures:
+
+| Command | App away | Dump |
+|---|---|---|
+| With `--compress=zstd:1`, as above | about half a minute | 3.0 GB |
+| Without it, as this guide had it up to version 0.6.3 | about 3 minutes | 3.4 GB |
+
+With few pictures both take seconds. If you have a script of your own, add the option to its `pg_dump`.
+
+- **Backups you already have** restore as before. The commands under [Restore](#restore) read both kinds of dump. We tried both with those
+  3,000 MB: every table, every picture and every ref came back.
+- **PostgreSQL version:** the option needs PostgreSQL 16 or newer with zstd, and a dump goes back into the major version it comes from or a newer one. The image of
+  `compose.yaml`, PostgreSQL 17, can do both. If your PostgreSQL refuses the option, leave it out: the backup is just as good, it only takes longer.
+- **On Kubernetes** the option stands in [the commands there](kubernetes.md#run-it-on-kubernetes).
+- **With single containers,** without Compose, it goes into the same place. Write no `-t`, which would damage the file:
+  `docker exec <PostgreSQL container> pg_dump -U c4visual -d c4visual -Fc --compress=zstd:1 > c4visual-db.dump`
 
 ::: warning Protect the backup like the install
 `umask 077` makes the files readable only by you. The bundle holds the company's architecture

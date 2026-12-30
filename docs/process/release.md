@@ -180,7 +180,7 @@ everybody can download it, also when the owner waits with the tag or decides aga
    both images started on a native arm64 runner through the compose smoke test, then on the volumes of each tested release. The no-cache image build applies
    Debian security updates even when the Node base digest has not been refreshed. Review the
    per-architecture rehearsal scan as well; it deliberately catches previously invisible npm CVEs.
-   Start the **Workspace coverage** workflow by hand on that commit (about 40 minutes) and have it green, so that no release goes
+   Start the **Workspace coverage** workflow by hand on that commit (about 10 minutes) and have it green, so that no release goes
    out unmeasured: `gh workflow run coverage.yml --ref <branch>`. The preflight does not check it; what a red one means stands in
    [workflow.md](workflow.md#measuring-workspace-test-coverage).
 4. **Rehearse the final commit.** Complete the manual Release dry run above. Verify `SHA256SUMS`,

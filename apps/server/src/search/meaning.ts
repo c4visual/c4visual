@@ -45,6 +45,8 @@ export interface MeaningDeps {
   readonly log: { error(object: object, message: string): void };
   /** The install's own switch (`C4V_KNOWLEDGE_MEANING`). */
   readonly isOn: boolean;
+  /** Whether the container is here, as the pages for admins say it: so the two never contradict each other. */
+  readonly isHere: () => boolean;
   /** Milliseconds that only go forward. */
   readonly clock?: () => number;
 }
@@ -73,8 +75,7 @@ export class Meaning {
   /** What an admin sees. */
   get state(): MeaningState {
     if (!this.deps.isOn) return "off";
-    if (this.waiting.size === 0 && this.clock() - this.lastSeen > KNOWLEDGE_TIMES.wait * 2)
-      return "no-container";
+    if (!this.deps.isHere()) return "no-container";
     return this.model === "ready" ? "on" : this.model;
   }
 

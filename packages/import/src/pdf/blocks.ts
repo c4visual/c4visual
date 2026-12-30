@@ -38,6 +38,8 @@ export interface Run {
   readonly look: string;
   /** Whether the texts around it hold signs for their spaces: then a gap without one is no space, however narrow it is. */
   readonly signed: boolean;
+  /** The same for every space of the file's running text ({@link isExact}): there a gap without a sign parts two texts, however narrow it is. */
+  readonly exact: boolean;
   /** The gaps inside it without a sign for a space: spaces, or narrow gaps between two cells. */
   readonly gaps: readonly {
     /** Where the text goes on. */
@@ -51,15 +53,18 @@ export interface Run {
 
 /** Pieces whose lines are closer than this part of their size stand on one line, also a raised figure. */
 const ONE_LINE = 0.35;
-const SPACE = 0.12;
+export const SPACE = 0.12;
 /** A gap wider than a space, for files that write no signs for spaces. */
 export const WIDE_SPACE = 0.42;
 const COLUMN = 0.95;
 
 const oneSpace = (text: string) => text.replace(/\s+/g, " ").trim();
 
-/** The runs of some pieces from top to bottom, each line from left to right; `signed`: the other pages have signs for their spaces. */
-export function runsOf(pieces: readonly TextPiece[], signed = false): Run[] {
+/**
+ * The runs of some pieces from top to bottom, each line from left to right; `signed`: the other pages have signs for their spaces; `exact`: they have one for
+ * every space.
+ */
+export function runsOf(pieces: readonly TextPiece[], signed = false, exact = false): Run[] {
   const lines: { readonly y: number; readonly pieces: TextPiece[] }[] = [];
   for (const piece of [...pieces].sort((a, b) => b.y - a.y || a.x - b.x)) {
     // They come sorted, so only the last lines can be the one it belongs to.
@@ -78,7 +83,7 @@ export function runsOf(pieces: readonly TextPiece[], signed = false): Run[] {
       const last = runs.at(-1);
       const gap = last === undefined ? 0 : x - last.end;
       if (last === undefined || gap >= COLUMN * Math.max(last.size, size)) {
-        runs.push({ text, x, end, y, size, bold, look, signed: false, gaps: [] });
+        runs.push({ text, x, end, y, size, bold, look, signed: false, exact, gaps: [] });
         continue;
       }
       const isParted = gap > SPACE * size && !/\s$/.test(last.text) && !/^\s/.test(text);
@@ -104,6 +109,30 @@ export function hasSigns(runs: readonly Run[]): boolean {
   const spaces = runs.reduce((sum, { text }) => sum + text.split(" ").length - 1, 0);
   return spaces > gaps && 20 * (spaces - gaps) >= gaps;
 }
+
+/** Letters from which on a line may be running text. */
+const LONG = 40;
+
+/**
+ * Counts the spaces of the long lines of a page, those with a sign and those that are only a gap, for {@link isExact}. Gaps below each other part the columns of a
+ * table and are no spaces.
+ */
+export function countSpaces(runs: readonly Run[], spaces: { signs: number; gaps: number }): void {
+  const places = new Map<string, number>();
+  const keysOf = ({ x, end }: Run["gaps"][number]) => [`x${Math.round(x)}`, `e${Math.round(end)}`];
+  for (const key of runs.flatMap(({ gaps }) => gaps.flatMap(keysOf)))
+    places.set(key, (places.get(key) ?? 0) + 1);
+  for (const { text, gaps } of runs) {
+    if (text.length < LONG) continue;
+    const alone = gaps.filter((gap) => keysOf(gap).every((key) => places.get(key) === 1));
+    spaces.gaps += alone.length;
+    spaces.signs += text.split(" ").length - 1 - gaps.length;
+  }
+}
+
+/** Whether a file writes a sign for every space. Some programs leave them out here and there, so that a gap says nothing. */
+export const isExact = ({ signs, gaps }: { readonly signs: number; readonly gaps: number }) =>
+  100 * gaps <= signs;
 
 /** The runs of one line together; `runs` come from top to bottom. */
 export function linesOf(runs: readonly Run[]): Run[][] {
