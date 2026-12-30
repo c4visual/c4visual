@@ -310,6 +310,67 @@ describe("ways to write a number (#905)", () => {
     ]);
   });
 
+  test.each([
+    // Fractions.
+    ["½ l", "5 l"],
+    ["½ l", "¼ l"],
+    ["1½ l", "1 l"],
+    ["1 ½ l", "1 l"],
+    ["½–1 l", "1 l"],
+    ["1⅛ l", "1125 l"],
+    // Signs beside a number.
+    ["5 ‰", "5"],
+    ["5‰", "5 %"],
+    ["5″", "5"],
+    ["5″", "5′"],
+    ["5 ℃", "5"],
+    ["≠ 5 mm", "5 mm"],
+    ["¥ 5", "5"],
+    ["⌀8", "8"],
+    // A space for the thousands.
+    ["5 000,50 kg", "5 000 kg"],
+    ["1 200,500 kg", "1 200 500 kg"],
+    ["1 200.500 kg", "1 200 500 kg"],
+  ])("„%s“ → „%s“ is another number (#922)", (before, after) => {
+    for (const [, kind] of texts(before, after)) expect(["number", "wording"]).toContain(kind);
+  });
+
+  test("„~5 mm“ is about 5 mm", () => {
+    expect(kindOf("Der Spalt ist ~5 mm.", "Der Spalt ist 5 mm.")).toBe("wording");
+    expect(kindOf("Der Spalt ist ≈ 5 mm.", "Der Spalt ist 5 mm.")).toBe("wording");
+    expect(kindOf("Der Spalt ist ~5 mm.", "Der Spalt ist ca. 5 mm.")).toBeUndefined();
+  });
+
+  test.each([
+    ["½ l", "0,5 l"],
+    ["1½ l", "1.5 l"],
+    ["1 ½ l", "1½ l"],
+    ["1200½ l", "1 200 ½ l"],
+    ["5‰", "5 ‰"],
+    ["5 ℃", "5 °C"],
+    ["≠5 mm", "≠ 5 mm"],
+    ["5 000,50 kg", "5000,5 kg"],
+    ["5 000.50 kg", "5000.5 kg"],
+    ["1 200 500,50 kg", "1200500,5 kg"],
+    ["bis 50 000", "bis 50000"],
+    // No amount changes with these.
+    ["= 5 mm", "5 mm"],
+    ["5* mm", "5 mm"],
+    ["„Fehler 5“", '"Fehler 5"'],
+    ["Einkauf → 5 Teile", "Einkauf 5 Teile"],
+  ])("„%s“ → „%s“ is the same one (#922)", (before, after) => {
+    expect(texts(before, after)).toEqual([
+      ["German", undefined],
+      ["English", undefined],
+    ]);
+  });
+
+  test("a space is read like the point of the language", () => {
+    expect(kindOf("Die Grenze ist 5 000,50 EUR.", "Die Grenze ist 5.000,50 EUR.")).toBeUndefined();
+    expect(kindOf("Die Grenze ist 50 000.", "Die Grenze ist 50.000.")).toBeUndefined();
+    expect(kindOf("The limit is 5 000.50 EUR.", "The limit is 5,000.50 EUR.")).toBeUndefined();
+  });
+
   test("marks that fit neither way of writing: in doubt it is another number", () => {
     expect(kindOf("Die Grenze ist 1234.500 kg.", "Die Grenze ist 1234500 kg.")).toBe("number");
     expect(kindOf("Die Adresse ist 10.0.0.1.", "Die Adresse ist 1.0.0.0.1.")).toBe("number");
