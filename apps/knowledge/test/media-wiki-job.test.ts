@@ -1049,6 +1049,57 @@ describe("the licences of pictures that are there already (#822)", () => {
     expect(await says(() => undefined, { NonFree: "1" })).toEqual([false, false]);
   });
 
+  test("one that is read once more for the pictures it lacks loses none of those it has (#924)", async () => {
+    const articles = [articleOf(0, ["A.png", "D.png"])];
+    const all = [
+      { name: "A.png", about: FREE },
+      { name: "D.png", about: FREE },
+    ];
+    const again = async (instead?: Instead, files: readonly InventedFile[] = all) => {
+      const first = await wikiWorld(
+        (path) => (path.includes("/D.png/") ? { status: 503 } : undefined),
+        { articles, files: all },
+      );
+      const mediaWiki = runOf(lookedOf(await first.look(HOME)));
+      first.batches.length = 0;
+      await first.read({ start: HOME, mediaWiki, pictures: true });
+      const w = await wikiWorld(instead, { articles, files });
+      for (const { reference, text } of first.pagesRead()) w.inUse.set(reference, text);
+      w.open.add(HOME);
+      await w.read({ start: HOME, mediaWiki, pictures: true });
+      const names = (text = "") => [...text.matchAll(/Datei:(\w\.png)/g)].map(([, name]) => name);
+      return {
+        shows: w.pagesRead().map(({ text }) => names(text)),
+        stays: w.batches.flatMap(({ stays = [] }) => stays),
+        without: w.batches.flatMap(({ without }) => without ?? []),
+        unread: w.batches.flatMap(({ unread }) => unread),
+      };
+    };
+    const nothing = { shows: [], stays: [], without: [], unread: [] };
+    const fails = (what: string) => (path: string) =>
+      path.includes(what) ? { status: 500 } : undefined;
+    // It is read although no licence has changed, and now the other one is there.
+    expect(await again()).toEqual({ ...nothing, shows: [["A.png", "D.png"]] });
+    // Its host is away again: the article is what it was.
+    expect(await again(fails("/D.png/"))).toEqual({ ...nothing, shows: [["A.png"]] });
+    // Today it would be the other one, or both.
+    expect(await again(fails("/A.png/"))).toEqual({ ...nothing, stays: [HOME] });
+    expect(await again(fails("generator=images"))).toEqual({ ...nothing, stays: [HOME] });
+    // Not read at all it is tried again, and a licence counts all the same.
+    expect(await again(fails("action=parse"))).toMatchObject({
+      ...nothing,
+      unread: [{ listed: HOME }],
+    });
+    const barred = [
+      { name: "A.png", about: { NonFree: "1" } },
+      { name: "D.png", about: FREE },
+    ];
+    expect(await again(fails("action=parse"), barred)).toMatchObject({
+      ...nothing,
+      without: [{ listed: HOME, unread: "unreadable", files: [{ code: "picture-not-free" }] }],
+    });
+  });
+
   test("a wiki that never answers the question ends no update: twice, and nobody asks any more", async () => {
     const articles = Array.from({ length: 180 }, (_, at) => articleOf(at, [`F${at}.png`]));
     const all = {

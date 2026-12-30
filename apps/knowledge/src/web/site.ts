@@ -88,7 +88,7 @@ export class Site<Page extends ReadPage> {
   /** Whether the file with reservations of rights could be asked for: somebody should hear it when an error kept us from it. */
   readonly hasAskedReservations: boolean;
   /** The rules of other hosts, where pictures lie. */
-  readonly #others = new Map<string, Robots | undefined>();
+  readonly #others = new Map<string, Robots | "silent" | undefined>();
   /** Hosts whose pictures did not come, and how often in a row. */
   readonly #silent = new Map<string, number>();
   #refused = 0;
@@ -279,8 +279,8 @@ export class Site<Page extends ReadPage> {
     } else {
       const { pathname, search } = new URL(address);
       const rules = await this.#rulesOf(origin);
-      if (rules === undefined) return client.isAllowed(address) ? "later" : "missing";
-      if (!rules.allows(pathname + search)) return "missing";
+      if (rules === "silent") return "later";
+      if (rules?.allows(pathname + search) !== true) return "missing";
     }
     try {
       const answer = await client.get(address, {
@@ -301,15 +301,18 @@ export class Site<Page extends ReadPage> {
     }
   }
 
-  /** `undefined` when the host cannot be asked for its rules: then nothing is taken from it. */
-  async #rulesOf(origin: string): Promise<Robots | undefined> {
+  /** Without its rules nothing is taken from a host. `silent`: it did not answer, and may do so another day; `undefined`: it wants no readers, or this install may not ask it. */
+  async #rulesOf(origin: string): Promise<Robots | "silent" | undefined> {
     if (origin === this.origin) return this.robots;
     if (!this.#others.has(origin)) {
       const rules = await robotsOf(origin, this.#options).catch((error: unknown) => {
-        if (error instanceof SiteClosed) return undefined;
-        throw error;
+        if (!(error instanceof SiteClosed)) throw error;
+        const { reason, failure } = error;
+        const isToday = failure === undefined || NOT_NOW.has(failure);
+        return reason === "robots-unreachable" && isToday ? "silent" : undefined;
       });
-      this.#others.set(origin, rules?.isReserved === true ? undefined : rules);
+      const isReserved = typeof rules === "object" && rules.isReserved;
+      this.#others.set(origin, isReserved ? undefined : rules);
     }
     return this.#others.get(origin);
   }

@@ -287,7 +287,7 @@ export type Answered =
   /** The state in use has it, and it stays as it is there. */
   | "stays"
   /** The same, but for these pictures. */
-  | { readonly without: Without };
+  | { readonly without: Without; readonly unread?: Unread };
 
 /** Goes through the list of the server to its end. A page that did not work today is held back until the site has answered again. */
 export async function readList(
@@ -343,7 +343,7 @@ export async function readList(
       }
       const answer = await read(listed, pageId);
       if (typeof answer !== "string" && "without" in answer) {
-        await step.stayWithout(listed, answer.without);
+        await step.stayWithout(listed, answer.without, answer.unread);
         continue;
       }
       if (typeof answer !== "string" && "leftOut" in answer && "again" in answer) {

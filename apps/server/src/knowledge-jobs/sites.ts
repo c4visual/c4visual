@@ -24,7 +24,7 @@ import {
   type StartKnowledgeSiteRequest,
 } from "@c4visual/api-contract";
 import { creditsOf, withoutPicturesOf } from "@c4visual/markdown";
-import { and, asc, count, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, count, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import type { Principal, Transport } from "../auth/permissions.ts";
 import type { Database } from "../db/client.ts";
 import { findErrorCode } from "../db/errors.ts";
@@ -42,6 +42,7 @@ import {
   type Ending,
   type KnowledgeEntrance,
   type OldTexts,
+  openRevision,
   type PictureAnswer,
   type Preparer,
   pageKey,
@@ -175,9 +176,13 @@ export const siteJob = (
       .where(eq(knowledgeSites.state, id));
     if (run === undefined) return "ended";
     const { batch, own, oldTexts } = await withTextInUse(db, id, run.base, parsed.data);
-    const step = await stepOf(db, id, run, await leftOpen(db, run.base, batch), own);
+    const step = await stepOf(db, id, run, await leftOpen(db, run, batch), own);
     if (step === undefined) return "refused";
     const gone = await picturesGone(db, run.base, batch.pages);
+    const readAgain = [
+      ...(oldTexts?.size ? [] : batch.pages.map(({ listed }) => listed)),
+      ...(batch.stays ?? []),
+    ].map(pageKey);
     // Told again after a stop at the very end: the list that is whole stays the one that counts.
     const isNewList = parsed.data.beginsList === true && !run.isListed;
     let number = run.lastBatch + 1;
@@ -211,6 +216,7 @@ export const siteJob = (
         })
         .where(eq(knowledgeSites.state, id));
       if (gone.count > 0) await addGone(tx, id, gone);
+      if (run.base !== null && run.onlyChanged) await closeOpen(tx, id, run.base, readAgain);
       await counted(tx);
       // Should this run be given out again, it is one that goes on.
       const before = SiteJobParameters.parse(job.parameters);
@@ -410,13 +416,17 @@ type Run = Pick<
   "start" | "mediaWiki" | "onlyChanged" | "isListed"
 > & { readonly base: string | null };
 
+/** {@link openRevision}: the page in use has the revision of the list, and lacks pictures that may come. */
+const isOpenInUse = sql`${knowledgePages.revision} = ${knowledgeSitePages.revision} || '+'`;
+
 /**
  * The articles with pictures that wait on the list in the very revision the state in use has, and their text there. Such an article is asked for nothing but the licences of its
- * pictures (#822).
+ * pictures (#822). An open one is among them, and is read all the same (#924).
  */
 const keptArticles = (db: Database, state: string) =>
   db
     .select({
+      isOpen: sql<boolean>`${isOpenInUse}`.as("is_open"),
       ...{ key: knowledgeSitePages.key, address: knowledgeSitePages.address },
       ...{ place: knowledgeSitePages.place, text: knowledgePages.text },
     })
@@ -438,7 +448,7 @@ const keptArticles = (db: Database, state: string) =>
           eq(knowledgeSites.onlyChanged, true),
           eq(knowledgeSites.isListed, true),
         ],
-        eq(knowledgePages.revision, knowledgeSitePages.revision),
+        or(eq(knowledgePages.revision, knowledgeSitePages.revision), isOpenInUse),
         sql`cardinality(${knowledgePages.pictures}) > 0`,
       ),
     )
@@ -448,7 +458,7 @@ async function keptAt(db: Database, state: string, addresses: readonly string[])
   if (addresses.length === 0) return [];
   const kept = keptArticles(db, state);
   return db
-    .select({ address: kept.address, text: kept.text })
+    .select({ address: kept.address, text: kept.text, isOpen: kept.isOpen })
     .from(kept)
     .where(inArray(kept.key, addresses.map(pageKey)))
     .orderBy(asc(kept.place));
@@ -472,10 +482,18 @@ async function inUseAt(db: Database, state: string, addresses: readonly string[]
 }
 
 /** Without the licences of all its pictures nobody can tell whether they are the same: then an article is left out here. */
-const withCredits = (articles: readonly { readonly address: string; readonly text: string }[]) =>
-  articles.flatMap(({ address, text }) => {
+const withCredits = (
+  articles: readonly {
+    readonly address: string;
+    readonly text: string;
+    readonly isOpen?: boolean;
+  }[],
+) =>
+  articles.flatMap(({ address, text, isOpen = false }) => {
     const credits = creditsOf(text) ?? [];
-    return credits.length === 0 ? [] : [{ address, credits }];
+    return credits.length === 0
+      ? []
+      : [{ address, credits, ...(isOpen ? { isOpen: true as const } : {}) }];
   });
 
 /** Only what was given out as such may stay. One that an Expert has taken out for good since is left to the entrance, which counts it. */
@@ -494,38 +512,57 @@ async function mayStay(
 }
 
 /**
- * An article that lacks pictures which may come another day goes in without its revision: so the next update reads it again. Only once: when the one in use has none for the same reason,
- * it keeps its revision now, or a wiki that never answers would have the same articles read for ever (#924).
+ * An article that lacks pictures which may come another day goes in as open: the next update reads it again. Only once in a row: when that was so in this very revision already, it rests
+ * now, or a wiki that never answers would have the same articles read for ever (#924). Who wants everything read again gets that chance anew.
  */
-async function leftOpen(db: Database, base: string | null, batch: SiteBatch): Promise<SiteBatch> {
-  const open = batch.pages.filter(({ isOpen }) => isOpen === true);
-  if (open.length === 0) return batch;
-  const keys = open.map(({ page }) => pageKey(page.reference));
-  const tried = new Set(
-    base === null
+async function leftOpen(
+  db: Database,
+  { base, onlyChanged }: Pick<Run, "base" | "onlyChanged">,
+  batch: SiteBatch,
+): Promise<SiteBatch> {
+  const keys = batch.pages.flatMap(({ isOpen, page }) => (isOpen ? [pageKey(page.reference)] : []));
+  if (keys.length === 0) return batch;
+  const inUse = new Map(
+    base === null || !onlyChanged
       ? []
       : (
           await db
-            .select({ key: knowledgeStatePages.key })
+            .select({ key: knowledgeStatePages.key, revision: knowledgePages.revision })
             .from(knowledgeStatePages)
             .innerJoin(knowledgePages, eq(knowledgePages.id, knowledgeStatePages.page))
-            .where(
-              and(
-                eq(knowledgeStatePages.state, base),
-                inArray(knowledgeStatePages.key, keys),
-                isNull(knowledgePages.revision),
-              ),
-            )
-        ).map(({ key }) => key),
+            .where(and(eq(knowledgeStatePages.state, base), inArray(knowledgeStatePages.key, keys)))
+        ).map(({ key, revision }) => [key, revision] as const),
   );
   return {
     ...batch,
     pages: batch.pages.map((one) => {
-      if (one.isOpen !== true || tried.has(pageKey(one.page.reference))) return one;
-      const { revision: _, ...page } = one.page;
-      return { ...one, page };
+      const { reference, revision } = one.page;
+      if (!one.isOpen || revision === undefined) return one;
+      const open = openRevision(revision);
+      if (inUse.get(pageKey(reference)) === open) return one;
+      return { ...one, page: { ...one.page, revision: open } };
     }),
   };
+}
+
+/** The articles at `keys` were read once more: whatever came of it, the pages in use are open no longer. In their own row, since nothing else of them has changed. */
+async function closeOpen(tx: Database, state: string, base: string, keys: readonly string[]) {
+  if (keys.length === 0) return;
+  const open = tx
+    .select({ id: knowledgePages.id })
+    .from(knowledgePages)
+    .innerJoin(knowledgeStatePages, eq(knowledgeStatePages.page, knowledgePages.id))
+    .innerJoin(knowledgeSitePages, eq(knowledgeSitePages.key, knowledgeStatePages.key))
+    .where(
+      and(
+        ...[eq(knowledgeStatePages.state, base), eq(knowledgeSitePages.state, state)],
+        ...[inArray(knowledgeStatePages.key, keys), isOpenInUse],
+      ),
+    );
+  await tx
+    .update(knowledgePages)
+    .set({ revision: sql`rtrim(revision, '+')` })
+    .where(inArray(knowledgePages.id, open));
 }
 
 /**
@@ -567,7 +604,10 @@ async function withTextInUse(
     ...(pageId === null ? {} : { pageId }),
     ...(version === null ? {} : { version }),
     ...(date === null ? {} : { date }),
-    ...(revision === null ? {} : { revision }),
+    // Read once more it is open no longer; one that was not read is what it was.
+    ...(revision === null
+      ? {}
+      : { revision: unread === undefined ? revision.replace(/\+$/, "") : revision }),
     lost: [...counts].map(([code, count]) => ({ code, count })),
   };
   return {
@@ -917,9 +957,13 @@ export class KnowledgeSites {
 
   private async left(state: string): Promise<Pick<KnowledgeSiteProgress, "left" | "questions">> {
     const left = await this.db.$count(knowledgeSitePages, waiting(state));
-    const [row] = await this.db.select({ pages: count() }).from(keptArticles(this.db, state));
-    const kept = row?.pages ?? 0;
-    return { left, questions: left - kept + Math.ceil(kept / SITE_BATCH_LIMITS.next) };
+    const kept = keptArticles(this.db, state);
+    const [row] = await this.db
+      .select({ pages: count() })
+      .from(kept)
+      .where(sql`not ${kept.isOpen}`);
+    const asked = row?.pages ?? 0;
+    return { left, questions: left - asked + Math.ceil(asked / SITE_BATCH_LIMITS.next) };
   }
 
   private async requireWiki(id: string): Promise<void> {

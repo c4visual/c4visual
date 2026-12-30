@@ -253,7 +253,11 @@ export type SiteBatch = z.infer<typeof SiteBatch>;
 /** The licence below a picture, and the page of its file. */
 const KeptCredit = z.object({ text: z.string(), address: z.string() });
 
-const KeptArticle = z.object({ address, credits: z.array(KeptCredit).min(1) });
+const KeptArticle = z.object({
+  ...{ address, credits: z.array(KeptCredit).min(1) },
+  /** Of one in `kept`: other pictures did not come last time (`isOpen` of a page), so it is read once more, and must not lose those it has. */
+  isOpen: z.literal(true).optional(),
+});
 
 /** The addresses to read next, in their order; none: there is nothing left. */
 export const SiteNext = z.object({

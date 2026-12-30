@@ -1149,10 +1149,14 @@ type PageContent = Pick<
   "title" | "text" | "original" | "version" | "date" | "revision" | "lost" | "unread"
 >;
 
-/** What tells whether a page has changed in anything. */
+/** The revision of an article of a wiki that lacks pictures which may come another day: none that its list ever names, so that the next update reads it again (#924). */
+export const openRevision = (revision: string) => `${revision}+`;
+
+/** What tells whether a page has changed in anything. That it is open is no change. */
 export function fingerprintOf(page: PageContent): string {
   // In this order for good: it is compared with what is stored.
-  const { title, text, original, version, date, revision, lost, unread } = page;
+  const { title, text, original, version, date, lost, unread } = page;
+  const revision = page.revision?.replace(/^(\d+)\+$/, "$1") ?? null;
   const content = { title, text, original, version, date, revision, lost, unread };
   return createHash("sha256").update(JSON.stringify(content)).digest("hex");
 }

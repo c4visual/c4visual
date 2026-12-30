@@ -211,8 +211,8 @@ export async function readMediaWiki(
 
   /** Asks for the licences of the pictures these articles show in the state in use, all with one question, and says what follows for each: whether its text may stay as it is, and which of its pictures may, may not, or are gone. */
   const lookUp = async (articles: Kept) => {
-    const all = articles.map(({ address, credits }) => ({
-      address,
+    const all = articles.map(({ address, credits, isOpen = false }) => ({
+      ...{ address, isOpen },
       credits: credits.map((credit) => ({
         ...{ ...credit, name: nameOfFilePage(credit.address) },
         isElsewhere: new URL(credit.address).host !== new URL(start).host,
@@ -232,7 +232,7 @@ export async function readMediaWiki(
       ({ name, isElsewhere }) =>
         isElsewhere && name !== undefined && rights.get(name) !== undefined,
     );
-    return all.map(({ address, credits }) => {
+    return all.map(({ address, credits, isOpen }) => {
       const files = new Map<string, string>();
       const gone = new Map<string, string>();
       const out: Without[number][] = [];
@@ -251,14 +251,15 @@ export async function readMediaWiki(
         else if (isOut) out.push({ address: file, code: now.isFree ? NO_LICENCE : NOT_FREE });
         if (isOut || licence !== text) isSame = false;
       }
-      return { address, isSame, files, gone, out };
+      return { address, isSame, isOpen, files, gone, out };
     });
   };
 
   const staysOf = async (kept: Kept) => {
     const stays = new Set<string>();
+    // One that lacks other pictures is read all the same.
     for (const { address, isSame, ...shown } of await lookUp(kept))
-      if (isSame) stays.add(address);
+      if (isSame && !shown.isOpen) stays.add(address);
       else relicensed.set(address, shown);
     return stays;
   };
@@ -276,7 +277,7 @@ export async function readMediaWiki(
   };
 
   /**
-   * An article that is read again only because of a licence must not lose anything else: it has not changed, so nobody would read it again. When a picture that may stay did not come
+   * An article that is read again only because of a licence, or because it lacks other pictures, must not lose anything else: it has not changed, so nobody would read it again. When a picture that may stay did not come
    * this time, or the article itself, the text in use stays, but without those the wiki does not allow any more (#902). It keeps the number of its revision, so the next update asks for the
    * licences of the others again.
    */
@@ -285,6 +286,9 @@ export async function readMediaWiki(
     if (known === undefined || typeof answer === "string") return answer;
     const { files, gone } = known;
     const out = [...known.out];
+    // Then it lacks what it lacked before, and the next update tries again.
+    if ("leftOut" in answer && known.isOpen)
+      return out.length === 0 ? answer : { without: out, unread: answer.leftOut };
     const { isWhole, barred, missing } = told.get(listed) ?? NOTHING_TOLD;
     // Otherwise nobody knows why a picture is not there, and it would go without a word.
     if ("text" in answer && isWhole) {
@@ -339,6 +343,7 @@ export async function readMediaWiki(
           return { leftOut: error.leftOut };
         });
       // With what is said of its pictures it may be too much. The article is worth more than they are.
+      if ("leftOut" in input && input.leftOut !== "too-large") step.leaveOpen(listed);
       return "leftOut" in input
         ? toInput(listed, read, [...lost, ...names.map(() => MISSING)], number)
         : input;
@@ -365,6 +370,8 @@ const NO_LICENCE = "picture-no-licence" as const;
 
 /** The files an article shows in the state in use, by their names, with the address of their credit. */
 interface Shown {
+  /** It lacks others that may come now: it is read again for these, and not for a licence. */
+  readonly isOpen: boolean;
   readonly files: ReadonlyMap<string, string>;
   readonly gone: ReadonlyMap<string, string>;
   readonly out: Without;

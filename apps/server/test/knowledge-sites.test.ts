@@ -835,41 +835,82 @@ describe("a MediaWiki over its interface", () => {
     });
 
     test("one that lacks pictures only for today is read once more by the next update, and not for ever (#924)", async () => {
-      const { w, update, page } = await updateOf([
-        ["Hauptseite", 1, 10],
-        ["Bestellung", 2, 21],
-        ["Rechnung", 3, 30],
-      ]);
-      const without = {
-        ...page(1, "Neuer Text"),
-        page: { ...article("Bestellung", 2, 21).page, text: "Neuer Text" },
-        isOpen: true,
+      const w = await siteWorld();
+      const one = at("Bestellung");
+      const said = async (revision: number, onlyChanged = true) => {
+        w.later(60_000);
+        const run = await begin(w, onlyChanged);
+        const articles = [listed("Hauptseite", 1, 10), listed("Bestellung", 2, revision)];
+        await run.batch({ ...NOTHING, articles });
+        await run.batch({ ...NOTHING, isListed: true });
+        return run;
       };
-      const finish = async (run: typeof update, more: object = {}) => {
+      type Run = Awaited<ReturnType<typeof said>>;
+      const finish = async (run: Run, more: object) => {
         expect(await run.batch({ ...NOTHING, ...more })).toBe("stored");
         expect(await run.end()).toBe("ended");
+        const { report } = await w.state();
         expect((await w.use(w.id)).status).toBe(200);
+        return report;
       };
-      await finish(update, { pages: [without], stays: [at("Rechnung")] });
-      const again = async () => {
-        w.later(60_000);
-        const next = await begin(w, true);
-        await next.batch({
-          ...NOTHING,
-          articles: [
-            listed("Hauptseite", 1, 10),
-            listed("Bestellung", 2, 21),
-            listed("Rechnung", 3, 30),
-          ],
-        });
-        await next.batch({ ...NOTHING, isListed: true });
-        return next;
+      const first = await said(20, false);
+      const { hash } = await first.picture(Buffer.from(files.png, "base64"));
+      const lacks = (revision: number, text = shows(hash, "A.png")) => {
+        const page = article("Bestellung", 2, revision);
+        return { ...page, page: { ...page.page, text }, isOpen: true };
       };
-      const second = await again();
-      expect(await second.next()).toEqual([at("Bestellung"), at("Rechnung")]);
-      // Its pictures cannot be asked for this time either: now it rests until it changes.
-      await finish(second, { pages: [without], stays: [at("Rechnung")] });
-      expect(await (await again()).next()).toEqual([at("Rechnung")]);
+      await finish(first, { pages: [article("Hauptseite", 1, 10), lacks(20)] });
+
+      // Read once more, but it keeps what it has: the container is told so.
+      const credits = [{ text: "CC BY 4.0", address: file("A.png") }];
+      const second = await said(20);
+      expect((await second.nextRaw()).json).toMatchObject({
+        addresses: [one],
+        kept: [{ address: one, credits, isOpen: true }],
+        before: [],
+      });
+      expect(await w.progress()).toMatchObject({ left: 1, questions: 1 });
+      // The others did not come this time either. Nothing has changed by that, and now it rests.
+      expect(await finish(second, { pages: [lacks(20)] })).toMatchObject({ same: 2, changed: 0 });
+      const third = await said(20);
+      expect((await third.nextRaw()).json.kept).toEqual([{ address: one, credits }]);
+      await finish(third, { stays: [one] });
+
+      // With a change it gets the chance anew; it stays as it is when those it has would not come.
+      await finish(await said(21), { pages: [lacks(21, `Neu\n\n${shows(hash, "A.png")}`)] });
+      const fifth = await said(21);
+      expect((await fifth.nextRaw()).json.kept).toMatchObject([{ isOpen: true }]);
+      expect(await finish(fifth, { stays: [one] })).toMatchObject({ same: 2, changed: 0 });
+      expect((await (await said(21)).nextRaw()).json.kept).toEqual([{ address: one, credits }]);
+    });
+
+    test("an open one that was not read stays open, also when one of its pictures has to go", async () => {
+      const w = await siteWorld();
+      const one = at("Bestellung");
+      const first = await begin(w);
+      await first.batch({ ...NOTHING, articles: [listed("Bestellung", 2, 20)], isListed: true });
+      const { hash } = await first.picture(Buffer.from(files.png, "base64"));
+      const page = article("Bestellung", 2, 20);
+      const text = `${shows(hash, "A.png")}\n\n${shows(hash, "B.png")}`;
+      await first.batch({
+        ...NOTHING,
+        pages: [{ ...page, page: { ...page.page, text }, isOpen: true }],
+      });
+      await first.end();
+      await w.use(w.id);
+      w.later(60_000);
+      const next = await begin(w, true);
+      await next.batch({ ...NOTHING, articles: [listed("Bestellung", 2, 20)] });
+      await next.batch({ ...NOTHING, isListed: true });
+      const out = [{ address: file("A.png"), code: "picture-not-free" }];
+      const without = { listed: one, files: out, unread: "unreadable" };
+      expect(await next.batch({ ...NOTHING, without })).toBe("stored");
+      await next.end();
+      const rows = await w.server.db.select().from(knowledgePages);
+      expect(rows.map(({ revision, text }) => [revision, text.includes("A.png")])).toEqual([
+        ["20+", true],
+        ["20+", false],
+      ]);
     });
 
     test("what its licence keeps out by now is counted with its page, for the update and once it is in use", async () => {
