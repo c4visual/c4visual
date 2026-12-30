@@ -60,7 +60,8 @@ address and gets no mail.
   reader's report, a changed step. It names how many of each wait, on `main` and in scenarios together, and has one link. It never contains a title, a text, a report or
   a name. Reports and changed steps send no mail of their own. **Knowledge sources never cause a mail:** an update that failed or waits for a decision stands only
   under „To do“ in „Review“, so Experts look there. The first Monday after the upgrade, after you turned mail on or after a person got their role
-  only takes note of what waits.
+  only takes note of what waits. While C4visual is still working out what waits, for example right after you connected an existing repository, the summary waits, too. After six hours the log says
+  `summary mails are late`, and the summary goes out as soon as everything is known, until Friday 05:00 UTC. After that it is left out, the log says so, and the one on the next Monday tells what was added.
 
 - **An interview invitation** goes out once, shortly after the invitation, while it still waits:
   not for a KeyUser's own interview, not once the person has begun, not after a revoke or the

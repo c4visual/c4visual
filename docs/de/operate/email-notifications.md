@@ -62,6 +62,8 @@ E-Mail.
   Titel, einen Text, einen Hinweis oder einen Namen. Hinweise und geänderte Schritte lösen keine eigene E-Mail aus. **Wissensquellen lösen nie eine E-Mail aus:** Eine
   Aktualisierung, die gescheitert ist oder auf eine Entscheidung wartet, steht nur unter „Zu erledigen“ in der „Prüfung“. Experten sehen also dort nach. Der erste Montag nach dem Upgrade, nach dem
   Einschalten der E-Mail oder nachdem eine Person ihre Rolle bekommen hat, merkt sich nur, was wartet.
+  Solange C4visual noch ermittelt, was wartet, zum Beispiel gleich nach dem Anbinden eines vorhandenen Repositorys, wartet auch die Zusammenfassung. Nach sechs Stunden steht `summary mails are late` im Log, und
+  die Zusammenfassung geht hinaus, sobald alles bekannt ist, bis Freitag 05:00 UTC. Danach fällt sie aus, das steht im Log, und die vom nächsten Montag nennt, was dazugekommen ist.
 
 - **Eine Interview-Einladung** geht einmal hinaus, kurz nach der Einladung, solange sie noch
   wartet: nicht für das eigene Interview eines Key-Users, nicht mehr, wenn die Person begonnen hat,
