@@ -1,5 +1,5 @@
 import type { MediaWikiRun } from "@c4visual/api-contract";
-import { and, asc, eq, isNotNull, isNull, like, not } from "drizzle-orm";
+import { and, asc, eq, isNotNull, isNull, like, not, sql } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
 import {
   knowledgePages,
@@ -14,7 +14,7 @@ import {
   freshAddress,
   writeAddresses,
 } from "./addresses.ts";
-import type { StateRow } from "./rows.ts";
+import { dropPages, type StateRow } from "./rows.ts";
 import { articlesOf } from "./wikis.ts";
 
 // Articles of a MediaWiki that were moved (#836). An article keeps its number for good, whatever its title and so its web address become: by it a moved one is told from one that is
@@ -24,7 +24,8 @@ const pagesOf = (tx: Database, state: string) =>
   tx
     .select({
       ...{ key: knowledgeStatePages.key, address: knowledgeStatePages.address },
-      pageId: knowledgePages.pageId,
+      ...{ page: knowledgeStatePages.page, readAt: knowledgeStatePages.readAt },
+      ...{ pageId: knowledgePages.pageId, bytes: knowledgePages.bytes },
     })
     .from(knowledgeStatePages)
     .innerJoin(knowledgePages, eq(knowledgePages.id, knowledgeStatePages.page))
@@ -65,6 +66,43 @@ export async function forgetList(
   await tx
     .delete(knowledgeSitePages)
     .where(and(eq(knowledgeSitePages.state, state), not(isWaiting), redirects));
+}
+
+/**
+ * Leaves out of a state that is about to end the old copies of articles that were read at another title: such a copy stands at the title of somebody else by now, whom nobody could read,
+ * and would show one article under the name of another, with an address of its own. Answers what the state has less.
+ */
+export async function leaveOutCopies(
+  tx: Database,
+  { id, base }: Pick<StateRow, "id" | "base">,
+): Promise<{ readonly pages: number; readonly bytes: number }> {
+  const none = { pages: 0, bytes: 0 };
+  if (base === null || !(await isSameWiki(tx, id, base))) return none;
+  const [old, now] = [await pagesOf(tx, base), await pagesOf(tx, id)];
+  const before = new Map(old.map((one) => [one.key, one]));
+  if (!hasSameNumbers(now, before)) return none;
+  // What could not be read stands where it stood, with its day.
+  const wasRead = ({ key, readAt }: Article) =>
+    before.get(key)?.readAt.getTime() !== readAt.getTime();
+  const readNow = new Set(now.filter(wasRead).map(({ pageId }) => pageId));
+  const copies = now.filter(
+    (one) => one.pageId !== null && !wasRead(one) && readNow.has(one.pageId),
+  );
+  if (copies.length === 0) return none;
+  const keys = copies.map(({ key }) => key);
+  await tx
+    .delete(knowledgeStatePages)
+    .where(
+      and(
+        eq(knowledgeStatePages.state, id),
+        sql`${knowledgeStatePages.key} = any(${sql.param(keys)}::text[])`,
+      ),
+    );
+  await dropPages(
+    tx,
+    copies.map(({ page }) => page),
+  );
+  return { pages: copies.length, bytes: copies.reduce((sum, { bytes }) => sum + bytes, 0) };
 }
 
 interface Moved {

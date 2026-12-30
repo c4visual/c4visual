@@ -269,6 +269,34 @@ test("an article that moves back to its old title, and one that was reached afte
   expect([await read("A"), await read("B")]).toEqual(["Artikel 1", "Artikel 2"]);
 });
 
+test("when the new article at the old title is the one that could not be read, the old link goes along with the moved one", async () => {
+  for (const isReadLater of [true, false]) {
+    const { w, id, report, read, next } = await world();
+    await next([article("A", 1), article("C", 3), article("D", 4)]);
+    await w.use(id);
+    // The old copy at the title of the new one goes when its article was read elsewhere, and is all there is of it when not.
+    const unread: [string, number][] = isReadLater
+      ? [["A", 9]]
+      : [
+          ["A", 9],
+          ["B", 1],
+        ];
+    await next(isReadLater ? [article("B", 1, { text: "neu" })] : [], {
+      stays: ["C", "D"],
+      unread,
+    });
+    expect(await report()).toMatchObject({ added: 0, changed: isReadLater ? 1 : 0, gone: 0 });
+    expect((await w.call(w.expert, "GET", `${id}/state`)).json.pages).toBe(3);
+    await w.use(id);
+    expect((await w.titles(id)).sort()).toEqual([isReadLater ? "B" : "A", "C", "D"].sort());
+    expect(await read("A")).toBe(isReadLater ? "neu" : "Artikel 1");
+    await next([article("A", 9), article("B", 1, { text: "neuer" })], { stays: ["C", "D"] });
+    await w.use(id);
+    expect(await read("A")).toBe("neuer");
+    expect(await w.addressOf(id, at("A"))).not.toBe(pageKey(at("A")));
+  }
+});
+
 test("the address of an article the wiki has deleted waits for nobody", async () => {
   const { w, id, read, next } = await world();
   await next([article("A", 1), article("C", 3), article("D", 4)]);
