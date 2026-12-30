@@ -15,6 +15,7 @@ import {
   showMode,
   signInLocalAdmin,
 } from "../support/guides";
+import { waitingAnswered } from "../support/my-area";
 import { expect, guardPage, test } from "../support/test";
 import { tEn as tr } from "../support/texts";
 
@@ -133,6 +134,7 @@ test("a Key user's guided form in My area, then its review page as an Expert see
       // the top of the rail beside them. The window grows to the end of the
       // content and the rail, never a scrolled page; no caret or focus ring in the title the form
       // suggested.
+      await waitingAnswered(keyUser, tr);
       await growWindowTo(keyUser, keyUser.locator("[data-my-area]"));
       await fixCommitIds(keyUser);
       await shootReadme(keyUser, "my-area-form");

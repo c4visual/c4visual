@@ -18,6 +18,7 @@ import type {
   ProposalReview,
 } from "@c4visual/api-contract";
 import type { APIRequestContext, Locator, Page } from "@playwright/test";
+import { waitingAnswered } from "../support/my-area";
 import { OIDC_USERS, signIn } from "../support/oidc";
 import { expect, test } from "../support/test";
 import { t } from "../support/texts";
@@ -183,6 +184,7 @@ test("the Vertrieb keyuser adds a local tool with the form; the proposal is in M
           return [box.x, box.y + window.scrollY, box.width, box.height];
         }),
       );
+    await waitingAnswered(page);
     const before = await boxes();
     await page.getByRole("button", { name: t("edit.panel.open"), exact: true }).click();
     await expect(panel).toBeVisible();
