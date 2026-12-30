@@ -9,6 +9,7 @@ import {
   knowledgeStatePages,
   knowledgeStates,
 } from "../db/schema.ts";
+import { countAgain } from "./addresses.ts";
 import { dropPages, dropUnshown, type LockedState, lockState, type StateRow } from "./rows.ts";
 import { settle } from "./tree.ts";
 
@@ -170,7 +171,11 @@ export async function takeOut(
   const unshown = new Set<string>();
   const pages = new Set<number>();
   const references = new Set<string>();
-  for (const { id, isWiki } of states) {
+  const left = new Set<string>();
+  // The one in use last: what a page of a prepared one is against it is asked before it loses that page itself.
+  for (const { id, isWiki } of states.toSorted(
+    (a, b) => Number(a.status === "live") - Number(b.status === "live"),
+  )) {
     const state = await lockState(tx, id);
     if (state === undefined) continue;
     const maybe = await tx
@@ -201,7 +206,10 @@ export async function takeOut(
       (page) => (also?.state === id && page.key === also.key) || removed.has(page, isWiki),
     );
     if (out.length === 0) continue;
+    left.add(id);
     const keys = out.map(({ key }) => key);
+    // Of files everything is counted again below.
+    const uncounted = isWiki && state.status !== "live" ? await countsOf(tx, state, out) : {};
     await tx
       .delete(knowledgeStatePages)
       .where(
@@ -234,10 +242,20 @@ export async function takeOut(
         pages: state.pages - out.length,
         bytes: state.bytes - out.reduce((sum, page) => sum + page.bytes, 0),
         pictureBytes: state.pictureBytes - bytes,
-        report: reportWithout(state, keys),
+        report: reportWithout(state, keys, uncounted),
         // Whoever looks at a prepared state has to look again; one in use keeps its day.
         ...(state.status === "live" ? {} : { changedAt: input.now }),
       })
+      .where(eq(knowledgeStates.id, id));
+  }
+  // A state that is being filled counts when it ends.
+  for (const { id, status, isWiki } of states) {
+    if (status !== "complete" && status !== "stopped") continue;
+    const state = await lockState(tx, id);
+    if (state === undefined || !(left.has(id) || left.has(state.base ?? ""))) continue;
+    await tx
+      .update(knowledgeStates)
+      .set({ report: { ...state.report, ...(await countAgain(tx, state, isWiki)) } })
       .where(eq(knowledgeStates.id, id));
   }
   await input.onReferences?.([...references]);
@@ -253,12 +271,52 @@ export async function takeOut(
   return [...unshown];
 }
 
+type Counted = Partial<Record<"added" | "changed" | "same", number>>;
+
+/** As what these pages of a prepared state of a wiki were counted, which has them still. */
+async function countsOf(
+  tx: Database,
+  { base, report }: StateRow,
+  pages: readonly { readonly key: string; readonly id: number; readonly reference: string }[],
+): Promise<Counted> {
+  const inUse =
+    base === null
+      ? []
+      : await tx
+          .select({ key: knowledgeStatePages.key, page: knowledgeStatePages.page })
+          .from(knowledgeStatePages)
+          .where(
+            and(
+              eq(knowledgeStatePages.state, base),
+              sql`${knowledgeStatePages.key} = any(${sql.param(pages.map(({ key }) => key))}::text[])`,
+            ),
+          );
+  const before = new Map(inUse.map(({ key, page }) => [key, page]));
+  // One that could not be read stands there as it was, and is counted as that only.
+  const unread = new Set(report.unreadExamples.map(({ reference }) => reference));
+  const counts = { added: 0, changed: 0, same: 0 };
+  for (const { key, id, reference } of pages) {
+    const old = before.get(key);
+    if (old === undefined) counts.added++;
+    else if (old !== id) counts.changed++;
+    else if (!unread.has(reference)) counts.same++;
+  }
+  return counts;
+}
+
 /** The report of a state that `keys` have left: a prepared one counts them, and none names their place any more. */
-function reportWithout({ report, status }: StateRow, keys: readonly string[]): Report {
+function reportWithout(
+  { report, status }: StateRow,
+  keys: readonly string[],
+  uncounted: Counted,
+): Report {
   const left = new Set(keys);
   const samePlaces = (report.samePlaces ?? []).filter(({ key }) => !left.has(key));
   return {
     ...report,
+    added: Math.max(0, report.added - (uncounted.added ?? 0)),
+    changed: Math.max(0, report.changed - (uncounted.changed ?? 0)),
+    same: Math.max(0, report.same - (uncounted.same ?? 0)),
     removed: (report.removed ?? 0) + (status === "live" ? 0 : keys.length),
     samePlace: (report.samePlace ?? 0) - ((report.samePlaces ?? []).length - samePlaces.length),
     samePlaces,

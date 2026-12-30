@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
 import { knowledgePages, knowledgeStatePages } from "../db/schema.ts";
 import { type EditionPage, matchEdition } from "./editions.ts";
@@ -47,6 +47,17 @@ const pagesOf = (tx: Database, state: string) =>
 
 type Row = Awaited<ReturnType<typeof pagesOf>>[number];
 
+/** Where the links of each page lead, by the places its text names. In their order, so that two equal texts can be compared link by link. */
+async function linksOf(tx: Database, state: string): Promise<Map<string, readonly string[]>> {
+  const { rows } = (await tx.execute(sql`
+    select p.key, array(select m[1] from regexp_matches(k.text, '\\]\\(page:([0-9a-f]{32})', 'g') m) as links
+    from knowledge_state_pages p join knowledge_pages k on k.id = p.page
+    where p.state = ${state} and strpos(k.text, '](page:') > 0`)) as unknown as {
+    rows: { key: string; links: string[] }[];
+  };
+  return new Map(rows.map(({ key, links }) => [key, links]));
+}
+
 const fileOf = ({ original }: Row) => (original.kind === "file" ? original.file : "");
 const numberOf = ({ original }: Row) =>
   original.kind === "file" ? (original.page ?? original.slide) : undefined;
@@ -60,6 +71,14 @@ const isNamed = (row: Row) =>
   ((row.original.kind === "file" && row.original.path !== undefined) ||
     !/#\d+$/.test(row.reference));
 
+/** Whether a page has the name of its file for a title, as the reader of a zip gives it to one without a title of its own. */
+function isCalledAfterFile({ original, reference, title }: Row): boolean {
+  const path = (original.kind === "file" ? original.path : undefined) ?? reference;
+  const name = path.replace(/\/$/, "").split("/").at(-1) ?? "";
+  const plain = (text: string) => text.normalize("NFC").trim().replace(/\s+/g, " ");
+  return [name, name.replace(/\.[a-z]+$/i, "")].some((one) => plain(one) === plain(title));
+}
+
 /** The pages of one file in its order: first what has no page of its own, such as the page that stands for the file. */
 function editionOf(rows: readonly Row[]): EditionPage[] {
   const keys = new Set(rows.map(({ key }) => key));
@@ -72,6 +91,7 @@ function editionOf(rows: readonly Row[]): EditionPage[] {
       textHash: row.textHash,
       contentHash: row.contentHash,
       isNamed: isNamed(row),
+      isCalledAfterFile: isCalledAfterFile(row),
     }))
     .sort((a, b) => (a.number ?? 0) - (b.number ?? 0));
 }
@@ -89,6 +109,7 @@ export async function compareEdition(
   const now = Map.groupBy(fresh, fileOf);
   const addresses = new Map<string, string>();
   const counts = { added: 0, changed: 0, same: 0, gone: 0 };
+  const same: { readonly key: string; readonly partner: string }[] = [];
   for (const file of new Set([...before.keys(), ...now.keys()])) {
     const rows = before.get(file) ?? [];
     const pages = now.get(file) ?? [];
@@ -106,17 +127,33 @@ export async function compareEdition(
       if (!known.has(key)) addresses.set(key, addressAt.get(partner) as string);
     // The report counts these on their own.
     const unread = new Set(pages.flatMap(({ key, unread }) => (unread === null ? [] : [key])));
-    const read = (keys: readonly string[]) => keys.filter((key) => !unread.has(key)).length;
-    counts.added += read(match.added);
-    counts.changed += read(match.changed);
-    counts.same += read(match.same);
+    const read = (keys: readonly string[]) => keys.filter((key) => !unread.has(key));
+    counts.added += read(match.added).length;
+    counts.changed += read(match.changed).length;
+    for (const key of read(match.same))
+      same.push({ key, partner: match.partners.get(key) as string });
     counts.gone += match.gone.length;
+  }
+  // Only now every page has its address, and the same words may lead to another page (#830).
+  if (same.length > 0) {
+    const [ledTo, leadsTo] = [await linksOf(tx, base), await linksOf(tx, id)];
+    const addressBefore = new Map(old.map(({ key, address }) => [key, address]));
+    const addressNow = new Map(
+      fresh.map(({ key, address }) => [key, addresses.get(key) ?? address]),
+    );
+    for (const { key, partner } of same) {
+      const before = ledTo.get(partner) ?? [];
+      const isSame = (leadsTo.get(key) ?? []).every(
+        (place, at) => addressNow.get(place) === addressBefore.get(before[at] ?? ""),
+      );
+      counts[isSame ? "same" : "changed"]++;
+    }
   }
   return { addresses, counts };
 }
 
 /** Gives the pages at these places their address. */
-export async function writeAddresses(
+async function writeAddresses(
   tx: Database,
   state: string,
   addresses: EditionComparison["addresses"],
@@ -138,6 +175,46 @@ export async function writeAddresses(
         ),
       );
   }
+}
+
+/**
+ * The numbers of a report that are made of the pages themselves, for a state that has ended or loses pages afterwards. Pages of files get back the address they
+ * had with it: that needs every page of a file. A wiki counts the others while it is read.
+ */
+export async function countAgain(
+  tx: Database,
+  { id, base }: Pick<StateRow, "id" | "base">,
+  isWiki: boolean,
+): Promise<Partial<EditionComparison["counts"]>> {
+  if (isWiki) return { gone: base === null ? 0 : await goneOf(tx, base, id) };
+  if (base === null) return { added: await readIn(tx, id), changed: 0, same: 0, gone: 0 };
+  const { addresses, counts } = await compareEdition(tx, { id, base });
+  await writeAddresses(tx, id, addresses);
+  return counts;
+}
+
+/** How many pages of the state were read. */
+async function readIn(tx: Database, state: string): Promise<number> {
+  const [row] = await tx
+    .select({ count: sql<number>`count(*)`.mapWith(Number) })
+    .from(knowledgeStatePages)
+    .innerJoin(knowledgePages, eq(knowledgePages.id, knowledgeStatePages.page))
+    .where(and(eq(knowledgeStatePages.state, state), isNull(knowledgePages.unread)));
+  return row?.count ?? 0;
+}
+
+/** How many pages of `base` the state does not have. */
+async function goneOf(tx: Database, base: string, state: string): Promise<number> {
+  const [row] = await tx
+    .select({ count: sql<number>`count(*)`.mapWith(Number) })
+    .from(knowledgeStatePages)
+    .where(
+      and(
+        eq(knowledgeStatePages.state, base),
+        sql`not exists (select 1 from knowledge_state_pages n where n.state = ${state} and n.key = ${knowledgeStatePages.key})`,
+      ),
+    );
+  return row?.count ?? 0;
 }
 
 /** Since when an address leads nowhere: those of the state in use that `next`, which replaces it, does not have. One that is there again is forgotten. */

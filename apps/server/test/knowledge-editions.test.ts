@@ -305,6 +305,90 @@ test("a page that is named by its reference is that one, unless its text stands 
   expect(Object.fromEntries(matchEdition(old, now).partners)).toMatchObject({ b: "a", c: "c" });
 });
 
+/** Files of a zip as `path: title | text`; without a title they are called after their file. */
+const zip = (files: Readonly<Record<string, string>>): EditionPage[] =>
+  Object.entries(files).map(([path, said]) => {
+    const [title, text] = said.includes(" | ") ? said.split(" | ") : [undefined, said];
+    return {
+      ...{ key: path, parent: null, title: title ?? path, textHash: text ?? "", isNamed: true },
+      isCalledAfterFile: title === undefined,
+    };
+  });
+const partnersOf = (old: Readonly<Record<string, string>>, now: Readonly<Record<string, string>>) =>
+  Object.fromEntries([...matchEdition(zip(old), zip(now)).partners].sort());
+const itself = (...paths: readonly string[]) =>
+  Object.fromEntries(paths.map((path) => [path, path]));
+
+test("a file with the path and the title it had is the same page, wherever its old text stands now", () => {
+  const old = { a: "Buchen | eins", b: "Prüfen | zwei", c: "Senden | drei" };
+  expect(partnersOf(old, { a: "Buchen | neu", b: "Prüfen | eins", c: "Senden | drei" })).toEqual(
+    itself("a", "b", "c"),
+  );
+  // Two that swap their texts, and a new page that gets the words another one had until it was written.
+  expect(partnersOf(old, { a: "Buchen | zwei", b: "Prüfen | eins" })).toEqual(itself("a", "b"));
+  expect(partnersOf(old, { a: "Buchen | neu", d: "Ablegen | eins" })).toEqual(itself("a"));
+});
+
+test.each<[string, (title: string, at: number) => string]>([
+  ["with titles of their own", (title) => `${title} | Text ${title}`],
+  ["without titles", (title) => `Text ${title}`],
+  ["with the title of the whole manual on each", (title) => `Handbuch | Text ${title}`],
+  ["with titles that count", (title, at) => `Kapitel ${at} | Text ${title}`],
+  ["with titles that count in steps", (title, at) => `Teil 2.${at}: | Text ${title}`],
+  ["with letters", (title, at) => `Anhang ${"ABCDE"[at - 1]} | Text ${title}`],
+  [
+    "with Roman numbers",
+    (title, at) => `${["I", "II", "III", "IV", "V"][at - 1]}. Teil | Text ${title}`,
+  ],
+])("numbered files %s go along with their text when one is put in at the front", (_, said) => {
+  const files = (titles: readonly string[]) =>
+    Object.fromEntries(titles.map((title, at) => [`0${at + 1}`, said(title, at + 1)]));
+  const chapters = ["Buchen", "Prüfen", "Senden", "Ablegen"];
+  const moved = { "02": "01", "03": "02", "04": "03", "05": "04" };
+  expect(partnersOf(files(chapters), files(["Vorwort", ...chapters]))).toEqual(moved);
+  // And back, when the first one is taken out.
+  expect(partnersOf(files(["Vorwort", ...chapters]), files(chapters))).toEqual(
+    Object.fromEntries(Object.entries(moved).map(([now, before]) => [before, now])),
+  );
+});
+
+test("a numbered file whose text changed takes no address from one that only moved", () => {
+  // The last chapter moved and changed: what stands at its old place now is the one before it.
+  const old = { "01": "Kapitel 1 | a", "02": "Kapitel 2 | b", "03": "Kapitel 3 | c" };
+  const now = { "01": "Kapitel 1 | neu", "02": "Kapitel 2 | a", "03": "Kapitel 3 | b" };
+  expect(partnersOf(old, { ...now, "04": "Kapitel 4 | c, geändert" })).toMatchObject({
+    "02": "01",
+    "03": "02",
+  });
+});
+
+test("a title that waits at another path goes before the path, when it stands there once", () => {
+  // A chapter is put in at the front, and everything was written anew: only the titles tell.
+  const old = { "01": "Buchen | a", "02": "Prüfen | b", "03": "Senden | c" };
+  const now = {
+    "01": "Vorwort | v",
+    "02": "Buchen | a'",
+    "03": "Prüfen | b'",
+    "04": "Senden | c'",
+  };
+  expect(partnersOf(old, now)).toEqual({ "02": "01", "03": "02", "04": "03" });
+  // „Übersicht“ in every folder says nothing against the path of a page that has another title now.
+  const folders = { "a/i": "Übersicht | a", "b/i": "Übersicht | b", "c/i": "Lager | c" };
+  expect(
+    partnersOf(folders, {
+      "a/i": "Überblick | a'",
+      "b/i": "Übersicht | b'",
+      "c/i": "Übersicht | c'",
+    }),
+  ).toEqual(itself("a/i", "b/i", "c/i"));
+});
+
+test("a renamed file keeps its address, also when a new one has its old name", () => {
+  const old = { a: "Buchen | eins", b: "Alt | zwei" };
+  expect(partnersOf(old, { c: "Buchen | eins", b: "Alt | zwei" })).toEqual({ b: "b", c: "a" });
+  expect(partnersOf(old, { a: "Neu | drei", b: "Buchen | eins" })).toMatchObject({ b: "a" });
+});
+
 test("20,000 pages, also when every one needs its place, take no time worth naming", () => {
   const all = names(20_000);
   const old = edition("o", texts(all));

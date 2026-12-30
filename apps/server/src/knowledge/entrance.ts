@@ -41,7 +41,7 @@ import {
 import { ApiProblem } from "../errors.ts";
 import type { PictureService } from "../pictures/service.ts";
 import type { RecordAudit } from "../write/audit.ts";
-import { compareEdition, newAddress, rememberGone, writeAddresses } from "./addresses.ts";
+import { countAgain, newAddress, rememberGone } from "./addresses.ts";
 import { closeReport, emptyDictionaryReport, isSeen, storeTables } from "./dictionary.ts";
 import type { PageChecker } from "./page-checker.ts";
 import {
@@ -756,16 +756,12 @@ export class KnowledgeEntrance {
   }
 
   /** What a state is against the one in use. Pages of files get back the address they had: that needs every page of a file. */
-  private async compare(tx: Database, { id, base, source }: StateRow) {
-    if (base === null) return { gone: 0 };
+  private async compare(tx: Database, state: StateRow) {
     const [of] = await tx
       .select({ kind: knowledgeSources.kind })
       .from(knowledgeSources)
-      .where(eq(knowledgeSources.id, source));
-    if (of?.kind === "wiki") return { gone: await goneOf(tx, base, id) };
-    const { addresses, counts } = await compareEdition(tx, { id, base });
-    await writeAddresses(tx, id, addresses);
-    return counts;
+      .where(eq(knowledgeSources.id, state.source));
+    return countAgain(tx, state, of?.kind === "wiki");
   }
 
   /**
@@ -1167,17 +1163,3 @@ const addressesOf = (tx: Database, state: string) =>
     .from(knowledgeStatePages)
     .innerJoin(knowledgePages, eq(knowledgePages.id, knowledgeStatePages.page))
     .where(eq(knowledgeStatePages.state, state));
-
-/** How many pages of `base` the state does not have. */
-async function goneOf(tx: Database, base: string, state: string): Promise<number> {
-  const [row] = await tx
-    .select({ count: sql<number>`count(*)`.mapWith(Number) })
-    .from(knowledgeStatePages)
-    .where(
-      and(
-        eq(knowledgeStatePages.state, base),
-        sql`not exists (select 1 from knowledge_state_pages n where n.state = ${state} and n.key = ${knowledgeStatePages.key})`,
-      ),
-    );
-  return row?.count ?? 0;
-}
