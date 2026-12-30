@@ -502,6 +502,84 @@ describe("what the model knows about the work", () => {
     });
   });
 
+  describe("a whole object and its parts, of which nothing arrives (#923)", () => {
+    /** `wms` is a user of the object and of `parts`; `b` is led by `leads`. */
+    const wares = (parts: readonly string[], leads = "erp") => [
+      masterData("ware", { consumers: ["wms"] }),
+      ...["a", "b"].map((id) =>
+        group(`ware.${id}`, {
+          leading: id === "b" ? leads : "erp",
+          consumers: parts.includes(id) ? ["wms"] : [],
+        }),
+      ),
+    ];
+    const read = (...all: readonly string[]) =>
+      work("p", "auftrag", ...all.map((data) => ({ id: data, system: "wms", reads: [data] })));
+    const only = (...items: readonly ModelElement[]) => {
+      const { steps: found } = next(worked(...items));
+      expect(found).toHaveLength(1);
+      return found[0];
+    };
+    const waysOf = (...items: readonly ModelElement[]) =>
+      only(...items)?.ways.map(({ from, data }) => [data, from]);
+
+    test("are named once, as the object, whichever of them the steps read", () => {
+      const WHOLE = [["data:ware", "element:erp"]];
+      for (const all of [["ware"], ["ware.a", "ware.b"], ["ware.b", "ware"]])
+        expect(waysOf(...wares(["a", "b"]), read(...all)), all.join()).toEqual(WHOLE);
+      expect(waysOf(...wares(["a"]), read("ware"))).toEqual(WHOLE);
+      // Each place stays, and with it what somebody has put aside.
+      const step = only(...wares(["a", "b"]), read("ware.a", "ware.b"));
+      expect(step?.places.map((one) => one.step)).toEqual(["ware.a", "ware.b"]);
+      expect(step?.marks).toHaveLength(4);
+    });
+
+    test("a part that is read alone is named, for another one may be there", () => {
+      const A = [["data:ware.a", "element:erp"]];
+      const enters = (...writes: readonly string[]) =>
+        work("q", "angebot", { id: "tippen", system: "wms", writes });
+      expect(waysOf(...wares(["a", "b"]), read("ware.a"))).toEqual(A);
+      expect(waysOf(...wares(["a", "b"]), read("ware.a"), enters("ware.b"))).toEqual(A);
+      expect(waysOf(...wares(["a", "b"]), read("ware.a", "ware"), enters("ware.b"))).toEqual(A);
+      expect(waysOf(...wares(["a", "b"], "shop"), read("ware.a"))).toEqual(A);
+      // The object stands for `b`, of which nobody has said that it is used there. With that every part is missing …
+      const both = [...wares(["a"]), read("ware.a", "ware.b")];
+      expect(waysOf(...both)).toEqual([["data:ware", "element:erp"]]);
+      // … but not when there is a third one: then neither says everything.
+      expect(waysOf(...both, group("ware.c", { leading: "erp" }))).toEqual([
+        ["data:ware", "element:erp"],
+        ["data:ware.a", "element:erp"],
+      ]);
+    });
+
+    test("are named by their parts when these come from different systems", () => {
+      expect(waysOf(...wares(["a", "b"], "shop"), read("ware"))).toEqual([
+        ["data:ware.a", "element:erp"],
+        ["data:ware.b", "element:shop"],
+      ]);
+      // With one part alone, not everything would be said.
+      expect(waysOf(...wares(["a"], "shop"), read("ware"))).toEqual([
+        ["data:ware", undefined],
+        ["data:ware.a", "element:erp"],
+      ]);
+    });
+
+    test("only some parts are missing: these are named", () => {
+      const arrives = iface("erp_wms", "erp", "wms", { protocol: "rest", carries: ["ware.a"] });
+      expect(waysOf(...wares(["a", "b"]), arrives, read("ware"))).toEqual([
+        ["data:ware.b", "element:erp"],
+      ]);
+    });
+
+    test("beside a handover they are named once, too", () => {
+      const step = only(
+        ...wares(["a", "b"]),
+        work("p", "auftrag", sells, { id: "packen", system: "wms", reads: ["auftrag"] }),
+      );
+      expect(step?.besides.map(({ data }) => data)).toEqual(["data:kunde", "data:ware"]);
+    });
+  });
+
   test("without an entry as a user nobody knows that a system needs more than the part it gets", () => {
     const gets = (read: string) =>
       worked(

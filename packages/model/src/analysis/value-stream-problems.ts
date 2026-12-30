@@ -28,6 +28,8 @@ export interface WorkProblem {
   readonly step: string;
   /** Missing for a local tool that waits for its review. */
   readonly way?: DataWay;
+  /** `undelivered`: what the step reads there. A whole object can stand for one part of it that is read. */
+  readonly reads?: readonly DataKey[];
   /** The local tool it is about; a handover into or out of one is the tool's as well. */
   readonly tool?: LandscapeKey;
   /** `handover`: what else one of its two systems should get and no interface brings (C4V-MD-003), said at the first handover of that system. */
@@ -136,16 +138,19 @@ export function workProblems(
     steps.flatMap(({ id: step, system: to, reads }) => {
       // What a local tool lacks is part of its review.
       if (to === undefined || isLocalElement(model, to)) return [];
-      const missing = [...new Set(reads)].flatMap((data) => {
-        if (isHandedOver(process, step, data, to)) return [];
+      const missing = new Map<DataKey, DataKey[]>();
+      for (const data of new Set(reads)) {
+        if (isHandedOver(process, step, data, to)) continue;
         // Each part that is known to be missing by itself: that another one is entered there does not bring it.
         const parts = gapsAt(to, data);
         const open =
           parts.length > 0 || !unexplained.has(`${process.key} ${step} ${data}`) ? parts : [data];
         // Whoever reads one part needs that one, also where the system is entered as a user of the whole object.
-        return open.filter((one) => !answers(entered.get(to), isObject(data) ? one : data));
-      });
-      return [...new Set(missing)].flatMap((data): WorkProblem[] => {
+        for (const one of open)
+          if (!answers(entered.get(to), isObject(data) ? one : data))
+            missing.set(one, [...(missing.get(one) ?? []), data]);
+      }
+      return [...missing].flatMap(([data, reads]): WorkProblem[] => {
         const [from, ...others] = homesOf(model, lineages, data);
         // Where nobody has entered where the data is kept, that is what is missing, and it may well be here.
         if (from === undefined) return [];
@@ -153,6 +158,7 @@ export function workProblems(
           {
             ...{ rule: "undelivered", cause: `into ${to}`, process, step, besides: [], basis: [] },
             way: { ...(others.length > 0 ? {} : { from }), data, to },
+            reads,
           },
         ];
       });
