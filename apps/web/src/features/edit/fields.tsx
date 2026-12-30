@@ -30,11 +30,11 @@ export function FieldError(props: { readonly id: string; readonly text: string |
 /**
  * A native radio's label drawn as the design's choice button (the form segments, "Wie kommen die
  * Daten hinüber?"): 40px, the 1.5px `accent` border and `accent-tint` fill when checked. The radio
- * itself is `sr-only`, so arrow keys move between the choices; it is placed absolutely, so its label is `relative`, or it stretches whatever scrolls around it.
+ * itself is `sr-only`, so arrow keys move between the choices.
  */
 export function choiceClass(checked: boolean): string {
   return cn(
-    "relative inline-flex min-h-10 cursor-pointer items-center rounded-lg px-3 text-[13px]",
+    "inline-flex min-h-10 cursor-pointer items-center rounded-lg px-3 text-[13px]",
     "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent-line has-[:focus-visible]:outline-offset-2",
     checked
       ? "border-[1.5px] border-accent bg-accent-tint font-semibold text-accent"
