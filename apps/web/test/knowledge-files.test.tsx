@@ -157,6 +157,8 @@ test("files are chosen with both answers, and go one after the other", async () 
   const dialog = within(await screen.findByRole("dialog", { name: "Dateien einbringen" }));
   await user.click(dialog.getByRole("button", { name: "Einlesen" }));
   expect(dialog.getByText("Bitte wählen Sie mindestens eine Datei.")).toBeTruthy();
+  // The dialog is longer than the window, so what is missing comes into sight.
+  expect(document.activeElement).toBe(dialog.getByLabelText("Dateien wählen"));
   await user.type(dialog.getByLabelText("Wer hat die Rechte an diesen Dateien?"), "Beispiel AG");
   await user.upload(dialog.getByLabelText("Dateien wählen"), [pdf("kurz.pdf"), pdf("lang24.pdf")]);
   await user.click(dialog.getByRole("button", { name: "Einlesen" }));

@@ -8,11 +8,12 @@ import {
 import type { DataKey, EditOperation, LandscapeKey, OrgKey } from "@c4visual/model";
 import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { DialogNote } from "../../components/dialog-parts";
+import { DialogNote, LONG_DIALOG, LONG_DIALOG_BODY } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
 import { ApiRequestError, callApi } from "../../lib/api";
+import { cn } from "../../lib/utils";
 import { editProblem, editProblemText } from "../edit/errors";
 import { FieldError, fieldClass, LABEL } from "../edit/fields";
 import { stepLinkValue } from "../process-edit/link-options";
@@ -349,7 +350,7 @@ export function DraftCorrection(props: {
     errorFields.includes(field) ? (problemText ?? localError) : undefined;
   return (
     <Dialog open onOpenChange={(open) => !open && !pending && props.onClose()}>
-      <DialogContent className="flex flex-col sm:max-w-xl">
+      <DialogContent className={cn(LONG_DIALOG, "sm:max-w-xl")}>
         <div className="space-y-2 border-border border-b px-[18px] py-4">
           <DialogTitle>{t("interview.chat.correctionTitle")}</DialogTitle>
           <DialogDescription>{t("interview.chat.correctionNote")}</DialogDescription>
@@ -361,7 +362,7 @@ export function DraftCorrection(props: {
             void save();
           }}
         >
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-[18px]">
+          <div className={cn(LONG_DIALOG_BODY, "space-y-4 p-[18px]")}>
             {changed && !uncertain && (
               <DialogNote role="status">{t("interview.chat.correctionChanged")}</DialogNote>
             )}

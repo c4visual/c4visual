@@ -10,16 +10,22 @@ import {
   type KnowledgeSourceFacts,
 } from "@c4visual/api-contract";
 import { type CompanyModel, type ElementKey, elementsOfKind } from "@c4visual/model";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { DialogNote, DialogSection } from "../../components/dialog-parts";
+import {
+  DialogNote,
+  DialogSection,
+  LONG_DIALOG,
+  LONG_DIALOG_BODY,
+} from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useContentLocale, useLocale } from "../../i18n/use-locale";
 import { ApiRequestError } from "../../lib/api";
+import { cn } from "../../lib/utils";
 import { FieldError, fieldClass } from "../edit/fields";
 import { factsOf, useKnowledgeWrites } from "./knowledge-data";
-import { answersOf, Field, givenAnswers, KnowledgeQuestions } from "./questions";
+import { answersOf, Field, givenAnswers, KnowledgeQuestions, useFirstMissing } from "./questions";
 
 const LANGUAGES = ["de", "en"] as const;
 
@@ -67,12 +73,8 @@ export function SourceDialog(props: {
     () => (props.source === undefined ? undefined : factsOf(props.source)) ?? NEW,
   );
   const [answers, setAnswers] = useState(() => answersOf(props.source));
-  /** How often „Speichern“ was pressed: each time the first missing field gets the focus. */
   const [tried, setTried] = useState(0);
-  const body = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (tried > 0) body.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
-  }, [tried]);
+  const body = useFirstMissing(tried);
   const set = (next: Partial<KnowledgeSourceFacts>) => setFacts((was) => ({ ...was, ...next }));
   // A dictionary stays one, and no other source becomes one: what came in is stored in another way.
   const kinds = KNOWLEDGE_SOURCE_KINDS.filter((kind) =>
@@ -135,17 +137,14 @@ export function SourceDialog(props: {
 
   return (
     <Dialog open onOpenChange={(open) => !open && !busy && props.onClose()}>
-      <DialogContent className="flex w-[640px] flex-col">
+      <DialogContent className={cn(LONG_DIALOG, "w-[640px]")}>
         <div className="border-border border-b px-[18px] py-3.5">
           <DialogTitle>
             {t(props.source === undefined ? "knowledge.add" : "knowledge.dialog.edit")}
           </DialogTitle>
           <DialogDescription>{t("knowledge.dialog.help")}</DialogDescription>
         </div>
-        <div
-          ref={body}
-          className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-[18px] py-4"
-        >
+        <div ref={body} className={cn(LONG_DIALOG_BODY, "flex flex-col gap-5 px-[18px] py-4")}>
           {props.source === undefined && (
             <DialogNote>
               {props.container

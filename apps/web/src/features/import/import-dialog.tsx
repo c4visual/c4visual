@@ -460,7 +460,7 @@ function ImportFlow(props: {
       <div
         ref={body}
         tabIndex={-1}
-        className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-[18px] py-4 outline-none"
+        className="relative flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-[18px] py-4 outline-none"
       >
         {step.kind === "select" && (
           <SelectStep

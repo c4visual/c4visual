@@ -13,6 +13,8 @@
 - **Open questions** get a line of their own with the way into the dialog, because nothing can come in without the answers.
 - **Saving goes step by step** (`saveSource`): name, facts, basis, AI. After a failure trying again goes on from what is stored, so nothing is named twice. An
   answer that did not change is not sent: it would carry today's day and another name.
+- **Naming a source brings nothing in,** and the dialog says so: which button at the new source does, by its kind (`BRINGS_IN`), or that the container is missing. `required` of `Field` marks a field in words, `required` of the control says it to a screen reader.
+- **Long dialogs here have one scroll bar:** `LONG_DIALOG` and `LONG_DIALOG_BODY` of `dialog-parts.tsx`, which say why. jsdom shows none of it: `e2e/writes/knowledge-files.spec.ts` looks.
 - **A prepared state** is used with what the person saw (`changedAt`, `live`); after a 409 the list is loaded again and the question goes, since
   it was about something else; the message stands in the card, where it stays. Somebody else's
   upload can be refused, not looked into.
@@ -69,7 +71,7 @@
 - **The band above the text** says what ADR-0053 §7 asks for, in words. A new kind of loss or of an unread page (`KNOWLEDGE_LOST_CODES`, `KNOWLEDGE_UNREAD_CODES`) needs its text in `knowledge.page.lost` or `.unreadReason`; the
   types ask for it. Never „Stand“ for a date: the words are in `knowledge.date`, and `knowledgeDateWords` says which; the server says whether a page is `outdated`.
 - **The tree** loads a level when it is opened, 200 pages at a time. A page that is not among those loaded stands below them on its own (`apart`), instead of loading up to it. It moves its own scroll box, never the
-  window. Nested lists with buttons, as the catalog tree, and a way past it for the keyboard.
+  window. A single page at the top is the file itself and opens unfolded. Nested lists with buttons, as the catalog tree, and a way past it for the keyboard.
 - **A page that is gone meanwhile does not stay on the screen** from the cache: somebody may have taken it out for a name or a secret. The tree is loaded again then, too, and the note after taking one out names no title. What follows on taking one out hangs on the mutation itself (`onRemoved`), not beside `mutate`: TanStack drops that once the button is gone.
 - **The question before taking one out** differs by kind: a page of a file is told again by its text only (server note), so it does not promise that nothing comes back.
 - **An old address** says since when its page is gone (`knowledge_page_gone`), one that never was only that there is none. Neither says why.

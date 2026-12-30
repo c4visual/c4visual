@@ -13,16 +13,22 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { DialogNote, DialogSection } from "../../components/dialog-parts";
+import {
+  DialogNote,
+  DialogSection,
+  LONG_DIALOG,
+  LONG_DIALOG_BODY,
+} from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
 import { ApiRequestError } from "../../lib/api";
+import { cn } from "../../lib/utils";
 import { formatDate } from "../account/api-tokens";
 import { LINK_LOOK } from "../documents/document-look";
 import { FieldError, fieldClass } from "../edit/fields";
 import { knowledgeFilesQuery, useFileQueue, useKnowledgeFileWrites } from "./knowledge-data";
-import { answersOf, Field, givenAnswers, KnowledgeQuestions } from "./questions";
+import { answersOf, Field, givenAnswers, KnowledgeQuestions, useFirstMissing } from "./questions";
 
 const ACCEPT = ".pdf,.pptx,.docx,.zip";
 const TITLE_MAX = 300;
@@ -67,7 +73,9 @@ export function FilesDialog(props: {
   const [pictures, setPictures] = useState(true);
   const [answers, setAnswers] = useState(() => answersOf(source));
   const [holder, setHolder] = useState(source.details?.rightsHolder ?? "");
-  const [tried, setTried] = useState(false);
+  const [tries, setTries] = useState(0);
+  const tried = tries > 0;
+  const body = useFirstMissing(tries);
   const busy = open.isPending;
   const number = new Intl.NumberFormat(locale);
   const megabytes = number.format(Math.floor(limits.bytes / 2 ** 20));
@@ -97,7 +105,7 @@ export function FilesDialog(props: {
                 })
               : undefined;
   const submit = () => {
-    setTried(true);
+    setTries((times) => times + 1);
     const given = givenAnswers("files", answers);
     const rightsHolder = holder.trim();
     const isNothing = files.length === 0 && (stay.length === 0 || stay.length === inUse.length);
@@ -121,12 +129,12 @@ export function FilesDialog(props: {
   };
   return (
     <Dialog open onOpenChange={(isOpen) => !isOpen && !busy && props.onClose()}>
-      <DialogContent className="flex w-[640px] flex-col">
+      <DialogContent className={cn(LONG_DIALOG, "w-[640px]")}>
         <div className="border-border border-b px-[18px] py-3.5">
           <DialogTitle>{t("knowledge.files.bringIn")}</DialogTitle>
           <DialogDescription>{t("knowledge.files.help")}</DialogDescription>
         </div>
-        <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-[18px] py-4">
+        <div ref={body} className={cn(LONG_DIALOG_BODY, "flex flex-col gap-5 px-[18px] py-4")}>
           <DialogSection title={t("knowledge.files.title")}>
             <Field
               id={`${id}-files`}
@@ -169,7 +177,7 @@ export function FilesDialog(props: {
                 <p id={`${id}-stay-help`} className="m-0 mb-1.5 text-[12px] text-text-2">
                   {t("knowledge.files.stayHelp")}
                 </p>
-                <ul className="m-0 max-h-48 list-none overflow-y-auto p-0">
+                <ul className="m-0 list-none p-0">
                   {inUse.map(({ name, restricted, ...file }) => (
                     <li key={name} className="py-0.5 text-[13px]">
                       <label className="flex min-h-6 items-start gap-2">
