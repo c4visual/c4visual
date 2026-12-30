@@ -101,7 +101,7 @@ export async function findTablesIn(
   };
 }
 
-/** How well a word fits the name of a column, as {@link rankOf} has it: the whole name, its beginning, or a part of it. */
+/** How well a word fits the name of a column, the best first: it is the whole name, its beginning, or a part of it. */
 const NAME_FITS = [
   (name: string, word: string) => name === word,
   (name: string, word: string) => name.startsWith(word),
@@ -128,10 +128,10 @@ async function columnsFor(
       const names = columns.map(({ name }) => foldName(name));
       const texts = columns.map(({ description }) => foldName(description ?? ""));
       const chosen = new Set<number>();
-      const choose = (fits: (name: string) => boolean) => {
-        for (const [index, name] of names.entries()) if (fits(name)) chosen.add(index);
-      };
-      for (const exact of [whole, ...words]) choose((name) => name === exact);
+      for (const exact of [whole, ...words]) {
+        const index = names.indexOf(exact);
+        if (index >= 0) chosen.add(index);
+      }
       for (const word of words) {
         const best =
           NAME_FITS.map((fits) => names.findIndex((name) => fits(name, word))).find(
@@ -139,7 +139,8 @@ async function columnsFor(
           ) ?? texts.findIndex((text) => text.includes(word));
         if (best >= 0) chosen.add(best);
       }
-      choose((name) => words.some((word) => name.includes(word)));
+      for (const [index, name] of names.entries())
+        if (name === whole || words.some((word) => name.includes(word))) chosen.add(index);
       found.set(
         id,
         [...chosen].slice(0, DICTIONARY_FOUND).flatMap((index) => {

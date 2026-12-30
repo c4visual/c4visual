@@ -282,13 +282,16 @@ test("what is only the nearest there is counts for no system", async () => {
 test("of several searches a good hit is quoted, not one that hardly fits and stands further in front", async () => {
   const w = await world();
   await w.inUse({
-    "Printer without paper": "The printer blinks, the printer waits.",
-    Office: "## Desk\n\nA purchase order lies here.\n\n## Corner\n\nThe printer stands here.",
+    Office:
+      "## Desk\n\nA purchase order lies here.\n\n## Corner\n\nThe printer stands here, an invoice in it.",
+    "Printer without paper": "The printer blinks.",
   });
   const container = w.container();
   await w.computed(3);
   const office = async (...queries: string[]) => {
     const { hits } = (await w.byMeaning(queries)).pages;
+    // Each search alone has it at another place: in front where it is only the nearest there is.
+    if (queries.length === 1) expect(hits[queries[0] === "Drucker" ? 1 : 0]?.title).toBe("Office");
     const { path, heading, weak } = hits.find(({ title }) => title === "Office") ?? {};
     return { path, heading, weak };
   };

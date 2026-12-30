@@ -535,6 +535,14 @@ describe("tables of several dictionaries", () => {
         const [hit] = (await w.search(query, {}, who)).tables.hits;
         expect(hit?.table.found.map(({ name }) => name)).toEqual(["CODE", "A_CODE", "B_CODE"]);
       }
+    // Several names find the same table, each by other columns, and one by the table itself.
+    const shown = async (...queries: string[]) => {
+      const [hit] = (await w.search(queries)).tables.hits;
+      return [hit?.table.match, ...(hit?.table.found.map(({ name }) => name) ?? [])];
+    };
+    expect(await shown("SALES", "CODE")).toEqual(["table", "CODE", "A_CODE", "B_CODE"]);
+    expect(await shown("SALES CODE")).toEqual(["table", "CODE", "A_CODE", "B_CODE"]);
+    expect(await shown("C_COD", "CODE")).toEqual(["begins", "CODE", "C_CODE", "A_CODE"]);
   });
 
   test("the best table stands first, whatever its source is called", async () => {

@@ -225,6 +225,7 @@ test("a column called exactly like the text or a word of it stands first among t
     table("SALES", [...others, column("CODE", { key: true })]),
     table("STOCK", [...others, column("Code")]),
     table("MIXED", [...others, column("NR"), column("CODE")]),
+    table("TWICE", ["Code", "CODE", "code"].map((name) => column(name)).concat(column("RABATT"))),
   ]);
   await w.use(w.id);
   const shown = async (text: string) => {
@@ -240,7 +241,10 @@ test("a column called exactly like the text or a word of it stands first among t
     SALES: ["CODE", "A_CODE", "B_CODE"],
     STOCK: ["Code", "A_CODE", "B_CODE"],
     MIXED: ["CODE", "A_CODE", "B_CODE"],
+    TWICE: ["Code", "CODE", "code"],
   });
+  // Three that differ in upper and lower case leave room for the other word.
+  expect((await shown("code rabatt")).TWICE).toEqual(["Code", "RABATT", "CODE"]);
   expect(await shown("sales code")).toEqual({ SALES: ["CODE", "A_CODE", "B_CODE"] });
   expect((await shown("code nr")).MIXED).toEqual(["CODE", "NR", "A_CODE"]);
   // A beginning before a part, as in the order of the tables.
