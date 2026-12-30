@@ -25,7 +25,7 @@ import {
 import { linksOf } from "../../dsl/test/links-of";
 import { applyOperations } from "../src";
 import { OneByOne, type OneByOneOptions } from "./one-by-one";
-import { randomOf, randomOperation } from "./random-operations";
+import { DRAWING_KINDS, randomOf, randomOperation } from "./random-operations";
 
 export type Example = "muster" | "demo";
 const FOLDERS = { muster: "muster-fertigung", demo: "demo-company" };
@@ -59,6 +59,8 @@ export interface Compared {
   readonly refused: number;
   readonly kinds: ReadonlySet<string>;
   readonly reasons: ReadonlySet<string>;
+  /** Whether an operation met a process on a drawing that the list had deleted. */
+  readonly metDeletedDrawing: boolean;
   /** What differs; empty when both ways answer the same. */
   readonly differences: readonly string[];
 }
@@ -136,12 +138,41 @@ export async function compareList(
       : {}),
   };
 
+  const drawings = new Map(
+    [...files]
+      .filter(([path]) => path.endsWith(".bpmn"))
+      .map(([path, xml]) => [
+        path,
+        [...xml.matchAll(/<(?:\w+:)?(?:\w*[tT]ask|callActivity) [^>]*?id="([^"]+)"/g)].map(
+          ([, id]) => id as string,
+        ),
+      ]),
+  );
+  // One list in five is about processes and their drawings only, and half of those begin with #882: a process goes with its
+  // drawing, and another one is pointed at that file. In the other lists few operations meet at one drawing.
+  const kinds = random() < 0.2 ? DRAWING_KINDS : undefined;
   const plain = await OneByOne.start(files, options);
   const list: InterviewOperation[] = [];
   const refusals: { index: number; operation: InterviewOperation; failure: unknown }[] = [];
   let known = new Set(Object.keys(plain.model.elements));
+  const begin: InterviewOperation[] = [];
+  const processes = Object.values(plain.model.elements).flatMap((element) =>
+    element?.kind === "process" ? [element] : [],
+  );
+  const drawn = processes.filter(({ bpmnFile }) => bpmnFile !== undefined);
+  if (kinds !== undefined && drawn.length > 0 && processes.length > 1 && random() < 0.5) {
+    const gone = drawn[Math.floor(random() * drawn.length)] as (typeof drawn)[number];
+    const others = processes.filter((process) => process !== gone);
+    const other = others[Math.floor(random() * others.length)] as (typeof others)[number];
+    begin.push(
+      { op: "removeProcess", process: gone.key, removeReferences: true },
+      { op: "setProcessBpmn", process: other.key, bpmn: gone.bpmnFile as string },
+    );
+    recent.push(other.key, other.key, other.key);
+  }
   for (let tries = 0; list.length < length && tries < length * 12; tries++) {
-    const operation = randomOperation(random, { model: plain.model, recent });
+    const operation =
+      begin.shift() ?? randomOperation(random, { model: plain.model, recent, drawings }, kinds);
     let failure: unknown;
     try {
       failure = await plain.plan(operation);
@@ -218,6 +249,7 @@ export async function compareList(
     refused: seen.size,
     kinds: new Set(list.map(({ op }) => op)),
     reasons: new Set([...seen].map((key) => key.split(" ")[0] as string)),
+    metDeletedDrawing: plain.metDeletedDrawing,
     differences,
   };
 }
@@ -280,22 +312,25 @@ async function compareMany(
   const company = readCompany(example);
   const kinds = new Set<string>();
   const reasons = new Set<string>();
-  let [planned, refused, different] = [0, 0, 0];
+  let [planned, refused, different, deletedDrawing] = [0, 0, 0, 0];
   const began = Date.now();
   for (let seed = first; seed < first + count; seed++) {
     const one = await compareList(seed, company, length);
     planned += one.planned;
     refused += one.refused;
+    if (one.metDeletedDrawing) deletedDrawing++;
     for (const kind of one.kinds) kinds.add(kind);
     for (const reason of one.reasons) reasons.add(reason);
     if (one.differences.length > 0) {
       different++;
       process.exitCode = 1;
-      console.log(`seed ${seed} (${example}): ${one.differences.join(" | ")}`);
+      console.log(
+        `seed ${seed} (${example}${one.metDeletedDrawing ? ", met a deleted drawing" : ""}): ${one.differences.join(" | ")}`,
+      );
     }
   }
   console.log(
-    `${example}: ${count} lists from seed ${first}, ${planned} operations planned, ${refused} refused ones compared, ${kinds.size} kinds, ${reasons.size} reasons (${[...reasons].sort().join(", ")}), ${different} lists differ, ${Math.round((Date.now() - began) / 1000)} s`,
+    `${example}: ${count} lists from seed ${first}, ${planned} operations planned, ${refused} refused ones compared, ${kinds.size} kinds, ${reasons.size} reasons (${[...reasons].sort().join(", ")}), ${deletedDrawing} lists met a deleted drawing, ${different} lists differ, ${Math.round((Date.now() - began) / 1000)} s`,
   );
 }
 
