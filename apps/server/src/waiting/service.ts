@@ -88,6 +88,8 @@ export interface WaitingForPerson {
   /** The version the mail opens, and whether its list is the one of the Experts. */
   readonly open: { readonly ref: string; readonly experts: boolean } | undefined;
   readonly complete: boolean;
+  /** A version that cannot be read was left out: something in it may wait all the same. */
+  readonly partial: boolean;
 }
 
 /** Nothing to look up, so the list is complete without it. */
@@ -516,6 +518,7 @@ function forPerson(all: Snapshot, person: WaitingPerson): WaitingForPerson {
     ids: [...ids.keys()].map(shortHash).sort(compareStrings),
     open,
     complete: isComplete(all),
+    partial: [...all.texts.values()].some(({ leftOut }) => leftOut),
   };
 }
 
