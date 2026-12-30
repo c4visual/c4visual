@@ -1,5 +1,6 @@
 import {
   compareElementKeys,
+  type DataKey,
   type DocumentKey,
   type ElementKey,
   type LandscapeKey,
@@ -19,7 +20,7 @@ import type { ModelDocument } from "../types/document";
 import type { Process } from "../types/process";
 import { documentFacts } from "./document-facts";
 import { documentsByElement } from "./documents";
-import type { ProcessRuleContext, StepSequences } from "./journey";
+import { type ProcessRuleContext, relatedData, type StepSequences } from "./journey";
 import { type ProcessHandOffs, processHandOffs, valueStreamsInOrder } from "./process-handoffs";
 import { type DataWay, type WorkProblem, workProblems } from "./value-stream-problems";
 import { instructionWarningsOf, processesWithoutInstruction } from "./work-instructions";
@@ -200,7 +201,10 @@ export function valueStreamNextSteps(
   const marks = new Set<string>();
   const once = findings.filter(({ mark }) => !marks.has(mark) && marks.add(mark) !== undefined);
   const isAside = ({ mark }: Finding) => input.putAside?.has(mark) === true;
-  const steps = stepsOf(once.filter((finding) => !isAside(finding)));
+  const steps = stepsOf(
+    model,
+    once.filter((finding) => !isAside(finding)),
+  );
   const missing = (check: NextStepCheck) =>
     facts.filter(
       ({ standing: { checks, reasons }, status }) =>
@@ -219,7 +223,7 @@ export function valueStreamNextSteps(
       agreed: missing("agreed"),
       instructionApproved: missing("instructionApproved"),
     },
-    putAside: stepsOf(once.filter(isAside)).length,
+    putAside: stepsOf(model, once.filter(isAside)).length,
     marks: [...marks],
     unknown: facts.some(({ standing }) => Object.values(standing.checks).includes("unknown")),
   };
@@ -238,7 +242,7 @@ interface Finding {
 }
 
 /** By rule; within one, the cause that comes first in the flow. */
-function stepsOf(findings: readonly Finding[]): NextStep[] {
+function stepsOf(model: CompanyModel, findings: readonly Finding[]): NextStep[] {
   const steps = new Map<string, Finding[]>();
   for (const rule of NEXT_STEP_RULES)
     for (const finding of findings)
@@ -248,13 +252,45 @@ function stepsOf(findings: readonly Finding[]): NextStep[] {
       }
   return [...steps.values()].map((all) => {
     const [{ rule, tool }] = all as [Finding];
+    const ways = distinct(all.flatMap(({ way }) => way ?? []));
     return {
       ...{ rule, places: distinct(all.map(({ place }) => place)) },
-      ways: distinct(all.flatMap(({ way }) => way ?? [])),
-      besides: all.flatMap(({ besides = [] }) => besides),
+      ways: rule === "undelivered" ? withoutRepeats(model, ways, true) : ways,
+      besides: withoutRepeats(
+        model,
+        all.flatMap(({ besides = [] }) => besides),
+        false,
+      ),
       ...(tool === undefined ? {} : { tool }),
       marks: all.map(({ mark }) => mark),
     };
+  });
+}
+
+/**
+ * A whole object and its parts on the way into the same system are the same thing said twice: the object is enough. With `namesSource` the parts say more
+ * where they come from different systems, so then it is they, as long as every part is among them.
+ */
+function withoutRepeats(
+  model: CompanyModel,
+  ways: readonly DataWay[],
+  namesSource: boolean,
+): DataWay[] {
+  const find = (data: DataKey, into: LandscapeKey) =>
+    ways.find((way) => way.data === data && way.to === into);
+  const lacksSource = ({ from }: DataWay) => namesSource && from === undefined;
+  return ways.filter((way) => {
+    const element = model.elements[way.data];
+    if (element?.kind === "attributeGroup") {
+      const whole = find(element.parent, way.to);
+      return whole === undefined || lacksSource(whole);
+    }
+    const parts = relatedData(model)(way.data).filter((key) => key !== way.data);
+    return !(
+      lacksSource(way) &&
+      parts.length > 0 &&
+      parts.every((part) => find(part, way.to) !== undefined)
+    );
   });
 }
 
