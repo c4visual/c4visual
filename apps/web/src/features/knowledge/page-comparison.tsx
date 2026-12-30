@@ -30,12 +30,17 @@ interface Compared {
 export function PreparedText(props: Compared & { readonly children: ReactNode }) {
   const { t } = useTranslation();
   const [view, setView] = useState<"new" | "changes">("new");
+  /** The legend of the marks stands beside the switch, and only while there are marks: the comparison puts it there. */
+  const [legendIn, setLegendIn] = useState<HTMLElement | null>(null);
   const { children, ...compared } = props;
   const { data: inUse } = useQuery(knowledgePageInUseQuery(props.source, props.page.key));
   if (inUse === undefined || inUse.before === null) return children;
   return (
     <>
-      <div className="mb-4 print:hidden" data-knowledge-comparison={view}>
+      <div
+        className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 print:hidden"
+        data-knowledge-comparison={view}
+      >
         <Segmented
           label={t("knowledge.page.difference.view")}
           options={[
@@ -45,19 +50,23 @@ export function PreparedText(props: Compared & { readonly children: ReactNode })
           value={view}
           onChange={setView}
         />
+        <span ref={setLegendIn} className="empty:hidden" />
       </div>
       {view === "new" ? (
         children
       ) : (
-        <Comparison {...compared} before={inUse.before} links={inUse.links} />
+        <Comparison {...compared} before={inUse.before} links={inUse.links} legendIn={legendIn} />
       )}
     </>
   );
 }
 
-function Comparison(
-  props: Compared & { readonly before: string; readonly links: KnowledgePageInUse["links"] },
-) {
+interface Comparing extends Compared {
+  readonly links: KnowledgePageInUse["links"];
+  readonly legendIn: HTMLElement | null;
+}
+
+function Comparison(props: Comparing & { readonly before: string }) {
   const { t } = useTranslation();
   const reading = { source: props.source, prepared: false };
   const { data, isError, isFetching, refetch } = useQuery(
@@ -80,9 +89,7 @@ function Comparison(
   );
 }
 
-function Difference(
-  props: Compared & { readonly old: KnowledgePage; readonly links: KnowledgePageInUse["links"] },
-) {
+function Difference(props: Comparing & { readonly old: KnowledgePage }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
   const { currentRef, source, page, old, links, lang } = props;
@@ -177,6 +184,7 @@ function Difference(
           }}
           headingLevel={2}
           sidesWhenApart
+          legendIn={props.legendIn}
           PageLink={PageLinkHere}
           lang={lang}
         />

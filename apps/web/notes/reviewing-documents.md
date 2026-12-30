@@ -21,7 +21,7 @@ side is the proposal's head (under the key it has there, `ownKey`: `main` may ha
 A text is never merged by lines, so the proposal's own is what a merge brings.
 
 **What changed** (`documents/text-difference.ts`, drawn by `text-difference-view.tsx`): blocks, entries and rows by the longest common run, then words
-inside a line that is still alike (`ALIKE`), else the whole line gone and new. Pictures in one line that changed are paired. A
+inside a line that is still alike (`ALIKE`), else the whole line gone and new. What has no space in it and holds a digit is one word (`piecesOf`, `same-text.ts`): a struck 5 right before 6.000 reads as 56.000. Pictures in one line that changed are paired. A
 part is `rewritten` only when something in it is marked. A budget bounds the work, every attempt to pair two parts included, so a long text gets coarser and at last stands side by side (`TextSides`). The tests put both sides
 together again from the difference: nothing of either may be lost.
 

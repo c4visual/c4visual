@@ -867,16 +867,21 @@ describe("what is different in a changed page (#936)", () => {
 
   test("words: struck through and underlined, and said to who does not see it", async () => {
     const { user, choice } = await compared(
-      { text: "Ab 6 Teilen prüft die Leitung den Beleg." },
-      { text: "Ab 5 Teilen prüft die Leitung den Beleg." },
+      { text: "Ab 6.000 EUR prüft die Leitung den Beleg." },
+      { text: "Ab 5.000 EUR prüft die Leitung den Beleg." },
     );
-    await waitFor(() => expect(marked("del")).toEqual(["Entfernt: 5"]));
-    expect(marked("ins")).toEqual(["Neu: 6"]);
+    await waitFor(() => expect(marked("del")).toEqual(["Entfernt: 5.000"]));
+    expect(marked("ins")).toEqual(["Neu: 6.000"]);
     expect(said()).toBe("");
+    // One switch for the page, with the legend beside it; „Neuer Stand“ is the whole text.
+    const row = document.querySelector("[data-knowledge-comparison]");
+    expect(row?.querySelector("[data-difference-legend]")?.textContent).toBe("neuentfernt");
+    expect(screen.queryByRole("button", { name: "Ganzer Text" })).toBeNull();
     // The words of the app are read in its language, though the page is English.
     expect(document.querySelector("article ins .sr-only")?.getAttribute("lang")).toBe("de");
     await user.click(within(choice).getByRole("button", { name: "Neuer Stand" }));
     expect(marked("del")).toEqual([]);
+    expect(document.querySelector("[data-difference-legend]")).toBeNull();
   });
 
   test("a title, what was lost in reading, the version and the date", async () => {
@@ -966,6 +971,8 @@ describe("what is different in a changed page (#936)", () => {
     await compared({ text: "Ganz neu geschrieben." }, { text: "Ein alter Absatz dazu." });
     await screen.findByRole("region", { name: "Bisheriger Stand" });
     expect(screen.getByRole("region", { name: "Neuer Stand" }).textContent).toContain("Ganz neu");
+    // Nothing is struck through here, so there is nothing to explain.
+    expect(document.querySelector("[data-difference-legend]")).toBeNull();
   });
 
   test("a page that is not marked has no such choice", async () => {

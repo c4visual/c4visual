@@ -6,6 +6,7 @@
 
 import type { Block, Inline } from "@c4visual/markdown";
 import { createContext, Fragment, type ReactNode, useContext, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useLocale } from "../../i18n/use-locale";
 import { cn } from "../../lib/utils";
@@ -70,12 +71,17 @@ export function TreeDifference(props: {
   readonly PageLink?: PageLink;
   /** Whether two texts of which no part is left stand beside each other, and not one struck through above the other. */
   readonly sidesWhenApart?: boolean;
+  /**
+   * Where the legend stands, for a page with a switch of its own that shows the whole text, too: then there is no second switch here, and only the changed passages are shown. `null`
+   * while that place is not there yet.
+   */
+  readonly legendIn?: HTMLElement | null;
   /** The language of the texts, when it is not the one of the app. */
   readonly lang?: string | undefined;
 }) {
   const { t } = useTranslation();
   const [view, setView] = useState<"changes" | "whole">("changes");
-  const { before, after, headingLevel = 3, PageLink, lang } = props;
+  const { before, after, headingLevel = 3, PageLink, lang, legendIn } = props;
   const [old, now] = [before.tree, after.tree];
   const parts = useMemo(() => {
     const [former, present] = [blocksOf(old), blocksOf(now)];
@@ -121,21 +127,22 @@ export function TreeDifference(props: {
   return (
     <ShownContext value={shown}>
       <div className="space-y-4" data-text-difference="">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px]">
-          <Segmented
-            label={t("documents.difference.view")}
-            options={[
-              { value: "changes", label: t("documents.difference.changes") },
-              { value: "whole", label: t("documents.difference.whole") },
-            ]}
-            value={view}
-            onChange={setView}
-          />
-          <span aria-hidden="true" className="flex gap-3">
-            <span className={ADDED}>{t("documents.difference.legendAdded")}</span>
-            <span className={REMOVED}>{t("documents.difference.legendRemoved")}</span>
-          </span>
-        </div>
+        {legendIn === undefined ? (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px]">
+            <Segmented
+              label={t("documents.difference.view")}
+              options={[
+                { value: "changes", label: t("documents.difference.changes") },
+                { value: "whole", label: t("documents.difference.whole") },
+              ]}
+              value={view}
+              onChange={setView}
+            />
+            <Legend />
+          </div>
+        ) : (
+          legendIn !== null && createPortal(<Legend />, legendIn)
+        )}
         <div lang={lang}>
           <TextFrame pictures={pictures} PageLink={PageLink}>
             <BlockDifferences parts={parts} keepHeadings />
@@ -143,6 +150,17 @@ export function TreeDifference(props: {
         </div>
       </div>
     </ShownContext>
+  );
+}
+
+/** What the marks mean; whoever does not see them hears the words at each part. */
+function Legend() {
+  const { t } = useTranslation();
+  return (
+    <span aria-hidden="true" className="flex gap-3 text-[13px]" data-difference-legend="">
+      <span className={ADDED}>{t("documents.difference.legendAdded")}</span>
+      <span className={REMOVED}>{t("documents.difference.legendRemoved")}</span>
+    </span>
   );
 }
 

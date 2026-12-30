@@ -170,6 +170,28 @@ describe("what is told", () => {
     expect(told(difference(before, after))).toEqual(expected);
   });
 
+  // A digit struck right before the rest of the new number reads as one number: ~~5~~ 6.000 as 56.000.
+  test.each([
+    ["Ab 5.000 EUR prüfen.", "Ab 6.000 EUR prüfen.", "Ab [-5.000][+6.000] EUR prüfen."],
+    ["Freigabe erst ab 5.000.", "Freigabe erst ab 5.500.", "Freigabe erst ab [-5.000][+5.500]."],
+    ["Maß (2,5 mm) prüfen", "Maß (2,8 mm) prüfen", "Maß ([-2,5][+2,8] mm) prüfen"],
+    ["Bis zum 24.12. melden", "Bis zum 27.12. melden", "Bis zum [-24.12][+27.12]. melden"],
+    ["Um 14:30, dann Pause", "Um 15:30, dann Pause", "Um [-14:30][+15:30], dann Pause"],
+    ["Das Teil „LA-01“ holen", "Das Teil „LA-02“ holen", "Das Teil „[-LA-01][+LA-02]“ holen"],
+    ["Bei -18 °C lagern", "Bei 18 °C lagern", "Bei [--18][+18] °C lagern"],
+    ["Rund 5% abziehen", "Rund 6% abziehen", "Rund [-5%][+6%] abziehen"],
+    ["Ab 5 000 EUR prüfen.", "Ab 6 000 EUR prüfen.", "Ab [-5 000][+6 000] EUR prüfen."],
+    ["Von 8–12 Uhr offen", "Von 8–14 Uhr offen", "Von [-8–12][+8–14] Uhr offen"],
+    // Without a digit words and signs stay apart, as before.
+    ["Der Ein-/Ausgang ist zu", "Der Ein-/Umgang ist zu", "Der Ein-/[-Ausgang][+Umgang] ist zu"],
+  ])("a number changes as a whole: „%s“", (before, after, expected) => {
+    expect(told(difference(before, after))).toEqual([`line ${expected}`]);
+  });
+
+  test("another space inside a number is not seen", () => {
+    expect(saysSomethingElse(difference("Ab 5 000 EUR.", "Ab 5\u00a0000 EUR."))).toBe(false);
+  });
+
   test("another form of the same text, and what no page shows, is no change", () => {
     const parts = difference(
       '* eins\n* __zwei__\n\n~~~sql\nSELECT 1\n~~~\n\n[x](https://a.example "alt")',
