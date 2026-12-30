@@ -1,7 +1,7 @@
 # A save whose answer got lost (#939, #961)
 
 A proxy may cut the answer off while the save goes on, and Chromium sends a POST a second time by itself when the connection
-had been used before and breaks before any answer (one `fetch()`, two POSTs, some 0.3 s apart). So one click could make two
+had been used before and breaks before any answer (one `fetch()`, up to seven POSTs in a trial, one per open connection that breaks). So one click could make two
 proposals, and one's own commit came back as „wurde inzwischen geändert“.
 
 - **Which routes:** those with `once: true` in `ROUTES` (`packages/api-contract`): proposals, commits, comments, imports, scenarios,
