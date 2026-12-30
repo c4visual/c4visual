@@ -138,7 +138,8 @@ everybody can download it, also when the owner waits with the tag or decides aga
    `compose.yaml`, `compose.quickstart.yaml` and the Kubernetes base
    (`deploy/kubernetes/base/c4visual.yaml`) (`ghcr.io/c4visual/c4visual:<version>`; the
    quick start's readers download that file from `main`), and of the knowledge container in `compose.yaml` and
-   `deploy/kubernetes/components/knowledge/knowledge.yaml`; keep the version consistency tests green.
+   `deploy/kubernetes/components/knowledge/knowledge.yaml`. Name it as the released one in the README's status, in the support table of
+   [SECURITY.md](../../SECURITY.md) and in the [roadmap](../product/roadmap.md): after the tag no file can change any more. Keep the version consistency tests green.
    Add the real `## [x.y.z] - YYYY-MM-DD` section to [CHANGELOG.md](../../CHANGELOG.md), with upgrade
    steps and language compatibility notes, in the form of [Release notes](#release-notes).
    `scripts/version.test.mjs` holds the manifests, the default tags and the heading to the root
@@ -159,7 +160,8 @@ everybody can download it, also when the owner waits with the tag or decides aga
    the version is out: GitHub merges no draft. Its branch holds today's `main`, and from here on nobody merges anything into
    `main` until the release pull request is in. A draft starts no checks, so start them by hand on the branch: `gh workflow run ci.yml --ref <branch>`,
    the same with `images.yml`, `coverage.yml` and `release.yml` (the dry run of step 4), and look that each run has this commit.
-   A new commit on the branch makes all four worthless: start them again.
+   A new commit on the branch makes all four worthless: start them again. The check of the sign-offs does not run on a draft either:
+   `node scripts/dco.mjs origin/main HEAD`.
    Require all six CI jobs of `REQUIRED_CI`
    (`scripts/release.mjs`, which the preflight checks) on that exact commit, including Docker smoke,
    E2E, the Kubernetes job and the **VS Code extension smoke test**; in a run started by hand
@@ -256,10 +258,10 @@ everybody can download it, also when the owner waits with the tag or decides aga
    signed checksums and image identity as below.
 8. **The owner merges the pull request.** Mark it ready for review: that starts its own CI run. The step **A new version is published before it is merged**
    (`scripts/release-order.mjs`) is red while an image of the version is missing or a file differs from the tag, and says which. When all is green,
-   **the owner merges it, and nobody else**: not the coordinating session and not a side session. The same step runs once more on `main`.
+   **the owner merges it, and nobody else**: not the coordinating session and not a side session. Look right before the owner is asked
+   that `main` still is what it was. The same step runs once more on `main`.
    Then check the documentation site as in [The documentation site](#the-documentation-site): the **Docs** run
-   on the merged commit is green and the site's Changelog page shows the new version. Update the reference deployment and look that the
-   support table of [SECURITY.md](../../SECURITY.md) names the version. Then announce the tested release.
+   on the merged commit is green and the site's Changelog page shows the new version. Update the reference deployment. Then announce the tested release.
 
 **The tagged commit is not in the history of `main`,** because the pull request is squashed: the merged commit has the same files and
 another number. The tag keeps the tagged one. What looks for the last release therefore goes by the version number and
@@ -271,12 +273,18 @@ not by the history (`lastReleaseTag` in `scripts/release.mjs`); `git describe` o
 
 - **A flaw that can wait or that the next patch repairs:** the owner merges as planned. The repair is a pull request of its own after that, and
   the next patch version.
-- **A flaw that harms an install:** do not merge. The owner withdraws the GitHub release ([Failed or withdrawn release](#failed-or-withdrawn-release)). The pull request
+- **A flaw that harms an install:** do not merge, also when the checks are green: they only ask for the images, and those stay on ghcr.io. The owner
+  withdraws the GitHub release ([Failed or withdrawn release](#failed-or-withdrawn-release)). The pull request
   goes back to draft and gets the repair, the next patch version and its section in the changelog; that of the withdrawn version stays, with a word on
-  what was wrong. Then the list starts again at step 3. The quick start names the good version all the time. The image tag `latest` names the
-  bad one until the next patch is out, so be quick for those who follow it.
+  what was wrong. Then the list starts again at step 3. The quick start names the good version all the time. The image tag `latest` and the
+  VS Code extension on the Marketplace are the bad version until the next patch is out, so be quick for those who follow them.
 - **The step says that files differ:** either the pull request has a commit after the tag, then take it out again (it belongs to the next version),
-  or something else was merged into `main` meanwhile. Take that back with a pull request of its own, merge the release, then bring it in again.
+  or something else was merged into `main` meanwhile. Take that back with a pull request of its own, renew the release pull request with
+  `gh pr update-branch <n>` (its files stay those of the tag, and its checks start again), merge the release, then bring the other change in again.
+- **The step says that `main` has changed:** GitHub had put the pull request together before that. The same command renews it.
+- **The step is red on `main` after the merge:** something came in between the check and the merge. Nobody's install is harmed: the images are out.
+  Look which files it names. When they come from another change, nothing has to be repaired; a missing file of the release comes back
+  with a pull request of its own.
 - **ghcr.io does not answer:** the step says so. Run it again; it says nothing about the version.
 
 ## Which releases upgrade directly

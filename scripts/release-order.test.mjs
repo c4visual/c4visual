@@ -3,7 +3,7 @@
 // and the order in docs/process/release.md.
 
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, onTestFinished, test } from "vitest";
@@ -15,9 +15,10 @@ const workflow = read(".github/workflows/release.yml");
 
 /**
  * A repository as after a squash merge: `main` at 1.0.0, the tag v1.1.0 on a commit beside it, and as HEAD the
- * merged commit with `merged` as its files. `tagged: false` leaves the tag out.
+ * merged commit with `merged` as its files. `tagged: false` leaves the tag out. With `today` HEAD is GitHub's merge
+ * of the pull request instead, on the `main` before it, and `today` is the branch that `main` is at by now.
  */
-function mergedRelease(merged, { tagged = true } = {}) {
+function mergedRelease(merged, { tagged = true, today } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "c4visual-release-order-"));
   onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
   const git = (args, input) => {
@@ -28,6 +29,7 @@ function mergedRelease(merged, { tagged = true } = {}) {
     ...[`commit refs/heads/${ref}`, `mark :${mark}`],
     ...["committer t <t@example.invalid> 1700000000 +0000", "data 0", ""],
     ...(parent ? [`from :${parent}`] : []),
+    ...(ref === "main" && today ? ["merge :2"] : []),
     ...Object.entries(files).flatMap(([file, text]) => [
       ...[`M 100644 inline ${file}`, `data ${text.length}`, text],
     ]),
@@ -38,14 +40,21 @@ function mergedRelease(merged, { tagged = true } = {}) {
     ...commit("release", 2, 1, { "package.json": '{ "version": "1.1.0" }', "a.txt": "b" }),
     ...commit("main", 3, 1, merged),
     ...(tagged ? ["reset refs/tags/v1.1.0", "from :2", ""] : []),
+    ...(today ? ["reset refs/remotes/origin/main", `from refs/heads/${today}`, ""] : []),
   ];
   git(["init", "--quiet"]);
   git(["fast-import", "--quiet"], stream.join("\n"));
-  git(["symbolic-ref", "HEAD", "refs/heads/main"]);
+  writeFileSync(join(dir, ".git/HEAD"), "ref: refs/heads/main\n");
   return dir;
 }
 const RELEASED = { "package.json": '{ "version": "1.1.0" }', "a.txt": "b" };
-const NEW = { before: "1.0.0", version: "1.1.0", tagged: true, differing: [] };
+const NEW = {
+  before: "1.0.0",
+  version: "1.1.0",
+  outdated: false,
+  tagged: true,
+  differing: [],
+};
 const everything = async () => true;
 
 test("a change that keeps the version passes, and nobody is asked", async () => {
@@ -67,7 +76,7 @@ test("a published version with the files of its tag passes, although the tag is 
 test("a version stays red until both images are there, and the sentence names the missing one", async () => {
   // Before the tag: neither the tag nor an image.
   const change = releaseChange(mergedRelease(RELEASED, { tagged: false }));
-  expect(change).toEqual({ before: "1.0.0", version: "1.1.0", tagged: false });
+  expect(change).toEqual({ before: "1.0.0", version: "1.1.0", outdated: false, tagged: false });
   const none = await releaseProblem(change, async () => false);
   expect(none).toMatch(
     /^Version 1\.1\.0 is not published yet: .*knowledge.* and the server's image/,
@@ -88,6 +97,25 @@ test("a registry that does not answer is not a missing image", async () => {
   expect(problem).toMatch(/^Nobody knows right now .*HTTP 503/);
   expect(problem).toContain("does not mean that it is missing");
   expect(problem).not.toContain("not published yet");
+});
+
+test("GitHub's merge of the pull request on today's main counts", () => {
+  expect(releaseChange(mergedRelease(RELEASED, { today: "before" }))).toEqual(NEW);
+});
+
+test("a result about an older main does not count", async () => {
+  const change = releaseChange(mergedRelease(RELEASED, { today: "release" }));
+  expect(change).toEqual({ ...NEW, outdated: true });
+  expect(await releaseProblem(change, everything)).toMatch(
+    /^main has changed .*gh pr update-branch/,
+  );
+});
+
+test("a version with build metadata is looked up by its image tag", async () => {
+  const asked = [];
+  const published = async (version) => asked.push(version) > 0;
+  expect(await releaseProblem({ ...NEW, version: "1.1.0+7" }, published)).toBeNull();
+  expect(asked).toEqual(["1.1.0_7", "1.1.0_7"]);
 });
 
 test("files other than those of the tag are named, and so is a tag that is not there", async () => {

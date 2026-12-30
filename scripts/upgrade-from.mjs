@@ -115,8 +115,8 @@ export function testedReleases([newest, ...older]) {
 /**
  * The releases to upgrade from: the ones named; for `previous` the newest of {@link previousReleases}
  * that is published; for `tested` {@link testedReleases} from that one on. The root version is one of them as
- * soon as it is published, whatever the changelog says. It is not published yet from the merge of the
- * release commit to the end of its publication, when another change merges in between.
+ * soon as it is published, whatever the changelog says. It is not published yet on the branch of a
+ * release pull request, until its tag.
  */
 export async function resolveUpgradeVersions(
   value,

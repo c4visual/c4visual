@@ -18,34 +18,56 @@ const NAMES = { server: "the server's image", knowledge: "the knowledge containe
 /** At most this many file names in a message. */
 const FILES = 10;
 
-/** What git knows of the change: both versions, whether the version has its tag, and the files that differ from it. */
+/**
+ * What git knows of the change: both versions, whether the version has its tag, the files that differ from it, and
+ * whether `main` is no longer the one that GitHub merged the pull request with for this run.
+ */
 export function releaseChange(cwd = ROOT) {
   const git = (...args) =>
     execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
   const versionAt = (commit) => JSON.parse(git("show", `${commit}:package.json`)).version;
   const [before, version] = [versionAt("HEAD^1"), versionAt("HEAD")];
   if (before === version) return { before, version };
+  const known = (commit) => {
+    try {
+      return git("rev-parse", "--verify", "--quiet", `${commit}^{tree}`).trim();
+    } catch {
+      return null;
+    }
+  };
+  // Only a pull request's checkout has a second parent.
+  const today = known("HEAD^2") === null ? null : known("refs/remotes/origin/main");
+  const outdated = today !== null && today !== known("HEAD^1");
   const tag = `v${version}`;
-  if (git("tag", "--list", tag).trim() === "") return { before, version, tagged: false };
+  if (git("tag", "--list", tag).trim() === "") return { before, version, outdated, tagged: false };
   const differing = git("diff", "--name-only", "--no-renames", `refs/tags/${tag}`, "HEAD", "--");
-  return { before, version, tagged: true, differing: differing.split("\n").filter(Boolean) };
+  return {
+    before,
+    version,
+    outdated,
+    tagged: true,
+    differing: differing.split("\n").filter(Boolean),
+  };
 }
 
 /** What a change of the version has to wait for, in one sentence a person understands; `null`: nothing. */
 export async function releaseProblem(
-  { before, version, tagged, differing },
+  { before, version, outdated, tagged, differing },
   published = isPublished,
 ) {
   if (before === version) return null;
   const missing = [];
   for (const { id, suffix } of RELEASE_IMAGES)
     try {
-      if (!(await published(version, { suffix }))) missing.push(NAMES[id]);
+      // The image tag of a version with build metadata (docs/process/release.md, step 2).
+      if (!(await published(version.replaceAll("+", "_"), { suffix }))) missing.push(NAMES[id]);
     } catch (error) {
       return `Nobody knows right now whether ${NAMES[id]} of version ${version} is published, because ghcr.io gave no clear answer (${error.message}). That does not mean that it is missing: run this check again in a few minutes.`;
     }
   if (missing.length > 0)
     return `Version ${version} is not published yet: ${missing.join(" and ")} cannot be downloaded. Merged now, main would send new installs to a version that does not exist. Set this pull request back to draft, publish the version, then run this check again.`;
+  if (outdated)
+    return "main has changed since GitHub put this pull request together for this run, so the result says nothing about today's main. Bring main into the branch (gh pr update-branch): that starts the checks again.";
   if (!tagged)
     return `Version ${version} is published, but its tag v${version} is not in this checkout, so nobody can compare the files. Run this check again; if it stays red, look whether the tag is on GitHub.`;
   if (differing.length > 0) {
