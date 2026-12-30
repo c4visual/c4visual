@@ -294,6 +294,11 @@ export const DocumentStatesResponse = z.object({
       document: DocumentKeySchema,
       state: z.enum([...DOCUMENT_APPROVAL_STATES, "proposed"]),
       changed: z.boolean(),
+      /**
+       * Nothing is recorded for the text yet and its history was not looked up, as right after a repository was adopted: `state` and `changed` are a guess, which
+       * the page of the document may know better (#823). It is being looked up; asked again a little later, the answer has it.
+       */
+      unsure: z.literal(true).optional(),
     }),
   ),
 });
@@ -389,6 +394,8 @@ export const AffectedDocumentsResponse = z.object({
   commit: CommitId,
   documents: z.array(AffectedDocumentSchema),
   processes: z.array(AffectedProcessSchema),
+  /** Of how many of these documents the state is a guess for now, as in `DocumentStatesResponse`; absent: of none. */
+  unsure: z.int().positive().optional(),
 });
 
 export type AffectedDocumentsResponse = z.infer<typeof AffectedDocumentsResponse>;

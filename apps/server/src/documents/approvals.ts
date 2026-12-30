@@ -82,6 +82,8 @@ export interface TextState {
   readonly document: TextDocument;
   readonly state: DocumentStates[number]["state"];
   readonly standing: Standing | undefined;
+  /** As in `DocumentStatesResponse`. */
+  readonly unsure?: true;
 }
 
 const NOBODY: TextApproval = {
@@ -112,7 +114,7 @@ interface Known {
 
 /**
  * Texts of a version without a record that are looked up in git for the list of its states: each costs a walk, and the sweep makes the
- * records soon. The rest reads „Übernommen“ without a mark until then, or, in a version that no shared branch has, as nobody's.
+ * records soon. Until then the rest is `unsure`: it reads „Übernommen“ without a mark, or, in a version that no shared branch has, as nobody's.
  */
 const UNRECORDED_MAX = 20;
 
@@ -209,7 +211,10 @@ export class DocumentApprovals {
     if (refKind(ref) === "main" && tries === 0) this.histories.mainAt(head);
     this.records.changed(head);
     try {
-      if (isApprovingRef(ref) && event.origin !== "ref") await this.recordUpdate(event, head);
+      if (isApprovingRef(ref) && event.origin !== "ref") {
+        await this.recordUpdate(event, head);
+        this.sweeper.goesOn(event.old, head);
+      }
       // Set onto commits that exist already: nobody let a text in, so the commits themselves tell.
       else if (isSharedRef(ref) && tries === 0)
         this.sweeper.later([head], refKind(ref) === "demo" ? 0 : undefined);
@@ -414,7 +419,8 @@ export class DocumentApprovals {
    */
   async statesAt(ref: string, head: string): Promise<DocumentStates> {
     const side = await this.sideOf(ref);
-    const key = `${this.records.revision} ${head} ${side?.target ?? ""} ${side?.source ?? ""}`;
+    const told = `${this.records.revision}.${this.sweeper.seen}`;
+    const key = `${told} ${head} ${side?.target ?? ""} ${side?.source ?? ""}`;
     return remembered(this.states, key, () => this.readStates(ref, head, side));
   }
 
@@ -425,10 +431,11 @@ export class DocumentApprovals {
   ): Promise<DocumentStates> {
     const compiled = await this.models().compiledCommit(head);
     return (await this.standingsAt(ref, head, side, compiled)).map(
-      ({ document, state, standing }) => ({
+      ({ document, state, standing, unsure }) => ({
         document: document.key,
         state,
         changed: (standing?.changes.length ?? 0) > 0,
+        ...(unsure === true ? { unsure } : {}),
       }),
     );
   }
@@ -492,6 +499,13 @@ export class DocumentApprovals {
     const unknown = found.some(({ known, standing }) => known !== null && standing === undefined);
     const shared = !unknown || (await this.commits.isShared(ref, head));
     const isLetIn = ({ key }: TextDocument) => shared || (sides !== undefined && !looked.has(key));
+    const guessed = found.filter(
+      ({ document, known, standing }) =>
+        known !== null && standing === undefined && !looked.has(document.key),
+    );
+    // A shared version gets its records from a sweep; in any other one what is left once all of those were looked at is nobody's.
+    const isUnsure = guessed.length > 0 && (await this.sweeper.isAhead(head, shared));
+    const unsure = new Set(isUnsure ? guessed.map(({ document }) => document.key) : []);
     return found.map(({ document, known, standing }) => ({
       document,
       state:
@@ -499,6 +513,7 @@ export class DocumentApprovals {
           ? "proposed"
           : (standing?.approval.state ?? (isLetIn(document) ? "taken-over" : "proposed")),
       standing,
+      ...(unsure.has(document.key) ? { unsure: true as const } : {}),
     }));
   }
 

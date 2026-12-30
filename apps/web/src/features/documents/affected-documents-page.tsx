@@ -48,6 +48,7 @@ import {
 } from "./affected-documents";
 import { AiReviseLink } from "./ai-draft-links";
 import { CompareDialog } from "./compare-dialog";
+import { UnsureNote } from "./document-standing";
 import { affectedDocumentsQuery, documentTextQuery } from "./queries";
 
 const HEAD = "py-2.5 text-left font-semibold text-text-muted text-xs uppercase tracking-[0.04em]";
@@ -214,6 +215,7 @@ export function AffectedDocumentsPage({ currentRef, search, onSearch }: PageProp
                   {t("documents.affected.outdated.text")}
                 </Note>
               )}
+              <UnsureNote count={answer.unsure ?? 0} />
               <Documents
                 rows={rows}
                 shown={shown}

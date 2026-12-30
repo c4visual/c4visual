@@ -111,6 +111,10 @@ gone it does not describe. `asPresent` leaves one name of several: the likeliest
 `settle` asks for the one two branches left from, and for at most `UNRECORDED_MAX` texts without a record. The states are kept in
 memory by head, target and `revision`: every ref update and every stored record raises it (`TextRecordStore.changed`).
 
+**What the list does not know yet it says** (`unsure`, #823). Right after a repository was adopted hundreds of texts have no record, and the list looks up `UNRECORDED_MAX` of them only. The others carry `unsure` until the sweep was there:
+`ApprovalSweep.isAhead` asks whether it has gone through the head, for a version of its own through all shared ones, and puts it into the line when nobody has. After that nothing is a guess: a text without a record in a version only a proposal holds was let in by nobody.
+`goesOn` spares the head of a save the way through the sweep. During a large sweep the list is told anew every `TELL_AFTER` records. The pages ask again every 10 s while something is unsure; an AI client reads `unknown`.
+
 **`textsAt`** is the same for the list of what waits (#573, [what-waits.md](what-waits.md)), with the standing itself. `recordsAt(head)` says whether something was stored since that
 may count there: what an update records counts at its own head only (`changed(head)`), everything else everywhere.
 

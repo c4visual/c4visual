@@ -35,6 +35,9 @@ export interface ApprovalSweepDeps {
   readonly settleMs?: number | undefined;
 }
 
+/** So many records at once, and what is told of the texts is made anew: in a large adopted repository nobody waits for the last one. */
+const TELL_AFTER = 50;
+
 /** Texts remembered as looked up in the history, over all heads. */
 const EXAMINED = 10_000;
 
@@ -73,6 +76,10 @@ export class ApprovalSweep {
   private readonly examined = new LruCache<string, true>(EXAMINED);
   /** Heads that were looked at completely: when, and what was stored then ({@link TextRecordStore.at}). */
   private readonly finished = new LruCache<string, Look>(FINISHED);
+  /** Heads a sweep has gone through to their end in this process, well or not: what is without a record still will not get one by waiting. */
+  private readonly through = new Set<string>();
+  /** Heads somebody waits for ({@link soon}), so that each is put into the line once. */
+  private readonly asked = new Set<string>();
   private stopped = false;
   /** The sweep running now; the next one waits for it. */
   private sweeping: Promise<void> = Promise.resolve();
@@ -107,6 +114,8 @@ export class ApprovalSweep {
   /** {@link run} for the shared heads that were not looked at completely within a day, or about which something was stored since. */
   async hourly(): Promise<void> {
     const heads = await this.sharedHeads();
+    // Heads of long ago need not be remembered.
+    for (const head of this.through) if (!heads.includes(head)) this.through.delete(head);
     const since = this.now().getTime() - FINISHED_FOR_MS;
     await this.run(
       heads.filter((head) => {
@@ -119,6 +128,28 @@ export class ApprovalSweep {
   async stop(): Promise<void> {
     this.stopped = true;
     await this.sweeping;
+  }
+
+  /** Changes whenever a head was looked at to its end: with it, what was told as a guess is old, also where nothing was found. */
+  seen = 0;
+
+  /**
+   * Whether waiting may still tell something of the texts of `head`, a version that a shared branch has (`isShared`) or not: such a one is looked at itself; in any other one a text
+   * was let in by nobody once all shared heads were looked at. What was not looked at yet is, as soon as the sweep that runs is done.
+   */
+  async isAhead(head: string, isShared: boolean): Promise<boolean> {
+    const open = (isShared ? [head] : await this.sharedHeads()).filter(
+      (one) => !this.through.has(one),
+    );
+    const fresh = this.stopped ? [] : open.filter((one) => !this.asked.has(one));
+    for (const one of fresh) this.asked.add(one);
+    if (fresh.length > 0) this.later(fresh, undefined);
+    return open.length > 0;
+  }
+
+  /** The app has moved a branch and recorded what that brought: its new head holds nothing else that waits for a sweep. */
+  goesOn(from: string | null, to: string): void {
+    if (from !== null && this.through.has(from)) this.through.add(to);
   }
 
   /** Looks at `heads` in the background. */
@@ -151,6 +182,10 @@ export class ApprovalSweep {
           // One old snapshot that cannot be read does not cost the others their records.
           this.log.error({ err: error, commit: head }, "document approvals: sweep failed");
         }
+        if (this.stopped) return;
+        this.through.add(head);
+        this.asked.delete(head);
+        this.seen += 1;
       }
       // Once every head has its records, since those of an older branch say what a newer one gave up.
       for (const head of seen) {
@@ -207,11 +242,16 @@ export class ApprovalSweep {
       return (missing.approval === undefined ? 0 : 1) + missing.facts.length;
     };
     let recorded = 0;
+    let told = 0;
     const failed: unknown[] = [];
     for (const document of documents) {
       if (this.stopped) return false;
       try {
         recorded += await record(document);
+        if (recorded - told >= TELL_AFTER) {
+          told = recorded;
+          this.records.changed();
+        }
       } catch (error) {
         failed.push(error);
       }

@@ -367,6 +367,17 @@ export function useDocumentStates(
   return { states, pending: any && isPending, failed: isError && data === undefined };
 }
 
+/** Above a list with texts whose history is still looked up (#823): what it says of them, and what a filter finds, is not all yet. */
+export function UnsureNote({ count }: { readonly count: number }) {
+  const { t } = useTranslation();
+  if (count === 0) return null;
+  return (
+    <p className="m-0 text-[13px] text-text-2" data-unsure={count}>
+      {t("documents.standing.unsure.note", { count })}
+    </p>
+  );
+}
+
 /** The mark of a document in a list, a search result or the palette; nothing for a text that still stands. */
 export function StandingMark(props: {
   readonly document: ModelDocument;
@@ -375,6 +386,12 @@ export function StandingMark(props: {
 }) {
   const t = usePlainT();
   const state = props.states?.get(props.document.key);
+  if (state?.unsure === true)
+    return (
+      <span className={cn("text-[13px] text-text-muted", props.className)} data-standing-unsure="">
+        {t("documents.standing.unsure.mark")}
+      </span>
+    );
   if (state?.changed !== true || state.state === "proposed") return null;
   return (
     <span
