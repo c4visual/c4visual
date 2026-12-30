@@ -119,6 +119,15 @@ interface Known {
  */
 const UNRECORDED_MAX = 20;
 
+/** Puts what an unsure answer waits for into the line of the sweep, unless it is there or it is too early for another try. */
+type AskAgain = () => Promise<unknown>;
+
+/** What is kept of a version: its states, and with some of them unsure the way to ask again. */
+interface ToldStates {
+  readonly states: DocumentStates;
+  readonly askAgain: AskAgain | undefined;
+}
+
 /** The states of versions kept in memory: „Anleitungen“, a process's page and the palette ask for the same one. */
 const STATES = 16;
 
@@ -160,7 +169,7 @@ export class DocumentApprovals {
   private readonly sweeper: ApprovalSweep;
   /** Heads whose update is being recorded, or waits for another try: no sweep may read them meanwhile. */
   private readonly recording = new Set<string>();
-  private readonly states = new LruCache<string, Promise<DocumentStates>>(STATES);
+  private readonly states = new LruCache<string, Promise<ToldStates>>(STATES);
   private readonly retryAfterMs: readonly number[];
   /** Records that failed and wait for their next try, each with what starts it at once. */
   private readonly waiting = new Map<Promise<void>, () => void>();
@@ -422,12 +431,16 @@ export class DocumentApprovals {
   /**
    * How every text of the version `head` stands (#571), as {@link approvalAt} tells it for one, from the stored records and
    * this version alone, and kept until a record is stored or, for a proposal, its target moves or it follows its scenario. A text
-   * without a record reads „Übernommen“: the sweep gives it one.
+   * without a record reads „Übernommen“: the sweep gives it one. An answer that waits for a sweep asks for it whenever somebody reads it: one that has failed is tried again in time.
    */
   async statesAt(ref: string, head: string): Promise<DocumentStates> {
     const side = await this.sideOf(ref);
     const key = `${this.told()} ${head} ${side?.target ?? ""} ${side?.source ?? ""}`;
-    return remembered(this.states, key, () => this.readStates(ref, head, side));
+    const { states, askAgain } = await remembered(this.states, key, () =>
+      this.readStates(ref, head, side),
+    );
+    await askAgain?.();
+    return states;
   }
 
   /** Another one, and what was told of the texts is old. */
@@ -439,17 +452,17 @@ export class DocumentApprovals {
     ref: string,
     head: string,
     side: ProposalSide | null,
-  ): Promise<DocumentStates> {
+  ): Promise<ToldStates> {
     const compiled = await this.models().compiledCommit(head);
-    return (await this.standingsAt(ref, head, side, compiled)).map(
-      ({ document, state, standing, unsure }) => ({
-        document: document.key,
-        state,
-        changed: (standing?.changes.length ?? 0) > 0,
-        ...(standing !== undefined && isDemoOnly(standing) ? { demo: true as const } : {}),
-        ...(unsure === true ? { unsure } : {}),
-      }),
-    );
+    const { texts, askAgain } = await this.standingsAt(ref, head, side, compiled);
+    const states = texts.map(({ document, state, standing, unsure }) => ({
+      document: document.key,
+      state,
+      changed: (standing?.changes.length ?? 0) > 0,
+      ...(standing !== undefined && isDemoOnly(standing) ? { demo: true as const } : {}),
+      ...(unsure === true ? { unsure } : {}),
+    }));
+    return { states, askAgain };
   }
 
   /**
@@ -460,10 +473,8 @@ export class DocumentApprovals {
     const compiled = await this.models().compiledAside(head);
     // Nor does its history: many scenarios are looked at one after the other.
     const history = () => this.histories.aside(head);
-    return {
-      compiled,
-      texts: await this.standingsAt(ref, head, null, compiled, history),
-    };
+    const { texts } = await this.standingsAt(ref, head, null, compiled, history);
+    return { compiled, texts };
   }
 
   private async standingsAt(
@@ -472,9 +483,9 @@ export class DocumentApprovals {
     side: ProposalSide | null,
     compiled: Compiled,
     history = () => this.histories.at(head),
-  ): Promise<TextState[]> {
+  ): Promise<{ readonly texts: TextState[]; readonly askAgain?: AskAgain | undefined }> {
     const documents = textDocuments(compiled.model);
-    if (documents.length === 0) return [];
+    if (documents.length === 0) return { texts: [] };
     const told = this.told();
     const [here, records] = await Promise.all([
       history(),
@@ -517,21 +528,25 @@ export class DocumentApprovals {
         known !== null && standing === undefined && !looked.has(document.key),
     );
     // A shared version gets its records from a sweep; in any other one what is left once all of those were looked at is nobody's.
+    const isAhead = () => this.sweeper.isAhead(head, shared, (one) => this.recording.has(one));
     const isUnsure =
       guessed.length > 0 &&
-      ((await this.sweeper.isAhead(head, shared, (one) => this.recording.has(one))) ||
+      ((await isAhead()) ||
         // The sweep came to its end while this was worked out: what was read before is old, and the next answer has it.
         this.told() !== told);
     const unsure = new Set(isUnsure ? guessed.map(({ document }) => document.key) : []);
-    return found.map(({ document, known, standing }) => ({
-      document,
-      state:
-        known === null
-          ? "proposed"
-          : (standing?.approval.state ?? (isLetIn(document) ? "taken-over" : "proposed")),
-      standing,
-      ...(unsure.has(document.key) ? { unsure: true as const } : {}),
-    }));
+    const texts = found.map(
+      ({ document, known, standing }): TextState => ({
+        document,
+        state:
+          known === null
+            ? "proposed"
+            : (standing?.approval.state ?? (isLetIn(document) ? "taken-over" : "proposed")),
+        standing,
+        ...(unsure.has(document.key) ? { unsure: true as const } : {}),
+      }),
+    );
+    return { texts, askAgain: isUnsure ? isAhead : undefined };
   }
 
   /**

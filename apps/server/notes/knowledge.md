@@ -116,7 +116,7 @@ hundreds of thousands of pages.
   (`foreign` in `store`). A wiki that gives no numbers has none of this.
 - **When a state of files ends**, `compareEdition` finds each page of a file again, file by file by their names, and gives it its old address; the report counts from that. It only reads, so the numbers can be shown before (#661). Until then a page of a file somebody brought in again
   has an address of its own.
-- **A page taken out of a prepared state** changes its numbers (`takeOut`, #836), and so does one that leaves the state in use: files are compared once more (`countFiles`), a wiki is counted from its pages (`countWiki`).
+- **A page taken out of a prepared state** changes its numbers (`takeOut`, #836), and so does one that leaves the state in use: files are compared once more (`countFiles`), a wiki is compared once more (`countWiki`).
   **What was not read** goes down with such a page as well (`withoutUnread`, #887). The report names the first 100 of them. In a wiki another one is told by its day, which is still that of the state in use; one the prepared state has no copy of can be told by its name only. Of a file the page says it
   itself, and it was counted only when the file's own part of the report (`knowledge_state_files.report`) has it, since a file that stays brings nothing. That part goes down, too, or leaving the file out later would take the page away twice, and so does `before`, to which a file goes back when it cannot be read.
 - **A reference that ends with `#` and a number** (`handbuch.docx#3`), or a page with a page number, only says where the page stands. Whoever sends pages gives every other one a reference that stays the same from edition to edition.
@@ -127,7 +127,8 @@ hundreds of thousands of pages.
   or why it went. (Whoever compares the day with the one the pages in use came in can tell that a page went by itself.) Only after `readable`, and never for a prepared state. A page of a wiki that comes back is forgotten there.
 - **Links are never rewritten in the text,** which is compared and hashed: a page answers `links`, what is written and the address it leads to in this state. A link over a redirect of a wiki read page by page names an address that has no page: the list of the reading keeps such an address with the number of the article it led to (#836), and so does the old place of an article that has moved, which is its address.
 
-**Which pages a prepared state changes** (#805): `GET …/state/changes?what=added|changed|gone`, and `change` on a page of its tree. Files are told by `compareEdition`, a wiki by the addresses of its pages (`wikiDifferences`), so the lists are the numbers of the report. Nothing is
+**Which pages a prepared state changes** (#805): `GET …/state/changes?what=added|changed|gone`, and `change` on a page of its tree. Files are told by `compareEdition`, a wiki by the addresses of its pages (`compareWiki`), so the lists are the numbers of the report. **Never count beside that comparison** (#909): `movedArticles` gives addresses and nothing else, and the numbers come after they are written. The card
+asks for the same comparison as its lists, since a state that 0.6.4 prepared may have other numbers written down. Nothing is
 stored: `KnowledgeSourceService.compared` keeps the last four comparisons for a minute, each for the state as it was. No answer in the first state of a source, where all is new, and while a job reads a file or a wiki, when what is still to come would look gone. The same rule as for `counts` of the list of files, or the card would show numbers without pages.
 
 **Finding a page again** (`editions.ts`, pure), in this order:
