@@ -51,10 +51,3 @@ test("one long paragraph is compared sentence by sentence, a short one stays who
   const bold = read(`**Achtung. Gefahr.** ${long()}`);
   expect(bold[0]).toMatchObject({ children: [{ kind: "strong" }, { kind: "text" }] });
 });
-
-test("the longest page a source may have is no longer cut than its sentences allow", () => {
-  const text = "Ein Satz. ".repeat(100_000);
-  const start = performance.now();
-  expect(read(text)).toHaveLength(1);
-  expect(performance.now() - start).toBeLessThan(5000);
-});

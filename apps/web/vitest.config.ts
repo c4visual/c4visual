@@ -49,6 +49,9 @@ const MOCKING = [
   "test/step-linking-lanes.test.tsx",
 ];
 
+/** The coverage run (`scripts/workspace-coverage.mjs`) leaves these out by `--exclude`, which Vitest does not pass on to projects. */
+const NOT_MEASURED = process.env.C4V_MEASURE_COVERAGE === "1" ? ["**/*-speed.test.ts"] : [];
+
 // Tests import the committed route tree (src/generated), so the router plugin is not needed here.
 export default defineConfig({
   plugins: [react()],
@@ -72,7 +75,7 @@ export default defineConfig({
         // engine and ELK cold, several times slower than the next ones: on a busy CI runner that
         // pushed it past its timeouts. test/setup.ts resets the shared state after each test.
         extends: true,
-        test: { name: "web", isolate: false, exclude: MOCKING },
+        test: { name: "web", isolate: false, exclude: [...MOCKING, ...NOT_MEASURED] },
       },
       {
         // A module mock applies only to modules evaluated after it, so these keep their own.

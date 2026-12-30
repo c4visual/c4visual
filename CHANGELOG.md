@@ -37,6 +37,68 @@ existing files.
 
 ## Unreleased
 
+## [0.6.6] - 2026-12-31
+
+### Upgrade notes
+
+- Database schema: unchanged
+- PostgreSQL image: unchanged
+- Configuration: none
+- Manual steps: none for the install. Take a backup first, as before every upgrade, and load pages of C4visual again that were open during the upgrade: an old one cannot put a prepared state of files or a data dictionary into use. A public demo (`C4V_PUBLIC_DEMO=true`) that was loaded with 0.6.4 or later goes on as it is
+
+### Changed
+
+**What people notice:**
+
+- **„What helps next?“ is always there.** It was hidden behind the button „Maturity“. Now it is a line above the process map that says how many problems are known and names the first one. A click opens the rest, and the browser remembers whether it was left open. „Maturity“ opens the score alone (#928).
+- **A new state of a knowledge source shows what is different before you use it.** Its table of contents says at each folder how many new and changed pages are in it. A changed page has a view „What has changed“ that marks new and removed words and pictures (#936).
+- **The question before a new state is used names the answers that will hold:** on what basis the copy is kept, who holds the rights, and whether excerpts may go to an AI (#943).
+- **Something put aside in „What helps next?“ can come back once** after the upgrade, when something else was hidden behind it (#951, #983).
+- „To do“ says when a version, or the readers' reports of one, cannot be read, instead of showing nothing to do (#959, #967).
+
+**Back to 0.6.5** you can go without restoring the backup, because the database stays as it is. What is repaired here is then open again. Four things are different there:
+
+- A page of a wiki that 0.6.5 had taken out by mistake and that came back with this version goes again with the next update of that wiki. With 0.6.6 it comes back.
+- A page of a wiki that was removed for good with 0.6.6 comes in again there when its article has since moved and has another text as well. Remove it once more.
+- A moved article of a wiki that could not be read yet gets no old link back when 0.6.5 is the one that reads it.
+- A file that is about to take the place of another one, at the moment you go back, has to be sent again, and so has the one before it when that was not in use yet. What is in use stays.
+
+### Fixed
+
+**Knowledge sources: what must not come in, or must not go**
+
+- **Files could come into use with „Yes“ for an AI after somebody had confirmed „No“.** The question showed the older answer, and the newer one of the source held. Now it shows what will hold, and when somebody has changed an answer since you looked, nothing is used and you are asked again (#943).
+  This can only have happened when somebody changed the answer of the source between the preparation of the files and their use. **Where that matters to you, look once:** on the page of the system, under „Knowledge sources“, the card of a source says „Excerpts to an AI“, and that answer is the one that holds. The line „… files, confirmed by …“ below it says who put the files into use, and when. An Expert or admin can change the answer; a „No“ holds at once.
+- **„Remove page for good“ on a page of a wiki also took out the page with the same number of another wiki on the same host,** such as one for another language or version. It no longer does, and a page that went by mistake comes in again with the next reading. Where nobody can tell whether a page is one that was removed, it comes in, is named on the card, and an automatic update waits until somebody has looked (#942).
+- **A file that was read stays until the next one is read to its end.** When a file of the same name was sent once more and broke off, the one read before was gone as well (#934). A new state cannot be used while such a file is still waited for; „Keep the version that was read“ ends the waiting (#946). Of two files with the same name, size and time the one chosen last is read (#947).
+- That a PDF may be copied although it says otherwise holds for the very file somebody confirmed it for, also after the page was loaded again (#944).
+- When a wiki says that a picture is not free any more and its answer breaks off after that, the picture goes at once and not with the next update (#945).
+- An article of a wiki that was moved and could not be read in that update has its old link again as soon as it can be read. Links that were lost before stay lost (#935).
+- After the page was loaded again, a file that had failed or was left out can be chosen once more (#965).
+
+**Saving**
+
+- **One click counts once, also when the connection breaks at the wrong moment,** for example because a proxy cuts it off. A browser can send the same save again by itself, and one click then made two proposals or two comments. Now each comes in once, and the page asks the server how the save ended and shows it, for a merge and a spreadsheet import as well. Until now it said that it had not worked, although it had. When nobody can tell, it says so and where to look, and what you typed stays (#939, #961, #979). A reader's report, a new API token and a new local account are left out on purpose, so that the server keeps neither a name nor a secret.
+- When the server is stopped, it waits for an import that is still being saved (#939).
+- In many dialogs the message about a failed save stood at the end of a long list, where nobody saw it. It stands above the buttons now (#961).
+
+**Reading files, and drafts by the AI**
+
+- **Word: white text on white is marked in more cases, and text that everybody can see is marked no more** when its dark ground comes from the defaults of the file or a table style (#950, #957).
+- A page of a damaged PDF that breaks off in the middle says so. Until now most of its lines could be missing without a word (#933).
+- The hint about changed numbers in a revision by the AI also sees an amount at the beginning of a heading, „mW“ that became „MW“, a minus with a space behind it, and two places that changed sides (#949).
+- Where two versions of a text are compared, a changed number is marked as a whole. „5.000 EUR“ that became „6.000 EUR“ showed a struck 5 right before 6.000 (#936).
+
+**What waits, and what helps next**
+
+- „What helps next?“ no longer hides a new report of a reader, a changed instruction or more missing data behind something that was put aside, and a step no longer comes back when one of several reports is only answered (#951, #983). It names one more kind of missing data, and an order and its position once instead of twice (#938).
+- „To do“ and the weekly mail no longer take the texts of an older version for those of a new one that cannot be read (#948). The weekly mail comes late rather than not at all when it takes long to find out what waits, and the server's log says so (#940).
+
+**The knowledge container**
+
+- **A quick start can have it now:** a second file, `compose.quickstart.knowledge.yaml`, adds it, without an `.env` and without a password to make ([Quick start](docs/operate/knowledge-container.md#quick-start)). The page in the administration named a way that does nothing on a quick start (#931).
+- After a restart of the server, the page waits up to half a minute for the container before it says that there is no contact, and it names wrong credentials as the cause sooner (#937).
+
 ## [0.6.5] - 2026-12-30
 
 ### Upgrade notes
