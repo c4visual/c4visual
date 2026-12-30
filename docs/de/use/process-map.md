@@ -117,7 +117,7 @@ Antworten lässt den Hinweis verschwinden.
 Ein Klick auf das Abzeichen mit dem Reifegrad öffnet das Panel unter der Karte. Ganz oben nennt **Was hilft als Nächstes?** höchstens drei wirkliche Probleme des Wertstroms: was passiert,
 in welchem Prozess und Schritt, was helfen würde und wer es lösen kann. Wo Daten von Hand übertragen werden, steht auch der Weg da: System, Daten, System.
 
-![Was hilft als Nächstes: drei Probleme des Maschinenauftrags, jedes mit seiner Stelle, dem Weg der Daten, dem, was helfen würde, und wer es lösen kann, darunter die Tabelle, wo die Prozesse stehen](../../img/process-map-next-steps-de.png "Drei Probleme, das wichtigste zuerst. Eine Schaltfläche führt genau zu dem Schritt. Die Tabelle darunter zeigt, wo jeder Prozess steht.")
+![Was hilft als Nächstes: drei Probleme des Aftermarket-Auftrags. Zweimal werden Daten von Hand übertragen, jeweils mit dem Weg von System zu System, und zu einem Prozess fehlt die Anleitung. Darunter die fehlenden Angaben und die Tabelle, wo die Prozesse stehen](../../img/process-map-next-steps-de.png "Drei Probleme, das wichtigste zuerst. Eine Schaltfläche führt genau zu dem Schritt. Die Tabelle darunter zeigt, wo jeder Prozess steht.")
 
 Die Reihenfolge folgt festen Regeln: erst was gestimmt hat und nicht mehr stimmt, dann Handarbeit, dann Werkzeuge und Daten, um die sich noch niemand gekümmert hat, dann was es noch nicht gibt.
 

@@ -282,7 +282,7 @@ for (const locale of LOCALES) {
 
     test(`process map: what helps next (${locale})`, async ({ page }) => {
       await showMode(page, "keyuser");
-      await page.goto("/r/main/process?stream=maschinenauftrag");
+      await page.goto("/r/main/process?stream=aftermarket");
       await page.locator("[data-maturity-badge]").click();
       const section = page.locator("[data-next-steps]");
       await expect(section.locator("[data-next-step]")).toHaveCount(3);

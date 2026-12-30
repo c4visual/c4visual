@@ -111,7 +111,7 @@ department that owns this step links it to that process, also when it is not the
 A click on the maturity badge opens the panel below the map. At its top, **What helps next?** names at most three real problems of the value stream: what happens, in which
 process and step, what would help and who can solve it. Where data is carried over by hand, it also shows the way: system, data, system.
 
-![What helps next: three problems of the Maschinenauftrag, each with its place, the way of the data, what would help and who can solve it, and below them the table of where the processes stand](../img/process-map-next-steps-en.png "Three problems, the most important first. A button leads to the very step. The table below them shows where every process stands.")
+![What helps next: three problems of the Aftermarket-Auftrag. Two times data is carried over by hand, each with the way from system to system, and one process has no instruction. Below them the entries that are missing and the table of where the processes stand](../img/process-map-next-steps-en.png "Three problems, the most important first. A button leads to the very step. The table below them shows where every process stands.")
 
 The order comes from fixed rules: first what was right and is no longer, then work by hand, then tools and data that nobody has looked after, then what does not exist yet.
 

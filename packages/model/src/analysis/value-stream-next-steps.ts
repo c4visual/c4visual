@@ -428,21 +428,25 @@ function brokenTextOf(
   if (standing.checks.stillRight === "open" && changed !== undefined) {
     const { document } = changed;
     const rests = documentFacts(model, stepSequences, document);
-    return [{
-      ...{ rule: "instructionChanged", cause: "", place: ofDocument(document) },
-      // Of the text, not of the process: it is one thing to do, however many processes it serves.
-      mark: `instructionChanged ${document.key} ${digest([document.content, changed.standing?.state, rests])}`,
-    }];
+    return [
+      {
+        ...{ rule: "instructionChanged", cause: "", place: ofDocument(document) },
+        // Of the text, not of the process: it is one thing to do, however many processes it serves.
+        mark: `instructionChanged ${document.key} ${digest([document.content, changed.standing?.state, rests])}`,
+      },
+    ];
   }
   const [report] = reported;
   if (standing.checks.stillRight === "open" && report !== undefined)
-    return [{
-      ...{ rule: "reportOpen", cause: "" },
-      place: ofDocument(
-        report.at.startsWith("document:") ? model.elements[report.at as DocumentKey] : undefined,
-      ),
-      mark: `reportOpen ${report.at} ${report.mark}`,
-    }];
+    return [
+      {
+        ...{ rule: "reportOpen", cause: "" },
+        place: ofDocument(
+          report.at.startsWith("document:") ? model.elements[report.at as DocumentKey] : undefined,
+        ),
+        mark: `reportOpen ${report.at} ${report.mark}`,
+      },
+    ];
   return undefined;
 }
 
