@@ -890,7 +890,7 @@ export function FormerFiles({ files }: { readonly files: readonly KnowledgeFile[
   const names = files.filter(isFormer).map(({ name }) => name);
   if (names.length === 0) return null;
   return (
-    <DialogNote data-knowledge-former="">
+    <DialogNote>
       <p className="m-0">{t("knowledge.files.formerUsed", { count: names.length })}</p>
       <Names names={names} />
     </DialogNote>
