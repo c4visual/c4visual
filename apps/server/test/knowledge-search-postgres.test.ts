@@ -106,4 +106,12 @@ describe.skipIf(!adminUrl)("20,000 passages", () => {
     await ask(full(word));
     await ask(full((at) => `ek-${10010 + at}`));
   });
+
+  test("how far the index is, which an open page asks for again and again, is counted within a second", async () => {
+    const { db } = connection as DatabaseConnection;
+    const index = new PassageIndex({ db, models: () => ({}) as never, log: { error: () => {} } });
+    const begin = performance.now();
+    expect(await index.progress(null)).toEqual({ passages: PASSAGES, vectors: 0, complete: true });
+    expect(performance.now() - begin).toBeLessThan(1000);
+  });
 });
