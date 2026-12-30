@@ -85,9 +85,8 @@ export async function findTablesIn(
       : await columnsFor(
           db,
           rows.map(({ id }) => Number(id)),
-          words.length === 0
-            ? (name) => [name === whole]
-            : (name) => words.map((word) => name.includes(word)),
+          whole,
+          words,
         );
   return {
     hits: rows.map(({ id, state, rank, total: _, ...hit }) => ({
@@ -102,14 +101,22 @@ export async function findTablesIn(
   };
 }
 
+/** How well a word fits the name of a column, as {@link rankOf} has it: the whole name, its beginning, or a part of it. */
+const NAME_FITS = [
+  (name: string, word: string) => name === word,
+  (name: string, word: string) => name.startsWith(word),
+  (name: string, word: string) => name.includes(word),
+] as const;
+
 /**
- * The columns that show why each table is a hit: for every word one that has it, by its name if there is one and else by its description, and then others by their name.
- * `fits` says for a folded text which of the words it has.
+ * The columns that show why each table is a hit. First those called exactly like the text or a word of it. Then for every word the one that fits it best, by its name if
+ * there is one and else by its description, and then others by their name. A text without `words` is only a whole name.
  */
 async function columnsFor(
   db: Database,
   tables: readonly number[],
-  fits: (folded: string) => boolean[],
+  whole: string,
+  words: readonly string[],
 ): Promise<Map<number, DictionaryHit["found"]>> {
   const found = new Map<number, DictionaryHit["found"]>();
   for (let at = 0; at < tables.length; at += COMPARED) {
@@ -118,15 +125,21 @@ async function columnsFor(
       .from(knowledgeTables)
       .where(inArray(knowledgeTables.id, tables.slice(at, at + COMPARED)));
     for (const { id, columns } of rows) {
-      const named = columns.map(({ name }) => fits(foldName(name)));
-      const described = columns.map(({ description }) => fits(foldName(description ?? "")));
+      const names = columns.map(({ name }) => foldName(name));
+      const texts = columns.map(({ description }) => foldName(description ?? ""));
       const chosen = new Set<number>();
-      for (const word of fits("").keys()) {
-        const byName = named.findIndex((has) => has[word]);
-        const best = byName < 0 ? described.findIndex((has) => has[word]) : byName;
+      const choose = (fits: (name: string) => boolean) => {
+        for (const [index, name] of names.entries()) if (fits(name)) chosen.add(index);
+      };
+      for (const exact of [whole, ...words]) choose((name) => name === exact);
+      for (const word of words) {
+        const best =
+          NAME_FITS.map((fits) => names.findIndex((name) => fits(name, word))).find(
+            (index) => index >= 0,
+          ) ?? texts.findIndex((text) => text.includes(word));
         if (best >= 0) chosen.add(best);
       }
-      for (const [index, has] of named.entries()) if (has.includes(true)) chosen.add(index);
+      choose((name) => words.some((word) => name.includes(word)));
       found.set(
         id,
         [...chosen].slice(0, DICTIONARY_FOUND).flatMap((index) => {

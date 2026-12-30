@@ -318,14 +318,11 @@ export class KnowledgeSearch {
       for (const [place, hit] of list.entries()) {
         const known = best.get(hit.owner);
         const worth = (known?.worth ?? 0) + 1 / (61 + place);
-        const isBetter = known === undefined || place < known.place;
-        const weak = hit.weak && (known?.hit.weak ?? true);
-        const shown = isBetter ? hit : known.hit;
-        best.set(hit.owner, {
-          hit: { ...shown, weak },
-          place: isBetter ? place : known.place,
-          worth,
-        });
+        // Its passage is shown: one of a good hit, whatever place a weak one has.
+        const isBetter =
+          known === undefined ||
+          (hit.weak === known.hit.weak ? place < known.place : known.hit.weak);
+        best.set(hit.owner, isBetter ? { hit, place, worth } : { ...known, worth });
       }
     return [...best.values()]
       .sort((a, b) => b.worth - a.worth || compareStrings(a.hit.owner, b.hit.owner))
