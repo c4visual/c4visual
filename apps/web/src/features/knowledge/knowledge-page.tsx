@@ -38,8 +38,10 @@ import { findElement } from "../views/text";
 import { Chip, PanelMessage } from "../views/ui/panel";
 import { Confirm } from "./confirm";
 import { DictionaryPage } from "./dictionary-page";
+import { isUsable } from "./files";
 import {
   type KnowledgeReading,
+  knowledgeFilesQuery,
   knowledgePageQuery,
   knowledgeSourceQuery,
   useFreshTree,
@@ -49,6 +51,7 @@ import {
 import { KnowledgeTree, type PageOnTheWay } from "./knowledge-tree";
 import { useLifecycleWord } from "./lifecycle";
 import { originalText } from "./original";
+import { siteQuery } from "./site-data";
 
 /** Not there, or an address that was cut off and can never be: trying again helps neither. */
 const isGone = (error: unknown) =>
@@ -282,6 +285,7 @@ function Reader(props: {
     if (activeElement === null || activeElement === document.body || isHidden)
       text.current?.focus({ preventScroll: true });
   }, [page, pageKey]);
+  const progress = usePreparedProgress(source, reading.prepared);
   const kind = refDisplayKind(currentRef);
   const original = page?.original.kind === "web" ? safeHref(page.original.url) : undefined;
   return (
@@ -337,7 +341,11 @@ function Reader(props: {
         }
       />
       {props.removed && <Removed />}
-      {reading.prepared && <DialogNote>{t("knowledge.page.prepared")}</DialogNote>}
+      {reading.prepared && (
+        <DialogNote>
+          {t(progress === "ready" ? "knowledge.page.ready" : "knowledge.page.prepared")}
+        </DialogNote>
+      )}
       {(kind === "snapshot" || kind === "commit") && (
         <DialogNote>{t("knowledge.page.today")}</DialogNote>
       )}
@@ -378,7 +386,13 @@ function Reader(props: {
           className={cn(CARD, "flex-1 outline-none")}
           data-knowledge-page={page?.key}
         >
-          <About source={source} prepared={reading.prepared} page={page} model={model} />
+          <About
+            source={source}
+            prepared={reading.prepared}
+            isGrowing={progress === "growing"}
+            page={page}
+            model={model}
+          />
           {page === undefined ? (
             <div role="status" className="sm:px-1.5">
               {props.children}
@@ -399,6 +413,31 @@ function Reader(props: {
       </div>
     </>
   );
+}
+
+/**
+ * How far a prepared state is (#804). `growing`: a file is being read or pages are fetched, so more may come. `ready`: nothing is on its way, and somebody can
+ * decide. `undefined`: neither, as with files nobody has sent yet and a site that was stopped, or not known. The status alone does not tell: files stay `filling`
+ * until they are used, because they can be corrected until then.
+ */
+function usePreparedProgress(
+  { id, details }: KnowledgeSource,
+  prepared: boolean,
+): "growing" | "ready" | undefined {
+  const open = prepared ? details?.maintenance?.open : undefined;
+  const isFilling = open?.status === "filling";
+  const ofFiles = isFilling && details?.kind === "files";
+  const ofSite = isFilling && details?.kind === "wiki";
+  const files = useQuery({ ...knowledgeFilesQuery(id), enabled: ofFiles }).data?.open;
+  const site = useQuery({ ...siteQuery(id), enabled: ofSite }).data;
+  if (open?.status === "complete") return "ready";
+  if (ofSite) return site?.progress?.status === "reading" ? "growing" : undefined;
+  if (!ofFiles || files == null) return undefined;
+  // Not counted while a file is being read.
+  if (files.counts === null) return "growing";
+  return files.files.some(isUsable) && !files.files.some(({ status }) => status === "waiting")
+    ? "ready"
+    : undefined;
 }
 
 /**
@@ -504,6 +543,8 @@ function Trail(props: {
 function About(props: {
   readonly source: KnowledgeSource;
   readonly prepared: boolean;
+  /** Pages of the prepared state are being read or fetched right now. */
+  readonly isGrowing: boolean;
   readonly page: KnowledgePage | undefined;
   readonly model: CompanyModel | undefined;
 }) {
@@ -528,12 +569,11 @@ function About(props: {
   const open = details.maintenance?.open;
   // Of what is read here: a prepared state beside a complete one can be incomplete, and the other way round.
   const isIncomplete = props.prepared ? open?.status === "stopped" : details.live?.incomplete;
-  const state =
-    props.prepared && open?.status === "filling"
-      ? t("knowledge.page.filling")
-      : isIncomplete === true
-        ? t("knowledge.incomplete")
-        : undefined;
+  const state = props.isGrowing
+    ? t("knowledge.page.filling")
+    : isIncomplete === true
+      ? t("knowledge.incomplete")
+      : undefined;
   const isExcerpt = page !== undefined && (details.kind === "wiki" || page.lost.length > 0);
   const facts: [string, string][] = [
     ...(model === undefined
