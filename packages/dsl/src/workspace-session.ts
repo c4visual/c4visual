@@ -1,5 +1,7 @@
 import { compareDiagnostics } from "@c4visual/model";
 import {
+  type AstNode,
+  AstUtils,
   type Disposable,
   DocumentState,
   type LangiumDocument,
@@ -17,7 +19,7 @@ import {
   C4visualIndexManager,
 } from "./incremental-build.js";
 import type { LinkedWorkspace } from "./link.js";
-import { linkingDiagnostics } from "./linking-checks.js";
+import { linkingDiagnostics, maySyntaxErrorNeedLinks } from "./linking-checks.js";
 import { compareStrings } from "./names.js";
 import type { ParsedFile } from "./parse.js";
 import { C4visualScopeProvider } from "./scope-provider.js";
@@ -72,6 +74,15 @@ export interface WorkspaceLinkResult {
   readonly relinked: readonly string[];
 }
 
+/** The files of a workspace after `WorkspaceSession.updateUnlinked`. */
+export interface UnlinkedWorkspace {
+  /**
+   * As `LinkedWorkspace.files`, but the `diagnostics` of a file are only sure to hold its syntax errors
+   * (`isSyntaxError`): the other checks need links.
+   */
+  readonly files: readonly ParsedFile[];
+}
+
 export type WorkspaceLinkListener = (result: WorkspaceLinkResult) => void;
 
 /**
@@ -86,6 +97,15 @@ export interface WorkspaceSession {
   load(files: Iterable<readonly [file: string, text: string]>): Promise<WorkspaceLinkResult>;
   /** Applies a change and returns the workspace linked after it. */
   update(change: WorkspaceChange): Promise<WorkspaceLinkResult>;
+  /**
+   * Applies a change and leaves the files it affects unlinked: a reference is resolved when its `ref` is read, and
+   * answers what `update` would have linked. For a list of changes of which most readers need little
+   * (`planOperation` after each of many operations, #870); the next `update` links everything.
+   *
+   * The result holds until the next change. After it `files` throws, and so does every reference of a file that was
+   * parsed anew, so nobody gets an answer about an older state. `onLinked` listeners are not called.
+   */
+  updateUnlinked(change: WorkspaceChange): Promise<UnlinkedWorkspace>;
   /**
    * Limits the workspace to the paths `includes` accepts (default: every `.c4v` path), e.g. the
    * files of the workspace layout (spec §3). `load` and `update` skip another path, and a
@@ -130,12 +150,16 @@ class Session implements WorkspaceSession {
   readonly services: C4visualServices;
   readonly #factory: C4visualDocumentFactory;
   readonly #listeners = new Set<WorkspaceLinkListener>();
+  /** Per syntax tree: whether its syntax errors need links (`maySyntaxErrorNeedLinks`). */
+  readonly #needsLinks = new WeakMap<ParseResult, boolean>();
   readonly #subscriptions: Disposable[];
   /** By document URI: the last `ParsedFile` and what it was computed from. */
   readonly #files = new Map<string, CachedFile>();
   /** Documents linked since the last result, by URI. */
   readonly #linkedSince = new Set<string>();
   #last: WorkspaceLinkResult | undefined;
+  /** Ends the result of the last `updateUnlinked`. */
+  #endUnlinked: () => void = () => {};
   #queue: Promise<unknown> = Promise.resolve();
   /** The `.c4v` paths of the workspace (`limitTo`). */
   #includes: (file: string) => boolean = () => true;
@@ -182,6 +206,67 @@ class Session implements WorkspaceSession {
     return this.#enqueue(() => this.#apply(upsert, deleted));
   }
 
+  updateUnlinked(change: WorkspaceChange): Promise<UnlinkedWorkspace> {
+    const upsert = new Map(change.upsert ?? []);
+    const deleted = [...new Set(change.delete ?? [])];
+    const both = deleted.find((file) => upsert.has(file));
+    if (both !== undefined) {
+      return Promise.reject(new Error(`${both} is both upserted and deleted`));
+    }
+    return this.#enqueue(async () => {
+      const trees = new Map(
+        this.#documents().map(({ file, document }) => [file, document.parseResult]),
+      );
+      // `c4visualServicesOf` checked that the builder is a `C4visualDocumentBuilder`.
+      const builder = this.shared.workspace.DocumentBuilder as C4visualDocumentBuilder;
+      builder.linkWhenRead = true;
+      try {
+        await this.#build(upsert, deleted);
+      } finally {
+        builder.linkWhenRead = false;
+      }
+      const documents = this.#documents();
+      for (const { file, document } of documents) {
+        if (trees.get(file) === document.parseResult) trees.delete(file);
+      }
+      for (const { value } of trees.values()) closeReferences(value);
+      const files = documents.map(({ file, document }) => this.#unlinkedFile(file, document));
+      let ended = false;
+      this.#endUnlinked = () => {
+        ended = true;
+      };
+      return {
+        get files() {
+          if (ended) throw new Error("the files of an unlinked workspace were read after a change");
+          return files;
+        },
+      };
+    });
+  }
+
+  /** The file of a document after `updateUnlinked`: the known one while the document is still linked. */
+  #unlinkedFile(file: string, document: LangiumDocument<SourceFile>): ParsedFile {
+    const cached = this.#files.get(document.uri.toString());
+    const { parseResult } = document;
+    const reparsed = cached === undefined || cached.parseResult !== parseResult;
+    if (!reparsed && document.state >= DocumentState.IndexedReferences) return cached.parsed;
+    const syntax = reparsed
+      ? syntaxDiagnostics(this.services.parser, parseResult, file, document.textDocument.getText())
+      : cached.syntax;
+    let needsLinks = this.#needsLinks.get(parseResult);
+    if (needsLinks === undefined) {
+      needsLinks = maySyntaxErrorNeedLinks(document);
+      this.#needsLinks.set(parseResult, needsLinks);
+    }
+    const diagnostics = needsLinks
+      ? [
+          ...syntax,
+          ...linkingDiagnostics(document, file, this.services.references.ScopeProvider),
+        ].sort(compareDiagnostics)
+      : syntax;
+    return { file, ast: parseResult.value, diagnostics };
+  }
+
   limitTo(includes: (file: string) => boolean): void {
     this.#includes = includes;
     // `c4visualServicesOf` checked that the index manager is a `C4visualIndexManager`.
@@ -207,7 +292,7 @@ class Session implements WorkspaceSession {
     this.#listeners.clear();
   }
 
-  #enqueue(task: () => Promise<WorkspaceLinkResult>): Promise<WorkspaceLinkResult> {
+  #enqueue<T>(task: () => Promise<T>): Promise<T> {
     const run = this.#queue.then(task);
     this.#queue = run.catch(() => undefined);
     return run;
@@ -217,6 +302,14 @@ class Session implements WorkspaceSession {
     upsert: ReadonlyMap<string, string>,
     deleted: readonly string[],
   ): Promise<WorkspaceLinkResult> {
+    await this.#build(upsert, deleted);
+    if (this.#last === undefined) throw new Error("the workspace is not linked after an update");
+    return this.#last;
+  }
+
+  /** Has the shared services build the change. */
+  async #build(upsert: ReadonlyMap<string, string>, deleted: readonly string[]): Promise<void> {
+    this.#endUnlinked();
     const documents = this.shared.workspace.LangiumDocuments;
     const changed: URI[] = [];
     const removed: URI[] = [];
@@ -249,8 +342,6 @@ class Session implements WorkspaceSession {
       });
       if (completed) break;
     }
-    if (this.#last === undefined) throw new Error("the workspace is not linked after an update");
-    return this.#last;
   }
 
   /** Computes the current result and passes it to the listeners, if every document is linked. */
@@ -322,6 +413,17 @@ class Session implements WorkspaceSession {
       )
       .toArray()
       .sort((a, b) => compareStrings(a.file, b.file));
+  }
+}
+
+/** Every reference of a syntax tree that is no longer the workspace's throws when it is read. */
+function closeReferences(root: AstNode): void {
+  const read = () => {
+    throw new Error("a reference was read after its file was parsed anew");
+  };
+  for (const node of AstUtils.streamAst(root)) {
+    for (const { reference } of AstUtils.streamReferences(node))
+      Object.defineProperty(reference, "ref", { get: read });
   }
 }
 

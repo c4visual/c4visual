@@ -220,7 +220,7 @@ const MAKERS: Makers = {
     description: d.orNull(() => d.text()),
   }),
   ensureDepartment: (d) => ({
-    department: d.chance(0.5) ? d.org("department") : `org:${d.id()}`,
+    department: d.chance(0.5) ? d.org("department") : d.chance(0.3) ? "org:unit" : `org:${d.id()}`,
     name: d.name(),
   }),
   addRole: (d) => ({
