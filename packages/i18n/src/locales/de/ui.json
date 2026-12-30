@@ -2952,6 +2952,7 @@
       "refNotFound": "Die Version {{ref}} gibt es nicht.",
       "tooLarge": "Die Änderung ist zu groß.",
       "tooMany": "Höchstens {{max}} Änderungen auf einmal. Senden Sie einen Teil, dann den Rest.",
+      "unknown": "Ob das angekommen ist, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. „Erneut versuchen“ ist sicher: Es legt nichts doppelt an.",
       "unsafePath": "Der Pfad {{path}} ist nicht erlaubt: kein / am Anfang, kein \\, kein :, keine leeren, . oder .. Teile und kein .git. Außerdem muss sich jeder Name unter Windows auschecken lassen: kein Gerätename (con, prn, aux, nul, com1–9, lpt1–9), keines der Zeichen < > \" | ? *, kein Punkt oder Leerzeichen am Ende und kein Name, der sich von einem anderen nur in der Groß- und Kleinschreibung unterscheidet."
     },
     "forms": {
@@ -4119,6 +4120,7 @@
       "elementsNone": "Keine Elemente geändert.",
       "elementsRemoved": "Entfernt",
       "errors": {
+        "commitUnknown": "Ob die Änderungen in {{ref}} angekommen sind, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. Hier bleiben sie erhalten. Sehen Sie in {{ref}} nach, bevor Sie noch einmal speichern.",
         "compileErrors": "Der Server lehnt das Speichern ab: Die Änderungen bringen neue Fehler. Beheben Sie sie und speichern Sie erneut.",
         "documentTooLarge": "{{path}} ist zu groß: Der Text eines Dokuments darf höchstens 1 MB haben.",
         "duplicatePath": "Der Pfad {{path}} kommt doppelt vor.",
@@ -5830,7 +5832,8 @@
       "errors": {
         "failed": "Das Unternehmen konnte nicht angelegt werden. Es wurde nichts gespeichert; das Server-Log enthält die Details.",
         "forbidden": "Nur Experten und Administratoren können ein Unternehmen anlegen.",
-        "started": "main hat inzwischen einen ersten Stand. Laden Sie die Seite neu."
+        "started": "main hat inzwischen einen ersten Stand. Laden Sie die Seite neu.",
+        "unknown": "Ob alles angelegt wurde, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. Laden Sie die Seite neu, bevor Sie es noch einmal versuchen."
       },
       "name": "Name des Unternehmens",
       "nameEmpty": "Geben Sie den Namen Ihres Unternehmens ein.",
@@ -6178,7 +6181,6 @@
       "noChanges": "Die Tabelle ändert nichts an {{ref}}.",
       "no_known_headers": "Keine Spalte der Datei ist bekannt. Die erste Zeile braucht Spaltennamen wie in der Vorlage, zum Beispiel „Name“ und „Hersteller“.",
       "no_known_headers_sheet": "Die erste Zeile von „{{sheet}}“ nennt keine Spalte dieses Inhalts. Wählen Sie einen anderen Inhalt oder nehmen Sie die Spaltennamen der Vorlage.",
-      "proposalUnknown": "Ob der Vorschlag angelegt wurde, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. Sehen Sie in der Prüfung nach, ob er dort steht, bevor Sie es noch einmal versuchen.",
       "readFailed": "Die Datei konnte nicht gelesen werden.",
       "refChanged": "{{ref}} wurde inzwischen geändert. Prüfen Sie die Tabelle erneut.",
       "refNotFound": "{{ref}} hat noch keinen Stand. Laden Sie zuerst die Workspace-Dateien hoch.",
@@ -9612,7 +9614,8 @@
       "failed": "Das hat nicht geklappt. Bitte erneut versuchen.",
       "forbidden": "Dafür fehlt Ihnen die Berechtigung.",
       "moved": "Das Szenario hat sich gerade geändert. Bitte erneut versuchen.",
-      "notFound": "Diesen Stand gibt es nicht mehr. Die Stand-Auswahl wird neu geladen."
+      "notFound": "Diesen Stand gibt es nicht mehr. Die Stand-Auswahl wird neu geladen.",
+      "unknown": "Ob das angelegt wurde, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. Laden Sie die Seite neu und sehen Sie in der Stand-Auswahl nach, bevor Sie es noch einmal versuchen."
     },
     "forkNotice_one": "<b>main hat sich seit dem Abzweig geändert ({{count}} Commit).</b>",
     "forkNotice_other": "<b>main hat sich seit dem Abzweig geändert ({{count}} Commits).</b>",
@@ -10036,6 +10039,11 @@
       "label": "Design",
       "light": "Helles Design",
       "system": "Systemeinstellung"
+    },
+    "unknown": {
+      "comment": "Ob der Kommentar angekommen ist, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. Ihr Text bleibt stehen. Sehen Sie nach, ob er bei den Kommentaren steht, bevor Sie ihn noch einmal senden.",
+      "list": "Ob das angekommen ist, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. Sehen Sie in der Liste nach, bevor Sie es noch einmal versuchen.",
+      "proposal": "Ob der Vorschlag angelegt wurde, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. Sehen Sie in der Prüfung nach, ob er dort steht, bevor Sie es noch einmal versuchen."
     }
   },
   "testCases": {

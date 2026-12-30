@@ -354,6 +354,9 @@ export function editProblem(error: unknown, context: EditProblemContext): EditPr
     }
     case "network_error":
       return problem("edit.errors.network", {}, { retry: true });
+    // Safe to send again: a proposal carries its own id (`useRequestIds`), and a commit is planned again.
+    case "outcome_unknown":
+      return problem("edit.errors.unknown", {}, { retry: true });
     default:
       return problem("edit.errors.failed", {}, { retry: true });
   }

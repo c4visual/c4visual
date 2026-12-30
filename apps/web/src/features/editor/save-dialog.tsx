@@ -203,8 +203,8 @@ function SaveFlow(props: SaveDialogProps & { readonly store: WorkingCopyStore })
     }
   };
 
-  const failed = (error: unknown) => {
-    const next = saveProblem(error, ref);
+  const failed = (error: unknown, save: "commit" | "propose") => {
+    const next = saveProblem(error, ref, save);
     setProblem(next);
     // The rebase flow starts from here: the workspace query loads the new head, and
     // the working copy keeps every unsaved change while it differs from the loaded commit.
@@ -221,7 +221,7 @@ function SaveFlow(props: SaveDialogProps & { readonly store: WorkingCopyStore })
       props.onSaved(result, store);
       invalidate();
     } catch (error) {
-      failed(error);
+      failed(error, "commit");
     }
   };
 
@@ -235,7 +235,7 @@ function SaveFlow(props: SaveDialogProps & { readonly store: WorkingCopyStore })
       void queryClient.invalidateQueries({ queryKey: PROPOSALS_QUERY_KEY });
       props.onProposed(result, store);
     } catch (error) {
-      failed(error);
+      failed(error, "propose");
     }
   };
 

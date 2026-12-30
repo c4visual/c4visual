@@ -10,7 +10,7 @@ import {
   PayloadTooLargeDetails,
 } from "@c4visual/api-contract";
 import type { ResourceKey } from "@c4visual/i18n";
-import { ApiRequestError } from "../../lib/api";
+import { ApiRequestError, isOutcomeUnknown } from "../../lib/api";
 
 /** Why an import call failed, as the dialog shows it: an i18n key with its params. */
 export interface ImportProblem {
@@ -154,10 +154,10 @@ export function unknownOutcome(
   ref: string,
   save: "commit" | "propose",
 ): ImportProblem | undefined {
-  if (!(error instanceof ApiRequestError) || error.code !== "outcome_unknown") return undefined;
+  if (!isOutcomeUnknown(error)) return undefined;
   return save === "commit"
     ? problem("import.errors.commitUnknown", { ref }, true)
-    : problem("import.errors.proposalUnknown");
+    : problem("shell.unknown.proposal");
 }
 
 /**

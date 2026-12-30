@@ -181,7 +181,14 @@ export type WriteProblem =
   | { readonly kind: "proposalsOpen"; readonly proposals: readonly number[] }
   | {
       readonly kind: "note";
-      readonly key: "notFound" | "moved" | "archiveConflict" | "busy" | "forbidden" | "failed";
+      readonly key:
+        | "notFound"
+        | "moved"
+        | "archiveConflict"
+        | "busy"
+        | "forbidden"
+        | "unknown"
+        | "failed";
     };
 
 export function writeProblem(error: unknown, action: "create" | "archive"): WriteProblem {
@@ -205,6 +212,8 @@ export function writeProblem(error: unknown, action: "create" | "archive"): Writ
       return { kind: "note", key: "busy" };
     case "forbidden":
       return { kind: "note", key: "forbidden" };
+    case "outcome_unknown":
+      return { kind: "note", key: "unknown" };
     default:
       return { kind: "note", key: "failed" };
   }

@@ -173,6 +173,8 @@ async function openEditor(
     url?: string;
     role?: "viewer" | "keyuser" | "expert" | "admin";
     commit?: (request: ApiRequest) => Response;
+    /** Answer of `requestOutcome`; default: the server knows nothing of the save. */
+    outcome?: () => Response;
     propose?: (request: ApiRequest) => Response;
     appendToProposal?: (request: ApiRequest) => Response;
     /** The loaded commit's files (default `FILES`). */
@@ -197,6 +199,8 @@ async function openEditor(
     ...(options.locale === undefined ? {} : { locale: options.locale }),
     workspace: { result, files, commit: COMMIT },
     routes: (request) => {
+      if (request.url.startsWith("/api/v1/requests/"))
+        return options.outcome?.() ?? apiErrorResponse(404, "not_found");
       if (request.method === "GET") return refRoute(server, request.url);
       if (request.method === "POST" && request.url === "/api/v1/refs/main/commits") {
         const body = request.body as CommitChangesRequest;
@@ -648,6 +652,44 @@ describe("saving", () => {
     }
     // A refused save keeps the work.
     expect(editorProps().files.get(SYSTEMS)).toBe(CRM);
+  });
+
+  test.each([
+    [
+      "Speichern",
+      "Ob die Änderungen in main angekommen sind, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. Hier bleiben sie erhalten. Sehen Sie in main nach, bevor Sie noch einmal speichern.",
+    ],
+    [
+      "Als Vorschlag speichern",
+      "Ob der Vorschlag angelegt wurde, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. Sehen Sie in der Prüfung nach, ob er dort steht, bevor Sie es noch einmal versuchen.",
+    ],
+  ])(
+    "nobody knows whether „%s“ came in: it says so and keeps the work (#961)",
+    async (name, text) => {
+      const timeOut = () => new Response("<h1>504</h1>", { status: 504 });
+      const { server } = await openEditor({ commit: timeOut, propose: timeOut });
+      edit(SYSTEMS, CRM);
+      const dialog = await openDialog();
+      await inDialog(dialog, "Keine neuen Fehler");
+      fireEvent.click(within(dialog).getByRole("button", { name }));
+      expect((await within(dialog).findByRole("alert")).textContent).toBe(text);
+      expect(editorProps().files.get(SYSTEMS)).toBe(CRM);
+      expect([...server.commits, ...server.proposals]).toHaveLength(1);
+    },
+  );
+
+  test("a save whose answer got lost is no change of somebody else (#961)", async () => {
+    const { server } = await openEditor({
+      commit: () => new Response("<h1>504</h1>", { status: 504 }),
+      outcome: () =>
+        json(200, { state: "ended", status: 201, body: { ref: "main", commit: NEXT, files: [] } }),
+    });
+    edit(SYSTEMS, CRM);
+    const dialog = await openDialog();
+    await inDialog(dialog, "Keine neuen Fehler");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Speichern" }));
+    await dialogClosed();
+    expect(server.commits).toHaveLength(1);
   });
 
   test("compile_errors lists the server's introduced errors in DIAGNOSEN with their texts", async () => {

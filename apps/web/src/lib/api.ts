@@ -208,6 +208,14 @@ function answerOf<R extends RouteDescriptor>(
   return parsed.data as RouteResponse<R>;
 }
 
+/**
+ * Nobody could say whether the save came in (`outcome_unknown`). Say that, never that it failed, keep what was typed, and
+ * name the place to look (`shell.unknown.*`).
+ */
+export function isOutcomeUnknown(error: unknown): boolean {
+  return error instanceof ApiRequestError && error.code === "outcome_unknown";
+}
+
 /** True for answers that will not change on retry (4xx), so queries do not repeat them. */
 export function isClientError(error: unknown): boolean {
   return error instanceof ApiRequestError && error.status >= 400 && error.status < 500;

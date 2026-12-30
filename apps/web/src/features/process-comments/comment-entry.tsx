@@ -14,7 +14,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { useOpenForm } from "../edit/one-form";
-import { COMMENT_BODY_MAX, isCommentBody, useCommentWrites } from "./comments-data";
+import { COMMENT_BODY_MAX, commentProblem, isCommentBody, useCommentWrites } from "./comments-data";
 
 export const COMMENT_TEXTAREA =
   "box-border w-full resize-y rounded-lg border border-border-input bg-surface px-2.5 py-2 text-sm text-text leading-5 placeholder:text-text-muted";
@@ -197,7 +197,7 @@ export function CommentEntry(props: {
       </div>
       {create.isError && (
         <p role="alert" className="m-0 text-[13px] text-error-text leading-[19px]">
-          {t("explore.comments.error")}
+          {t(commentProblem(create.error))}
         </p>
       )}
       {sent && !create.isError && (

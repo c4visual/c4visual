@@ -2952,6 +2952,7 @@
       "refNotFound": "The version {{ref}} does not exist.",
       "tooLarge": "The change is too large.",
       "tooMany": "At most {{max}} changes at once. Send part of them, then the rest.",
+      "unknown": "It is not known whether this arrived: the connection to the server broke off. “Try again” is safe: it creates nothing twice.",
       "unsafePath": "The path {{path}} is not allowed: no leading /, no \\, no :, no empty, . or .. parts and no .git. Windows must also be able to check out every name: no device name (con, prn, aux, nul, com1–9, lpt1–9), none of < > \" | ? *, no dot or space at the end, and no name that differs from another only in upper and lower case."
     },
     "forms": {
@@ -4119,6 +4120,7 @@
       "elementsNone": "No elements changed.",
       "elementsRemoved": "Removed",
       "errors": {
+        "commitUnknown": "It is not known whether the changes arrived in {{ref}}: the connection to the server broke off. They are kept here. Look in {{ref}} before you save again.",
         "compileErrors": "The server refused the save: the changes bring new errors. Fix them and save again.",
         "documentTooLarge": "{{path}} is too large: the text of a document may have at most 1 MB.",
         "duplicatePath": "The path {{path}} occurs twice.",
@@ -5830,7 +5832,8 @@
       "errors": {
         "failed": "The company could not be set up. Nothing was saved; the server log has the details.",
         "forbidden": "Only experts and admins can set up a company.",
-        "started": "main has a first state by now. Reload the page."
+        "started": "main has a first state by now. Reload the page.",
+        "unknown": "It is not known whether everything was created: the connection to the server broke off. Reload the page before you try again."
       },
       "name": "Company name",
       "nameEmpty": "Enter the name of your company.",
@@ -6178,7 +6181,6 @@
       "noChanges": "The spreadsheet changes nothing in {{ref}}.",
       "no_known_headers": "None of the file's columns is known. The first row needs column names as in the template, for example “Name” and “Vendor”.",
       "no_known_headers_sheet": "The first row of “{{sheet}}” names no column of this content. Choose another content or use the template's column names.",
-      "proposalUnknown": "It is not known whether the proposal was created: the connection to the server broke off. Look under Review whether it is there before you try again.",
       "readFailed": "The file could not be read.",
       "refChanged": "{{ref}} has changed in the meantime. Check the spreadsheet again.",
       "refNotFound": "{{ref}} has no commit yet. Upload the workspace files first.",
@@ -9612,7 +9614,8 @@
       "failed": "That did not work. Please try again.",
       "forbidden": "You do not have permission for this.",
       "moved": "The scenario has just changed. Please try again.",
-      "notFound": "This ref no longer exists. The ref switcher is being reloaded."
+      "notFound": "This ref no longer exists. The ref switcher is being reloaded.",
+      "unknown": "It is not known whether this was created: the connection to the server broke off. Reload the page and look in the ref switcher before you try again."
     },
     "forkNotice_one": "<b>main has changed since the branch point ({{count}} commit).</b>",
     "forkNotice_other": "<b>main has changed since the branch point ({{count}} commits).</b>",
@@ -10036,6 +10039,11 @@
       "label": "Theme",
       "light": "Light theme",
       "system": "System setting"
+    },
+    "unknown": {
+      "comment": "It is not known whether the comment arrived: the connection to the server broke off. Your text stays here. Look whether it is among the comments before you send it again.",
+      "list": "It is not known whether this arrived: the connection to the server broke off. Look in the list before you try again.",
+      "proposal": "It is not known whether the proposal was created: the connection to the server broke off. Look under Review whether it is there before you try again."
     }
   },
   "testCases": {

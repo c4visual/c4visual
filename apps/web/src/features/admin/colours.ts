@@ -22,7 +22,7 @@ import {
   type ViewPropertyFacet,
 } from "@c4visual/views";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ApiRequestError, callApi } from "../../lib/api";
+import { ApiRequestError, callApi, isOutcomeUnknown } from "../../lib/api";
 import { colourProfilesQuery } from "../../preferences/colour-profile";
 import { AUDIT_QUERY_KEY } from "./queries";
 
@@ -87,11 +87,12 @@ export function useSetDefaultColourProfile() {
 }
 
 /** Why a save was refused: the name is taken (409), the profile is gone (404), or anything else. */
-export type ProfileProblem = "taken" | "gone" | "failed";
+export type ProfileProblem = "taken" | "gone" | "unknown" | "failed";
 
 export function profileProblem(error: unknown): ProfileProblem {
   if (error instanceof ApiRequestError && error.code === "conflict") return "taken";
   if (error instanceof ApiRequestError && error.code === "not_found") return "gone";
+  if (isOutcomeUnknown(error)) return "unknown";
   return "failed";
 }
 

@@ -32,7 +32,7 @@ export type ProposeProblem =
   | { readonly kind: "noChanges" }
   | {
       readonly kind: "note";
-      readonly key: "moved" | "notFound" | "unrelated" | "forbidden" | "failed";
+      readonly key: "moved" | "notFound" | "unrelated" | "forbidden" | "unknown" | "failed";
     };
 
 export function proposeProblem(error: unknown): ProposeProblem {
@@ -58,6 +58,8 @@ export function proposeProblem(error: unknown): ProposeProblem {
       return { kind: "note", key: "unrelated" };
     case "forbidden":
       return { kind: "note", key: "forbidden" };
+    case "outcome_unknown":
+      return { kind: "note", key: "unknown" };
     default:
       return { kind: "note", key: "failed" };
   }

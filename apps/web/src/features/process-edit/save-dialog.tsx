@@ -243,7 +243,8 @@ function SaveFlow(props: ProcessSaveDialogProps & { readonly title: string }) {
         setProblem({ key: "processEdit.saveDialog.sessionEnded", params: {} });
         return;
       }
-      const next = saveProblem(error, ref);
+      const proposes = kind === "propose" && mode.kind !== "proposal";
+      const next = saveProblem(error, ref, proposes ? "propose" : "commit");
       if (next.refChanged !== undefined) {
         // The page loads the new head and applies the link changes again (ADR-0022).
         void queryClient.invalidateQueries({ queryKey: refQueryKey(currentRef) });
