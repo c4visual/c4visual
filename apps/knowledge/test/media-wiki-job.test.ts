@@ -777,6 +777,77 @@ describe("the licences of pictures that are there already (#822)", () => {
     expect(asked("titles=")).toHaveLength(1);
   });
 
+  describe("a passing hiccup takes nothing from an article that is read again only for a licence", () => {
+    const both = [articleOf(0, ["A.png", "D.png"]), articleOf(1, ["D.png"])];
+    const now = (a: InventedFile["about"]) => ({
+      articles: both,
+      files: [
+        { name: "A.png", about: a },
+        { name: "D.png", about: FREE },
+      ],
+    });
+    const before = now(FREE);
+    const other = now({ LicenseShortName: "CC0" });
+    const isAway = (what: string) => (path: string) =>
+      path.includes(what) ? { status: 500 } : undefined;
+
+    test.each([
+      ["a picture that may stay does not come", isAway("/D.png/")],
+      ["the pictures of the article cannot be asked for", isAway("generator=images")],
+      ["the article itself does not come", isAway("action=parse")],
+    ])("%s: the text in use stays, and the next update asks again", async (_, instead) => {
+      const { stays, w } = await update(before, other, instead);
+      expect(w.pagesRead()).toEqual([]);
+      expect(w.batches.flatMap(({ unread }) => unread)).toEqual([]);
+      expect(stays).toBe(2);
+    });
+
+    test("what has to go goes all the same, and the article is read once more the next time", async () => {
+      const { w } = await update(before, now({ NonFree: "1" }), isAway("/D.png/"));
+      const [page] = w.pagesRead();
+      expect(page?.text).not.toContain("picture:");
+      expect(page).toMatchObject({ pageId: 1 });
+      expect(page).not.toHaveProperty("revision");
+    });
+  });
+
+  test("a wiki that never answers the question ends no update: twice, and nobody asks any more", async () => {
+    const articles = Array.from({ length: 180 }, (_, at) => articleOf(at, [`F${at}.png`]));
+    const all = {
+      articles,
+      files: articles.map((_, at) => ({ name: `F${at}.png`, about: FREE })),
+    };
+    const { stays, asked, w } = await update(all, {}, (path) =>
+      path.includes("titles=") ? { status: 403 } : undefined,
+    );
+    expect(w.batches.at(-1)?.closed).toBeUndefined();
+    expect(stays).toBe(180);
+    expect(asked("titles=")).toHaveLength(2);
+  });
+
+  test("when no file of a store on another host is there, it is the store that is away", async () => {
+    const store = "bilder.example.com";
+    const files = ["A.png", "D.png"].map((name) => ({ name, about: FREE, store }));
+    const articles = files.map(({ name }, at) => ({
+      ...articleOf(at, [name]),
+      html: `<p>${LONG}</p><p>${shows(name, store)}</p>`,
+    }));
+    expect((await update({ articles, files }, { files: [] })).stays).toBe(2);
+    // One of them is there: then the other one was deleted.
+    expect((await update({ articles, files }, { files: files.slice(1) })).stays).toBe(1);
+  });
+
+  test("names with brackets fit into one address, too", async () => {
+    const names = Array.from({ length: 47 }, (_, at) => `Halter_(links)_(${at}).png`);
+    const all = {
+      articles: [articleOf(0, names)],
+      files: names.map((name) => ({ name, about: FREE })),
+    };
+    const { asked } = await update(all, {});
+    expect(asked("titles=").length).toBeGreaterThan(1);
+    expect(Math.max(...asked("titles=").map((path) => path.length))).toBeLessThan(2000);
+  });
+
   test("many files with long names go in several questions, none too long for a server", async () => {
     const names = Array.from({ length: 120 }, (_, at) => `${"Prüfmaß_".repeat(12)}${at}.png`);
     const articles = [articleOf(0, names.slice(0, 60)), articleOf(1, names.slice(60))];

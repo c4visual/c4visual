@@ -637,7 +637,7 @@ describe("a MediaWiki over its interface", () => {
   describe("the licences of pictures that are there already (#822)", () => {
     const file = (name: string) => at(`Datei:${name}`);
     const shows = (hash: string, name: string, licence = "CC BY 4.0") =>
-      `![Maske](picture:${hash})\\\n[${licence}](${file(name)})`;
+      `![Maske](picture:${hash})\\\n[${licence}](${file(name).replace("(", "%28").replace(")", "%29")})`;
 
     /** Two articles with pictures and one without are in use; an update is told the same list. */
     const updateOf = async () => {
@@ -656,8 +656,8 @@ describe("a MediaWiki over its interface", () => {
       const [red = "", blue = ""] = hashes;
       const texts = [
         "Text",
-        `${shows(red, "A.png")}\n\n${shows(blue, "B.png")}`,
-        shows(red, "A.png"),
+        `${shows(red, "A_(1).png")}\n\n${shows(blue, "B.png")}`,
+        shows(red, "A_(1).png"),
       ];
       const page = (which: number, text = texts[which] as string) => {
         const one = article(...(named[which] as Named));
@@ -676,13 +676,13 @@ describe("a MediaWiki over its interface", () => {
       const { w, update } = await updateOf();
       const { addresses, kept } = (await update.nextRaw()).json;
       expect(addresses).toEqual([at("Bestellung"), at("Rechnung")]);
-      const a = { text: "CC BY 4.0", address: file("A.png") };
+      const a = { text: "CC BY 4.0", address: file("A_%281%29.png") };
       expect(kept).toEqual([
         { address: at("Bestellung"), credits: [a, { ...a, address: file("B.png") }] },
         { address: at("Rechnung"), credits: [a] },
       ]);
-      // They are asked for with one question, so they are no pages that are still to be read.
-      expect((await w.progress()).left).toBe(0);
+      // One question is enough for both.
+      expect(await w.progress()).toMatchObject({ left: 2, questions: 1 });
       // Only what was given out as unchanged can stay.
       expect(await update.batch({ ...NOTHING, stays: [at("Hauptseite")] })).toBe("batch");
       expect(await update.batch({ ...NOTHING, stays: addresses })).toBe("stored");
@@ -690,12 +690,22 @@ describe("a MediaWiki over its interface", () => {
       expect((await w.state()).report).toMatchObject({ same: 3, changed: 0, picturesGone: 0 });
     });
 
+    test("one that an Expert takes out for good meanwhile costs the others nothing", async () => {
+      const { w, update } = await updateOf();
+      const { addresses } = (await update.nextRaw()).json;
+      const key = await w.addressOf(w.id, at("Rechnung"));
+      expect((await w.call(w.expert, "DELETE", `${w.id}/pages/${key}`)).status).toBe(204);
+      expect(await update.batch({ ...NOTHING, stays: addresses })).toBe("stored");
+      expect(await update.end()).toBe("ended");
+      expect((await w.state()).report).toMatchObject({ same: 2, removed: 1 });
+    });
+
     test("what its licence keeps out by now is counted with its page, for the update and once it is in use", async () => {
       const { w, update, page, blue } = await updateOf();
       const { page: one, listed: address } = page(1, shows(blue, "B.png"));
       const lost = [{ code: "picture-not-free", count: 2 }];
       // Of two that stay out only one was there before.
-      const barred = [file("A.png"), file("Neu.png")];
+      const barred = [file("A_(1).png"), file("Neu.png")];
       expect(await update.picture(Buffer.from(files.pngPalette, "base64"))).toEqual({ hash: blue });
       const pages = [{ listed: address, page: { ...one, lost }, barred }];
       expect(await update.batch({ ...NOTHING, pages, stays: [at("Rechnung")] })).toBe("stored");

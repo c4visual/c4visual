@@ -133,6 +133,7 @@ export function SiteUpdates(props: {
           text="knowledge.updates.picturesGone"
           count={picturesGone.picturesGone}
           pages={picturesGone.picturesGoneFrom}
+          more={picturesGone.picturesGone - picturesGone.picturesGoneFrom.length}
         />
       )}
       {error !== null && (

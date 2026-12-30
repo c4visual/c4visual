@@ -132,7 +132,8 @@ test("pictures an update left out for their licence are told with the way to the
     picturesGoneFrom: [page("a", "Bestellung"), page("b", "Rechnung")],
   };
   const { region } = await open(server({ updates: { byRevision: true, picturesGone } }));
-  expect(region.textContent).toContain("sind 3 Bilder weggefallen");
+  expect(region.textContent).toContain("sind auf 3 Seiten Bilder weggefallen");
+  expect(region.textContent).toContain("und eine weitere Stelle");
   const link = within(region).getByRole("link", { name: /wiki\/Bestellung/ });
   expect(link.getAttribute("href")).toBe(`/r/main/e/knowledge/${ID}/${"a".repeat(32)}`);
 });

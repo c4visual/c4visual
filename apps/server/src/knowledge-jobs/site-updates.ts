@@ -96,13 +96,12 @@ export class SiteUpdates {
         ),
       );
     const addresses = new Map(rows.map(({ key, address }) => [key, address]));
-    return {
-      picturesGone,
-      picturesGoneFrom: picturesGoneFrom.flatMap(({ key, original }) => {
-        const address = addresses.get(key);
-        return address === undefined ? [] : [{ key: address, original }];
-      }),
-    };
+    const there = picturesGoneFrom.flatMap(({ key, original }) => {
+      const address = addresses.get(key);
+      return address === undefined ? [] : [{ key: address, original }];
+    });
+    const left = picturesGone - (picturesGoneFrom.length - there.length);
+    return left <= 0 ? null : { picturesGone: left, picturesGoneFrom: there };
   }
 
   /** @throws ApiProblem `not_found`; `conflict` when nothing was read from a site, or it is no more */

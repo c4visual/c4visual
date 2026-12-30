@@ -558,6 +558,7 @@ function PreparedState(props: {
           text="knowledge.updates.picturesGone"
           count={state.report.picturesGone}
           pages={state.report.picturesGoneFrom}
+          more={state.report.picturesGone - state.report.picturesGoneFrom.length}
           prepared
         />
       )}

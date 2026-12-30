@@ -245,7 +245,12 @@ function* inParts(addresses: readonly string[]): Generator<string[]> {
 }
 
 /** What became of a page: read, left out, or no page of this reading. */
-export type Answered = Outcome | { readonly leftOut: Unread; readonly again?: true } | "no-article";
+export type Answered =
+  | Outcome
+  | { readonly leftOut: Unread; readonly again?: true }
+  | "no-article"
+  /** The state in use has it, and it stays as it is there. */
+  | "stays";
 
 /** Goes through the list of the server to its end. A page that did not work today is held back until the site has answered again. */
 export async function readList(
@@ -277,8 +282,12 @@ export async function readList(
         continue;
       }
       const answer = await read(listed, pageId);
-      if (answer !== "no-article" && "leftOut" in answer && "again" in answer) {
+      if (typeof answer !== "string" && "leftOut" in answer && "again" in answer) {
         again.set(listed, answer.leftOut);
+        continue;
+      }
+      if (answer === "stays") {
+        await step.stay(listed);
         continue;
       }
       await giveUp();

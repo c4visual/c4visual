@@ -6,6 +6,7 @@ import {
   type SiteLicence,
   type SiteNext,
 } from "@c4visual/api-contract";
+import { creditsOf } from "@c4visual/markdown";
 import type { PictureCredit, SitePage } from "../reading/html-page";
 import {
   articleAddress,
@@ -179,33 +180,76 @@ export async function readMediaWiki(
 
   /** What the wiki says now about files of articles that have not changed; `undefined`: it does not have the file any more. Signs of a template stand on every page. */
   const rights = new Map<string, Rights | undefined>();
+  /** How often in a row the interface did not say it. After the second time nobody asks any more in this run, or a wiki that never does would end each update. */
+  let unsaid = 0;
+  /** Whether a store on another host has answered for any file: when none is there, it is the store that is away and not the files. */
+  let hasStore = false;
+  /** The articles that are read again only because of a licence: the files they show in the state in use, and those of them that may not stay. */
+  const relicensed = new Map<
+    string,
+    { readonly files: ReadonlySet<string>; readonly out: ReadonlySet<string> }
+  >();
+
   const staysOf = async (kept: SiteNext["kept"]) => {
-    const files = kept.map(({ address, credits }) => ({
+    const all = kept.map(({ address, credits }) => ({
       address,
-      credits: credits.map((credit) => ({ ...credit, name: nameOfFilePage(credit.address) })),
+      credits: credits.map((credit) => ({
+        ...{ text: credit.text, name: nameOfFilePage(credit.address) },
+        isElsewhere: new URL(credit.address).host !== new URL(start).host,
+      })),
     }));
-    const names = new Set(
-      files.flatMap(({ credits }) => credits.flatMap(({ name }) => name ?? [])),
+    const credits = all.flatMap((one) => one.credits);
+    const open = [...new Set(credits.flatMap(({ name }) => name ?? []))].filter(
+      (name) => !rights.has(name),
     );
-    const open = [...names].filter((name) => !rights.has(name));
     // One the interface did not come to stays as it is, and the next update asks again.
-    if (rights.size < MOST)
-      for (const [name, one] of await wiki.rights(open, () => step.tell())) rights.set(name, one);
-    const isSame = ({
-      name,
-      text,
-    }: {
-      readonly name: string | undefined;
-      readonly text: string;
-    }) => {
-      if (name === undefined) return false;
-      if (!rights.has(name)) return true;
-      const now = rights.get(name);
-      return now?.isFree === true && (now.licence ?? licenceOfWiki(covering)) === text;
-    };
-    return new Set(
-      files.filter(({ credits }) => credits.every(isSame)).map(({ address }) => address),
+    if (open.length > 0 && unsaid < 2 && rights.size < MOST) {
+      const said = await wiki.rights(open, () => step.tell());
+      unsaid = said.size === open.length ? 0 : unsaid + 1;
+      for (const [name, one] of said) rights.set(name, one);
+    }
+    hasStore ||= credits.some(
+      ({ name, isElsewhere }) =>
+        isElsewhere && name !== undefined && rights.get(name) !== undefined,
     );
+    const stays = new Set<string>();
+    for (const { address, credits } of all) {
+      const out = new Set<string>();
+      let isSame = true;
+      for (const { name, text, isElsewhere } of credits) {
+        if (name === undefined) isSame = false;
+        if (name === undefined || !rights.has(name)) continue;
+        const now = rights.get(name);
+        if (now === undefined && isElsewhere && !hasStore) continue;
+        const licence = now?.licence ?? licenceOfWiki(covering);
+        if (now?.isFree !== true || licence === null) out.add(name);
+        if (out.has(name) || licence !== text) isSame = false;
+      }
+      if (isSame) stays.add(address);
+      else
+        relicensed.set(address, {
+          files: new Set(credits.flatMap(({ name }) => name ?? [])),
+          out,
+        });
+    }
+    return stays;
+  };
+
+  /**
+   * An article that is read again only because of a licence must not lose anything else: it has not changed, so nobody would read it again. When a picture that may stay did not come
+   * this time, or the article itself, the text in use stays; when another one has to go, the article comes without the number of its revision, and the next update reads it once more.
+   */
+  const checked = (listed: string, answer: Answered): Answered => {
+    const known = relicensed.get(listed);
+    if (known === undefined || typeof answer === "string") return answer;
+    if ("leftOut" in answer) return "stays";
+    const shown = new Set(
+      (creditsOf(answer.text) ?? []).map(({ address }) => nameOfFilePage(address)),
+    );
+    if ([...known.files].every((name) => known.out.has(name) || shown.has(name))) return answer;
+    if (known.out.size === 0) return "stays";
+    const { revision: _, ...rest } = answer;
+    return rest;
   };
 
   const readArticle = async (listed: string, pageId: number | undefined): Promise<Answered> => {
@@ -252,7 +296,12 @@ export async function readMediaWiki(
     }
   };
 
-  await readList(context, step, readArticle, staysOf);
+  await readList(
+    context,
+    step,
+    async (listed, pageId) => checked(listed, await readArticle(listed, pageId)),
+    staysOf,
+  );
 }
 
 const licenceOfWiki = (covering: SiteLicence | null) => covering?.name ?? covering?.address ?? null;

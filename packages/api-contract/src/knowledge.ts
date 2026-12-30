@@ -317,9 +317,9 @@ export const KnowledgeReport = z.object({
     .array(z.object({ key: z.string(), original: KnowledgeOriginal }))
     .max(KNOWLEDGE_REPORT_EXAMPLES)
     .default([]),
-  /** Of an update of a MediaWiki: pictures the state before had, and which its wiki names as not free or without a licence by now. They are gone. */
+  /** Of an update of a MediaWiki: pages that lost pictures the state before had, because its wiki names them as not free or without a licence by now. */
   picturesGone: count.default(0),
-  /** The pages where they were. */
+  /** The first of them. */
   picturesGoneFrom: z
     .array(z.object({ key: z.string(), original: KnowledgeOriginal }))
     .max(KNOWLEDGE_REPORT_EXAMPLES)

@@ -352,7 +352,9 @@ export const KnowledgeSiteProgress = z.object({
   closed: KnowledgeSiteClosed.nullable(),
   /** Pages on the list that are still to be read. */
   left: z.int().min(0),
-  /** Seconds between two requests, as the look found it: what is left takes at least so long. */
+  /** Questions to the site this takes at least: one for each page, but for fifty of a MediaWiki of which only the licences of their pictures are asked. */
+  questions: z.int().min(0),
+  /** Seconds between two requests, as the look found it: what is left takes at least so long for each of them. */
   pause: z.number().min(1).max(3600),
   startedAt: IsoDateTime,
 });

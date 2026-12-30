@@ -390,7 +390,8 @@ function* inQuestions(names: readonly string[], room: number): Generator<string[
   let part: string[] = [];
   let length = 0;
   for (const name of names) {
-    const own = encodeURIComponent(name).length + 10;
+    // As `URL` writes it, which is longer than `encodeURIComponent` has it; and the mark between two of them.
+    const own = new URLSearchParams([["", `File:${name}|`]]).toString().length;
     if (part.length === FILES_AT_ONCE || (part.length > 0 && length + own > room)) {
       yield part;
       part = [];

@@ -283,7 +283,7 @@ const LOST: Readonly<
 async function stepOf(
   db: Database,
   state: string,
-  { start, mediaWiki, isListed }: Run,
+  { start, mediaWiki, isListed, base }: Run,
   { pages, unread, found, articles = [], stays = [], skipped = [] }: SiteBatch,
 ) {
   // A wiki read over its interface has a list of its own, and any other site has none.
@@ -294,8 +294,7 @@ async function stepOf(
     pageKey,
   );
   if (new Set(listed).size < listed.length) return undefined;
-  // Only what was given out as such may stay.
-  if (stays.length > 0 && (await keptAt(db, state, stays)).length < stays.length) return undefined;
+  if (stays.length > 0 && !(await mayStay(db, state, base, stays))) return undefined;
   const rows = new Map(
     listed.length === 0
       ? []
@@ -435,7 +434,31 @@ async function keptAt(db: Database, state: string, addresses: readonly string[])
     .orderBy(asc(kept.place));
 }
 
-/** The pictures that the state in use shows, and that the container has left out of the same pages because of their licence. */
+/** Only what was given out as such may stay. One that an Expert has taken out for good since is left to the entrance, which counts it. */
+async function mayStay(
+  db: Database,
+  state: string,
+  base: string | null,
+  stays: readonly string[],
+): Promise<boolean> {
+  const kept = new Set((await keptAt(db, state, stays)).map(({ address }) => address));
+  const others = stays.filter((address) => !kept.has(address)).map(pageKey);
+  if (others.length === 0) return true;
+  if (base === null) return false;
+  const there = and(eq(knowledgeStatePages.state, base), inArray(knowledgeStatePages.key, others));
+  return (await db.$count(knowledgeStatePages, there)) === 0;
+}
+
+/** An address in one form: the text in use has brackets as `%28`, and the wiki may name them as they are. */
+const plainAddress = (address: string) => {
+  try {
+    return decodeURIComponent(address);
+  } catch {
+    return address;
+  }
+};
+
+/** The pages that lost a picture the state in use shows, because the container has left it out for its licence. */
 async function picturesGone(
   db: Database,
   base: string | null,
@@ -453,10 +476,9 @@ async function picturesGone(
   return left.reduce((all, { page: { reference, original }, barred = [] }) => {
     const key = pageKey(reference);
     const credits = creditsOf(before.find((one) => one.key === key)?.text ?? "") ?? [];
-    const shown = new Set(credits.map(({ address }) => address));
-    const count = new Set(barred.filter((file) => shown.has(file))).size;
-    if (count === 0) return all;
-    return { count: all.count + count, pages: [...all.pages, { key, original }] };
+    const shown = new Set(credits.map(({ address }) => plainAddress(address)));
+    if (!barred.some((file) => shown.has(plainAddress(file)))) return all;
+    return { count: all.count + 1, pages: [...all.pages, { key, original }] };
   }, none);
 }
 
@@ -759,17 +781,17 @@ export class KnowledgeSites {
       status: isReading ? "reading" : "paused",
       byPerson: site.byPerson,
       closed: isReading ? null : site.closed,
-      left: await this.left(id),
+      ...(await this.left(id)),
       pause: site.pause,
       startedAt: site.startedAt.toISOString(),
     };
   }
 
-  /** Pages that are still to be read. Those that are asked for licences only are none: fifty of them go with one or two questions. */
-  private async left(state: string): Promise<number> {
-    const all = await this.db.$count(knowledgeSitePages, waiting(state));
-    const [kept] = await this.db.select({ pages: count() }).from(keptArticles(this.db, state));
-    return all - (kept?.pages ?? 0);
+  private async left(state: string): Promise<Pick<KnowledgeSiteProgress, "left" | "questions">> {
+    const left = await this.db.$count(knowledgeSitePages, waiting(state));
+    const [row] = await this.db.select({ pages: count() }).from(keptArticles(this.db, state));
+    const kept = row?.pages ?? 0;
+    return { left, questions: left - kept + Math.ceil(kept / SITE_BATCH_LIMITS.next) };
   }
 
   private async requireWiki(id: string): Promise<void> {
