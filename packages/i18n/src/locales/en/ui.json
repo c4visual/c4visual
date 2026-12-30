@@ -7246,6 +7246,8 @@
         "page-missing_other": "{{number}} pages missing from the file",
         "picture-animated_one": "{{number}} animated picture is missing",
         "picture-animated_other": "{{number}} animated pictures are missing",
+        "picture-covered_one": "{{number}} picture is there as a whole, on the slide something lies over it",
+        "picture-covered_other": "{{number}} pictures are there as a whole, on the slide something lies over them",
         "picture-cropped_one": "{{number}} cropped picture is there as a whole",
         "picture-cropped_other": "{{number}} cropped pictures are there as a whole",
         "picture-missing_one": "{{number}} picture is missing",

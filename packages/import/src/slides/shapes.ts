@@ -5,7 +5,16 @@ import { OFFICE_RELATIONSHIPS_NAMESPACES } from "../ooxml";
 import { scriptOf } from "../scripts";
 import type { Block, Inline, Paragraph } from "../word/blocks";
 import { isCut } from "../word/body";
-import { type Box, type Cover, coverOf, type Form, onSlide, type Turn, UNTURNED } from "./covers";
+import {
+  type Box,
+  type Cover,
+  coverOf,
+  type Form,
+  onSlide,
+  type Turn,
+  UNTURNED,
+  VEIL,
+} from "./covers";
 
 // The shapes of a slide, a layout or a page of notes, in the order of the file, each with its place on the slide.
 
@@ -47,6 +56,8 @@ export interface Shape {
   /** What it hides of all that was drawn before it; `undefined`: the layout says it. */
   readonly cover: Cover | undefined;
   readonly form: Form;
+  /** How thick its outline is, or the line it is, in the units of the slide; 0: none, a veil, or as thin as nobody says. */
+  readonly stroke: number;
   /** The numbers an animation calls it by: its own and those of its groups. */
   readonly ids: readonly string[];
   /** Drawn in space or with its text at an angle: its corners do not say what it hides or shows. */
@@ -94,6 +105,7 @@ interface OpenShape {
   box: Box | undefined;
   cover: Cover | undefined;
   form: Form;
+  stroke: number;
   readonly ids: string[];
   isAskew: boolean;
   print: Print;
@@ -172,12 +184,17 @@ const FORMS: ReadonlyMap<string, Form> = new Map([
   ["rect", "rectangle"],
   ["roundRect", "rounded"],
   ["ellipse", "ellipse"],
+  ["line", "line"],
+  ["straightConnector1", "line"],
 ]);
 const TRUE = new Set(["1", "true", "on"]);
 
 /** "50000" and "50%" are the same. */
 const percent = (value: string | undefined): number =>
   value === undefined ? 0 : value.endsWith("%") ? Number.parseFloat(value) : Number(value) / 1000;
+
+const isVeil = (name: string, attrs: () => Readonly<Record<string, string>>): boolean =>
+  name === "a:noFill" || (name === "a:alpha" && percent(attrs().val) < VEIL);
 
 const pair = (x: string | undefined, y: string | undefined): readonly [number, number] => [
   Number(x) || 0,
@@ -305,6 +322,10 @@ export function readShapes(
       else if (name === "a:alpha" || name === "a:alphaMod") fill.alphas.push(percent(attrs().val));
       else if (name === "a:alphaOff") fill.alphas.push(0);
       else if (name === "a:alphaModFix") fill.alphas.push(percent(attrs().amt ?? "100%"));
+      if (shape !== undefined && path.at(-2) === "p:spPr" && name === "a:ln")
+        shape.stroke = Number(attrs().w) || 0;
+      // Nobody sees such a line, or everybody sees what is below it.
+      if (shape !== undefined && path.includes("a:ln") && isVeil(name, attrs)) shape.stroke = 0;
       if (SHAPES.has(name)) {
         // A drawing between two shapes says something no text here says.
         open.push({
@@ -316,7 +337,7 @@ export function readShapes(
             blocks: [],
             picture: undefined,
           },
-          ...{ alt: "", numbers: [], form: "rectangle", isAskew: false },
+          ...{ alt: "", numbers: [], form: "rectangle", stroke: 0, isAskew: false },
           isHidden: shape?.isHidden ?? groups.some((one) => one.isHidden),
           ids: groups.flatMap(({ id }) => id ?? []),
           print: { size: undefined, scale: 1, wraps: true, isUpright: false, rows: 0 },

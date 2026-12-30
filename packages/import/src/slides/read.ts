@@ -79,6 +79,10 @@ async function slideOf(
     moving,
   );
   const above = new Map(drawn.map((shape, at) => [shape, over[at]]));
+  const isCovered = covers.overPictures(
+    drawn.map((shape) => drawnAs(shape, layout.shapeOf(shape))),
+  );
+  const covered = new Set(drawn.filter((_, at) => isCovered[at]));
   countMargins(lost, [
     ...drawn
       .filter(({ role }) => TEXT_MARGINS.has(role ?? ""))
@@ -118,6 +122,7 @@ async function slideOf(
       continue;
     }
     if (isCropped) count(lost, "picture-cropped");
+    if (covered.has(shape)) count(lost, "picture-covered");
     blocks.push({
       ...{ kind: "paragraph", heading: 0, quote: false },
       inlines: [

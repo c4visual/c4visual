@@ -1,6 +1,6 @@
 // What lies over a text of a slide (#753): left out below a shape that hides all of it, marked below one that hides a part.
 import { expect, test } from "vitest";
-import { deck, frame, para, pictureShape, readFile, shape } from "./document-reading";
+import { deck, frame, para, pictureShape, readFile, shape, webPicture } from "./document-reading";
 
 const CM = 360_000;
 type Where = readonly [number, number, number, number];
@@ -167,6 +167,69 @@ test("a title and a place of the layout are looked at as well, and a note stays 
     text: "## Notizen / Notes\n\nSagen",
     lost: { "doubtful-text": 1 },
   });
+});
+
+/** A line from one place to another, so many points thick; `fill`: what stands inside its outline. */
+const stroke = (
+  at: Where,
+  points: number,
+  options: { form?: string; more?: string; flip?: string } = {},
+) => {
+  const [x, y, wide, high] = cm(at);
+  const { form = "line", more = BLACK, flip = "" } = options;
+  return `<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="9" name="line"/><p:nvPr/></p:nvCxnSpPr><p:spPr><a:xfrm${flip}><a:off x="${x}" y="${y}"/><a:ext cx="${wide}" cy="${high}"/></a:xfrm><a:prstGeom prst="${form}"/><a:ln w="${points * 12_700}">${more}</a:ln></p:spPr></p:cxnSp>`;
+};
+
+test("a line as thick as letters over a text marks it, and so does a thick outline; a thin one is an underline", async () => {
+  const under = async (over: string) => (await read(name + over)).lost;
+  const isMarked = { "doubtful-text": 1 };
+  // The text is 18 points high, its middle at 5.75 cm.
+  expect(await under(stroke([2, 5.75, 10, 0], 18))).toMatchObject(isMarked);
+  expect(await under(stroke([1, 4, 12, 3.5], 14))).toMatchObject(isMarked);
+  expect(await under(stroke([1, 4, 12, 3.5], 14, { flip: ' flipV="1"' }))).toMatchObject(isMarked);
+  // An outline of a frame without a fill, whose lower edge goes through the text.
+  const frameOf = (points: number) =>
+    stroke([1, 2, 14, 3.75], points, { form: "rect" }).replace("<a:ln", "<a:noFill/><a:ln");
+  expect(await under(frameOf(16))).toMatchObject(isMarked);
+  for (const over of [
+    stroke([2, 5.75, 10, 0], 3),
+    stroke([2, 9, 10, 0], 18),
+    // It goes from the lower left to the upper right, and the text stands in the upper left corner of its box.
+    stroke([4, 3, 28, 15], 14, { flip: ' flipV="1"' }),
+    stroke([2, 5.75, 10, 0], 18, { more: "<a:noFill/>" }),
+    stroke([2, 5.75, 10, 0], 18, {
+      more: '<a:solidFill><a:srgbClr val="FFFF00"><a:alpha val="40000"/></a:srgbClr></a:solidFill>',
+    }),
+    frameOf(1),
+  ])
+    expect(await under(over)).not.toHaveProperty("doubtful-text");
+});
+
+test("a picture below a shape that hides a part of it comes as a whole, and the page says so", async () => {
+  const pictureOf = async (over: string) => {
+    const { pages, pictures } = await readFile(
+      deck(
+        [
+          {
+            shapes: pictureShape("r9", "Bildschirm", cm([2, 2, 20, 12])) + over,
+            relations: { r9: ["image", "../media/a.png"] },
+          },
+        ],
+        { "ppt/presentation.xml": SHOW, "ppt/media/a.png": webPicture(3) },
+      ),
+    );
+    return { count: pictures.length, covered: pages[0]?.lost["picture-covered"] };
+  };
+  expect(await pictureOf(bar([5, 5, 6, 1]))).toEqual({ count: 1, covered: 1 });
+  for (const over of [
+    "",
+    // Beside it, a frame around a part of it, a marker pen, and the number of a step.
+    bar([22, 2, 5, 5]),
+    bar([5, 5, 6, 1], { fill: "<a:noFill/>" }),
+    bar([5, 5, 6, 1], { fill: BLACK.replace("/>", '><a:alpha val="40000"/></a:srgbClr>') }),
+    bar([5, 5, 1, 1]).replace("</p:sp>", `<p:txBody>${para("1")}</p:txBody></p:sp>`),
+  ])
+    expect(await pictureOf(over)).toEqual({ count: 1, covered: undefined });
 });
 
 test("a slide full of shapes over each other is read in no time", async () => {

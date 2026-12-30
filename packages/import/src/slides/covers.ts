@@ -8,7 +8,7 @@ type Point = readonly [x: number, y: number];
 export type Box = readonly [Point, Point, Point, Point];
 /** `something`: it may hide what lies below, and the file does not say where or whether. */
 export type Cover = "all" | "something" | "nothing";
-export type Form = "rectangle" | "rounded" | "ellipse" | "other";
+export type Form = "rectangle" | "rounded" | "ellipse" | "line" | "other";
 
 export interface Turn {
   readonly degrees: number;
@@ -18,13 +18,17 @@ export interface Turn {
 export const UNTURNED: Turn = { degrees: 0, flipsX: false, flipsY: false };
 
 /** Below this many percent a colour is a veil: what lies below can be read. */
-const VEIL = 75;
+export const VEIL = 75;
 /** In the units of a file, 12,700 to the point. */
 const POINT = 12_700;
 /** The room PowerPoint keeps free at the edges of a box unless told otherwise: left and right, above and below. */
 const INSET = [7.2 * POINT, 3.6 * POINT] as const;
 /** Round corners of the shorter side's length, the roundest there are, leave free this much of it. */
 const CORNER = (1 - Math.SQRT1_2) / 2;
+/** A line at least this part of a letter high may hide it; a thinner one goes through it. */
+const THICK = 1 / 3;
+/** The part of its sides a picture has to be covered further than, to count as covered. */
+const RIM = 0.02;
 /** Pairs of a text and a shape above it that are compared in one file. A real one of 1,000 slides has far fewer. */
 const PAIRS = 20_000_000;
 
@@ -102,7 +106,7 @@ function grown([a, b, , d]: Box, wide: number, high: number): Box {
 
 /** Whether every corner of `inner` lies in the part of `outer` that is certainly filled. */
 function holds(outer: Box, form: Form, inner: Box): boolean {
-  if (form === "other") return false;
+  if (form === "other" || form === "line") return false;
   const [a, b, , d] = outer;
   const [across, down] = [minus(b, a), minus(d, a)];
   const area = across[0] * down[1] - across[1] * down[0];
@@ -117,6 +121,26 @@ function holds(outer: Box, form: Form, inner: Box): boolean {
     if (form === "ellipse") return (2 * across01 - 1) ** 2 + (2 * down01 - 1) ** 2 <= 1;
     return across01 >= spareX && across01 <= 1 - spareX && down01 >= spareY && down01 <= 1 - spareY;
   });
+}
+
+/** The places a thick line takes: a shape's outline, or a line from one corner to the other. Of another form only its box is known. */
+function strokesOf(box: Box, form: Form, thick: number): readonly Box[] {
+  const [a, b, c, d] = box;
+  const along = (from: Point, to: Point): Box => {
+    const [x, y] = minus(to, from);
+    const by = thick / 2 / (lengthOf([x, y]) || 1);
+    const [acrossX, acrossY] = [-y * by, x * by];
+    return [
+      [from[0] - acrossX, from[1] - acrossY],
+      [to[0] - acrossX, to[1] - acrossY],
+      [to[0] + acrossX, to[1] + acrossY],
+      [from[0] + acrossX, from[1] + acrossY],
+    ];
+  };
+  if (form === "line") return [along(a, c)];
+  if (form === "rectangle" || form === "rounded")
+    return [along(a, b), along(b, c), along(c, d), along(d, a)];
+  return [box];
 }
 
 /** Whether two boxes share a place: no side of either parts them. */
@@ -200,6 +224,8 @@ interface Above {
   readonly form: Form;
   readonly bounds: Bounds;
   readonly hidesAll: boolean;
+  /** Of a line: how thick it is. */
+  readonly thick?: number;
 }
 
 type Bounds = readonly [left: number, top: number, right: number, bottom: number];
@@ -228,6 +254,7 @@ export class Covers {
                 inkOf(box, shape.blocks, shape.print, shape.print.size ?? size),
                 above,
                 isStill,
+                (shape.print.size ?? size) * shape.print.scale * POINT,
               ),
       );
       if (cover !== "nothing" && box !== undefined)
@@ -235,11 +262,38 @@ export class Covers {
           ...{ box, form: shape.form, bounds: boundsOf(box) },
           hidesAll: cover === "all" && isStill,
         });
+      if (shape.stroke > 0 && box !== undefined)
+        for (const own of strokesOf(box, shape.form, shape.stroke))
+          above.push({
+            ...{ box: own, form: "other", bounds: boundsOf(own) },
+            ...{ hidesAll: false, thick: shape.stroke },
+          });
     }
     return found.reverse();
   }
 
-  private find(ink: Box, above: readonly Above[], isStill: boolean): Finding {
+  /**
+   * For each of `shapes` whether it is a picture below a shape that lets nothing through and has no text: the slide hides a part of it, and the picture comes as a
+   * whole. A label or a number on a picture is none, and a frame around a part of it hides nothing.
+   */
+  overPictures(shapes: readonly Drawn[]): boolean[] {
+    const above: Above[] = [];
+    const found: boolean[] = [];
+    for (const { shape, box, cover } of [...shapes].reverse()) {
+      this.pairs += shape.picture === undefined ? 0 : above.length;
+      const own = box && grown(box, -RIM, -RIM);
+      found.push(
+        shape.picture !== undefined &&
+          above.length > 0 &&
+          (own === undefined || this.pairs > PAIRS || above.some((one) => meet(one.box, own))),
+      );
+      if (cover === "all" && box !== undefined && !shape.blocks.length && !shape.picture)
+        above.push({ box, form: shape.form, bounds: boundsOf(box), hidesAll: true });
+    }
+    return found.reverse();
+  }
+
+  private find(ink: Box, above: readonly Above[], isStill: boolean, letter: number): Finding {
     this.pairs += above.length;
     if (this.pairs > PAIRS) return "covered";
     // Boxes that only touch are on nearly every slide, and no letter stands at the very edge.
@@ -248,7 +302,8 @@ export class Covers {
     const middle = grown(ink, edge(minus(b, a)), edge(minus(d, a)));
     const [left, top, right, bottom] = boundsOf(middle);
     let found: Finding;
-    for (const { box, form, bounds, hidesAll } of above) {
+    for (const { box, form, bounds, hidesAll, thick = Infinity } of above) {
+      if (thick < THICK * letter) continue;
       if (bounds[0] >= right || bounds[1] >= bottom || bounds[2] <= left || bounds[3] <= top)
         continue;
       if (isStill && hidesAll && holds(box, form, ink)) return "hidden";

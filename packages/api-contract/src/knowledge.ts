@@ -98,6 +98,8 @@ export const KNOWLEDGE_LOST_CODES = [
   "picture-missing",
   /** The author cropped it, and what was cut away is there. */
   "picture-cropped",
+  /** On its slide a shape lies over a part of it, and it is there as a whole. */
+  "picture-covered",
   "text-box",
   "footnote",
   /** Files of a zip that are read only when they are chosen themselves. */
