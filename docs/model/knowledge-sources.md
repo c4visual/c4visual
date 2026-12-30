@@ -82,7 +82,7 @@ When the site forbids it, there is no way around it here. A zip of the pages is 
 ### Reading a wiki again
 
 Once a wiki is in use, the source has **Update now**, and for a MediaWiki **Read everything again** as well. You need the second one when a template has changed: no number of an article changes with it, so an update does not notice.
-Every update asks for the **licences of the pictures** of a MediaWiki. One that has changed stands below the picture afterwards. When the wiki does not call a picture free any more, or names no licence for it any more, it is left out, and the source says on which pages. When the article cannot be read at that moment, its text and its other pictures stay, and a link to the picture in the wiki stands in its place.
+Every update asks for the **licences of the pictures** of a MediaWiki. One that has changed stands below the picture afterwards. When the wiki does not call a picture free any more, or names no licence for it any more, it is left out, and the source says on which pages. When the article cannot be read at that moment, its text and its other pictures stay.
 **Update by itself** is **Never** until an Expert chooses **Weekly** or **Monthly**. Before each update the hosts allowed then count, and what the site's `robots.txt` says then.
 
 A finished update is used by itself. It waits for an Expert

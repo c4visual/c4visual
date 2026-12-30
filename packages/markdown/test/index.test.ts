@@ -11,12 +11,12 @@ test("the package exports exactly the documented runtime API", () => {
     "creditsOf",
     "hasContent",
     "numberedHeadings",
-    "picturesAsLinks",
     "picturesIn",
     "picturesOf",
     "renamePictures",
     "safeHref",
     "withoutPictures",
+    "withoutPicturesOf",
   ]);
   expect(Object.keys(parse).sort()).toEqual([
     "MAX_PARTS",

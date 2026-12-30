@@ -39,46 +39,74 @@ export function creditsOf(text: string): PictureCredit[] | undefined {
   return [...credits.values()];
 }
 
+/** The marks at the begin of a line, before its own text: of quotes and entries of lists, and what is indented below them. */
+const ONLY_MARKS = /^(?:[ >]|[-+*] |\d{1,9}[.)] )*$/;
+const BREAK = /\\\n[ >]*/y;
+const BREAK_BEFORE = /\\\n[ >]*$/;
+const NEXT_BLOCK = /\n\n( *)([-+*] |\d{1,9}[.)] )?/y;
+/** Nothing to be seen, but a line: what the readers write for an empty entry of a list, too. */
+const NOTHING = "\u00A0";
+
+const matchAt = (pattern: RegExp, text: string, at: number) => {
+  pattern.lastIndex = at;
+  return pattern.exec(text);
+};
+
 /**
- * The text with a link in the place of each picture whose credit names one of `addresses`, as {@link creditsOf} tells them: the words of the picture, or the name of its file, lead to that
- * page. Something stays in each place because an entry of a list, a quote or a line without anything in it would be read as something else.
+ * The text without the pictures whose credit names one of `addresses`, as {@link creditsOf} tells them, and without that credit: as a reader writes a page when these pictures did not come.
+ * What stands around them stays what it is: no list runs into the next one, and no text becomes the mark of an entry or a heading.
  */
-export function picturesAsLinks(text: string, addresses: ReadonlySet<string>): string {
-  const parts: string[] = [];
+export function withoutPicturesOf(text: string, addresses: ReadonlySet<string>): string {
+  const done: string[] = [];
+  /** The end of what was written, which may still lose a break or a space. */
+  let before = "";
   let from = 0;
   for (const picture of text.matchAll(PICTURE)) {
     const end = picture.index + picture[0].length;
-    CREDIT.lastIndex = end;
-    const [credit = "", , written = ""] = CREDIT.exec(text) ?? [];
-    const address = written.replaceAll("&amp;", "&");
-    if (!addresses.has(address)) continue;
-    // Around the picture there may be a link of its own, which leads elsewhere.
+    const [credit = "", , written = ""] = matchAt(CREDIT, text, end) ?? [];
+    if (!addresses.has(written.replaceAll("&amp;", "&"))) continue;
+    // Around the picture there may be a link of its own.
     const isInLink = credit.startsWith("](") && text[picture.index - 1] === "[";
-    const before = text.slice(from, isInLink ? picture.index - 1 : picture.index);
-    // A "!" right before a link would make a picture of it.
-    const isMark = /(?<!\\)(?:\\\\)*!$/.test(before.slice(-200));
-    parts.push(isMark ? `${before.slice(0, -1)}\\!` : before);
-    const words = unescaped(picture[1] ?? "").trim() || nameIn(address);
-    parts.push(`[${words.replace(/[\\`*_[\]<>&|~]/g, "\\$&")}](${written})`);
-    from = end + credit.length;
+    before += text.slice(from, isInLink ? picture.index - 1 : picture.index);
+    [before, from] = takenOut(before, text, end + credit.length);
+    const isDone = Math.max(0, before.lastIndexOf("\n", before.length - 200));
+    done.push(before.slice(0, isDone));
+    before = before.slice(isDone);
   }
-  return parts.join("") + text.slice(from);
+  const left = done.join("") + before + text.slice(from);
+  return left.trim() === "" ? "" : left;
 }
 
-/** What the end of an address calls the file: `Maske 1.png` in `…/wiki/Datei:Maske_1.png` and in `…?title=Datei:Maske_1.png`. */
-function nameIn(address: string): string {
-  const last = address.slice(Math.max(address.lastIndexOf("/"), address.lastIndexOf("=")) + 1);
-  let name = last;
-  try {
-    name = decodeURIComponent(last);
-  } catch {
-    // Then as it is written.
+/** What is written `before` a place in `text` where something was taken out, and where the text goes on. */
+function takenOut(before: string, text: string, at: number): [string, number] {
+  const line = before.slice(before.lastIndexOf("\n") + 1);
+  const isEnd = at >= text.length || text[at] === "\n";
+  const after = matchAt(BREAK, text, at);
+  if (!ONLY_MARKS.test(line)) {
+    const isSpace = /\s$/.test(before);
+    // A cell of a table keeps the space behind its line.
+    if (isEnd || after !== null) return [line.endsWith("| ") ? before : before.trimEnd(), at];
+    if (text[at] === " ") return [before, isSpace ? at + 1 : at];
+    return [isSpace ? before : `${before} `, at];
   }
-  const plain = name
-    .slice(name.indexOf(":") + 1)
-    .replace(/[_\s\p{C}]+/gu, " ")
-    .trim();
-  return [...plain].slice(0, 60).join("") || "…";
+  if (after !== null) return [before, at + after[0].length];
+  if (!isEnd) {
+    let next = at;
+    while (text[next] === " ") next++;
+    // Nothing was escaped there, since it did not begin a line.
+    return [/[-+*#>=~`|_\d]/.test(text[next] ?? "") ? before + NOTHING : before, next];
+  }
+  const isBreak = BREAK_BEFORE.exec(before.slice(-200));
+  if (isBreak !== null) return [before.slice(0, -isBreak[0].length), at];
+  const above = before.slice(0, before.length - line.length);
+  if (line.trim() !== "" || !(above === "" || above.endsWith("\n\n")))
+    return [before + NOTHING, at];
+  const next = matchAt(NEXT_BLOCK, text, at);
+  if (next === null)
+    return text.slice(at, at + 2).trim() === "" ? [above.trimEnd(), at] : [before + NOTHING, at];
+  // Two lists with nothing between them would be one, and go on counting.
+  const isList = next[2] !== undefined && (next[1]?.length ?? 0) >= line.length;
+  return isList && above !== "" ? [before + NOTHING, at] : [above, at + 2];
 }
 
 /** Words as they were before a reader wrote them as Markdown. */

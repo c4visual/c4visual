@@ -80,7 +80,7 @@ Verbietet es die Website, führt hier kein Weg daran vorbei. Dann hilft eine Zip
 ### Ein Wiki wieder lesen
 
 Ist ein Wiki in Verwendung, steht an der Quelle **Jetzt aktualisieren**, bei einem MediaWiki auch **Alles neu lesen**. Das zweite braucht es, wenn sich eine Vorlage geändert hat: Dann ändert sich keine Nummer am Artikel, und die Aktualisierung bemerkt es nicht.
-Nach den **Lizenzen der Bilder** eines MediaWiki fragt jede Aktualisierung. Eine geänderte steht danach unter dem Bild. Nennt das Wiki ein Bild nicht mehr frei oder keine Lizenz mehr dafür, fällt es weg, und an der Quelle steht, auf welchen Seiten. Lässt sich der Artikel in diesem Moment nicht lesen, bleiben sein Text und die anderen Bilder, und an der Stelle des Bildes steht ein Link zu ihm im Wiki.
+Nach den **Lizenzen der Bilder** eines MediaWiki fragt jede Aktualisierung. Eine geänderte steht danach unter dem Bild. Nennt das Wiki ein Bild nicht mehr frei oder keine Lizenz mehr dafür, fällt es weg, und an der Quelle steht, auf welchen Seiten. Lässt sich der Artikel in diesem Moment nicht lesen, bleiben sein Text und die anderen Bilder.
 **Automatisch aktualisieren** steht auf **Nie**, bis ein Experte **Wöchentlich** oder **Monatlich** wählt. Vor jeder Aktualisierung zählt, welche Hosts dann erlaubt sind und was die `robots.txt` der Website dann sagt.
 
 Eine fertige Aktualisierung wird von selbst verwendet. Sie wartet auf einen Experten,

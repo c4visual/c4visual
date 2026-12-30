@@ -22,7 +22,7 @@ import {
   SiteNext,
   type StartKnowledgeSiteRequest,
 } from "@c4visual/api-contract";
-import { creditsOf, picturesAsLinks } from "@c4visual/markdown";
+import { creditsOf, withoutPicturesOf } from "@c4visual/markdown";
 import { and, asc, count, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Principal, Transport } from "../auth/permissions.ts";
 import type { Database } from "../db/client.ts";
@@ -467,7 +467,7 @@ async function mayStay(
 }
 
 /**
- * What a batch says `without` pictures, as the page it means: the text in use with a link in the place of each of them, or as one that stays when there is nothing to take out. Whether the
+ * What a batch says `without` pictures, as the page it means: the text in use as its reader would write it without them, or as one that stays when there is nothing to take out. Whether the
  * article was given out as unchanged is asked where every other one that stays is ({@link mayStay}).
  */
 async function withTextInUse(
@@ -480,7 +480,7 @@ async function withTextInUse(
   const { listed, files } = without;
   const [kept] = base === null ? [] : await keptAt(db, state, [listed]);
   const barred = files.map(({ address }) => address);
-  const text = picturesAsLinks(kept?.text ?? "", new Set(barred));
+  const text = withoutPicturesOf(kept?.text ?? "", new Set(barred));
   if (base === null || kept === undefined || text === kept.text)
     return { ...batch, stays: [...(batch.stays ?? []), listed] };
   const [old] = await db
