@@ -133,6 +133,10 @@ export function registerKnowledgeRoutes(
     }),
   );
 
+  addContractRoute(app, API.knowledgePageInUse, ({ params }, request) =>
+    sources.pageInUse({ principal: principalOf(request) }, params.id, params.page),
+  );
+
   addContractRoute(app, API.placeDictionaryFile, async ({ params: { id }, body }, request) => {
     const principal = principalOf(request);
     const { bytes, ...answers } = body;

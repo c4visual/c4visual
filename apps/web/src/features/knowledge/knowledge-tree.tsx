@@ -138,6 +138,13 @@ function Entry(props: {
   const id = useId();
   const { tree, page, depth } = props;
   const link = useRef<HTMLAnchorElement>(null);
+  const insideText = ({ added, changed }: NonNullable<KnowledgeTreePage["inside"]>) => {
+    const number = new Intl.NumberFormat(locale);
+    const what = added === 0 ? "changed" : changed === 0 ? "added" : "both";
+    return t(`knowledge.state.changes.inside.${what}`, {
+      ...{ added: number.format(added), changed: number.format(changed) },
+    });
+  };
   const isCurrent = tree.way.at(-1)?.key === page.key;
   const isOpen = page.children > 0 && tree.open.has(page.key);
   // The tree scrolls by itself, so the page that is read has to come into view there; never with `scrollIntoView`, which moves the window too.
@@ -187,6 +194,17 @@ function Entry(props: {
               <span lang={locale}>
                 <Chip className="whitespace-nowrap px-1.5 py-0 font-normal">
                   {t(`knowledge.state.changes.mark.${page.change}`)}
+                </Chip>
+              </span>
+            </>
+          )}
+          {page.inside !== undefined && (
+            <>
+              {" "}
+              <span lang={locale} data-knowledge-inside="">
+                {/* As a whole below a long name; only a very narrow column breaks it. */}
+                <Chip className="inline-block max-w-full px-1.5 py-0 font-normal">
+                  {insideText(page.inside)}
                 </Chip>
               </span>
             </>

@@ -254,7 +254,7 @@ der Name `C4visual` mit der Version und Ihre Kontaktadresse. Der Betreiber der W
 
 **Noch einmal lesen:** Ist eine Website in Verwendung, findet ein Experte an der Quelle „Jetzt aktualisieren“ und „Automatisch aktualisieren“: nie, wöchentlich oder monatlich. Es steht auf „Nie“, bis jemand etwas anderes wählt. Jedes Mal zählen die Hosts, die dann erlaubt sind, und die `robots.txt` der Website.
 Eine fällige Aktualisierung wartet, wenn der Container aus ist, eine andere Website gelesen wird oder ein vorbereiteter Stand offen ist, und läuft danach einmal. Ist sie fertig, wird sie von selbst verwendet. Ein Experte entscheidet, wenn sie unvollständig ist, weniger als halb so viele Seiten hat wie bisher,
-eine andere Lizenz nennt oder neuen Text an einer Stelle hat, an der früher eine Seite endgültig entfernt wurde. Was wartet, steht unter „Zu erledigen“. Ist das Wissen zu Systemen [ausgeschaltet](customization.md#funktionen-ein-oder-aus), sieht es dort niemand; die Aktualisierungen laufen weiter.
+eine andere Lizenz nennt oder wenn vielleicht eine Seite dabei ist, die schon einmal endgültig entfernt wurde. Was wartet, steht unter „Zu erledigen“. Ist das Wissen zu Systemen [ausgeschaltet](customization.md#funktionen-ein-oder-aus), sieht es dort niemand; die Aktualisierungen laufen weiter.
 
 **Was ihn aufhält und niemand übergehen kann:** ein Verbot in der `robots.txt` der Website; ein Rechtevorbehalt, den Maschinen lesen können (`tdmrep.json`, der Header oder das Meta-Tag `tdm-reservation` und
 Kennzeichen, die die Nutzung durch eine KI oder eine Kopie verbieten); und eine Prüfung, ob ein Mensch liest. Dann, und für ein Wiki hinter einer Anmeldung oder im eigenen Netz, ist eine Zip-Datei mit den Seiten der Weg.
@@ -429,7 +429,7 @@ docker compose --profile knowledge rm --stop --force knowledge
 docker compose up -d
 ```
 
-Lassen Sie die Zugangsdaten in `.env`, wenn es nur für eine Weile ist: Bis zu 50 Sekunden lang steht auf der Seite noch „Verbunden“, dann „Gerade kein Kontakt“ und nach 90 Sekunden, dass der Container nicht erreichbar ist. Ohne Zugangsdaten sagt sie, dass er nicht
+Lassen Sie die Zugangsdaten in `.env`, wenn es nur für eine Weile ist: Bis zu 50 Sekunden lang steht auf der Seite noch „Verbunden“, dann „Gerade kein Kontakt“ und nach 90 Sekunden, dass der Container nicht erreichbar ist. Nach einem Neustart des Servers steht dort zuerst bis zu einer halben Minute lang „Wartet auf den Container“. Ohne Zugangsdaten sagt sie, dass er nicht
 eingerichtet ist. Was eingebracht wurde, bleibt in beiden Fällen. Die leeren Docker-Netze `c4visual_knowledge` und `c4visual_knowledge-out` bleiben übrig und tun nichts.
 
 ## Beide zusammen aktualisieren

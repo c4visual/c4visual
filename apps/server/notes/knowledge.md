@@ -56,6 +56,8 @@ who answered on what basis a copy is kept.
 - **A correction keeps to the limit of all texts,** by what it adds once `dropPages` has let go of the old rows: the pages of a file that stays are needed twice until the state is used. Over it `knowledge_texts_full` takes the whole change back.
 - **A row that says `reading` without a job** (a stop between the two) is shown as `needed-again` and tidied by whatever is done next (`tidyLeftBehind`).
 - **`knowledge_confirmations`** says who used which files on what answers, one row for each use, for as long as the source is there.
+- **What holds, is shown and is written down is one thing** (#943): `holdingAnswers` (`entrance.ts`), the newer of what was said for the files and for the source since. `GET …/state` names it (`answers`, also of a dictionary), `use` gets back what the person saw and refuses with `knowledge_answers_changed`
+  when others hold by then, or when the page says none, as one of 0.6.5 does. The holder of the rights has no time of its own: a change at the source goes into the open state's answers (`nameHolder`). A wiki brings no answers.
 - **What names a page** (`placeOf`): `<file>#<number>` for a page, slide or chapter, `<file>/<path>` for a page or folder of a zip, so a name of a file has no `/` and does not end with `#12`. Only the second is a name that
   holds in the next edition (`isNamed`, `addresses.ts`). `original` says page, slide or path; a chapter has only its file.
 - **A file that stays** (`keep`) is carried over inside the transaction that opens the state, as `stays` of a batch (`entrance.carry`): the same page rows, with their address, pictures and day. Its row is `read` without a `total`, which no reader gave: that is
@@ -71,10 +73,16 @@ scenario.
 
 **A page taken out for good** (`removePage`, `removed.ts`, `knowledge_removed_pages`) goes at once from every source of the system and its modules, prepared states included, and
 nothing brings it in again there. What stays is its reference, for a wiki the page number, and a hash of its text (`textHashOf`: without spaces, line ends and case, and without the targets of
-links between pages, which carry the file's name; a page that is only a picture is told by the picture). One of a wiki is told by any of the three, address and number only within the same wiki (`wiki`, its host): another one has a page 42, too. One of a file is told by
+links between pages, which carry the file's name; a page that is only a picture is told by the picture). One of a wiki is told by any of the three, the number only within the same wiki: another one has a page 42, too. One of a file is told by
 its text only: in the next edition another page has its place. A batch leaves such a page out and counts it (`removed`), it is not refused, also when it says that the page stays; so pages that went
 along are written down by name, which bars nothing. **Where only the place fits** (`hadAt`: one of a file, or one that went along), the page comes in and the report names the place (`samePlaces`, its key and
 original, never a title), because one changed word must not bring back unnoticed what somebody took out for a name or a secret. What is in use as it is, somebody has decided on: not named again.
+
+**The same wiki** (`wikis.ts`, #942) is where its articles stand, `https://wiki.example.com/de/$1`, as the reading of the state says; page by page it may not know, then it is the folder of the page's own address, `https://wiki.example.com/de/`, without `$1`. **Never the host:** it may have a wiki for each language or version. A page that is taken out has two rows (`rowsOf`):
+the host with address and text, as 0.6.5 reads them after a way back, and the path with the number. A row from before 0.6.6 has host and number in one, but `reference` is the whole address, so it says which wiki it was when it stands right where the articles of that wiki do. Where nobody can know (`mayHave`), the page comes in and is named like a
+place of a file: the same number and title under another path, since the wiki has moved or it is another version; the same number when the source was read from the path of the removed page before (`former`), or when one of the two readings knew only a folder; and an old row whose address may be a subpage of this
+wiki or an article of one whose path lies inside it. What is in use elsewhere as such a page stays there: the question before a removal says so.
+
 `prepared` takes a page out of the state nobody has decided on. `end` lets go of pictures no page shows: they come before their page, and that may have been left out. A source that is moved takes along what was
 taken out below its old system, and leaves behind what was taken out below the new one.
 
@@ -132,6 +140,9 @@ hundreds of thousands of pages.
 **Which pages a prepared state changes** (#805): `GET …/state/changes?what=added|changed|gone`, and `change` on a page of its tree. Files are told by `compareEdition`, a wiki by the addresses of its pages (`compareWiki`), so the lists are the numbers of the report. **Never count beside that comparison** (#909): `movedArticles` gives addresses and nothing else, and the numbers come after they are written. The card
 asks for the same comparison as its lists, since a state that 0.6.4 prepared may have other numbers written down. Nothing is
 stored: `KnowledgeSourceService.compared` keeps the last four comparisons for a minute, each for the state as it was. No answer in the first state of a source, where all is new, and while a job reads a file or a wiki, when what is still to come would look gone. The same rule as for `counts` of the list of files, or the card would show numbers without pages.
+
+**What a page is compared with** (#936): `GET …/state/pages/:page/in-use` names the address of the page in use for one marked `changed`, and where its links lead by the addresses all pages have once the state is used; pages of files get theirs back only then. It is apart from the page, whose text waits
+for no comparison. `inside` of a page of the tree counts the new and changed pages below it (`countInside`, each page once, from the leaves up), in the comparison that is kept anyway: with 20,000 pages a few milliseconds and no query.
 
 **Finding a page again** (`editions.ts`, pure), in this order:
 

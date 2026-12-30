@@ -257,7 +257,7 @@ contact address. The site's operator sees your address on the internet and what 
 
 **Reading it again:** once a site is in use, an Expert finds „Update now“ on the source, and „Update by itself“: never, weekly or monthly. It is „Never“ until somebody chooses something else. Each time the hosts allowed now and the site's `robots.txt` count.
 An update that is due waits when the container is off, another site is being read or a prepared state is open, and runs once afterwards. When finished it is used by itself. An Expert decides when it is incomplete, has fewer than half as many pages as before,
-names another licence, or has new text where a page was once removed for good. What waits stands under „To do“. While knowledge about systems is [switched off](customization.md#features-on-or-off), nobody sees it there; the updates go on.
+names another licence, or when there may be a page among them that was removed for good before. What waits stands under „To do“. While knowledge about systems is [switched off](customization.md#features-on-or-off), nobody sees it there; the updates go on.
 
 **What stops it, and nobody can override:** a ban in the site's `robots.txt`; a reservation of rights that machines can read (`tdmrep.json`, the header or meta tag `tdm-reservation`, and
 marks that forbid use by an AI or a copy); and a check whether a person is reading. Then, and for a wiki behind a login or in your own network, a zip file with the pages is the way.
@@ -434,7 +434,7 @@ docker compose --profile knowledge rm --stop --force knowledge
 docker compose up -d
 ```
 
-Leave the credential in `.env` when it is only for a while: for up to 50 seconds the page still says „Connected“ („Verbunden“), then „No contact right now“ („Gerade kein Kontakt“), and after 90 seconds that the container is not reachable. Without the credential it says that
+Leave the credential in `.env` when it is only for a while: for up to 50 seconds the page still says „Connected“ („Verbunden“), then „No contact right now“ („Gerade kein Kontakt“), and after 90 seconds that the container is not reachable. After a restart of the server it says „Waiting for the container“ („Wartet auf den Container“) for up to half a minute first. Without the credential it says that
 it is not set up. What was brought in stays in both cases. The empty Docker networks `c4visual_knowledge` and `c4visual_knowledge-out` remain and do nothing.
 
 ## Upgrade both together

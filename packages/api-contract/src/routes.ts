@@ -156,6 +156,7 @@ import {
   KnowledgeChangesResponse,
   KnowledgeFilePlace,
   KnowledgePage,
+  KnowledgePageInUse,
   KnowledgePageParams,
   KnowledgePictureParams,
   KnowledgeSource,
@@ -2895,6 +2896,17 @@ export const ROUTES = {
     response: KnowledgePage,
     errors: ["not_found", "knowledge_page_gone", "knowledge_not_for_ai"],
   },
+  /** Which page in use a changed page of the prepared state is compared with. Asked apart from the page, whose text waits for no comparison. */
+  knowledgePageInUse: {
+    method: "GET",
+    path: "/api/v1/knowledge/sources/:id/state/pages/:page/in-use",
+    role: "expert",
+    tokenScope: "none",
+    status: 200,
+    request: { params: KnowledgePageParams },
+    response: KnowledgePageInUse,
+    errors: ["not_found"],
+  },
   /**
    * The search of the knowledge base (#665, ADR-0053 §10): documents on `main`, dictionaries and pages from outside, each with places of its own. A token
    * gets only what is open to an AI. It only reads; `POST` for the reason `searchDocuments` gives, and the visitor of a public demo may call it, too.
@@ -3014,7 +3026,12 @@ export const ROUTES = {
     status: 200,
     request: { params: KnowledgeSourceParams, body: UseKnowledgeStateRequest },
     response: KnowledgeSource,
-    errors: ["not_found", "knowledge_state_changed", "knowledge_answers_missing"],
+    errors: [
+      "not_found",
+      "knowledge_state_changed",
+      "knowledge_answers_changed",
+      "knowledge_answers_missing",
+    ],
   },
   refuseKnowledgeState: {
     method: "POST",

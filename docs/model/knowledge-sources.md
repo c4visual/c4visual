@@ -58,7 +58,7 @@ C4visual asks these questions, but it does not check the answers. When you are n
 3. Answer the two questions; without them the source cannot be saved. For files and lists of tables they are asked again at each upload, with your last answers filled in. The new answers hold
    for the whole source once you use the new state; a no on AI holds at once.
 4. Bring in the content, as described below for each kind.
-5. **Look before you use it.** What comes in is a prepared state. One read from a wiki is seen by all Experts and admins and waits 30 days for a decision. What you uploaded, files or a list of tables, is opened **only by you, and is deleted 24 hours after the last change** when you have not decided. Other Experts and admins see that there is a new state, and can refuse it. Admins can also see its pictures, under Administration → „Pictures“. The card says how many pages are new, changed and gone, and **a click on a number shows exactly these pages**; the table of contents of the new state then says „New“ („Neu“) or „Changed“ („Geändert“) beside them. „Look at the prepared pages“ („Vorbereitete Seiten ansehen“) opens them, for a list „Look at the prepared tables“ („Vorbereitete Tabellen ansehen“). Then
+5. **Look before you use it.** What comes in is a prepared state. One read from a wiki is seen by all Experts and admins and waits 30 days for a decision. What you uploaded, files or a list of tables, is opened **only by you, and is deleted 24 hours after the last change** when you have not decided. Other Experts and admins see that there is a new state, and can refuse it. Admins can also see its pictures, under Administration → „Pictures“. The card says how many pages are new, changed and gone, and **a click on a number shows exactly these pages**; the table of contents of the new state then says „New“ („Neu“) or „Changed“ („Geändert“) beside them, and at a folder how many such pages are in it: „inside: 5 changed, 2 new“ („darin 5 geändert, 2 neu“). On a changed page, „What has changed“ („Was sich geändert hat“) shows the difference to the page so far: new words are underlined, removed ones struck through. „Look at the prepared pages“ („Vorbereitete Seiten ansehen“) opens them, for a list „Look at the prepared tables“ („Vorbereitete Tabellen ansehen“). Then
    „Use the new state“ („Neuen Stand verwenden“) or „Refuse the new state“ („Neuen Stand verwerfen“).
 
 Bringing in content needs the [knowledge container](../operate/knowledge-container.md). Reading what is there does not.
@@ -90,7 +90,7 @@ A finished update is used by itself. It waits for an Expert
 - when it did not come to its end,
 - when it has fewer than half as many pages as before,
 - when the site names another licence, or none any more; then the question on the basis of the copy is asked again, too,
-- when another text stands where a page was once removed for good,
+- when there may be a page among them that was removed for good before, for example because the wiki has moved,
 - when somebody has said meanwhile that the original does not exist any more.
 
 When an update is due while the knowledge container is off, its host is no longer allowed, another site is being read or a prepared state is open, it waits and runs once afterwards. What waits for an Expert stands at „Review“ under **To do**, also a site that has not been read to its end.
@@ -112,6 +112,8 @@ Remove such places in the file itself before, with a program that really deletes
 3. Choose „Bring in files“ („Dateien einbringen“), then the files. Say who holds the rights to them, and answer the two questions from above for exactly these files. Files with other rights belong in a source of their own. Pictures come along unless you take the tick away from „Read pictures, too“ („Bilder mit einlesen“).
 4. „Read“ („Einlesen“). Keep C4visual open until all are sent; you can go on reading in it. What is missing stands there as „Not sent yet“ afterwards, and you have 24 hours to choose it once more.
 5. **Look at each file** before you choose „Use the new state“: are there names, faces, customer data or marks such as *confidential* in it? Headers and footers do not come along. C4visual counts them and says so when a mark such as *confidential* or *internal* stands in them, but does not find every one: look into the original for these as well. Correct title, version and edition under „Change details“.
+
+If somebody changes one of these answers at the source before you use the new state, the newer one holds. „Use the new state“ then shows it and uses nothing until you have confirmed it.
 
 **A new edition:** choose „Bring in new files“ („Neue Dateien einbringen“). The files so far stand under „These files stay“. A new one of the same name replaces the old one. If it has another name, take the tick away from the old one. Before you use the state, it says which files fall away. In a zip a title of its own on every page helps, *Create a purchase order* and not *Part 3*: by it C4visual finds the page again in the new edition, and links to it stay right.
 Your answers to the two questions then hold for the files that stay as well, also a yes on AI.
@@ -240,7 +242,7 @@ C4visual does not store what you search for, and it stands in no address or log.
 - **Who answers for it:** name a department or role in „Responsible in the company“ („Zuständig im Unternehmen“).
 - **How old it is:** after the months you set, the pages say „Possibly out of date.“ („Möglicherweise veraltet.“). For files the edition counts, or the day they were brought in when nobody knows it; for a wiki the last reading. For a list of tables „To do“ reminds you to bring in a new one.
 - **The original is gone:** tick it. The pages stay and say so.
-- **A page that must go,** for a name or a secret in it: „Remove page for good“ („Seite endgültig entfernen“) on that page. It disappears at once from all sources of the system and its modules, and with it every page that has the same text. The same page of a wiki never comes in again. **With files look again after the next edition:** a page there with another
+- **A page that must go,** for a name or a secret in it: „Remove page for good“ („Seite endgültig entfernen“) on that page. It disappears at once from all sources of the system and its modules, and with it every page that has the same text. It does not come in again from this wiki, not under another title either. In another version or language of the wiki it is another page and stays when the text there is another one: look there. When the wiki moves, the prepared state names the page, and you decide. **With files look again after the next edition:** a page there with another
   text comes in again, and the new state names the place. Only the reference and a fingerprint of the text stay.
 - **A whole source:** „Delete“ on its card. Nobody can read it from that moment on.
 - **Backups made before still hold what you deleted,** until you rotate them out ([Backup](../operate/backup.md#take-a-backup)).

@@ -942,6 +942,7 @@
         "error": "Der Index ließ sich nicht neu aufbauen. Bitte versuchen Sie es noch einmal.",
         "hint": "Die Suche im Wissen geht durch Dokumente, Datenlexikon und Seiten von außen. Ihr Index ist aus ihnen abgeleitet und erstellt sich selbst.",
         "meaning": {
+          "awaited": "Ob sie auch nach Sinn sucht, steht hier, sobald sich der Wissens-Container gemeldet hat.",
           "broken": "Nach Sinn sucht sie gerade nicht: Das Suchmodell im Wissens-Container läuft nicht. Sein Protokoll nennt den Fehler; der Container versucht es weiter.",
           "busy": "Nach Sinn sucht sie gerade nicht: Der Wissens-Container liest eine Datei. Danach geht es von selbst weiter.",
           "memory": "Nach Sinn sucht sie nicht: Der Wissens-Container hat dafür zu wenig Speicher. Er braucht mindestens 1,5 GB, besser 2 (C4V_KNOWLEDGE_MEMORY).",
@@ -963,6 +964,7 @@
       "startGone": "Der Wissens-Container ist gerade nicht verbunden.",
       "startSelfTest": "Selbsttest starten",
       "state": {
+        "awaited": "Wartet auf den Container",
         "connected": "Verbunden",
         "off": "Nicht eingerichtet",
         "quiet": "Gerade kein Kontakt",
@@ -7059,6 +7061,7 @@
       "unnamed": "ohne Angabe",
       "unread_one": "{{number}} Zeile wurde nicht gelesen",
       "unread_other": "{{number}} Zeilen wurden nicht gelesen",
+      "useText": "Mit der Liste gelten: {{basis}} ({{text}}). Auszüge an eine KI: {{ai}}.",
       "which": {
         "added": "Neue Tabellen",
         "changed": "Geänderte Tabellen",
@@ -7306,6 +7309,23 @@
     "page": {
       "choose": "Wählen Sie eine Seite im Inhaltsverzeichnis.",
       "date": "Datum",
+      "difference": {
+        "before": "Bisheriger Stand",
+        "changes": "Was sich geändert hat",
+        "date": "Datum der Seite jetzt: {{after}}. Bisher: {{before}}.",
+        "error": "Die bisherige Seite konnte nicht geladen werden.",
+        "links": "Der Text ist gleich. Nur Links führen woanders hin.",
+        "lost": "Beim Einlesen ging anderes verloren als bisher. Jetzt: {{after}}. Bisher: {{before}}.",
+        "new": "Neuer Stand",
+        "none": "keine Angabe",
+        "nothing": "nichts",
+        "sameText": "Text, Bilder und Links sind gleich.",
+        "title": "Neuer Titel: „<foreign>{{after}}</foreign>“. Bisher: „<foreign>{{before}}</foreign>“.",
+        "unread": "Eine der beiden Fassungen konnte nicht gelesen werden. Deshalb gibt es keinen Vergleich.",
+        "unseen": "Text, Titel, Bilder und Links sind gleich. Geändert hat sich nur etwas, das hier nicht zu sehen ist, zum Beispiel die Nummer der Fassung im Original.",
+        "version": "Version jetzt: {{after}}. Bisher: {{before}}.",
+        "view": "Was von der Seite gezeigt wird"
+      },
       "doubtful": "Die Reihenfolge des Textes auf dieser Seite ist unsicher. Bitte sehen Sie im Original nach: {{place}}.",
       "ended": "Das Original gibt es nicht mehr.",
       "excerpt": "Auszug, vereinfacht.",
@@ -7395,7 +7415,7 @@
       "recognised": "Diese Seite ist im Original ein Bild. Der Text darunter wurde automatisch erkannt: Buchstaben und Zahlen können falsch sein. Im Zweifel gilt das Bild.",
       "remove": "Seite endgültig entfernen",
       "removeError": "Die Seite konnte nicht entfernt werden. Bitte versuchen Sie es noch einmal.",
-      "removeText": "Die Seite verschwindet sofort aus allen Wissensquellen dieses Systems und seiner Module, auch aus vorbereiteten Ständen, und mit ihr jede Seite mit demselben Text. Kein neuer Stand bringt sie wieder herein. Ihre Unterseiten bleiben. Das lässt sich nicht rückgängig machen; Sicherungen von vorher enthalten die Seite noch.",
+      "removeText": "Die Seite verschwindet sofort aus allen Wissensquellen dieses Systems und seiner Module, auch aus vorbereiteten Ständen, und mit ihr jede Seite mit demselben Text. Aus diesem Wiki kommt sie nicht wieder herein. In einer anderen Version oder Sprache des Wikis bleibt sie, wenn dort ein anderer Text steht. Ihre Unterseiten bleiben. Das lässt sich nicht rückgängig machen; Sicherungen von vorher enthalten die Seite noch.",
       "removeTextFile": "Die Seite verschwindet sofort aus allen Wissensquellen dieses Systems und seiner Module, auch aus vorbereiteten Ständen, und mit ihr jede Seite mit demselben Text. Mit diesem Text kommt sie nicht wieder herein. Bringt eine neue Ausgabe an dieser Stelle einen anderen Text, nennt der vorbereitete Stand die Stelle, und Sie entscheiden. Das lässt sich nicht rückgängig machen; Sicherungen von vorher enthalten die Seite noch.",
       "removeTitle": "„{{title}}“ endgültig entfernen?",
       "removed": "Die Seite wurde endgültig entfernt.",
@@ -7616,6 +7636,7 @@
       "zip": "Ein anderer Weg ist eine Zip-Datei mit den Seiten, wenn das Unternehmen sie haben darf."
     },
     "state": {
+      "answersChanged": "Eine der Antworten hat sich inzwischen geändert. Oben steht, was jetzt gilt. Es wurde noch nichts verwendet.",
       "changes": {
         "added": "Neue Seiten",
         "below": "unter „<foreign>{{title}}</foreign>“",
@@ -7623,6 +7644,11 @@
         "changedText": "Text, Titel oder Angaben zur Seite sind anders als im bisherigen Stand, oder ein Link führt woanders hin.",
         "gone": "Weggefallene Seiten",
         "goneText": "Im neuen Stand gibt es sie nicht mehr. Die Links führen zu den Seiten, die jetzt noch in Verwendung sind.",
+        "inside": {
+          "added": "darin {{added}} neu",
+          "both": "darin {{changed}} geändert, {{added}} neu",
+          "changed": "darin {{changed}} geändert"
+        },
         "mark": {
           "added": "Neu",
           "changed": "Geändert"
@@ -7642,6 +7668,8 @@
       "removed_other": "{{number}} Seiten wurden früher endgültig entfernt und bleiben draußen.",
       "report_one": "{{pages}} Seite: <added>{{added}} neu</added>, <changed>{{changed}} geändert</changed>, <gone>{{gone}} weggefallen</gone>.",
       "report_other": "{{pages}} Seiten: <added>{{added}} neu</added>, <changed>{{changed}} geändert</changed>, <gone>{{gone}} weggefallen</gone>.",
+      "samePlaceOfWiki_one": "Eine Seite wurde vielleicht schon einmal endgültig entfernt. Sehen Sie sie an, bevor Sie den Stand verwenden. Soll sie draußen bleiben, entfernen Sie sie noch einmal:",
+      "samePlaceOfWiki_other": "{{number}} Seiten wurden vielleicht schon einmal endgültig entfernt. Sehen Sie sie an, bevor Sie den Stand verwenden. Sollen sie draußen bleiben, entfernen Sie sie noch einmal:",
       "samePlace_one": "An einer Stelle wurde früher eine Seite endgültig entfernt, und jetzt steht dort ein anderer Text. Sehen Sie im Original nach, bevor Sie den Stand verwenden:",
       "samePlace_other": "An {{number}} Stellen wurde früher eine Seite endgültig entfernt, und jetzt steht dort ein anderer Text. Sehen Sie im Original nach, bevor Sie den Stand verwenden:",
       "schedule": "vom Zeitplan",
@@ -7723,7 +7751,7 @@
         "ended": "Inzwischen ist angegeben, dass es das Original nicht mehr gibt.",
         "fewer-pages": "Sie hat weniger als halb so viele Seiten wie bisher.",
         "licence": "Die Website nennt jetzt eine andere Lizenz. Bisher: {{before}}. Jetzt: {{now}}.",
-        "same-place": "Wo früher eine Seite endgültig entfernt wurde, steht jetzt ein anderer Text."
+        "same-place": "Vielleicht ist eine Seite dabei, die schon einmal endgültig entfernt wurde."
       },
       "monthly": "Monatlich",
       "never": "Nie",

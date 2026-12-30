@@ -164,12 +164,24 @@ test.each([
   ["connected", true, "no-container", "Gerade kein Kontakt, zuletzt gemeldet ", "Braucht den"],
   ["unreachable", false, "no-container", "Nicht erreichbar, zuletzt gemeldet ", "Braucht den"],
   ["waiting", false, "no-container", "Noch nicht gemeldet", "Braucht den"],
+  ["awaited", false, "no-container", "Wartet auf den Container", "Wartet auf den Container"],
 ] as const)(
   "the container (%s, quiet: %s) and the search by meaning stand as one answer says them",
-  async (state, quiet, meaning, container, search) => {
+  async (known, quiet, meaning, container, search) => {
+    // The server has just started: what it knew before is not said.
+    const awaited = known === "awaited";
+    const state = awaited ? "unreachable" : known;
     const lastContactAt = state === "waiting" ? null : "2026-12-28T08:15:00.000Z";
     const answer = {
-      ...{ state, quiet, meaning, lastContactAt, serverVersion: "0.6.4", version: "0.6.4" },
+      ...{
+        state,
+        quiet,
+        awaited,
+        meaning,
+        lastContactAt,
+        serverVersion: "0.6.4",
+        version: "0.6.4",
+      },
       ...{ refusedAt: null, jobs: [], selfTest: null },
     };
     const url = "/api/v1/admin/knowledge-container";

@@ -317,7 +317,7 @@ export const KnowledgeReport = z.object({
   /** The first of them, for a person to look at. */
   unreadExamples: z.array(KnowledgeUnread.omit({ page: true })).max(KNOWLEDGE_REPORT_EXAMPLES),
   /**
-   * New or changed pages where an Expert once took one out for good that had another text: only the place is the same, so a person looks and decides. The first
+   * New or changed pages that may be one an Expert once took out for good: of a file only the place is the same, of a wiki nobody can tell for sure. So a person looks and decides. The first
    * of them by key and original, never with a title.
    */
   samePlace: count.default(0),
@@ -493,6 +493,13 @@ export const KnowledgeFileAnswers = KnowledgeBasisRequest.extend({ ai: z.boolean
 
 export type KnowledgeFileAnswers = z.infer<typeof KnowledgeFileAnswers>;
 
+/** What holds for a prepared state once it is in use: the newer of what was said for it and for its source since (#943). Files also name who holds the rights. */
+export const KnowledgeHoldingAnswers = KnowledgeFileAnswers.extend({
+  rightsHolder: line(KNOWLEDGE_BATCH_LIMITS.label).optional(),
+});
+
+export type KnowledgeHoldingAnswers = z.infer<typeof KnowledgeHoldingAnswers>;
+
 /**
  * Body of `placeDictionaryFile`: how long the file is, and both answers again. Whoever uploads confirms them for this very file; the page suggests the
  * last ones. They hold once the list is in use; only a "no" on AI holds at once.
@@ -539,6 +546,8 @@ export const KnowledgeTreePage = z.object({
   children: count,
   /** In a prepared state, of a page that is new or another one than in use. Never in the first state of a source, where all are new. */
   change: z.enum(["added", "changed"]).optional(),
+  /** How many such pages stand below it, at any depth; absent without one. Those that fall away stand in no contents. */
+  inside: z.object({ added: count, changed: count }).optional(),
 });
 
 export type KnowledgeTreePage = z.infer<typeof KnowledgeTreePage>;
@@ -592,6 +601,16 @@ export const KnowledgePage = z.object({
 
 export type KnowledgePage = z.infer<typeof KnowledgePage>;
 
+/** What a page of a prepared state is compared with. */
+export const KnowledgePageInUse = z.object({
+  /** Its address in the state in use; `null` for a page that is not marked as changed. */
+  before: KnowledgePageKey.nullable(),
+  /** `links` of the prepared page, with the address each page has once the state is used: only then the pages of files get back the one they had. */
+  links: z.array(z.object({ page: KnowledgePageKey, key: KnowledgePageKey })),
+});
+
+export type KnowledgePageInUse = z.infer<typeof KnowledgePageInUse>;
+
 /** `details` of `knowledge_page_gone`: since when the address leads to no page. Whether the page fell away or was taken out it does not say. */
 export const KnowledgePageGoneDetails = z.object({ since: IsoDateTime });
 
@@ -605,6 +624,8 @@ export const KnowledgeStateResponse = KnowledgeOpenState.extend({
   dictionary: DictionaryReport.nullable(),
   /** The state in use, which this one would replace. */
   live: z.uuid().nullable(),
+  /** `null` for a state that brings none: those of its source stay as they are. */
+  answers: KnowledgeHoldingAnswers.nullable(),
 });
 
 export type KnowledgeStateResponse = z.infer<typeof KnowledgeStateResponse>;
@@ -635,6 +656,8 @@ export const UseKnowledgeStateRequest = z.strictObject({
   state: z.uuid(),
   changedAt: IsoDateTime,
   live: z.uuid().nullable(),
+  /** `answers` of the state as the person saw them. Without them, or with others than would hold now, a state that has some is not used. */
+  answers: KnowledgeHoldingAnswers.optional(),
   /** The basis again, needed when the site names another licence than before (`KNOWLEDGE_HOLDS`). It holds from the moment the state is in use. */
   basis: KnowledgeBasisRequest.optional(),
 });

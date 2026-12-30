@@ -124,6 +124,14 @@ export const knowledgePageQuery = (reading: KnowledgeReading, page: string) =>
       }),
   });
 
+/** Which page in use a page of the prepared state is compared with. */
+export const knowledgePageInUseQuery = (source: string, page: string) =>
+  queryOptions({
+    queryKey: [...KNOWLEDGE_KEY, "page-in-use", source, page],
+    queryFn: ({ signal }) =>
+      callApi(ROUTES.knowledgePageInUse, { params: { id: source, page }, signal }),
+  });
+
 /** What the page offers: `maintains` sees what is prepared, `edits` changes something, here and in this mode. */
 export function useKnowledgeRights(ref: string) {
   const session = useSession().data;
@@ -386,6 +394,8 @@ export function useKnowledgeWrites() {
           state: input.state.id,
           changedAt: input.state.changedAt,
           live: input.state.live,
+          // Those the question was asked with: the server uses nothing when others would hold by now.
+          ...(input.state.answers === null ? {} : { answers: input.state.answers }),
           ...(input.basis === undefined ? {} : { basis: input.basis }),
         },
       }),

@@ -942,6 +942,7 @@
         "error": "The index could not be rebuilt. Please try again.",
         "hint": "The search in the knowledge base goes through documents, the data dictionary and pages from outside. Its index is derived from them and builds itself.",
         "meaning": {
+          "awaited": "Whether it also searches by meaning is shown here as soon as the knowledge container has been in touch.",
           "broken": "It does not search by meaning right now: the search model in the knowledge container does not work. Its log names the error; the container keeps trying.",
           "busy": "It does not search by meaning right now: the knowledge container is reading a file. It goes on by itself afterwards.",
           "memory": "It does not search by meaning: the knowledge container has too little memory for that. It needs at least 1.5 GB, better 2 (C4V_KNOWLEDGE_MEMORY).",
@@ -963,6 +964,7 @@
       "startGone": "The knowledge container is not connected right now.",
       "startSelfTest": "Start self-test",
       "state": {
+        "awaited": "Waiting for the container",
         "connected": "Connected",
         "off": "Not set up",
         "quiet": "No contact right now",
@@ -7059,6 +7061,7 @@
       "unnamed": "not named",
       "unread_one": "{{number}} row was not read",
       "unread_other": "{{number}} rows were not read",
+      "useText": "With the list these hold: {{basis}} ({{text}}). Excerpts to an AI: {{ai}}.",
       "which": {
         "added": "New tables",
         "changed": "Changed tables",
@@ -7306,6 +7309,23 @@
     "page": {
       "choose": "Choose a page in the table of contents.",
       "date": "Date",
+      "difference": {
+        "before": "State so far",
+        "changes": "What has changed",
+        "date": "Date of the page now: {{after}}. Before: {{before}}.",
+        "error": "The page as it was could not be loaded.",
+        "links": "The text is the same. Only links lead elsewhere.",
+        "lost": "Something else than before was lost in reading. Now: {{after}}. Before: {{before}}.",
+        "new": "New state",
+        "none": "none given",
+        "nothing": "nothing",
+        "sameText": "Text, pictures and links are the same.",
+        "title": "New title: “<foreign>{{after}}</foreign>”. Before: “<foreign>{{before}}</foreign>”.",
+        "unread": "One of the two versions could not be read, so there is no comparison.",
+        "unseen": "Text, title, pictures and links are the same. Only something that cannot be seen here has changed, for example the number of the version in the original.",
+        "version": "Version now: {{after}}. Before: {{before}}.",
+        "view": "What is shown of the page"
+      },
       "doubtful": "The order of the text on this page is uncertain. Please look at the original: {{place}}.",
       "ended": "The original no longer exists.",
       "excerpt": "Excerpt, simplified.",
@@ -7395,7 +7415,7 @@
       "recognised": "In the original this page is a picture. The text below it was recognised automatically: letters and numbers may be wrong. If in doubt, the picture counts.",
       "remove": "Remove page for good",
       "removeError": "The page could not be removed. Please try again.",
-      "removeText": "The page disappears at once from all knowledge sources of this system and its modules, prepared states included, and with it every page with the same text. No new state brings it in again. The pages below it stay. This cannot be undone; backups made before still hold the page.",
+      "removeText": "The page disappears at once from all knowledge sources of this system and its modules, prepared states included, and with it every page with the same text. It does not come in again from this wiki. In another version or language of the wiki it stays when the text there is another one. The pages below it stay. This cannot be undone; backups made before still hold the page.",
       "removeTextFile": "The page disappears at once from all knowledge sources of this system and its modules, prepared states included, and with it every page with the same text. With this text it does not come in again. When a new edition has another text at this place, the prepared state names the place, and you decide. This cannot be undone; backups made before still hold the page.",
       "removeTitle": "Remove “{{title}}” for good?",
       "removed": "The page was removed for good.",
@@ -7616,6 +7636,7 @@
       "zip": "Another way is a zip file with the pages, if the company may have them."
     },
     "state": {
+      "answersChanged": "One of the answers has changed in the meantime. What holds now stands above. Nothing has been used yet.",
       "changes": {
         "added": "New pages",
         "below": "below “<foreign>{{title}}</foreign>”",
@@ -7623,6 +7644,11 @@
         "changedText": "Text, title or details of the page differ from the state in use, or a link leads somewhere else.",
         "gone": "Pages that are gone",
         "goneText": "The new state no longer has them. The links lead to the pages that are still in use now.",
+        "inside": {
+          "added": "inside: {{added}} new",
+          "both": "inside: {{changed}} changed, {{added}} new",
+          "changed": "inside: {{changed}} changed"
+        },
         "mark": {
           "added": "New",
           "changed": "Changed"
@@ -7642,6 +7668,8 @@
       "removed_other": "{{number}} pages were removed for good earlier and stay out.",
       "report_one": "{{pages}} page: <added>{{added}} new</added>, <changed>{{changed}} changed</changed>, <gone>{{gone}} gone</gone>.",
       "report_other": "{{pages}} pages: <added>{{added}} new</added>, <changed>{{changed}} changed</changed>, <gone>{{gone}} gone</gone>.",
+      "samePlaceOfWiki_one": "One page may have been removed for good before. Look at it before you use the state. If it should stay out, remove it again:",
+      "samePlaceOfWiki_other": "{{number}} pages may have been removed for good before. Look at them before you use the state. If they should stay out, remove them again:",
       "samePlace_one": "At one place a page was removed for good earlier, and another text stands there now. Look at the original before you use the state:",
       "samePlace_other": "At {{number}} places a page was removed for good earlier, and another text stands there now. Look at the original before you use the state:",
       "schedule": "by the schedule",
@@ -7723,7 +7751,7 @@
         "ended": "Meanwhile somebody has said that the original does not exist any more.",
         "fewer-pages": "It has fewer than half as many pages as before.",
         "licence": "The site names another licence now. Before: {{before}}. Now: {{now}}.",
-        "same-place": "Where a page was once removed for good there is another text now."
+        "same-place": "There may be a page among them that was removed for good before."
       },
       "monthly": "Monthly",
       "never": "Never",

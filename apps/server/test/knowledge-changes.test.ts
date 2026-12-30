@@ -3,6 +3,7 @@ import { KNOWLEDGE_LEVEL_SIZE, type KnowledgeChange } from "@c4visual/api-contra
 import { eq } from "drizzle-orm";
 import { expect, test } from "vitest";
 import { knowledgeJobs, knowledgePages, knowledgeStateFiles } from "../src/db/schema.ts";
+import { countInside } from "../src/knowledge/addresses.ts";
 import { pageKey } from "../src/knowledge/entrance.ts";
 import { useTestServer } from "./helpers.ts";
 import { batch, knowledgeWorld, page } from "./knowledge-world.ts";
@@ -177,4 +178,116 @@ test("a long list comes in parts, and only to those who may look at the state", 
   expect((await w.call(await w.token(), "GET", url)).status).toBe(403);
   // Somebody else's upload is that person's until it is in use.
   expect((await w.call(await w.another(), "GET", url)).status).toBe(404);
+});
+
+test("a folder says how many new and changed pages stand in it, at any depth (#936)", async () => {
+  const { w, id, get } = await world("wiki");
+  const tree = (more: object) => [
+    page("einkauf"),
+    page("bestellen", { parent: "einkauf", ...more }),
+    page("lager", { position: 1 }),
+    page("form", { parent: "bestellen", text: "Formular" }),
+  ];
+  await w.prepare(id, [batch(tree({}))]);
+  await w.use(id);
+  await w.prepare(id, [
+    batch([
+      ...tree({ text: "anders" }).slice(0, 3),
+      page("form", { parent: "bestellen", text: "Neues Formular" }),
+      page("neu", { parent: "form" }),
+    ]),
+  ]);
+  const level = async (parent?: string) =>
+    (
+      await get(`pages?prepared=true${parent === undefined ? "" : `&parent=${pageKey(parent)}`}`)
+    ).pages.map((one: { title: string; change?: string; inside?: object }) => [
+      ...[one.title, one.change, one.inside],
+    ]);
+  expect(await level()).toEqual([
+    ["Seite einkauf", undefined, { added: 1, changed: 2 }],
+    ["Seite lager", undefined, undefined],
+  ]);
+  // Its own mark is not in the number.
+  expect(await level("einkauf")).toEqual([
+    ["Seite bestellen", "changed", { added: 1, changed: 1 }],
+  ]);
+  expect(await level("form")).toEqual([["Seite neu", "added", undefined]]);
+  expect((await get("pages")).pages[0].inside).toBeUndefined();
+});
+
+test("20,000 pages are counted at once, however deep they stand, and a ring stops nobody", () => {
+  const count = 20_000;
+  const chain = new Map(
+    Array.from({ length: count }, (_, at) => [`${at}`, at === 0 ? null : `${at - 1}`]),
+  );
+  const all = new Map([...chain.keys()].map((key) => [key, "changed"] as const));
+  const start = performance.now();
+  const inside = countInside(chain, all);
+  expect(performance.now() - start).toBeLessThan(500);
+  expect(inside.get("0")).toEqual({ added: 0, changed: count - 1 });
+  expect(inside.has(`${count - 1}`)).toBe(false);
+  const ring = new Map([
+    ["a", "b"],
+    ["b", "a"],
+    ["c", null],
+    ["d", "c"],
+  ]);
+  expect(countInside(ring, new Map([["d", "added"]]))).toEqual(
+    new Map([["c", { added: 1, changed: 0 }]]),
+  );
+});
+
+test("a changed page names the one in use it is compared with, also when it stands elsewhere now (#936)", async () => {
+  const { w, id, get } = await world("files");
+  const link = (at: number) => `Siehe [dort](page:${pageKey(`a.pdf#${at}`)}).`;
+  const manual = (texts: readonly (readonly [string, string])[]) =>
+    batch(
+      texts.map(([title, text], index) =>
+        page(`a.pdf#${index + 1}`, {
+          ...{ title, text, position: index },
+          original: { kind: "file", file: "a.pdf", page: index + 1 },
+        }),
+      ),
+    );
+  await w.prepare(id, [
+    manual([
+      ["Buchen", "Eins"],
+      ["Prüfen", `Zwei. ${link(1)}`],
+      ["Ablegen", "Drei"],
+    ]),
+  ]);
+  await w.use(id);
+  const before = await w.addressOf(id, "a.pdf#2");
+  const target = await w.addressOf(id, "a.pdf#1");
+  // Not ended, as files are until they are used: their pages have addresses that nobody knows yet.
+  const state = await w.entrance.open(id, w.by(), { uploaded: true });
+  await w.entrance.addBatch(
+    state,
+    1,
+    manual([
+      ["Vorwort", "Null"],
+      ["Buchen", "Eins"],
+      ["Prüfen", `Zwei, geändert. ${link(2)}`],
+      ["Ablegen", "Drei"],
+    ]),
+  );
+  await w.server.db.insert(knowledgeStateFiles).values({
+    ...{ state, name: "a.pdf", title: "", bytes: 1, pictures: false, position: 0 },
+    ...{ version: null, edition: null, status: "read" },
+  });
+  const inUse = async (reference: string) =>
+    get(`state/pages/${await w.addressOf(id, reference, true)}/in-use`);
+  // It is page 3 now, and its link leads to the page it led to before.
+  expect(await inUse("a.pdf#3")).toEqual({
+    before,
+    links: [{ page: pageKey("a.pdf#2"), key: target }],
+  });
+  for (const other of ["a.pdf#1", "a.pdf#2", "a.pdf#4"])
+    expect(await inUse(other)).toEqual({ before: null, links: [] });
+
+  const url = `${id}/state/pages/${await w.addressOf(id, "a.pdf#3", true)}/in-use`;
+  expect((await w.call(w.viewer, "GET", url)).status).toBe(403);
+  expect((await w.call(await w.token(), "GET", url)).status).toBe(403);
+  expect((await w.call(await w.another(), "GET", url)).status).toBe(404);
+  expect((await w.call(w.expert, "GET", `${id}/state/pages/${before}/in-use`)).status).toBe(404);
 });

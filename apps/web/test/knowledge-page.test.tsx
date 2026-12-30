@@ -3,13 +3,14 @@ import type {
   KnowledgeFile,
   KnowledgeFilesResponse,
   KnowledgePage,
+  KnowledgePageInUse,
   KnowledgeSiteResponse,
   KnowledgeSource,
   KnowledgeTreePage,
 } from "@c4visual/api-contract";
 import { type CompileResult, compile } from "@c4visual/engine";
-import { screen, waitFor, within } from "@testing-library/react";
-import { beforeAll, expect, test } from "vitest";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { beforeAll, describe, expect, test } from "vitest";
 import {
   knowledgeFilesQuery,
   knowledgeSourceQuery,
@@ -102,6 +103,8 @@ function server(options: {
   readonly files?: () => KnowledgeFilesResponse;
   readonly site?: () => KnowledgeSiteResponse;
   readonly levels?: Readonly<Record<string, readonly (readonly KnowledgeTreePage[])[]>>;
+  /** What a page of the prepared state is compared with: the answer, and the page in use. */
+  readonly inUse?: { readonly links?: KnowledgePageInUse["links"]; readonly page: KnowledgePage };
 }) {
   let pages = options.pages ?? [page("a")];
   const given = "source" in options ? options.source : source();
@@ -128,6 +131,12 @@ function server(options: {
       const next = part + 1 < parts.length ? String(part + 1) : null;
       return json(200, { pages: parts[part] ?? [], next });
     }
+    if (path.endsWith("/in-use")) {
+      const { links = [], page: old } = options.inUse ?? {};
+      return json(200, { before: old?.key ?? null, links });
+    }
+    if (options.inUse !== undefined && path === `/pages/${options.inUse.page.key}`)
+      if (!searchParams.has("prepared")) return json(200, options.inUse.page);
     const found = pages.find((some) => path === `/pages/${some.key}`);
     if (found === undefined) return apiErrorResponse(404, "not_found");
     if (method === "GET") return json(200, found);
@@ -791,6 +800,184 @@ test("the table of contents of a prepared state says in words which pages are ne
         .map(({ textContent }) => textContent),
     ).toEqual(["Page a", "Page b Neu", "Page c Geändert"]),
   );
+});
+
+test("a folder says in words how many new and changed pages stand in it, closed and open (#936)", async () => {
+  const inside = (added: number, changed: number) => ({ inside: { added, changed } });
+  const levels = {
+    top: [
+      [
+        { ...row("b", 1), change: "changed", ...inside(1200, 5) },
+        { ...row("c", 1), ...inside(0, 1) },
+        { ...row("d", 1), ...inside(2, 0) },
+      ],
+    ],
+    b: [[row("e")]],
+  } as const;
+  const api = server({ source: source({ maintenance: preparedFor(true) }), levels });
+  const { user } = await open(api, `${at("a")}?prepared=true`, {
+    session: session({ role: "expert" }),
+  });
+  const names = () =>
+    within(tree())
+      .getAllByRole("link")
+      .map(({ textContent }) => textContent);
+  await waitFor(() =>
+    expect(names()).toEqual(
+      expect.arrayContaining([
+        "Page b Geändert darin 5 geändert, 1.200 neu",
+        "Page c darin 1 geändert",
+        "Page d darin 2 neu",
+      ]),
+    ),
+  );
+  await user.click(within(tree()).getByRole("button", { name: /Page b/ }));
+  await waitFor(() => expect(names()).toContain("Page e"));
+  expect(names()).toContain("Page b Geändert darin 5 geändert, 1.200 neu");
+});
+
+describe("what is different in a changed page (#936)", () => {
+  async function compared(
+    now: Partial<KnowledgePage>,
+    was: Partial<KnowledgePage>,
+    links: KnowledgePageInUse["links"] = [],
+  ) {
+    const api = server({
+      source: source({ maintenance: preparedFor(true) }),
+      pages: [page("a", now)],
+      inUse: { links, page: page("b", { title: "Page a", ...was }) },
+    });
+    const app = await open(api, `${at("a")}?prepared=true`, {
+      session: session({ role: "expert" }),
+    });
+    const choice = await screen.findByRole("group", { name: "Was von der Seite gezeigt wird" });
+    const asked = () => api.asked.includes(`GET /pages/${key("b")}`);
+    // It begins with the new text, and the page in use is loaded only when somebody asks.
+    expect(asked()).toBe(false);
+    expect(within(choice).getByRole("button", { pressed: true }).textContent).toBe("Neuer Stand");
+    await app.user.click(within(choice).getByRole("button", { name: "Was sich geändert hat" }));
+    await waitFor(() => expect(asked()).toBe(true));
+    await waitFor(() => expect(document.querySelector("[data-knowledge-differs]")).not.toBeNull());
+    await queriesSettled(app.queryClient);
+    return { ...app, choice };
+  }
+  const said = () => document.querySelector("[data-knowledge-differs]")?.textContent ?? "";
+  const marked = (what: "ins" | "del") =>
+    [...document.querySelectorAll(`article ${what}`)].map(({ textContent }) => textContent);
+
+  test("words: struck through and underlined, and said to who does not see it", async () => {
+    const { user, choice } = await compared(
+      { text: "Ab 6 Teilen prüft die Leitung den Beleg." },
+      { text: "Ab 5 Teilen prüft die Leitung den Beleg." },
+    );
+    await waitFor(() => expect(marked("del")).toEqual(["Entfernt: 5"]));
+    expect(marked("ins")).toEqual(["Neu: 6"]);
+    expect(said()).toBe("");
+    // The words of the app are read in its language, though the page is English.
+    expect(document.querySelector("article ins .sr-only")?.getAttribute("lang")).toBe("de");
+    await user.click(within(choice).getByRole("button", { name: "Neuer Stand" }));
+    expect(marked("del")).toEqual([]);
+  });
+
+  test("a title, what was lost in reading, the version and the date", async () => {
+    await compared(
+      {
+        title: "Neu & <gut>",
+        lost: [{ code: "chart", count: 2 }],
+        version: "25",
+        date: "2026-12-01",
+      },
+      { title: "Alt", version: "24", date: "2026-11-01", text: "Text of a" },
+    );
+    await waitFor(() => expect(said()).toContain("Text, Bilder und Links sind gleich."));
+    expect(said()).toContain("Neuer Titel: „Neu & <gut>“. Bisher: „Alt“.");
+    expect(said()).toMatch(
+      /Beim Einlesen ging anderes verloren als bisher\. Jetzt: .*2.*\. Bisher: nichts\./,
+    );
+    expect(said()).toContain("Version jetzt: 25. Bisher: 24.");
+    expect(said()).toMatch(/Datum der Seite jetzt: .*12.*2026\. Bisher: .*11.*2026\./);
+  });
+
+  test("a picture that is gone, and one that took the place of another", async () => {
+    const picture = (digits: string) => `![Maske](picture:${digits.repeat(32)})`;
+    await compared({ text: "Text of a" }, { text: `Text of a\n\n${picture("a1")}` });
+    // In words, too: a paler picture alone says nothing in black and white.
+    await waitFor(() => expect(marked("del").join()).toContain("Entferntes Bild"));
+    cleanup();
+    await compared({ text: "Text of a", pictures: [] }, { text: `Text of a ${picture("a1")}` });
+    await waitFor(() => expect(marked("del").join()).toContain("Entferntes Bild"));
+  });
+
+  test("only a link that leads elsewhere; one that leads to the same page is no difference", async () => {
+    const text = (digit: string) => `See [there](page:${key(digit)}).`;
+    const links = (place: string, address: string) => [{ page: key(place), key: key(address) }];
+    const was = { text: text("1"), links: links("1", "c") };
+    const label = { text: text("2"), links: links("2", "f") };
+    const open = async (address: string) => {
+      const api = server({
+        source: source({ maintenance: preparedFor(true) }),
+        pages: [page("a", label)],
+        inUse: { links: links("2", address), page: page("b", { title: "Page a", ...was }) },
+      });
+      const app = await renderApp({
+        url: `${at("a")}?prepared=true`,
+        session: session({ role: "expert" }),
+        refs: REFS,
+        routes: api.routes,
+        workspace: { result, files: FILES, commit: COMMIT },
+      });
+      await app.user.click(await screen.findByRole("button", { name: "Was sich geändert hat" }));
+    };
+    await open("d");
+    await waitFor(() => expect(said()).toBe("Der Text ist gleich. Nur Links führen woanders hin."));
+    const hrefs = [...document.querySelectorAll("article del a, article ins a")].map((link) =>
+      link.getAttribute("href"),
+    );
+    // The old one where it still is, the new one in the prepared state, by the address it has there.
+    expect(hrefs[0]).toMatch(new RegExp(`${key("c")}$`));
+    expect(hrefs[1]).toContain(`${key("f")}?prepared=true`);
+    cleanup();
+    await open("c");
+    await waitFor(() => expect(said()).toContain("das hier nicht zu sehen ist"));
+  });
+
+  test("nothing of it can be seen: a sentence says so, never an empty comparison", async () => {
+    await compared({}, { text: "Text of a" });
+    await waitFor(() =>
+      expect(said()).toBe(
+        "Text, Titel, Bilder und Links sind gleich. Geändert hat sich nur etwas, das hier nicht zu sehen ist, zum Beispiel die Nummer der Fassung im Original.",
+      ),
+    );
+  });
+
+  test("one of the two could not be read", async () => {
+    const api = server({
+      source: source({ maintenance: preparedFor(true) }),
+      inUse: { page: page("b", { text: "", unread: "too-slow" }) },
+    });
+    const { user } = await open(api, `${at("a")}?prepared=true`, {
+      session: session({ role: "expert" }),
+    });
+    await user.click(await screen.findByRole("button", { name: "Was sich geändert hat" }));
+    await screen.findByText(/^Eine der beiden Fassungen konnte nicht gelesen werden/);
+  });
+
+  test("texts with nothing in common stand beside each other", async () => {
+    await compared({ text: "Ganz neu geschrieben." }, { text: "Ein alter Absatz dazu." });
+    await screen.findByRole("region", { name: "Bisheriger Stand" });
+    expect(screen.getByRole("region", { name: "Neuer Stand" }).textContent).toContain("Ganz neu");
+  });
+
+  test("a page that is not marked has no such choice", async () => {
+    const api = server({ source: source({ maintenance: preparedFor(true) }) });
+    await open(api, `${at("a")}?prepared=true`, { session: session({ role: "expert" }) });
+    expect(api.asked).toContain(`GET /state/pages/${key("a")}/in-use`);
+    expect(screen.queryByRole("button", { name: "Was sich geändert hat" })).toBeNull();
+    cleanup();
+    const used = server({});
+    await open(used);
+    expect(used.asked.join()).not.toContain("in-use");
+  });
 });
 
 test("a prepared state is marked, asks for its own pages, and its links stay in it", async () => {
