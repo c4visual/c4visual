@@ -605,7 +605,7 @@ is off says so. Findings, scores, the editor, git, the API and MCP stay as they 
   list shows each process's status, filters by it and its count line names how many are
   approved. The scenario diff and the proposal review show a change as one line („Status:
   Entwurf → Abgestimmt“).
-- **„Was hilft als Nächstes?“** (#727, #826), at the top of the maturity badge's panel, also without a score: at most three real problems by fixed rules (what was right and is no longer; data entered by hand,
+- **„Was hilft als Nächstes?“** (#727, #826, #928), a line that is always there above the process map, also while that is hidden: how many problems are known and the first of them; a click opens the rest, and the browser remembers it. At most three real problems by fixed rules (what was right and is no longer; data entered by hand,
   as C4V-PR-003; local tools that wait for a review and data no interface delivers; a missing instruction; a stage without a process), each with its place, the way of the data (system, data, system), what would help, who can solve it and a
   button to the very step. The same cause is one problem; the others unfold as a list. Missing entries are one line, which leads to the table. The table shows six checks per process: a tick when met, „offen“ as a badge, „nicht bekannt“, and where
   checks cannot be judged by themselves the reason, once across their columns. „Zurückstellen“ is kept in the browser. No grade, no share, no comparison of departments; Management mode and snapshots have no buttons to act.
@@ -792,6 +792,8 @@ Experts and admins, in Key-User and Expert mode. Its entries, by kind in this or
   an offer, not a task: with nothing else left the panel says „Nichts wartet.“ and still shows them.
 - **The list belongs to the open version.** One line for each other one, `main` or a scenario, names how many proposals, places with reports and texts with
   a changed step wait there, and opens Mein Bereich in it. A proposal or a snapshot has no list.
+- **A version whose texts cannot be read** three times in a row is named, the open one instead of „Nichts wartet.“: nobody knows then whether one of its texts
+  waits. It is tried again, and the server's log says why.
 - **The number at „Mein Bereich“** in the sidebar counts the entries of all departments the viewer is a KeyUser of.
   A line names each other department of the viewer in which something waits.
 - **„Zu prüfen“** keeps the findings, grouped by what they are about.

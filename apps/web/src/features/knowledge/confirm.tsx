@@ -11,8 +11,8 @@ export function Confirm(props: {
   /** What a person has to see before they decide, below the text. */
   readonly children?: ReactNode;
   readonly action: string;
-  /** It failed; a text says what did when that is not the deletion of a source. */
-  readonly error?: boolean | string;
+  /** It failed; anything else than `true` says what did when that is not the deletion of a source. */
+  readonly error?: ReactNode;
   readonly busy: boolean;
   readonly onConfirm: () => void;
   readonly onClose: () => void;
@@ -25,7 +25,7 @@ export function Confirm(props: {
           <DialogTitle>{props.title}</DialogTitle>
           <DialogDescription>{props.text}</DialogDescription>
           {props.children}
-          {props.error !== undefined && props.error !== false && (
+          {props.error != null && props.error !== false && (
             <DialogNote role="alert">
               {props.error === true ? t("knowledge.error.delete") : props.error}
             </DialogNote>

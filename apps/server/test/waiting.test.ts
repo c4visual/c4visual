@@ -467,6 +467,33 @@ describe("for the weekly mail", () => {
     w.wait(MINUTE);
     expect(await mail()).toEqual({ counts: [], complete: true, partial: true });
   });
+});
+
+describe("a version that cannot be read", () => {
+  test("the list names the versions whose texts could not be read, once nobody waits for them any more", async () => {
+    const w = await world();
+    const { documentApprovals } = w.server.app;
+    const textsAt = documentApprovals.textsAt.bind(documentApprovals);
+    const broken = new Set(["main", SCENARIO]);
+    vi.spyOn(documentApprovals, "textsAt").mockImplementation((ref, head) =>
+      broken.has(ref) ? Promise.reject(new Error("no compile")) : textsAt(ref, head),
+    );
+    const said = async (ref: string) => {
+      const answer = await w.ok(w.call(w.keyuser, "GET", `${at(ref)}?for=org:lager`), 200);
+      const { complete, unread } = WaitingResponse.parse(answer);
+      return { complete, unread };
+    };
+    for (let failure = 1; failure < 3; failure++) {
+      expect(await said("main")).toEqual({ complete: false, unread: [] });
+      w.wait(MINUTE);
+    }
+    const both = { complete: true, unread: ["main", SCENARIO] };
+    expect(await said("main")).toEqual(both);
+    expect(await said(SCENARIO)).toEqual(both);
+    broken.delete("main");
+    w.wait(10 * MINUTE);
+    expect(await said("main")).toEqual({ complete: true, unread: [SCENARIO] });
+  });
 
   test("a version that cannot be read keeps its own last reports and costs the others nothing", async () => {
     const w = await world();

@@ -5403,6 +5403,13 @@
         },
         "lastKnown": "How the instructions stand could not be loaded. What you see is the last state that is known.",
         "lastKnownReports": "Whether readers' reports are open could not be loaded. What you see is the last state that is known.",
+        "line": {
+          "allDone": "No problem is known, and all entries are complete.",
+          "count_one": "{{count}} problem",
+          "count_other": "{{count}} problems",
+          "first": "First: {{title}}",
+          "unsure": "Not everything can be looked up just now."
+        },
         "loading": "Looking up how the instructions stand …",
         "missing": {
           "alone": "Some entries are still missing: {{list}}.",
@@ -7636,7 +7643,8 @@
       "zip": "Another way is a zip file with the pages, if the company may have them."
     },
     "state": {
-      "answersChanged": "One of the answers has changed in the meantime. What holds now stands above. Nothing has been used yet.",
+      "answerChanged": "Changed in the meantime: {{what}}, before <b>{{before}}</b>, now <b>{{now}}</b>.",
+      "answersBack": "Somebody had changed an answer in the meantime. What you saw holds again now. Nothing has been used yet.",
       "changes": {
         "added": "New pages",
         "below": "below “<foreign>{{title}}</foreign>”",
@@ -7660,6 +7668,7 @@
       "loadError": "What changes could not be loaded. Please reload the page.",
       "look": "Look at the prepared pages",
       "lookTables": "Look at the prepared tables",
+      "notUsedYet": "Nothing has been used yet.",
       "paused": "New state, stopped, {{by}} since {{date}}",
       "person": "by {{name}}",
       "refuse": "Refuse the new state",
@@ -10786,6 +10795,10 @@
         "systems": "System guides",
         "tests": "Test cases"
       }
+    },
+    "unread": {
+      "here": "Not everything in this version can be read just now. There may be more to do than is shown here. It is tried again in a few minutes. If it stays like this, an admin finds the reason in the server log.",
+      "there": "Not everything in {{refs}} can be read just now. More may wait there than is shown here. It is tried again in a few minutes."
     },
     "update": {
       "decide": "A new state has been waiting for a decision since {{date}}.",
