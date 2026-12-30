@@ -15,6 +15,7 @@ import { useTranslation } from "react-i18next";
 import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { useLocale } from "../../i18n/use-locale";
+import { isOutcomeUnknown } from "../../lib/api";
 import { cn } from "../../lib/utils";
 import { formatDate } from "../account/api-tokens";
 import { LINK_LOOK } from "../documents/document-look";
@@ -361,7 +362,11 @@ function SourceCard(props: {
       )}
       {failed && (
         <DialogNote role="alert" className="mt-3">
-          {t("knowledge.error.changed")}
+          {t(
+            isOutcomeUnknown(use.error ?? refuse.error)
+              ? "shell.unknown.page"
+              : "knowledge.error.changed",
+          )}
         </DialogNote>
       )}
       {maintenance !== null && maintenance.open !== null && (

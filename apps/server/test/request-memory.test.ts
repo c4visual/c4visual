@@ -82,6 +82,18 @@ describe("the memory of saves", () => {
     expect(await memory.outcome(keyOf(1), 0)).toBeUndefined();
   });
 
+  test("a save without an answer (204) is told again as well", async () => {
+    const memory = new RequestMemory();
+    let runs = 0;
+    const work = async () => {
+      runs++;
+    };
+    for (let time = 0; time < 2; time++)
+      expect(await memory.run(keyOf(1), 204, work)).toBeUndefined();
+    expect(runs).toBe(1);
+    expect(await memory.outcome(keyOf(1))).toEqual({ state: "ended", status: 204 });
+  });
+
   test("another content, another person and changed rights get no answer", async () => {
     const memory = new RequestMemory();
     await memory.run(keyOf(1), 200, async () => "saved");

@@ -2,10 +2,13 @@ import { describe, expect, test } from "vitest";
 import { profileProblem } from "../src/features/admin/colours";
 import { assignmentProblem } from "../src/features/admin/role-assignments";
 import { mappingProblem } from "../src/features/admin/role-mappings";
+import { demoProblem } from "../src/features/demo/demo-load";
+import { demoRefsProblem } from "../src/features/demo/demo-refs-load";
 import { editProblem } from "../src/features/edit/errors";
 import { saveProblem } from "../src/features/editor/save";
 import { importProblem, unknownOutcome } from "../src/features/import/errors";
 import { invitationProblem } from "../src/features/interviews/invitations";
+import { problemOf as siteProblem } from "../src/features/knowledge/site-dialog";
 import { commentProblem } from "../src/features/process-comments/comments-data";
 import { counterChangeProblem } from "../src/features/proposals/counter-change";
 import { actionProblem } from "../src/features/proposals/proposal-actions";
@@ -45,6 +48,9 @@ describe("a save of which nobody knows whether it came in", () => {
     ["a proposal that follows its scenario", followProblem],
     ["archiving a scenario", (error) => writeProblem(error, "archive")],
     ["an invitation or an own interview", invitationProblem],
+    ["reading a website or bringing it up to date", (error) => siteProblem(error as Error)],
+    ["loading the demo company", demoProblem],
+    ["loading the demo beside", demoRefsProblem],
     ["a comment on a proposal", commentErrorKey],
     ["a comment on a process", commentProblem],
     ["a scenario or a snapshot", (error) => writeProblem(error, "create")],

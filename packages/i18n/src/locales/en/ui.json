@@ -10051,6 +10051,7 @@
     "unknown": {
       "comment": "It is not known whether the comment arrived: the connection to the server broke off. Your text stays here. Look whether it is among the comments before you send it again.",
       "list": "It is not known whether this arrived: the connection to the server broke off. Look in the list before you try again.",
+      "page": "It is not known whether this arrived: the connection to the server broke off. Reload the page and look before you try again.",
       "proposal": "It is not known whether the proposal was created: the connection to the server broke off. Look under Review whether it is there before you try again."
     }
   },

@@ -10051,6 +10051,7 @@
     "unknown": {
       "comment": "Ob der Kommentar angekommen ist, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. Ihr Text bleibt stehen. Sehen Sie nach, ob er bei den Kommentaren steht, bevor Sie ihn noch einmal senden.",
       "list": "Ob das angekommen ist, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. Sehen Sie in der Liste nach, bevor Sie es noch einmal versuchen.",
+      "page": "Ob das angekommen ist, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. Laden Sie die Seite neu und sehen Sie nach, bevor Sie es noch einmal versuchen.",
       "proposal": "Ob der Vorschlag angelegt wurde, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. Sehen Sie in der Prüfung nach, ob er dort steht, bevor Sie es noch einmal versuchen."
     }
   },

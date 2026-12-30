@@ -23,7 +23,7 @@ import {
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
-import { ApiRequestError } from "../../lib/api";
+import { ApiRequestError, isOutcomeUnknown } from "../../lib/api";
 import { cn } from "../../lib/utils";
 import { FieldError, fieldClass, LABEL } from "../edit/fields";
 import { articlesOf, type ByInterface, MediaWikiChoices, usualChoice } from "./media-wiki-choice";
@@ -195,6 +195,7 @@ export function SiteDialog(props: {
 
 /** What went wrong here and not at the site. */
 export function problemOf(error: Error | null) {
+  if (isOutcomeUnknown(error)) return "shell.unknown.page" as const;
   const code = error instanceof ApiRequestError ? error.code : undefined;
   switch (code) {
     case "knowledge_site_busy":

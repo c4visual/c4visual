@@ -63,10 +63,11 @@ export class RequestMemory {
       }
       if (known.ended === undefined) return (await known.running) as T;
       if (known.ended.problem !== undefined) throw known.ended.problem;
-      if (known.ended.outcome.body === undefined) {
+      const { outcome } = known.ended;
+      if (outcome.body === undefined && outcome.status !== 204) {
         throw new ApiProblem("conflict", "This request was answered already");
       }
-      return known.ended.outcome.body as T;
+      return outcome.body as T;
     }
     // More saves at once than are remembered: this one runs as a request without an id does.
     if (!this.makeRoom(key.userId)) return work();

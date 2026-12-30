@@ -20,7 +20,7 @@ import { type ReactNode, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { useContentLocale, useLocale } from "../../i18n/use-locale";
-import { ApiRequestError, callApi } from "../../lib/api";
+import { ApiRequestError, callApi, isOutcomeUnknown } from "../../lib/api";
 import { refDisplayName } from "../../lib/refs";
 import { useAudience } from "../../preferences/audience-provider";
 import { formatDate } from "../account/api-tokens";
@@ -586,9 +586,11 @@ function RevisedRow({ entry, ...shared }: Shared & { readonly entry: Of<"revised
         click.isError && (
           <p role="alert" className="m-0 text-[13px] text-danger-text">
             {t(
-              click.error instanceof ApiRequestError && click.error.code === "conflict"
-                ? "waiting.revised.outdated"
-                : "documents.standing.failed",
+              isOutcomeUnknown(click.error)
+                ? "shell.unknown.page"
+                : click.error instanceof ApiRequestError && click.error.code === "conflict"
+                  ? "waiting.revised.outdated"
+                  : "documents.standing.failed",
             )}
           </p>
         )

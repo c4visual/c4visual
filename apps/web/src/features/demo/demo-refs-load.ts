@@ -10,7 +10,7 @@ import {
   roleAllows,
   type UserRole,
 } from "@c4visual/api-contract";
-import { ApiRequestError } from "../../lib/api";
+import { ApiRequestError, isOutcomeUnknown } from "../../lib/api";
 
 /**
  * True when the ref switcher offers the demo beside real data: an admin (`loadDemoRefs`' route
@@ -36,6 +36,7 @@ export type DemoRefsProblemKey =
   | "explore.demo.beside.errors.empty"
   | "explore.demo.beside.errors.forbidden"
   | "explore.demo.errors.picturesFull"
+  | "shell.unknown.page"
   | "explore.demo.beside.errors.failed";
 
 /**
@@ -45,6 +46,7 @@ export type DemoRefsProblemKey =
  */
 export function demoRefsProblem(error: unknown): DemoRefsProblemKey {
   if (!(error instanceof ApiRequestError)) return "explore.demo.beside.errors.failed";
+  if (isOutcomeUnknown(error)) return "shell.unknown.page";
   if (error.code === "forbidden") return "explore.demo.beside.errors.forbidden";
   if (error.code === "picture_store_full") return "explore.demo.errors.picturesFull";
   if (error.code === "conflict") {

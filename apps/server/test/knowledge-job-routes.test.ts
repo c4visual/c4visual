@@ -15,6 +15,7 @@ import {
 import type { InjectOptions } from "fastify";
 import { describe, expect, test, vi } from "vitest";
 import { createApiToken } from "../src/auth/api-tokens.ts";
+import { knowledgeJobs } from "../src/db/schema.ts";
 import { KNOWLEDGE_MAX_WAITING } from "../src/knowledge-jobs/guard.ts";
 import {
   ContainerPresence,
@@ -76,6 +77,17 @@ async function admin(server: TestServer) {
   const start = () => server.app.inject({ method: "POST", url: SELF_TEST, headers: { cookie } });
   return { cookie, page, start };
 }
+
+test("the self-test started twice at once runs once (#979)", async () => {
+  const server = await withContainer();
+  const { page, start } = await admin(server);
+  const waiting = wait(server);
+  await eventually(async () => (await page()).state === "connected");
+  const both = await Promise.all([start(), start()]);
+  expect(both.map((answer) => answer.statusCode)).toEqual([200, 200]);
+  expect(await server.db.$count(knowledgeJobs)).toBe(1);
+  await waiting;
+});
 
 /** Connects, starts a self-test and takes its job. */
 async function heldSelfTest(server: TestServer) {

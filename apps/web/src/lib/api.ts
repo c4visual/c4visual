@@ -113,7 +113,7 @@ export async function callApi<R extends RouteDescriptor>(
     const { message, sentAt } = error;
     const end = await endOfSave(id, input?.signal);
     // Also when it came in and its answer was too large to keep.
-    if (end === undefined || (end.status < 300 && end.body === undefined)) {
+    if (end === undefined || (end.status < 300 && end.status !== 204 && end.body === undefined)) {
       throw new ApiRequestError("outcome_unknown", 0, message, undefined, sentAt);
     }
     return answerOf(route, end.status, end.body, message, sentAt);

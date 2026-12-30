@@ -152,28 +152,18 @@ describe("route table", () => {
       "startDocumentDraft",
       "startTestCaseDraft",
     ],
-    "They set a state or start something that runs once anyway. Read, not tried.": [
-      "redactProposal",
-      "restoreInterviewBriefing",
-      "syncMirror",
-      "startKnowledgeSelfTest",
-      "rebuildKnowledgeIndex",
-      "sendTestMail",
-      "loadDemo",
-      "loadDemoRefs",
-      "disableLocalAccount",
-      "enableLocalAccount",
-      "useKnowledgeState",
-      "refuseKnowledgeState",
-      "startKnowledgeSite",
-      "pauseKnowledgeSite",
-      "continueKnowledgeSite",
-      "startKnowledgeUpdate",
-      "removePictures",
-      "allowPicture",
-      "confirmDocument",
-      "setProcessReviewStatus",
-    ],
+    "Tried twice at once and once later (2026-12-30): the same answer again, and nothing is written twice.":
+      [
+        "redactProposal",
+        "restoreInterviewBriefing",
+        "startKnowledgeSelfTest",
+        "rebuildKnowledgeIndex",
+        "disableLocalAccount",
+        "enableLocalAccount",
+        "pauseKnowledgeSite",
+        "removePictures",
+        "allowPicture",
+      ],
   };
 
   test("whatever is saved with a POST comes in once, or says here why not (#979)", () => {
@@ -184,9 +174,8 @@ describe("route table", () => {
     // A new route that saves something: `once: true`, or a reason above.
     expect([...once.map(([name]) => name), ...named].sort()).toEqual(posts.sort());
     for (const [name, route] of once) {
-      // The answer is kept in memory and told again: a body, and somebody it belongs to.
+      // The answer is kept in memory and told again, to somebody it belongs to.
       expect(route.role, name).not.toBe("public");
-      expect(route.status, name).not.toBe(204);
       expect(routeErrorCodes(route), name).toContain("conflict");
     }
     expect(routeErrorCodes(ROUTES.previewImport)).not.toContain("conflict");

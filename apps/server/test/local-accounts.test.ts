@@ -9,7 +9,14 @@ import {
 } from "../src/auth/local-accounts.ts";
 import { createSession } from "../src/auth/sessions.ts";
 import type { Database } from "../src/db/client.ts";
-import { apiTokens, localAccounts, roleAssignments, sessions, users } from "../src/db/schema.ts";
+import {
+  apiTokens,
+  auditEvents,
+  localAccounts,
+  roleAssignments,
+  sessions,
+  users,
+} from "../src/db/schema.ts";
 import { buildInfo } from "../src/version.ts";
 import type { AuditEvent, RoleAssignmentEvent } from "../src/write/audit.ts";
 import { ADMIN, login, type TestServer, useTestServer } from "./helpers.ts";
@@ -430,6 +437,18 @@ describe("reset, disable, enable and delete", () => {
     );
     expect([missing.statusCode, missing.json().code]).toEqual([404, "not_found"]);
     expect((await call(server, cookie, "POST", `${URL}/keine-id/password`)).statusCode).toBe(404);
+  });
+
+  test("disabled or enabled twice at once, it stands in the audit log once (#979)", async () => {
+    const { server, cookie } = await asAdmin();
+    const account = await createAccount(server, cookie);
+    for (const action of ["disable", "enable"]) {
+      const before = await server.db.$count(auditEvents);
+      const send = () => call(server, cookie, "POST", `${URL}/${account.id}/${action}`);
+      const both = await Promise.all([send(), send()]);
+      expect(both.map((answer) => answer.statusCode)).toEqual([200, 200]);
+      expect((await server.db.$count(auditEvents)) - before, action).toBe(1);
+    }
   });
 
   test("a disabled account cannot sign in, loses its sessions and tokens, and comes back enabled", async () => {
