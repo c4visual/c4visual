@@ -50,7 +50,6 @@ import {
 } from "./knowledge-data";
 import { NamedPages } from "./named-pages";
 import { OriginMark } from "./origin";
-import { originalText } from "./original";
 import { siteQuery } from "./site-data";
 import { ReadSite, SiteButton, SiteProgress } from "./site-reading";
 import { HeldUpdate, SiteUpdates, UseWithBasis, updatesQuery } from "./site-updates";

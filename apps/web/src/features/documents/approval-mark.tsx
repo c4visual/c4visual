@@ -10,7 +10,7 @@ import { useCompiled } from "../views/compiled";
 import { findElement, nameOf, usePlainT } from "../views/text";
 import { Chip } from "../views/ui/panel";
 
-type State = Pick<DocumentStatesResponse["documents"][number], "state" | "changed">;
+type State = Pick<DocumentStatesResponse["documents"][number], "state" | "changed" | "unsure">;
 
 /** Whether every process it describes is archived: nobody works by it any more. */
 const isArchived = (model: CompanyModel, { describes }: ModelDocument) =>
@@ -24,12 +24,14 @@ export function applies(
   currentRef: string,
   model: CompanyModel,
   document: ModelDocument,
-  { state, changed }: State,
+  { state, changed, unsure }: State,
 ): boolean {
   return (
     refKind(currentRef) === "main" &&
     state === "approved" &&
     !changed &&
+    // What the server only guesses is no word of anybody.
+    unsure !== true &&
     !isArchived(model, document)
   );
 }

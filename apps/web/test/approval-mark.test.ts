@@ -47,6 +47,7 @@ test.each([
   ["taken over", { state: "taken-over", changed: false }],
   ["proposed", { state: "proposed", changed: false }],
   ["approved for another step", { state: "approved", changed: true }],
+  ["only guessed to be approved", { state: "approved", changed: false, unsure: true }],
 ] as const)("a text that is %s does not apply", (_, state) => {
   expect(applies("main", model, of("both"), state)).toBe(false);
 });
