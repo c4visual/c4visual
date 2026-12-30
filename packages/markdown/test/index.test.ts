@@ -6,6 +6,7 @@ import { expect, test } from "vitest";
 // Changing the lists is fine, but deliberate: update packages/markdown/CLAUDE.md in the same change.
 test("the package exports exactly the documented runtime API", () => {
   expect(Object.keys(markdown).sort()).toEqual([
+    "changedFigures",
     "cleanForeignText",
     "creditsOf",
     "hasContent",
@@ -42,7 +43,7 @@ function loads(entry: string) {
 
 test("the main entry loads no parser: a page that draws a tree must stay small", () => {
   expect(loads("index")).toEqual({
-    files: ["clean", "headings", "index", "pictures", "tree"],
+    files: ["clean", "figures", "headings", "index", "pictures", "tree"],
     packages: [],
   });
   expect(loads("parse").packages).toContain("mdast-util-from-markdown");

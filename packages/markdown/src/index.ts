@@ -1,5 +1,7 @@
 export { cleanForeignText } from "./clean";
 
+export { type ChangedFigure, changedFigures } from "./figures";
+
 export { numberedHeadings } from "./headings";
 
 export {

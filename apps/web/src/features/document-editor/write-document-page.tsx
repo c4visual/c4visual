@@ -488,12 +488,15 @@ interface Base {
   /** Without the reader the text as it is stored: then another form of it counts as a change, and never the other way round. */
   readonly settled: string;
   readonly read: boolean;
+  /** `undefined`: nobody has read it, or it cannot be read. */
+  readonly tree: readonly Block[] | undefined;
 }
 
 const baseOf = (stored: string | null, reading: Reading): Base => ({
   stored,
   settled: settledOf(reading)?.written ?? stored ?? "",
   read: reading !== NOT_LOADED,
+  tree: settledOf(reading)?.tree,
 });
 
 /** Reads the text the page starts with. */
@@ -1033,6 +1036,7 @@ function Writer(
           <AiDraftPanel
             draft={ai}
             openPoints={tree === undefined ? undefined : openPoints(tree)}
+            compared={comparable ? { before: base.tree, after: tree } : undefined}
             shown={new Set(picturesIn(tree ?? []))}
             disabled={locked}
             onInsert={
