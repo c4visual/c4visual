@@ -20,10 +20,11 @@ export interface StepDocumentGroup {
 /** The instructions and test cases of the steps that run in a system or module (#574), by process. */
 export function useSystemStepDocuments(
   model: CompanyModel,
-  system: LandscapeKey,
+  system: LandscapeKey | undefined,
 ): readonly StepDocumentGroup[] {
   const { locale } = useLocale();
   return useMemo(() => {
+    if (system === undefined) return [];
     const { compare } = new Intl.Collator(locale, { numeric: true });
     return [...Map.groupBy(documentsOfSystemSteps(model, system), ({ process }) => process)]
       .flatMap(([key, entries]) => {

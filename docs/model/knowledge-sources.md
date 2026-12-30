@@ -183,7 +183,7 @@ Never correct a page from outside: C4visual does not let you, because the next e
 On the page of a system or module everything there is about it stands under **Knowledge**. The order is the one in which you can rely on it: first your company's own documents about the system, then the instructions and test cases of the steps that run in it,
 last the knowledge sources, which others wrote. A system shows the sources of its modules as well, a module those of its system.
 
-From your work you get there from a process: choose a step and open **Instructions**. Below them **Knowledge about …** leads to the step's system and says how many documents and sources there are.
+From your work you get there from a process: choose a step and open **Instructions**. Below them **Knowledge about …** leads to the step's system and says how many documents and sources there are. Until you choose a step, it is the one the page marks by itself.
 
 The tables and columns of a data dictionary show in **Expert** mode. Search for a name, from three characters on also for a part of one or a word of a description. Beside each column stands the field your model stores in it. A name that is not in the list
 need not be missing in the database: the list need not be complete. Experts and admins also open **Differences to the model** there.
