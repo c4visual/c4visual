@@ -544,6 +544,7 @@ test("the package exports exactly the documented runtime API", () => {
     "KnowledgeFileReason",
     "KnowledgeFilesAnswers",
     "KnowledgeFilesResponse",
+    "KnowledgeHoldingAnswers",
     "KnowledgeIndexResponse",
     "KnowledgeJobKind",
     "KnowledgeJobOffer",

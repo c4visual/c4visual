@@ -12,6 +12,7 @@ import {
   type KnowledgeFileAnswers,
   type KnowledgeFilesAnswers,
   type KnowledgeHold,
+  type KnowledgeHoldingAnswers,
   type KnowledgeLost,
   type KnowledgeOpenState,
   type KnowledgePageInput,
@@ -51,9 +52,9 @@ import {
   nameRemoved,
   removedFrom,
   removedPages,
+  rowsOf,
   takeOut,
   textHashOf,
-  wikiOf,
   withPlaces,
 } from "./removed.ts";
 import {
@@ -70,6 +71,7 @@ import {
   type StateRow,
 } from "./rows.ts";
 import { reparent, settle } from "./tree.ts";
+import { articlesOf, wikiOf } from "./wikis.ts";
 
 // The one entrance for content from outside (ADR-0053 §2): a prepared new state of one source, filled in batches by a person's upload, a
 // schedule or a later agent, and used as a whole or refused. The one writer of states, pages and `live_state`. Whatever comes in is foreign
@@ -184,6 +186,30 @@ function answersOf(state: StateRow, source: SourceRow): Partial<SourceRow> {
       : { ai: answers.ai, aiBy: preparedBy, aiByName: preparedByName, aiAt: createdAt }),
   };
 }
+
+/**
+ * The answers that hold for the files of a state once it is in use: {@link answersOf} in the words of the question. The page shows them, `use` compares them with what the person
+ * saw, and the confirmation says them, so that all three are one. `null` for a state that brings none.
+ */
+export function holdingAnswers(state: StateRow, source: SourceRow): KnowledgeHoldingAnswers | null {
+  if (state.answers === null) return null;
+  const { basis, basisText, ai } = { ...source, ...answersOf(state, source) };
+  return {
+    ...state.answers,
+    ...(basis === null || basisText === null ? {} : { basis, text: basisText }),
+    ai,
+  };
+}
+
+/** Whether `seen` says what `holding` says. A page of 0.6.5 says nothing, and what it showed may be old: that is no yes. */
+const sawThese = (
+  seen: KnowledgeHoldingAnswers | undefined,
+  { basis, text, ai, rightsHolder }: KnowledgeHoldingAnswers,
+): boolean =>
+  seen?.basis === basis &&
+  seen.text === text &&
+  seen.ai === ai &&
+  seen.rightsHolder === rightsHolder;
 
 const notFound = () => new ApiProblem("not_found", "No such knowledge source or state");
 const changed = () =>
@@ -504,6 +530,8 @@ export class KnowledgeEntrance {
     const unread = [...batch.unread, ...slow];
     const isWiki = source?.kind === "wiki";
     const removed = await removedFrom(tx, root);
+    const articles = await articlesOf(tx, [stateId, ...(state.base === null ? [] : [state.base])]);
+    const former = state.base === null ? null : articles(state.base);
     for (const { input, index } of pages)
       if (isWiki && !isSafeAddress(input.original))
         throw new Refused({ code: "original", page: index });
@@ -612,7 +640,8 @@ export class KnowledgeEntrance {
         report.unreadExamples = [...report.unreadExamples, { reference, code }];
     };
     for (const { input, pictures: shown, index } of pages) {
-      if (removed.has(input, isWiki)) {
+      const wiki = isWiki ? wikiOf(input.original, articles(stateId)) : null;
+      if (removed.has(input, wiki)) {
         report.removed++;
         continue;
       }
@@ -643,7 +672,8 @@ export class KnowledgeEntrance {
       else report.changed++;
       const failed = oldTexts.get(input.reference);
       // What somebody took out there was another text than the one in use.
-      if (failed === undefined && removed.hadAt(input.reference))
+      const isDoubtful = removed.hadAt(input.reference) || removed.mayHave(input, wiki, former);
+      if (failed === undefined && isDoubtful)
         Object.assign(report, withPlaces(report, [{ key, original: input.original }]));
       if (failed) countUnread(input.reference, failed);
       fresh.push({ key, input, row, readAt: failed ? old?.readAt : undefined });
@@ -809,7 +839,8 @@ export class KnowledgeEntrance {
    * „Neuen Stand verwenden“: from this moment the source shows this state and nothing of the one before. A stopped one may be used too, and
    * the source says then that it is incomplete.
    *
-   * @throws ApiProblem `not_found`, also for a state this person may not look into; `knowledge_state_changed`
+   * @throws ApiProblem `not_found`, also for a state this person may not look into; `knowledge_state_changed`; `knowledge_answers_changed` when other
+   * answers would hold than the person saw (#943)
    */
   async use(
     principal: Principal,
@@ -834,6 +865,12 @@ export class KnowledgeEntrance {
         state.base !== source.liveState
       )
         throw changed();
+      const holding = holdingAnswers(state, source);
+      if (holding !== null && !sawThese(seen.answers, holding))
+        throw new ApiProblem(
+          "knowledge_answers_changed",
+          "Other answers hold for these files than the ones that were looked at",
+        );
       // The basis was named for the licence the site had then. Not `held_for`: that may not be written yet.
       if (seen.basis === undefined && (await holdsOf(tx, source, state))?.includes("licence"))
         throw new ApiProblem(
@@ -852,13 +889,13 @@ export class KnowledgeEntrance {
       };
       requireAnswers({ ...source, ...answered });
       const shownNoMore = files === undefined ? [] : await this.complete(tx, state);
-      if (files !== undefined && state.answers !== null && "rightsHolder" in state.answers)
+      if (files !== undefined && holding?.rightsHolder !== undefined)
         await tx.insert(knowledgeConfirmations).values({
           source: sourceId,
           by: principal.userId,
           byName: await nameOf(tx, principal.userId),
           at: this.now(),
-          answers: state.answers,
+          answers: { ...holding, rightsHolder: holding.rightsHolder },
           files,
         });
       await this.putInUse(tx, source, state.id, answered);
@@ -1006,12 +1043,15 @@ export class KnowledgeEntrance {
         .where(and(eq(knowledgeStatePages.state, state), eq(knowledgeStatePages.address, address)));
       if (page === undefined) throw notFound();
       const { key, original, ...known } = page;
-      const wiki = source.kind === "wiki" ? wikiOf(original) : null;
-      const row = { ...known, root, wiki, removedAt: this.now() };
-      await tx.insert(knowledgeRemovedPages).values(row);
+      const wiki =
+        source.kind === "wiki" ? wikiOf(original, (await articlesOf(tx, [state]))(state)) : null;
+      const rows = rowsOf(known, wiki);
+      await tx
+        .insert(knowledgeRemovedPages)
+        .values(rows.map((row) => ({ ...row, root, removedAt: this.now() })));
       const shownNoMore = await takeOut(tx, {
         states: await lockStates(tx, { root }),
-        removed: removedPages([row]),
+        removed: removedPages(rows),
         also: { state, key },
         now: this.now(),
         // What went along with it is named, too: a reader may still say that such a page stays.

@@ -88,7 +88,7 @@ Eine fertige Aktualisierung wird von selbst verwendet. Sie wartet auf einen Expe
 - wenn sie nicht zu Ende gekommen ist,
 - wenn sie weniger als halb so viele Seiten hat wie bisher,
 - wenn die Website eine andere Lizenz nennt oder keine mehr; dann wird auch die Frage nach der Grundlage der Kopie noch einmal gestellt,
-- wenn dort, wo früher eine Seite endgültig entfernt wurde, jetzt ein anderer Text steht,
+- wenn vielleicht eine Seite dabei ist, die schon einmal endgültig entfernt wurde, zum Beispiel weil das Wiki umgezogen ist,
 - wenn inzwischen angegeben ist, dass es das Original nicht mehr gibt.
 
 Ist eine Aktualisierung fällig und der Wissens-Container aus, der Host nicht mehr erlaubt, eine andere Website an der Reihe oder ein vorbereiteter Stand offen, dann wartet sie und läuft danach einmal. Was auf einen Experten wartet, steht bei „Prüfung“ unter **Zu erledigen**, auch eine Website,
@@ -110,6 +110,8 @@ Entfernen Sie solche Stellen vorher in der Datei selbst, mit einem Programm, das
 3. Wählen Sie „Dateien einbringen“, dann die Dateien. Sagen Sie, wer die Rechte daran hat, und beantworten Sie die beiden Fragen von oben für genau diese Dateien. Dateien mit anderen Rechten gehören in eine eigene Quelle. Bilder kommen mit, wenn Sie das Häkchen bei „Bilder mit einlesen“ nicht wegnehmen.
 4. „Einlesen“. Lassen Sie C4visual offen, bis alle gesendet sind; weiterlesen können Sie darin. Was fehlt, steht danach als „Noch nicht gesendet“ da, und Sie haben 24 Stunden, es noch einmal zu wählen.
 5. **Sehen Sie jede Datei an,** bevor Sie „Neuen Stand verwenden“ wählen: Stehen Namen, Gesichter, Kundendaten oder Vermerke wie *vertraulich* darin? Kopf- und Fußzeilen kommen nicht mit. C4visual zählt sie und sagt es, wenn ein Vermerk wie *vertraulich* oder *intern* darin steht, findet aber nicht jeden: Sehen Sie dafür auch ins Original. Titel, Version und Ausgabe berichtigen Sie unter „Angaben ändern“.
+
+Ändert jemand eine dieser Antworten bei der Quelle, bevor Sie den neuen Stand verwenden, gilt die neuere. „Neuen Stand verwenden“ zeigt sie dann und verwendet nichts, bis Sie sie bestätigt haben.
 
 **Eine neue Ausgabe:** Wählen Sie „Neue Dateien einbringen“. Die bisherigen Dateien stehen unter „Diese Dateien bleiben“. Eine neue mit demselben Namen ersetzt die alte. Heißt sie anders, nehmen Sie das Häkchen bei der alten weg. Vor dem Verwenden steht da, welche Dateien wegfallen. In einer Zip-Datei hilft ein eigener Titel auf jeder Seite, *Bestellung anlegen* statt *Teil 3*: Daran erkennt C4visual die Seite in der neuen Ausgabe wieder, und Links auf sie bleiben richtig.
 Ihre Antworten auf die beiden Fragen gelten dann auch für die Dateien, die bleiben, auch ein Ja bei der KI.
@@ -239,7 +241,7 @@ C4visual speichert nicht, wonach Sie suchen, und es steht in keiner Adresse und 
 - **Wer dafür zuständig ist:** Nennen Sie unter „Zuständig im Unternehmen“ eine Abteilung oder Rolle.
 - **Wie alt es ist:** Nach so vielen Monaten, wie Sie einstellen, steht auf den Seiten „Möglicherweise veraltet.“. Bei Dateien zählt die Ausgabe, oder der Tag des Einlesens, wenn niemand sie kennt; bei einem Wiki das letzte Einlesen. Bei einer Tabellenliste erinnert „Zu erledigen“ daran, eine neue einzubringen.
 - **Das Original gibt es nicht mehr:** Kreuzen Sie es an. Die Seiten bleiben und sagen es.
-- **Eine Seite, die weg muss,** weil ein Name oder ein Geheimnis darin steht: „Seite endgültig entfernen“ auf dieser Seite. Sie verschwindet sofort aus allen Quellen des Systems und seiner Module, und mit ihr jede Seite mit demselben Text. Dieselbe Seite eines Wikis kommt nicht wieder herein. **Bei Dateien sehen Sie nach der nächsten Ausgabe noch einmal nach:** Eine
+- **Eine Seite, die weg muss,** weil ein Name oder ein Geheimnis darin steht: „Seite endgültig entfernen“ auf dieser Seite. Sie verschwindet sofort aus allen Quellen des Systems und seiner Module, und mit ihr jede Seite mit demselben Text. Aus diesem Wiki kommt sie nicht wieder herein, auch nicht unter einem anderen Titel. In einer anderen Version oder Sprache des Wikis ist sie eine andere Seite und bleibt, wenn dort ein anderer Text steht: Sehen Sie dort nach. Zieht das Wiki um, nennt der vorbereitete Stand die Seite, und Sie entscheiden. **Bei Dateien sehen Sie nach der nächsten Ausgabe noch einmal nach:** Eine
   Seite mit anderem Text an derselben Stelle kommt wieder herein, und der neue Stand nennt die Stelle. Nur der Verweis und ein Fingerabdruck des Textes bleiben.
 - **Eine ganze Quelle:** „Löschen“ auf ihrer Karte. Ab diesem Moment kann niemand sie mehr lesen.
 - **Sicherungen von vorher enthalten noch, was Sie gelöscht haben,** bis Sie sie aussondern ([Sicherung](../operate/backup.md#eine-sicherung-erstellen)).

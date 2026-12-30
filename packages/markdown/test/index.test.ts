@@ -44,7 +44,16 @@ function loads(entry: string) {
 
 test("the main entry loads no parser: a page that draws a tree must stay small", () => {
   expect(loads("index")).toEqual({
-    files: ["clean", "figures", "headings", "index", "pictures", "tree"],
+    files: [
+      "clean",
+      "figures",
+      "heading-numbers",
+      "headings",
+      "index",
+      "pictures",
+      "tree",
+      "units",
+    ],
     packages: [],
   });
   expect(loads("parse").packages).toContain("mdast-util-from-markdown");
