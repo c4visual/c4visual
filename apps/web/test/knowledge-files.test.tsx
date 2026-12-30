@@ -491,3 +491,112 @@ test("an upload that got stuck says so and goes on with a click", async () => {
   expect(asked[0]?.url).toBe(`${list}/files/${file("a.pdf").id}/place`);
   await waitFor(() => expect(within(region).queryByRole("alert")).toBeNull());
 });
+
+/** Whether the browser would ask before the page is closed. */
+const asksToStay = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+const STAY = "Bitte lassen Sie C4visual so lange offen";
+const TOO_LARGE = {
+  ...{ code: "payload_too_large", message: "" },
+  details: { limit: "maxBytes", maxBytes: 4, maxFiles: 200 },
+};
+
+test("once only refused files are left, nobody is asked to stay, and each says what helps", async () => {
+  let refuses = true;
+  const { user, region, row, asked } = await open([file("a.pdf", waiting)], {
+    answer: ({ method, url }, files) => {
+      if (method === "POST" && url.endsWith("/place"))
+        return refuses ? json(413, TOO_LARGE) : json(201, { place: PLACE });
+      if (method !== "PUT" || !url.endsWith(PLACE)) return undefined;
+      Object.assign(files[0] as object, { status: "read", pages: 2 });
+      return json(200, { job: STATE, lost: false });
+    },
+  });
+  await user.upload(screen.getByLabelText(/1 Datei wurde noch nicht gesendet/), pdf("a.pdf"));
+  expect((await within(region).findByRole("alert")).textContent).toContain(
+    "Die Datei ist größer, als erlaubt ist. Wählen Sie eine kleinere mit demselben Namen, oder lassen Sie sie weg.",
+  );
+  await waitFor(() => expect(region.textContent).not.toContain(STAY));
+  expect(asksToStay()).toBe(false);
+  expect(region.textContent).toContain(
+    "1 Datei ließ sich nicht senden. Bei ihr steht, was Sie tun können.",
+  );
+  expect(row("a.pdf").getByText("Nicht gesendet")).toBeTruthy();
+  expect(row("a.pdf").getByRole("button", { name: "„a.pdf“ weglassen" })).toBeTruthy();
+  refuses = false;
+  await user.upload(
+    row("a.pdf").getByLabelText("Eine andere Datei mit dem Namen „a.pdf“ wählen:"),
+    pdf("a.pdf"),
+  );
+  await row("a.pdf").findByText("Gelesen");
+  expect(within(region).queryByRole("alert")).toBeNull();
+  expect(asked).toHaveLength(3);
+});
+
+test("a file that could not be sent goes once more with a click", async () => {
+  let refuses = true;
+  const { user, row, asked } = await open([file("a.pdf", waiting)], {
+    answer: ({ method, url }) =>
+      method === "POST" && url.endsWith("/place") && refuses
+        ? json(500, { code: "internal", message: "" })
+        : undefined,
+  });
+  await user.upload(screen.getByLabelText(/1 Datei wurde noch nicht gesendet/), pdf("a.pdf"));
+  const again = await row("a.pdf").findByRole("button", { name: "„a.pdf“ noch einmal senden" });
+  refuses = false;
+  await user.click(again);
+  await waitFor(() => expect(asked).toHaveLength(2));
+});
+
+test("while another file is still on its way, the request to stay is there", async () => {
+  const { user, region, asked } = await open([file("a.pdf", waiting), file("bb.pdf", waiting)], {
+    answer: ({ method, url }, files) => {
+      if (method === "POST" && url.endsWith(`${files[0]?.id}/place`)) return json(413, TOO_LARGE);
+      if (method === "POST" && url.endsWith("/place")) return json(201, { place: PLACE });
+      if (method !== "PUT" || !url.endsWith(PLACE)) return undefined;
+      Object.assign(files[1] as object, { status: "reading" });
+      return json(200, { job: STATE, lost: false });
+    },
+  });
+  await user.upload(screen.getByLabelText(/2 Dateien wurden noch nicht gesendet/), [
+    pdf("a.pdf"),
+    pdf("bb.pdf"),
+  ]);
+  await within(region).findByText("Wird gelesen");
+  expect(asked).toHaveLength(3);
+  expect(within(region).getByRole("alert").textContent).toContain("größer, als erlaubt");
+  expect(region.textContent).toContain(STAY);
+  expect(asksToStay()).toBe(true);
+});
+
+test("files chosen for an upload that was replaced meanwhile are not sent, and the page says so", async () => {
+  let [offline, replaced] = [false, false];
+  const { user, region, asked, queryClient } = await open([file("a.pdf", waiting)], {
+    answer: ({ method, url }) => {
+      if (method !== "GET" || !url.endsWith("/files")) return undefined;
+      if (offline) return json(403, { code: "forbidden", message: "" });
+      if (!replaced) return undefined;
+      const answers = { basis: "contract", text: "Anderer", ai: true, rightsHolder: "Andere AG" };
+      const files = [file("a.pdf", { ...waiting, id: PLACE })];
+      return json(200, {
+        open: {
+          ...{ state: PLACE, changedAt: AT, live: null, answers, files },
+          ...{ fallingAway: [], counts: null },
+        },
+        ...{ inUse: [], confirmed: null, limits: { files: 200, bytes: 100 * 2 ** 20 } },
+      });
+    },
+  });
+  offline = true;
+  await user.upload(screen.getByLabelText(/1 Datei wurde noch nicht gesendet/), pdf("a.pdf"));
+  const stuck = await within(region).findByRole("alert");
+  [offline, replaced] = [false, true];
+  await user.click(within(stuck).getByRole("button", { name: "Weiter übertragen" }));
+  await within(region).findByText(/Die Dateien, die Sie hier vorher gewählt hatten/);
+  await queriesSettled(queryClient);
+  expect(asked).toEqual([]);
+  expect(asksToStay()).toBe(false);
+  // They are asked for once more, for this one.
+  await user.upload(screen.getByLabelText(/1 Datei wurde noch nicht gesendet/), pdf("a.pdf"));
+  await waitFor(() => expect(asked).toHaveLength(1));
+  expect(asked[0]?.url).toContain(PLACE);
+});
