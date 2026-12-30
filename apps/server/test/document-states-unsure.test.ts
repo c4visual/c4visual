@@ -53,6 +53,24 @@ const statesOf = async (s: Started, ref: string) => {
     .body as DocumentStatesResponse;
   return documents.filter(({ document }) => document.startsWith("document:lager."));
 };
+/** What a test of the tries needs: the sweep that runs or waits, and a clock to set. */
+const insideOf = (s: Started) => {
+  const inside = s.app.documentApprovals as unknown as {
+    records: { add: (...rows: unknown[]) => Promise<void> };
+    recordsWith: (...all: unknown[]) => Promise<unknown>;
+    sweeper: {
+      now: () => Date;
+      sweepHead: (head: string) => Promise<boolean>;
+      failed: ReadonlyMap<string, { readonly tries: number }>;
+      sweeping: Promise<void>;
+    };
+  };
+  const { sweeper } = inside;
+  const clock = { now: Date.now() };
+  sweeper.now = () => new Date(clock.now);
+  const isUnsure = async () => (await statesOf(s, "main")).some((one) => one.unsure);
+  return { inside, sweeper, clock, isUnsure };
+};
 /** What the page of the document says. */
 const pageOf = async (s: Started, ref: string, document: string) => {
   const { body } = await call(
@@ -130,27 +148,56 @@ test("a normal save leaves nothing to look up", async () => {
   expect(documents.some(({ unsure }) => unsure)).toBe(false);
 });
 
-test("a version whose sweep fails stays unsure and is tried again, but not at every question", async () => {
+test("a version whose sweep fails stays unsure, and the list that is open brings the next try after a minute", async () => {
   const { s } = await adopted();
-  const records = s.app.documentApprovals as unknown as {
-    records: { add: (...rows: unknown[]) => Promise<void> };
-  };
-  const add = vi.spyOn(records.records, "add").mockRejectedValue(new Error("no database"));
-  expect((await statesOf(s, "main")).some((one) => one.unsure)).toBe(true);
-  await expect
-    .poll(() => add.mock.calls.length, { timeout: 8000, interval: 50 })
-    .toBeGreaterThanOrEqual(TEXTS);
-  for (let at = 0; at < 3; at++)
-    expect((await statesOf(s, "main")).some((one) => one.unsure)).toBe(true);
-  await s.app.documentApprovals.sweep([]);
+  const { inside, sweeper, clock, isUnsure } = insideOf(s);
+  const add = vi.spyOn(inside.records, "add").mockRejectedValue(new Error("no database"));
+  for (let at = 0; at < 3; at++) {
+    expect(await isUnsure()).toBe(true);
+    await sweeper.sweeping;
+  }
   // The main version once, and nothing more until a minute is over.
   const tried = add.mock.calls.length;
-  await statesOf(s, "main");
-  await s.app.documentApprovals.sweep([]);
+  expect(tried).toBeGreaterThanOrEqual(TEXTS);
+  expect(await isUnsure()).toBe(true);
+  await sweeper.sweeping;
   expect(add).toHaveBeenCalledTimes(tried);
   add.mockRestore();
-  await s.app.documentApprovals.sweep();
-  expect((await statesOf(s, "main")).some((one) => one.unsure)).toBe(false);
+  clock.now += 60_000;
+  expect(await isUnsure()).toBe(true);
+  await sweeper.sweeping;
+  expect(await isUnsure()).toBe(false);
+});
+
+test("the open list alone brings each next try in time, one for all readers, and the last failure ends it (#904)", async () => {
+  const { s } = await adopted();
+  const { inside, sweeper, clock, isUnsure } = insideOf(s);
+  const sweep = vi.spyOn(sweeper, "sweepHead").mockRejectedValue(new Error("no database"));
+  const looks = vi.spyOn(inside, "recordsWith");
+  const tries = () => [...sweeper.failed.values()].map((one) => one.tries);
+  expect(await isUnsure()).toBe(true);
+  await sweeper.sweeping;
+  expect(tries()).toEqual([1]);
+  const looked = looks.mock.calls.length;
+  for (const [at, minutes] of [1, 5, 15].entries()) {
+    clock.now += minutes * 60_000 - 1;
+    expect(await isUnsure()).toBe(true);
+    await sweeper.sweeping;
+    expect(sweep).toHaveBeenCalledTimes(at + 1);
+    // All that time they get the answer that is there: nobody looks into the history for it again.
+    expect(looks).toHaveBeenCalledTimes(looked);
+    clock.now += 1;
+    const answers = await Promise.all([isUnsure(), isUnsure(), isUnsure()]);
+    await sweeper.sweeping;
+    expect(sweep).toHaveBeenCalledTimes(at + 2);
+    // The last try may be over before the last of them has its answer.
+    if (minutes === 15) continue;
+    expect(answers).toEqual([true, true, true]);
+    expect(tries()).toEqual([at + 2]);
+  }
+  expect(await isUnsure()).toBe(false);
+  expect(tries()).toEqual([]);
+  expect(sweep).toHaveBeenCalledTimes(4);
 });
 
 test("an answer during which the sweep came to its end says that it is old", async () => {
