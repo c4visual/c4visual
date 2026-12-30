@@ -393,6 +393,155 @@ describe("what the model knows about the work", () => {
     ]);
   });
 
+  describe("master data of two parts, of which one arrives (#907)", () => {
+    const PARTS = [
+      masterData("teil"),
+      ...["stamm", "preise"].map((id) =>
+        group(`teil.${id}`, { leading: "erp", consumers: ["wms"] }),
+      ),
+      iface("erp_wms", "erp", "wms", { protocol: "rest", carries: ["teil.stamm"] }),
+    ];
+    const reads = (...data: readonly string[]) =>
+      work("p", "auftrag", { id: "lesen", system: "wms", reads: data });
+    /** A process elsewhere that enters `writes` in `system`. */
+    const enters = (
+      writes: readonly string[],
+      { system: at = "wms", ...properties }: Record<string, string> = {},
+    ) =>
+      process("fern", {
+        ...{ department: "vertrieb", properties },
+        steps: [{ id: "tippen", system: at, writes }],
+      });
+    const named = (...items: readonly ModelElement[]) =>
+      next(worked(...PARTS, ...items)).steps.map(({ rule, ways, besides }) => [
+        rule,
+        ways.map(({ data }) => data),
+        // `kunde` of the systems above never gets to `wms` either.
+        besides.flatMap(({ data }) => (data === "data:kunde" ? [] : [data])),
+      ]);
+    const PRICES = [["undelivered", ["data:teil.preise"], []]];
+
+    test.each([
+      ["nothing", [], PRICES],
+      ["the part that arrives anyway", ["teil.stamm"], PRICES],
+      ["the missing part", ["teil.preise"], []],
+      ["the whole object", ["teil"], []],
+    ])("the missing one is named unless it is entered there: %s", (_, writes, expected) => {
+      expect(named(reads("teil"), enters(writes))).toEqual(expected);
+      expect(named(reads("teil.preise"), enters(writes))).toEqual(expected);
+      expect(named(reads("teil.stamm"), enters(writes))).toEqual([]);
+    });
+
+    test("only what is entered in the same system counts, and not by an archived process", () => {
+      expect(named(reads("teil"), enters(["teil"], { system: "shop" }))).toEqual(PRICES);
+      expect(named(reads("teil"), enters(["teil"], { lifecycle: "end_of_life" }))).toEqual(PRICES);
+    });
+
+    test("where no single part is known to be missing, any part that is entered there answers the object", () => {
+      const farbe = [
+        ...[masterData("farbe"), group("farbe.a", { leading: "erp" })],
+        group("farbe.b", { leading: "erp" }),
+      ];
+      expect(named(...farbe, reads("farbe"))).toEqual([["undelivered", ["data:farbe"], []]]);
+      expect(named(...farbe, reads("farbe"), enters(["farbe.a"]))).toEqual([]);
+      // One that is read by itself is not answered by the other.
+      expect(named(...farbe, reads("farbe.b"), enters(["farbe.a"]))).toEqual([
+        ["undelivered", ["data:farbe.b"], []],
+      ]);
+    });
+
+    test("whoever reads one part needs that one, also where the system is a user of the whole object", () => {
+      const ofObject = [
+        masterData("ware", { consumers: ["wms"] }),
+        ...["a", "b"].map((id) => group(`ware.${id}`, { leading: "erp" })),
+      ];
+      const WARE = [["undelivered", ["data:ware"], []]];
+      expect(named(...ofObject, reads("ware.b"))).toEqual(WARE);
+      expect(named(...ofObject, reads("ware.b"), enters(["ware.a"]))).toEqual(WARE);
+      expect(named(...ofObject, reads("ware.b"), enters(["ware.b"]))).toEqual([]);
+      expect(named(...ofObject, reads("ware"), enters(["ware.a"]))).toEqual([]);
+    });
+
+    test("of a whole object that is written, only the part that is read is carried over", () => {
+      const carried = (read: string, ...writes: readonly (readonly string[])[]) =>
+        named(
+          system("crm"),
+          work(
+            "p",
+            "auftrag",
+            ...writes.map((all, at) => ({ id: `pflegen${at}`, system: "crm", writes: all })),
+            { id: "lesen", system: "wms", reads: [read] },
+          ),
+        );
+      expect(carried("teil.stamm", ["teil"])).toEqual([
+        ["handover", ["data:teil.stamm"], ["data:teil.preise"]],
+      ]);
+      // Both are written where the object comes from, in one step or in two.
+      expect(carried("teil", ["teil.preise"], ["teil.stamm"])).toEqual([
+        ["handover", ["data:teil"], []],
+      ]);
+    });
+
+    test("one part carried over by hand does not hide that the other never arrives", () => {
+      const carried = (writes: string) =>
+        work(
+          "p",
+          "auftrag",
+          { id: "pflegen", system: "crm", writes: [writes] },
+          { id: "lesen", system: "wms", reads: ["teil"] },
+        );
+      const byHand = (writes: string, ...more: readonly ModelElement[]) =>
+        named(system("crm"), carried(writes), ...more);
+      expect(byHand("teil.stamm")).toEqual([["handover", ["data:teil"], ["data:teil.preise"]]]);
+      expect(byHand("teil.preise")).toEqual([["handover", ["data:teil"], []]]);
+      expect(byHand("teil")).toEqual([["handover", ["data:teil"], []]]);
+      // Entered there: nothing is missing, beside a handover as little as by itself.
+      expect(byHand("teil.stamm", enters(["teil.preise"]))).toEqual([
+        ["handover", ["data:teil"], []],
+      ]);
+    });
+  });
+
+  test("without an entry as a user nobody knows that a system needs more than the part it gets", () => {
+    const gets = (read: string) =>
+      worked(
+        ...[masterData("teil"), group("teil.stamm", { leading: "erp" })],
+        group("teil.preise", { leading: "erp" }),
+        iface("erp_wms", "erp", "wms", { protocol: "rest", carries: ["teil.stamm"] }),
+        work("p", "auftrag", { id: "lesen", system: "wms", reads: [read] }),
+      );
+    expect(steps(gets("teil"))).toEqual([]);
+    expect(steps(gets("teil.stamm"))).toEqual([]);
+    expect(next(gets("teil.preise")).steps.map(({ ways }) => ways.map(({ data }) => data))).toEqual(
+      [["data:teil.preise"]],
+    );
+  });
+
+  test("a line is there with its header, whoever has entered that", () => {
+    const built = (...writes: readonly string[]) =>
+      worked(
+        transactionData("position", { partOf: "auftrag" }),
+        work("p", "auftrag", { id: "lesen", system: "wms", reads: ["position"] }),
+        work("q", "angebot", { id: "tippen", system: "wms", writes }),
+      );
+    expect(steps(built())).toEqual([["undelivered", "p"]]);
+    expect(steps(built("auftrag"))).toEqual([]);
+    // Carried over by hand, the line comes along as well, whichever step reads it.
+    const byHand = worked(
+      transactionData("position", { partOf: "auftrag" }),
+      work(
+        "p",
+        "auftrag",
+        sells,
+        { id: "holen", system: "wms", reads: ["auftrag"] },
+        { id: "lesen", system: "wms", reads: ["position"] },
+      ),
+    );
+    expect(next(byHand).steps.map(({ rule, ways }) => [rule, ways.length])).toEqual([
+      ["handover", 1],
+    ]);
+  });
+
   test("the order of the rules, at most three, and how many more there are", () => {
     const built = model(
       ...SYSTEMS,

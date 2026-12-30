@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
 import {
   knowledgePages,
@@ -8,9 +8,9 @@ import {
 } from "../db/schema.ts";
 import {
   type Counts,
+  compareWiki,
   type EditionComparison,
   freshAddress,
-  goneOf,
   writeAddresses,
 } from "./addresses.ts";
 import type { StateRow } from "./rows.ts";
@@ -53,11 +53,6 @@ function hasSameNumbers(now: readonly Article[], before: ReadonlyMap<string, Art
   return same >= other;
 }
 
-export interface MovedArticles extends Pick<EditionComparison, "addresses"> {
-  /** What the report says of the state, by articles instead of places. `changed`: what the number counted by places has to change by. */
-  readonly counts: Record<"added" | "changed" | "gone", number>;
-}
-
 /**
  * The addresses of a state of a wiki that come from its articles being the same as in the one in use, by their numbers. `undefined` when these say nothing: then an address belongs
  * to its title.
@@ -65,7 +60,7 @@ export interface MovedArticles extends Pick<EditionComparison, "addresses"> {
 export async function movedArticles(
   tx: Database,
   { id, base }: { readonly id: string; readonly base: string },
-): Promise<MovedArticles | undefined> {
+): Promise<EditionComparison["addresses"] | undefined> {
   if (!(await isSameWiki(tx, id, base))) return undefined;
   const [old, now] = [await articlesOf(tx, base), await articlesOf(tx, id)];
   const before = new Map(old.map((one) => [one.key, one]));
@@ -102,64 +97,39 @@ export async function movedArticles(
       for (const { address } of numbered.get(pageId) ?? []) taken.add(address);
 
   const addresses = new Map<string, string>();
-  /** Articles of the state in use that are there still, at whatever place. */
-  const stayed = new Set([...was.values()].map(({ key }) => key));
-  let [added, changed] = [0, 0];
   for (const one of now) {
-    const earlier = was.get(one.key);
     // The address of an article that is somewhere else by now never leads to the one that took its title.
     const address =
-      earlier?.address ?? (taken.has(one.address) ? freshAddress({ id }, one.key) : one.address);
+      was.get(one.key)?.address ??
+      (taken.has(one.address) ? freshAddress({ id }, one.key) : one.address);
     if (address !== one.address) addresses.set(one.key, address);
-    if (earlier !== undefined) {
-      if (!before.has(one.key)) changed++;
-      continue;
-    }
-    const there = before.get(one.key);
-    if (there !== undefined && !stayed.has(there.key)) stayed.add(there.key);
-    else {
-      added++;
-      // Something stood at this place, and it has moved away.
-      if (there !== undefined) changed--;
-    }
   }
-  return { addresses, counts: { added, changed, gone: old.length - stayed.size } };
+  return addresses;
 }
 
-/** At the end of a state of a wiki: gives its pages their addresses, and answers what its report has to say then. */
+/** At the end of a state of a wiki: gives its pages their addresses, and answers what its report has to say then. What is the same was counted when it came. */
 export async function settleWiki(
   tx: Database,
-  { id, base, report }: Pick<StateRow, "id" | "base" | "report">,
+  { id, base }: Pick<StateRow, "id" | "base">,
 ): Promise<Partial<Counts>> {
-  const moved = base === null ? undefined : await movedArticles(tx, { id, base });
-  if (moved === undefined) return { gone: await goneOf(tx, base, id) };
-  const { addresses, counts } = moved;
-  // First out of the way: two articles may have changed places, and no address may be there twice.
-  await writeAddresses(tx, id, new Map([...addresses.keys()].map((key) => [key, `- ${key}`])));
-  await writeAddresses(tx, id, addresses);
-  return { ...counts, changed: Math.max(0, report.changed + counts.changed) };
+  if (base === null) return { gone: 0 };
+  const addresses = await movedArticles(tx, { id, base });
+  if (addresses !== undefined) {
+    // First out of the way: two articles may have changed places, and no address may be there twice.
+    await writeAddresses(tx, id, new Map([...addresses.keys()].map((key) => [key, `- ${key}`])));
+    await writeAddresses(tx, id, addresses);
+  }
+  const { added, changed, gone } = (await compareWiki(tx, { id, base })).counts;
+  return { added, changed, gone };
 }
 
-/**
- * The numbers of a prepared state of a wiki from its pages, as `store` counts them while they come in: for one that lost pages. A page that could not be read
- * stands there as it was, with its day, and is none of them; without a picture that had to go it counts as changed.
- */
+/** The numbers of a prepared state of a wiki that lost pages, or whose state in use did. */
 export async function countWiki(
   tx: Database,
   { id, base, status }: Pick<StateRow, "id" | "base" | "status">,
-): Promise<Counts> {
-  const { rows } = (await tx.execute(sql`
-    select count(*) filter (where b.key is null)::int as added,
-      count(*) filter (where b.page <> p.page)::int as changed,
-      count(*) filter (where b.page = p.page and b.read_at <> p.read_at)::int as same
-    from knowledge_state_pages p
-    left join knowledge_state_pages b on b.state = ${base}::uuid and b.key = p.key
-    where p.state = ${id}`)) as unknown as { rows: Counts[] };
-  const byPlace = rows[0] ?? {};
-  // What is gone, and what was moved, is known when it has ended.
-  if (status === "filling" || base === null) return byPlace;
-  const moved = await movedArticles(tx, { id, base });
-  if (moved === undefined) return { ...byPlace, gone: await goneOf(tx, base, id) };
-  const { added, changed, gone } = moved.counts;
-  return { ...byPlace, added, changed: Math.max(0, (byPlace.changed ?? 0) + changed), gone };
+): Promise<Partial<Counts>> {
+  if (status !== "filling") return (await compareWiki(tx, { id, base })).counts;
+  // What is gone is known when it has ended.
+  const { gone: _, ...counts } = (await compareWiki(tx, { id, base }, "key")).counts;
+  return counts;
 }

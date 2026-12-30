@@ -63,6 +63,16 @@ describe("content controls", () => {
     expect(both({ body: empty + next })).toEqual(["Text\n", {}]);
   });
 
+  test("a field keeps what somebody has filled in, and only a hint is left out", () => {
+    const field = (properties: string) =>
+      both({ body: control(properties, p("Halle 7")) + p("danach") });
+    const said = (value: string) => `<w:showingPlcHdr w:val="${value}"/>`;
+    for (const filled of ["", said("0"), said("false"), said("off")])
+      expect([filled, field(filled)]).toEqual([filled, ["Halle 7\n\ndanach\n", {}]]);
+    for (const hint of ["<w:showingPlcHdr/>", said("1"), said("true"), said("on")])
+      expect([hint, field(hint)]).toEqual([hint, ["danach\n", {}]]);
+  });
+
   test("in one that is left out, and the text behind them", () => {
     const inner = control("", p("innen")) + control("<w:showingPlcHdr/>", p("Klicken"));
     const body = control("<w:showingPlcHdr/>", inner + p("Klicken")) + p("danach");
@@ -318,4 +328,22 @@ describe("text", () => {
     );
     expect(both({ body })).toEqual(["| a | b |\n| --- | --- |\n", { hidden_text: 1 }]);
   });
+});
+
+test("one line and two lines through a text are two switches, and one that is off leaves the other", () => {
+  const lost = (format: string, styles = "") => both({ body: p(r("Text", format)), styles })[1];
+  for (const struck of [
+    "<w:strike/>",
+    "<w:dstrike/>",
+    '<w:strike/><w:dstrike w:val="0"/>',
+    '<w:dstrike/><w:strike w:val="false"/>',
+  ])
+    expect([struck, lost(struck)]).toEqual([struck, { strikethrough: 1 }]);
+  expect(lost('<w:strike w:val="0"/><w:dstrike w:val="0"/>')).toEqual({});
+  // A run takes back what its style says, with the same switch only.
+  const style = `<w:style w:type="character" w:styleId="Gone"><w:name w:val="gone"/><w:rPr><w:strike/></w:rPr></w:style>`;
+  expect(lost('<w:rStyle w:val="Gone"/><w:dstrike w:val="0"/>', style)).toEqual({
+    strikethrough: 1,
+  });
+  expect(lost('<w:rStyle w:val="Gone"/><w:strike w:val="0"/>', style)).toEqual({});
 });
