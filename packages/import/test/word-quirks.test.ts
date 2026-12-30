@@ -63,15 +63,14 @@ describe("content controls", () => {
     expect(both({ body: empty + next })).toEqual(["Text\n", {}]);
   });
 
-  test("one that says it shows no hint keeps what somebody has filled in", () => {
-    for (const off of ["0", "false", "off"])
-      expect(both({ body: control(`<w:showingPlcHdr w:val="${off}"/>`, p("Halle 7")) })).toEqual([
-        "Halle 7\n",
-        {},
-      ]);
-    expect(
-      both({ body: control('<w:showingPlcHdr w:val="1"/>', p("Klicken")) + p("danach") }),
-    ).toEqual(["danach\n", {}]);
+  test("a field keeps what somebody has filled in, and only a hint is left out", () => {
+    const field = (properties: string) =>
+      both({ body: control(properties, p("Halle 7")) + p("danach") });
+    const said = (value: string) => `<w:showingPlcHdr w:val="${value}"/>`;
+    for (const filled of ["", said("0"), said("false"), said("off")])
+      expect([filled, field(filled)]).toEqual([filled, ["Halle 7\n\ndanach\n", {}]]);
+    for (const hint of ["<w:showingPlcHdr/>", said("1"), said("true"), said("on")])
+      expect([hint, field(hint)]).toEqual([hint, ["danach\n", {}]]);
   });
 
   test("in one that is left out, and the text behind them", () => {
