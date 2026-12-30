@@ -123,6 +123,24 @@ Titel, Version und Ausgabe der alten Datei kommen nicht mit: Tragen Sie die der 
 | Zip | Die Ordner werden zum Inhaltsverzeichnis. PDF-, PowerPoint- und Word-Dateien darin werden nicht gelesen; wählen Sie diese direkt |
 | `.ppt`, `.doc`, `.chm`, Dateien mit Makros oder Kennwort | Werden abgewiesen, und die App sagt, wie Sie sie speichern |
 
+### Was aus einer Datei wird
+
+**Was aus einer PDF-Datei wird.** Überschriften, Listen, Tabellen und Bilder kommen aus den Angaben in der Datei, sonst aus der Anordnung des Textes. Eine Tabelle, die nicht eindeutig ist, bleibt Zeile für Zeile so stehen, wie
+sie gedruckt ist. Wo sich die Reihenfolge des Textes auf zwei Arten lesen lässt, sagt es die Seite und nennt die Stelle im Original. Text, den auf der Seite niemand sieht, etwa ein Name unter einem schwarzen Balken, wird weggelassen und gezählt, wo C4visual sicher ist. Im Zweifel bleibt er stehen, mit einem Hinweis, und auf einer gescannten Seite können unkenntlich gemachte Namen trotzdem herauskommen ([was vorher aus der Datei heraus muss](#dateien-einbringen)).
+Eine gescannte Seite kommt als Bild; was ein Scanner erkannt hat, steht darunter mit dem Hinweis, dass es falsch sein kann. Die App sagt für jede Datei, wie viele Seiten keinen Text haben und was fehlt.
+Ausprobiert haben wir Dateien aus LibreOffice, Browsern, TeX und mehreren PDF-Programmen, nicht aber Dateien, die Microsoft Office selbst gespeichert hat. Eine Tabelle, die über die Breite von zwei Seiten geht, bleibt geteilt:
+Auf der zweiten Seite stehen Werte ohne die Namen ihrer Zeilen.
+
+**Was aus den anderen Dateien wird.**
+
+- *PowerPoint* (`.pptx`): eine Seite je Folie mit Titel, Texten, Tabellen, Bildern und Notizen. Eine Folie, die in der Präsentation ausgeblendet ist, ist gekennzeichnet. Was neben der Folie steht, wird weggelassen und gezählt. Ein zugeschnittenes Bild kommt ganz mit, und die App sagt es. Text, dessen Kasten ganz unter einem undurchsichtigen Rechteck oder einer Ellipse liegt, wird weggelassen und gezählt. Ist er nur zum Teil verdeckt, von einem Bild, von einer anderen Form oder in der Vorführung nur zeitweise, kommt er ganz mit, und die App sagt es: Was niemand lesen darf, nehmen Sie vorher aus der Datei. Diagramme, Zeichnungen und Formeln fehlen; die App sagt, wie viele.
+- *Word* (`.docx`): eine Seite je Hauptkapitel. Textfelder, Fußnoten und Formeln fehlen und werden gezählt, verborgener Text auch.
+- *Zip* mit HTML- oder Markdown-Seiten und ihren Bildern, zum Beispiel ein als Dateien gespeichertes Wiki: Die Ordner werden zum Inhaltsverzeichnis, und Links zwischen den Seiten funktionieren. PDF-, PowerPoint- und Word-Dateien darin werden nicht gelesen; die App nennt ihre Anzahl, und Sie wählen sie direkt.
+
+Kopf- und Fußzeilen von PDF-, PowerPoint- und Word-Dateien werden weggelassen und gezählt, und die App sagt es, wenn ein Vermerk wie *vertraulich* darin steht. Jeden solchen Vermerk findet sie nicht.
+
+Ältere Formate (`.ppt`, `.doc`, `.chm`) und Dateien mit Makros werden abgewiesen, und die App sagt, wie man sie speichert.
+
 ### Was die Hinweise auf den Seiten bedeuten
 
 Eine Seite zeigt lieber weniger als etwas Falsches. Was fehlt oder unsicher ist, steht dabei, außer Seitenzahlen. Bei Word steht es an der Datei als Ganzes, nicht am einzelnen Kapitel:

@@ -9263,6 +9263,7 @@
           "warning": "Warnings"
         }
       },
+      "findingsHere": "{{number}} in this department, {{all}} in total",
       "findings_one": "{{count}} finding",
       "findings_other": "{{count}} findings",
       "findings_zero": "No finding",
@@ -9817,6 +9818,7 @@
       "moreElements": "More elements",
       "notifications": "Notifications",
       "notificationsHint": "Which emails C4visual sends",
+      "page": "Page",
       "password": "Change password",
       "passwordHint": "The password of your local account",
       "people": "People",

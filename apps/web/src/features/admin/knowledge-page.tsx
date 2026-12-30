@@ -18,6 +18,7 @@ import { formatDateTime } from "../account/api-tokens";
 import { Chip, Panel, PanelMessage } from "../views/ui/panel";
 import { AdminNote, AdminPage, useIsAdmin, useReloadSessionWhenForbidden } from "./admin-page";
 import {
+  KNOWLEDGE_IDLE_POLL_MS,
   knowledgeContainerQuery,
   knowledgeIndexQuery,
   useRebuildKnowledgeIndex,
@@ -166,7 +167,11 @@ function StateNote({ status }: { readonly status: KnowledgeContainerResponse }) 
 function SearchPanel() {
   const { t } = useTranslation();
   const { locale } = useLocale();
-  const { data: index } = useQuery(knowledgeIndexQuery);
+  // Also when it is complete: content comes in while the page is open, and what the meaning needs is computed long after the words are there.
+  const { data: index } = useQuery({
+    ...knowledgeIndexQuery,
+    refetchInterval: KNOWLEDGE_IDLE_POLL_MS,
+  });
   const rebuild = useRebuildKnowledgeIndex();
   if (index === undefined) return null;
   const passages = index.passages.toLocaleString(locale);
