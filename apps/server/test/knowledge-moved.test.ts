@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { expect, test } from "vitest";
 import { knowledgeSitePages, knowledgeSites, knowledgeStates } from "../src/db/schema.ts";
 import { pageKey } from "../src/knowledge/entrance.ts";
+import { forgetList } from "../src/knowledge/moved.ts";
 import { useTestServer } from "./helpers.ts";
 import { knowledgeWorld, page } from "./knowledge-world.ts";
 
@@ -52,12 +53,15 @@ async function world() {
       stays = [],
       unread = [],
       notReached = [],
+      isWhole = false,
       path = "https://wiki.example.com/wiki/$1",
     }: {
       stays?: string[];
       unread?: [title: string, pageId: number][];
       /** Named by the list, when the reading was stopped before it came to them. */
       notReached?: [title: string, pageId: number][];
+      /** The list came to its end: what it does not name the wiki does not have any more. */
+      isWhole?: boolean;
       path?: string;
     } = {},
   ) => {
@@ -65,7 +69,7 @@ async function world() {
     const state = await w.entrance.open(id, w.by(), { uploaded: false });
     const mediaWiki = { ...WIKI, articles: path };
     const site = { state, start: at("A"), pictures: false, pause: 1, startedAt: new Date() };
-    await w.server.db.insert(knowledgeSites).values({ ...site, mediaWiki });
+    await w.server.db.insert(knowledgeSites).values({ ...site, mediaWiki, isListed: isWhole });
     const named = [...unread, ...notReached];
     if (named.length > 0)
       await w.server.db.insert(knowledgeSitePages).values(
@@ -79,7 +83,10 @@ async function world() {
       unread: unread.map(([title]) => ({ reference: at(title), code: "unreadable" as const })),
     });
     expect(answer).toMatchObject({ stored: true });
-    await w.entrance.end(state, notReached.length > 0 ? "stopped" : "complete");
+    // As the job of a site ends: its list goes, but for what has to stay with the state.
+    await w.entrance.end(state, notReached.length > 0 ? "stopped" : "complete", undefined, {
+      within: (tx) => forgetList(tx, state, mediaWiki),
+    });
     // Whatever a test looks at: no state may say a number that its lists do not have.
     await report();
     return state;
@@ -209,18 +216,85 @@ test("when a moved article cannot be read, its address leads nowhere rather than
   expect(await w.addressOf(id, at("A"))).not.toBe(pageKey(at("A")));
 });
 
-test("an article that could not be read after its move is a new one when it comes back", async () => {
+test("an article that could not be read after its move has its old address again when it comes back", async () => {
   const { w, id, report, read, next } = await world();
   await next([article("A", 1), article("C", 3), article("D", 4)]);
   await w.use(id);
   await next([article("A", 9)], { stays: ["C", "D"], unread: [["B", 1]] });
   await w.use(id);
+  // Until then the old link leads nowhere, and never to the article that has its title now.
+  expect(await read("A")).toBe("knowledge_page_gone");
   const own = await w.addressOf(id, at("A"));
   await next([article("B", 1)], { stays: ["A", "C", "D"] });
+  // It was not in use, so it is a new page of this state.
   expect(await report()).toMatchObject({ added: 1, changed: 0, same: 3, gone: 0, unread: {} });
   await w.use(id);
-  expect([await read("A"), await read("B")]).toEqual(["knowledge_page_gone", "Artikel 1"]);
-  expect(await w.addressOf(id, at("A"))).toBe(own);
+  expect(await read("A")).toBe("Artikel 1");
+  expect([await w.addressOf(id, at("B")), await w.addressOf(id, at("A"))]).toEqual([
+    pageKey(at("A")),
+    own,
+  ]);
+});
+
+test("the old address waits over several updates, also when nobody has taken the title, and is kept from whoever takes it later", async () => {
+  const { w, id, read, next } = await world();
+  await next([article("A", 1), article("C", 3), article("D", 4)]);
+  await w.use(id);
+  await next([], { stays: ["C", "D"], unread: [["B", 1]], isWhole: true });
+  await w.use(id);
+  // Stopped before its list was whole: that says nothing of an article it does not name.
+  await next([], { stays: ["C", "D"], notReached: [["E", 5]] });
+  await w.use(id);
+  await next([article("A", 9)], { stays: ["C", "D"], unread: [["B", 1]], isWhole: true });
+  await w.use(id);
+  expect(await read("A")).toBe("knowledge_page_gone");
+  expect(await w.addressOf(id, at("A"))).not.toBe(pageKey(at("A")));
+  // It has moved once more by now.
+  await next([article("Endlich", 1)], { stays: ["A", "C", "D"], isWhole: true });
+  await w.use(id);
+  expect(await read("A")).toBe("Artikel 1");
+  await next([], { stays: ["Endlich", "A", "C", "D"], isWhole: true });
+  await w.use(id);
+  expect(await read("A")).toBe("Artikel 1");
+});
+
+test("an article that moves back to its old title, and one that was reached after a stop, have their address again", async () => {
+  const { w, id, read, next } = await world();
+  await next([article("A", 1), article("B", 2), article("C", 3), article("D", 4)]);
+  await w.use(id);
+  await next([], { stays: ["C", "D"], unread: [["A_neu", 1]], notReached: [["B_neu", 2]] });
+  await w.use(id);
+  await next([article("A", 1), article("B_neu", 2)], { stays: ["C", "D"] });
+  await w.use(id);
+  expect([await read("A"), await read("B")]).toEqual(["Artikel 1", "Artikel 2"]);
+});
+
+test("the address of an article the wiki has deleted waits for nobody", async () => {
+  const { w, id, read, next } = await world();
+  await next([article("A", 1), article("C", 3), article("D", 4)]);
+  await w.use(id);
+  await next([], { stays: ["C", "D"], unread: [["B", 1]], isWhole: true });
+  await w.use(id);
+  // A whole list without it: whoever has the title now has the address, as with any page that was deleted.
+  await next([article("A", 9)], { stays: ["C", "D"], isWhole: true });
+  await w.use(id);
+  expect(await read("A")).toBe("Artikel 9");
+});
+
+test("what waits belongs to its wiki: numbers of another one, or of one that was built anew, get nothing", async () => {
+  for (const isOther of [true, false]) {
+    const { w, id, next } = await world();
+    await next([article("A", 1), article("C", 3), article("D", 4)]);
+    await w.use(id);
+    await next([], { stays: ["C", "D"], unread: [["B", 1]] });
+    await w.use(id);
+    const path = "https://wiki.example.com/wiki/v2/$1";
+    if (isOther) await next([article("v2/X", 1), article("v2/C", 3)], { path });
+    else await next([article("X", 1), article("C", 33), article("D", 44)]);
+    await w.use(id);
+    const title = isOther ? "v2/X" : "X";
+    expect(await w.addressOf(id, at(title))).toBe(pageKey(at(title)));
+  }
 });
 
 test("a reading that is stopped before it comes to a moved article counts the one at its old title as new", async () => {
