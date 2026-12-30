@@ -437,7 +437,7 @@ describe("what an admin reads of the index", () => {
       const { json } = await w.call(admin, "GET", "/api/v1/admin/knowledge-index");
       return [json.passages, json.complete ? "complete" : "building"];
     };
-    return { ...w, index, sweep: () => w.server.app.passageIndex.sweep() };
+    return { ...w, admin, index, sweep: () => w.server.app.passageIndex.sweep() };
   };
   const HELP = {
     "catalog/hilfe.c4v":
@@ -476,6 +476,21 @@ describe("what an admin reads of the index", () => {
     for (const table of [searchPassages, searchTerms, searchTotals])
       await w.server.db.delete(table);
     expect(await w.index()).toEqual([0, "building"]);
+    await w.sweep();
+    expect(await w.index()).toEqual([2, "complete"]);
+  });
+
+  test("when main cannot be read, the pages are counted, it is not complete, and it can be made anew", async () => {
+    const w = await counted(HELP);
+    await w.inUse("Handbuch", { A: "Lager" });
+    await w.sweep();
+    const broken = vi
+      .spyOn(w.server.app.models, "getCompiled")
+      .mockRejectedValue(new Error("the volume is away"));
+    expect(await w.index()).toEqual([1, "building"]);
+    const url = "/api/v1/admin/knowledge-index/rebuild";
+    expect((await w.call(w.admin, "POST", url)).status).toBe(200);
+    broken.mockRestore();
     await w.sweep();
     expect(await w.index()).toEqual([2, "complete"]);
   });

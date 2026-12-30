@@ -1,5 +1,5 @@
 import { ROUTES as API } from "@c4visual/api-contract";
-import type { FastifyInstance } from "fastify";
+import type { FastifyBaseLogger, FastifyInstance } from "fastify";
 import { principalOf, requireAuth, transportOf } from "../auth/access.ts";
 import { clientKey } from "../auth/client-key.ts";
 import { hasRole } from "../auth/roles.ts";
@@ -9,7 +9,7 @@ import type { KnowledgeSourceService } from "../knowledge/sources.ts";
 import { type FilePassages, requirePlace } from "../knowledge-jobs/file-passage.ts";
 import type { SiteUpdates } from "../knowledge-jobs/site-updates.ts";
 import type { KnowledgeSites } from "../knowledge-jobs/sites.ts";
-import type { ModelService } from "../model/model-service.ts";
+import type { CompiledRef, ModelService } from "../model/model-service.ts";
 import type { KnowledgeSearch } from "../search/knowledge-search.ts";
 import type { Meaning } from "../search/meaning.ts";
 import type { PassageIndex } from "../search/passage-index.ts";
@@ -73,15 +73,27 @@ export function registerKnowledgeRoutes(
     );
   });
 
-  const indexed = async () => ({
-    ...(await deps.index.progress(await deps.models().getCompiled("main"))),
-    meaning: deps.meaning.state,
-  });
-  addContractRoute(app, API.knowledgeIndex, indexed);
+  const indexed = async (log: FastifyBaseLogger) => {
+    let main: CompiledRef | null = null;
+    let isRead = true;
+    try {
+      main = await deps.models().getCompiled("main");
+    } catch (error) {
+      // The pages are counted all the same, and the index can be made anew.
+      log.error(
+        { err: error },
+        "knowledge search: main could not be read, its documents are not counted",
+      );
+      isRead = false;
+    }
+    const { complete, ...counted } = await deps.index.progress(main);
+    return { ...counted, complete: complete && isRead, meaning: deps.meaning.state };
+  };
+  addContractRoute(app, API.knowledgeIndex, (_input, request) => indexed(request.log));
   addContractRoute(app, API.rebuildKnowledgeIndex, async (_input, request) => {
     await deps.index.rebuild();
     request.log.info("index of the knowledge search is made anew");
-    return indexed();
+    return indexed(request.log);
   });
 
   addContractRoute(app, API.knowledgeSource, ({ params }, request) =>

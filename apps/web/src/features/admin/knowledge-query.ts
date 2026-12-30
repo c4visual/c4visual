@@ -34,8 +34,6 @@ export function useStartKnowledgeSelfTest() {
 export const knowledgeIndexQuery = queryOptions({
   queryKey: ["admin", "knowledge-index"],
   queryFn: ({ signal }) => callApi(ROUTES.knowledgeIndex, { signal }),
-  // Also when it is complete: content comes in while the page is open, and the numbers of the meaning are computed long after the words are there.
-  refetchInterval: KNOWLEDGE_IDLE_POLL_MS,
 });
 
 export function useRebuildKnowledgeIndex() {
