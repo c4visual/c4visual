@@ -917,7 +917,7 @@
       "loading": "Status wird geladen …",
       "never": "noch keiner",
       "note": {
-        "off": "<b>Es ist kein Wissens-Container eingerichtet.</b> C4visual arbeitet ohne ihn wie gewohnt. Um ihn bei einer Installation mit <code>compose.yaml</code> einzuschalten, setzen Sie in der Datei <code>.env</code> <code>{{profiles}}=knowledge</code> und <code>{{token}}</code> (oder <code>{{tokenFile}}</code>) und starten Sie C4visual neu. Für den Schnellstart, Kubernetes und einzelne Container gibt es eigene Wege; sie stehen in der Anleitung.",
+        "off": "<b>Es ist kein Wissens-Container eingerichtet.</b> C4visual arbeitet ohne ihn wie gewohnt. Um ihn bei einer Installation mit <code>compose.yaml</code> einzuschalten, setzen Sie <code>{{profiles}}=knowledge</code> und <code>{{token}}</code> (oder <code>{{tokenFile}}</code>) in der Datei <code>.env</code> und starten Sie C4visual neu. Für den Schnellstart, Kubernetes und einzelne Container gibt es eigene Wege; sie stehen in der Anleitung.",
         "offButAsked": "<b>Jemand hat nach Aufträgen für einen Wissens-Container gefragt</b> ({{asked}}), aber hier ist keiner eingerichtet. Ist es Ihr Container, setzen Sie <code>{{token}}</code> (oder <code>{{tokenFile}}</code>) auf beiden Seiten auf denselben Wert und starten Sie beide neu.",
         "refused": "<b>Jemand hat mit falschen Zugangsdaten nach Aufträgen gefragt</b> (zuletzt {{asked}}). Ist es Ihr Wissens-Container, setzen Sie <code>{{token}}</code> auf beiden Seiten auf denselben Wert und starten Sie beide neu.",
         "unreachable": "<b>Der Wissens-Container ist nicht erreichbar</b>, seit {{since}}. Neue Inhalte warten, bis er wieder da ist. Prüfen Sie, ob er läuft, und sehen Sie in sein Protokoll.",
