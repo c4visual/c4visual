@@ -10,7 +10,10 @@ import { originalText } from "./original";
 export function NamedPages(props: {
   readonly currentRef: string;
   readonly source: string;
-  readonly text: "knowledge.state.samePlace" | "knowledge.updates.picturesGone";
+  readonly text:
+    | "knowledge.state.samePlace"
+    | "knowledge.state.samePlaceOfWiki"
+    | "knowledge.updates.picturesGone";
   /** What the text counts. */
   readonly count: number;
   /** By their title where it may be told, else by where they come from. */

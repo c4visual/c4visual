@@ -14,6 +14,7 @@ import { countFiles } from "./addresses.ts";
 import { countWiki } from "./moved.ts";
 import { dropPages, dropUnshown, type LockedState, lockState, type StateRow } from "./rows.ts";
 import { settle } from "./tree.ts";
+import { articlesOf, hostOf, isPath, titleIn, wikiOf } from "./wikis.ts";
 
 // Pages an Expert took out for good below a system (ADR-0053 §7): how one is told again, and how such pages leave the states that have them.
 
@@ -33,18 +34,17 @@ interface Page {
 
 export interface RemovedPages {
   readonly rows: readonly RemovedRow[];
-  /** Whether the page is one of them. One of a wiki by its address, its number or its text, one of a file by its text only. */
-  has(page: Page, isWiki: boolean): boolean;
+  /** Whether the page is one of them. One of a wiki by its address, its text, or its number in the same wiki, one of a file by its text only. `wiki`: `wikiOf`; `null` for files. */
+  has(page: Page, wiki: string | null): boolean;
+  /**
+   * Whether it may be one of them and nobody can tell: the wiki has moved to another path, or it is another version of it; or a version before 0.6.6 wrote the page down, and its
+   * address may be one of two wikis whose paths lie inside each other. Such a page comes in, and a person looks at it.
+   */
+  mayHave(page: Page, wiki: string | null): boolean;
   /** Whether a page of this name was taken out: enough for a reader who says that it stays. */
   names(reference: string): boolean;
   /** Whether one was taken out at this place without barring it: whatever else stands there now, a person has to look at it. */
   hadAt(reference: string): boolean;
-}
-
-/** The wiki a page comes from: numbers and names of pages mean something only there. */
-export function wikiOf(original: KnowledgeOriginal): string | null {
-  if (original.kind !== "web" || !URL.canParse(original.url)) return null;
-  return new URL(original.url).host;
 }
 
 /** The targets of links between pages carry the name of the file or the page's place in it. */
@@ -67,26 +67,67 @@ export function removedPages(rows: readonly RemovedRow[]): RemovedPages {
   const named = new Set(rows.map(({ reference }) => reference));
   const places = new Set(rows.flatMap((row) => (row.wiki === null ? [row.reference] : [])));
   const texts = new Set(rows.flatMap(({ textHash }) => (textHash === null ? [] : [textHash])));
-  const ofWikis = rows.filter(({ wiki }) => wiki !== null);
-  const addresses = new Set(ofWikis.map(({ wiki, reference }) => `${wiki} ${reference}`));
-  const numbers = new Set(
-    ofWikis.flatMap(({ wiki, pageId }) => (pageId === null ? [] : [`${wiki} ${pageId}`])),
+  const ofWikis = rows.flatMap((row) => (row.wiki === null ? [] : [{ ...row, wiki: row.wiki }]));
+  const addresses = new Set(ofWikis.map(({ wiki, reference }) => `${hostOf(wiki)} ${reference}`));
+  const numbers = Map.groupBy(
+    ofWikis.filter(({ pageId }) => pageId !== null),
+    ({ pageId }) => pageId as number,
   );
+  const sameNumber = ({ pageId }: Page) => (pageId == null ? [] : (numbers.get(pageId) ?? []));
+  const has = (page: Page, wiki: string | null) => {
+    if (rows.length === 0) return false;
+    if (wiki !== null) {
+      if (addresses.has(`${hostOf(wiki)} ${page.reference}`)) return true;
+      if (sameNumber(page).some((row) => isSameWiki(row, wiki))) return true;
+    }
+    const hash = page.textHash ?? (page.text === undefined ? null : textHashOf(page.text));
+    return hash !== null && texts.has(hash);
+  };
   return {
     rows,
     names: (reference) => named.has(reference),
     hadAt: (reference) => places.has(reference),
-    has: (page, isWiki) => {
-      if (rows.length === 0) return false;
-      if (isWiki) {
-        const wiki = wikiOf(page.original);
-        if (addresses.has(`${wiki} ${page.reference}`)) return true;
-        if (page.pageId != null && numbers.has(`${wiki} ${page.pageId}`)) return true;
-      }
-      const hash = page.textHash ?? (page.text === undefined ? null : textHashOf(page.text));
-      return hash !== null && texts.has(hash);
-    },
+    has,
+    mayHave: (page, wiki) =>
+      wiki !== null &&
+      !has(page, wiki) &&
+      sameNumber(page).some((row) => mayBeSameWiki(row, wiki, page.reference)),
   };
+}
+
+type OfWiki = RemovedRow & { readonly wiki: string };
+
+/** Of a page that a version before 0.6.6 wrote down its address tells the wiki: it stands right where the articles do. */
+const isSameWiki = (row: OfWiki, wiki: string) =>
+  isPath(row.wiki)
+    ? row.wiki === wiki
+    : row.wiki === hostOf(wiki) && titleIn(wiki, row.reference)?.includes("/") === false;
+
+function mayBeSameWiki(row: OfWiki, wiki: string, reference: string): boolean {
+  if (hostOf(row.wiki) !== hostOf(wiki)) return false;
+  // A subpage of this one, or an article of another one whose path lies in it.
+  if (!isPath(row.wiki) && titleIn(wiki, row.reference) !== undefined) return true;
+  const title = titleIn(wiki, reference);
+  if (title === undefined) return false;
+  return isPath(row.wiki)
+    ? titleIn(row.wiki, row.reference) === title
+    : /[/=]$/.test(row.reference.slice(0, -title.length)) && row.reference.endsWith(title);
+}
+
+/**
+ * What is written down of a page that is taken out for good. One of a wiki with a number takes two rows, for the way back to 0.6.5, which knows the host only: by the first it keeps
+ * the page out at its address and with its text, and the number, which it would look for in every wiki of the host, stands in the second, where it finds nothing.
+ */
+export function rowsOf(
+  page: Pick<RemovedRow, "reference" | "pageId" | "textHash">,
+  wiki: string | null,
+): RemovedRow[] {
+  if (wiki === null) return [{ ...page, wiki }];
+  const { reference, pageId } = page;
+  return [
+    { ...page, wiki: hostOf(wiki), pageId: null },
+    ...(pageId === null ? [] : [{ reference, wiki, pageId, textHash: null }]),
+  ];
 }
 
 type Report = StateRow["report"];
@@ -170,7 +211,13 @@ export async function takeOut(
     rows.flatMap(({ pageId }) => pageId ?? []),
     "bigint",
   );
+  const articles = await articlesOf(
+    tx,
+    states.map(({ id }) => id),
+  );
   const unshown = new Set<string>();
+  /** Pages of a prepared state that may be one that is taken out, for a person to look at. */
+  const doubtful = new Map<string, Report["samePlaces"]>();
   const pages = new Set<number>();
   const references = new Set<string>();
   /** What each state lost, by reference. */
@@ -207,9 +254,19 @@ export async function takeOut(
           ),
         ),
       );
+    const wiki = ({ original }: Page) => (isWiki ? wikiOf(original, articles(id)) : null);
     const out = maybe.filter(
-      (page) => (also?.state === id && page.key === also.key) || removed.has(page, isWiki),
+      (page) => (also?.state === id && page.key === also.key) || removed.has(page, wiki(page)),
     );
+    if (state.status !== "live")
+      doubtful.set(
+        id,
+        maybe.flatMap((page) =>
+          !out.includes(page) && removed.mayHave(page, wiki(page))
+            ? [{ key: page.key, original: page.original }]
+            : [],
+        ),
+      );
     if (out.length === 0) continue;
     lost.set(id, new Set(out.map(({ reference }) => reference)));
     const unread =
@@ -280,7 +337,8 @@ export async function takeOut(
     ...rows.flatMap(({ wiki, reference }) => (wiki === null ? [reference] : [])),
   ].filter((name) => !rows.some(({ wiki, reference }) => wiki !== null && reference === name));
   for (const { id, status } of states)
-    if (status !== "live") await namePlaces(tx, id, places, input.now);
+    if (status !== "live")
+      await namePlaces(tx, id, { references: places, pages: doubtful.get(id) ?? [] }, input.now);
   // Last, as everybody: the pages, then the total.
   await dropPages(tx, [...pages]);
   return [...unshown];
@@ -424,20 +482,22 @@ function reportWithout(
 async function namePlaces(
   tx: Database,
   state: string,
-  references: readonly string[],
+  of: { readonly references: readonly string[]; readonly pages: Report["samePlaces"] },
   now: Date,
 ): Promise<void> {
-  const found = await tx
+  const there = await tx
     .select({ key: knowledgeStatePages.key, original: knowledgePages.original })
     .from(knowledgeStatePages)
     .innerJoin(knowledgePages, eq(knowledgePages.id, knowledgeStatePages.page))
     .where(
       and(
         eq(knowledgeStatePages.state, state),
-        sql`${knowledgePages.reference} = any(${sql.param(references)}::text[])`,
+        sql`${knowledgePages.reference} = any(${sql.param(of.references)}::text[])`,
       ),
     )
     .orderBy(knowledgeStatePages.key);
+  const known = new Set(there.map(({ key }) => key));
+  const found = [...there, ...of.pages.filter(({ key }) => !known.has(key))];
   const row = found.length === 0 ? undefined : await lockState(tx, state);
   if (row === undefined) return;
   await tx

@@ -7642,6 +7642,8 @@
       "removed_other": "{{number}} pages were removed for good earlier and stay out.",
       "report_one": "{{pages}} page: <added>{{added}} new</added>, <changed>{{changed}} changed</changed>, <gone>{{gone}} gone</gone>.",
       "report_other": "{{pages}} pages: <added>{{added}} new</added>, <changed>{{changed}} changed</changed>, <gone>{{gone}} gone</gone>.",
+      "samePlaceOfWiki_one": "One page may be one that was removed for good earlier. Look at it before you use the state. If it is, remove it once more:",
+      "samePlaceOfWiki_other": "{{number}} pages may be ones that were removed for good earlier. Look at them before you use the state. If they are, remove them once more:",
       "samePlace_one": "At one place a page was removed for good earlier, and another text stands there now. Look at the original before you use the state:",
       "samePlace_other": "At {{number}} places a page was removed for good earlier, and another text stands there now. Look at the original before you use the state:",
       "schedule": "by the schedule",
@@ -7723,7 +7725,7 @@
         "ended": "Meanwhile somebody has said that the original does not exist any more.",
         "fewer-pages": "It has fewer than half as many pages as before.",
         "licence": "The site names another licence now. Before: {{before}}. Now: {{now}}.",
-        "same-place": "Where a page was once removed for good there is another text now."
+        "same-place": "There may be a page among them that was once removed for good."
       },
       "monthly": "Monthly",
       "never": "Never",

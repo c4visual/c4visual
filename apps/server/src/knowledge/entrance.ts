@@ -51,9 +51,9 @@ import {
   nameRemoved,
   removedFrom,
   removedPages,
+  rowsOf,
   takeOut,
   textHashOf,
-  wikiOf,
   withPlaces,
 } from "./removed.ts";
 import {
@@ -70,6 +70,7 @@ import {
   type StateRow,
 } from "./rows.ts";
 import { reparent, settle } from "./tree.ts";
+import { articlesOf, wikiOf } from "./wikis.ts";
 
 // The one entrance for content from outside (ADR-0053 §2): a prepared new state of one source, filled in batches by a person's upload, a
 // schedule or a later agent, and used as a whole or refused. The one writer of states, pages and `live_state`. Whatever comes in is foreign
@@ -504,6 +505,9 @@ export class KnowledgeEntrance {
     const unread = [...batch.unread, ...slow];
     const isWiki = source?.kind === "wiki";
     const removed = await removedFrom(tx, root);
+    const articles = isWiki ? (await articlesOf(tx, [stateId]))(stateId) : null;
+    const wikiOfPage = ({ original }: Pick<KnowledgePageInput, "original">) =>
+      isWiki ? wikiOf(original, articles) : null;
     for (const { input, index } of pages)
       if (isWiki && !isSafeAddress(input.original))
         throw new Refused({ code: "original", page: index });
@@ -612,7 +616,8 @@ export class KnowledgeEntrance {
         report.unreadExamples = [...report.unreadExamples, { reference, code }];
     };
     for (const { input, pictures: shown, index } of pages) {
-      if (removed.has(input, isWiki)) {
+      const wiki = wikiOfPage(input);
+      if (removed.has(input, wiki)) {
         report.removed++;
         continue;
       }
@@ -643,7 +648,8 @@ export class KnowledgeEntrance {
       else report.changed++;
       const failed = oldTexts.get(input.reference);
       // What somebody took out there was another text than the one in use.
-      if (failed === undefined && removed.hadAt(input.reference))
+      const isDoubtful = removed.hadAt(input.reference) || removed.mayHave(input, wiki);
+      if (failed === undefined && isDoubtful)
         Object.assign(report, withPlaces(report, [{ key, original: input.original }]));
       if (failed) countUnread(input.reference, failed);
       fresh.push({ key, input, row, readAt: failed ? old?.readAt : undefined });
@@ -1006,12 +1012,15 @@ export class KnowledgeEntrance {
         .where(and(eq(knowledgeStatePages.state, state), eq(knowledgeStatePages.address, address)));
       if (page === undefined) throw notFound();
       const { key, original, ...known } = page;
-      const wiki = source.kind === "wiki" ? wikiOf(original) : null;
-      const row = { ...known, root, wiki, removedAt: this.now() };
-      await tx.insert(knowledgeRemovedPages).values(row);
+      const wiki =
+        source.kind === "wiki" ? wikiOf(original, (await articlesOf(tx, [state]))(state)) : null;
+      const rows = rowsOf(known, wiki);
+      await tx
+        .insert(knowledgeRemovedPages)
+        .values(rows.map((row) => ({ ...row, root, removedAt: this.now() })));
       const shownNoMore = await takeOut(tx, {
         states: await lockStates(tx, { root }),
-        removed: removedPages([row]),
+        removed: removedPages(rows),
         also: { state, key },
         now: this.now(),
         // What went along with it is named, too: a reader may still say that such a page stays.

@@ -1107,7 +1107,8 @@ export const knowledgeSitePages = pgTable(
 
 /**
  * Pages an Expert took out for good, below one system (`root`): nothing brings them in again for it and its modules. No title, no text and no person; the
- * audit log says who. `wiki`: the host of the wiki in which its address and number mean something; `null` for a page of a file, which has its place in the
+ * audit log says who. `wiki`: where the articles of the wiki stand in which its number means something, `https://wiki.example.com/de/$1`, or the host in which its address does (`rowsOf`
+ * in `knowledge/removed.ts`); before 0.6.6 the host for both. `null` for a page of a file, which has its place in the
  * next edition, too, where it is another one, so only its text finds it, and for a page that went along with one of the same text.
  */
 export const knowledgeRemovedPages = pgTable(

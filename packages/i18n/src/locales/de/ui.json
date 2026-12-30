@@ -7642,6 +7642,8 @@
       "removed_other": "{{number}} Seiten wurden früher endgültig entfernt und bleiben draußen.",
       "report_one": "{{pages}} Seite: <added>{{added}} neu</added>, <changed>{{changed}} geändert</changed>, <gone>{{gone}} weggefallen</gone>.",
       "report_other": "{{pages}} Seiten: <added>{{added}} neu</added>, <changed>{{changed}} geändert</changed>, <gone>{{gone}} weggefallen</gone>.",
+      "samePlaceOfWiki_one": "Eine Seite ist vielleicht eine, die früher endgültig entfernt wurde. Sehen Sie sie an, bevor Sie den Stand verwenden. Ist sie es, entfernen Sie sie noch einmal:",
+      "samePlaceOfWiki_other": "{{number}} Seiten sind vielleicht solche, die früher endgültig entfernt wurden. Sehen Sie sie an, bevor Sie den Stand verwenden. Sind sie es, entfernen Sie sie noch einmal:",
       "samePlace_one": "An einer Stelle wurde früher eine Seite endgültig entfernt, und jetzt steht dort ein anderer Text. Sehen Sie im Original nach, bevor Sie den Stand verwenden:",
       "samePlace_other": "An {{number}} Stellen wurde früher eine Seite endgültig entfernt, und jetzt steht dort ein anderer Text. Sehen Sie im Original nach, bevor Sie den Stand verwenden:",
       "schedule": "vom Zeitplan",
@@ -7723,7 +7725,7 @@
         "ended": "Inzwischen ist angegeben, dass es das Original nicht mehr gibt.",
         "fewer-pages": "Sie hat weniger als halb so viele Seiten wie bisher.",
         "licence": "Die Website nennt jetzt eine andere Lizenz. Bisher: {{before}}. Jetzt: {{now}}.",
-        "same-place": "Wo früher eine Seite endgültig entfernt wurde, steht jetzt ein anderer Text."
+        "same-place": "Vielleicht ist eine Seite dabei, die früher endgültig entfernt wurde."
       },
       "monthly": "Monatlich",
       "never": "Nie",
