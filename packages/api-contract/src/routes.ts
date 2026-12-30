@@ -3192,7 +3192,10 @@ export const ROUTES = {
     response: KnowledgeFilesResponse,
     errors: ["not_found", "conflict", "knowledge_state_open", "payload_too_large"],
   },
-  /** A place for one of these files, as `placeDictionaryFile`. Sent again, what was read of it before goes. */
+  /**
+   * A place for one of these files, as `placeDictionaryFile`. Sent again, what was read of it before goes. `conflict`: the file was left out, and the page
+   * does not know it (`leftOut`).
+   */
   placeKnowledgeFile: {
     method: "POST",
     path: "/api/v1/knowledge/sources/:id/files/:file/place",
@@ -3201,7 +3204,13 @@ export const ROUTES = {
     status: 201,
     request: { params: KnowledgeFileParams, body: PlaceKnowledgeFileRequest },
     response: KnowledgeFilePlace,
-    errors: ["not_found", "knowledge_no_container", "knowledge_busy", "payload_too_large"],
+    errors: [
+      "not_found",
+      "conflict",
+      "knowledge_no_container",
+      "knowledge_busy",
+      "payload_too_large",
+    ],
   },
   /**
    * Corrects title, version and day of the edition of a file, or leaves it out. `conflict`: a file is being read. One in use is corrected for everybody at

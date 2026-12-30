@@ -56,6 +56,7 @@ import { settle } from "./tree.ts";
 export type FileRow = typeof knowledgeStateFiles.$inferSelect;
 
 const notFound = () => new ApiProblem("not_found", "No such knowledge source or file");
+const leftOutSince = () => new ApiProblem("conflict", "The file has been left out");
 
 export interface KnowledgeFilesDeps {
   readonly db: Database;
@@ -250,18 +251,28 @@ export class KnowledgeFiles {
   }
 
   /**
-   * The file as somebody may send it now, for `requirePlace`: `begin` is run when it begins to come.
+   * The file as somebody may send it now, for `requirePlace`: `begin` is run when it begins to come, and refuses one that was left out since. Whoever asks for a
+   * file that is left out wants it after all, unless the page says that it showed another thing.
    *
-   * @throws ApiProblem `not_found`, also for a file that is being read
+   * @throws ApiProblem `not_found`; `conflict` for a file that was left out without the page knowing it
    */
   async sending(
     principal: Pick<Principal, "userId">,
     source: string,
     file: string,
     request: PlaceKnowledgeFileRequest,
-  ): Promise<{ readonly name: string; readonly begin: () => Promise<string> }> {
-    const { state, name } = await this.own(this.db, principal, source, file);
-    return { name, begin: () => this.begin(state.id, file, request) };
+  ): Promise<{
+    readonly name: string;
+    readonly state: string;
+    readonly begin: () => Promise<string>;
+  }> {
+    const { state, name, status } = await this.own(this.db, principal, source, file);
+    const isWanted = status === "left-out";
+    if (isWanted && request.leftOut === false) throw leftOutSince();
+    return {
+      ...{ name, state: state.id },
+      begin: () => this.begin(state.id, file, request, isWanted),
+    };
   }
 
   /** What was read of it before goes, and it is being read. Answers the state its job fills. */
@@ -269,6 +280,8 @@ export class KnowledgeFiles {
     stateId: string,
     file: string,
     { bytes, pictures, copyConfirmed }: PlaceKnowledgeFileRequest,
+    /** It was left out when the place was asked for, so somebody wants it after all. */
+    isWanted: boolean,
   ): Promise<string> {
     const isHeld = (await this.deps.held()).has(stateId);
     await this.change(stateId, async (tx, state) => {
@@ -276,6 +289,7 @@ export class KnowledgeFiles {
       await this.tidyLeftBehind(tx, state);
       const row = (await filesOf(tx, stateId)).find(({ id }) => id === file);
       if (row === undefined) throw notFound();
+      if (row.status === "left-out" && !isWanted) throw leftOutSince();
       await this.takeAway(tx, stateId, row);
       const { lastBatch, slowPages, report } = await stateOf(tx, stateId);
       await tx
@@ -686,7 +700,11 @@ export class KnowledgeFiles {
     principal: Pick<Principal, "userId">,
     source: string,
     file: string,
-  ): Promise<{ readonly state: StateRow; readonly name: string }> {
+  ): Promise<{
+    readonly state: StateRow;
+    readonly name: string;
+    readonly status: FileRow["status"];
+  }> {
     await this.source(source);
     const state = await openState(db, source);
     if (state === undefined || state.status !== "filling" || !seesState(state, principal))
@@ -694,7 +712,7 @@ export class KnowledgeFiles {
     const rows = await filesOf(db, state.id);
     const row = rows.find(({ id }) => id === file);
     if (row === undefined) throw notFound();
-    return { state, name: row.name };
+    return { state, name: row.name, status: row.status };
   }
 }
 

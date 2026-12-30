@@ -10,6 +10,7 @@ import {
 } from "@c4visual/api-contract";
 import { sql } from "drizzle-orm";
 import { expect, test } from "vitest";
+import { KnowledgeFiles } from "../src/knowledge/files.ts";
 import { buildInfo } from "../src/version.ts";
 import * as files from "./fixtures/pictures.ts";
 import { sessionFor, useInflight, useTestServer } from "./helpers.ts";
@@ -75,8 +76,12 @@ async function world(limits: object = {}, now: () => Date = () => new Date()) {
       ...more,
     });
   /** Sends a file and lets the container take it; answers what that may do next. */
-  const send = async (name: string, more: object = {}) => {
-    const { json, status } = await place(name, more);
+  const send = async (
+    name: string,
+    more: object = {},
+    held?: Awaited<ReturnType<typeof place>>,
+  ) => {
+    const { json, status } = held ?? (await place(name, more));
     if (status !== 201) throw new Error(JSON.stringify(json));
     const sent = track(
       fetch(`${address}/api/v1/knowledge/uploads/${json.place}`, {
@@ -123,7 +128,18 @@ async function world(limits: object = {}, now: () => Date = () => new Date()) {
       title: string;
       children: number;
     }[];
-  return { ...w, id, file, open, list, named, place, send, read, change, tree };
+  /** The bytes for a place somebody has got before. */
+  const put = async (place: string) =>
+    (
+      await track(
+        fetch(`${address}/api/v1/knowledge/uploads/${place}`, {
+          method: "PUT",
+          headers: { cookie: w.expert.cookie, "content-type": "application/octet-stream" },
+          body: BYTES,
+        }),
+      )
+    ).status;
+  return { ...w, id, file, open, list, named, place, put, send, read, change, tree };
 }
 
 test("two files come one after the other, and both are in use together, with who confirmed what", async () => {
@@ -875,4 +891,94 @@ test("what a prepared state changes is right again after a correction, and nothi
   await w.change("b.pdf", { title: "Einkauf" });
   expect(await changed()).toEqual(["Abschnitt 2"]);
   expect(await counts()).toMatchObject({ added: 0, changed: 1, gone: 0 });
+});
+
+test("a place from before does not bring in a file that was left out since", async () => {
+  const w = await world();
+  await w.open([w.file("a.pdf"), w.file("b.pdf")]);
+  const { json } = await w.place("a.pdf");
+  expect((await w.change("a.pdf", { leftOut: true })).status).toBe(200);
+  expect(await w.put(json.place)).toBeGreaterThanOrEqual(400);
+  expect(await w.named("a.pdf")).toMatchObject({ status: "left-out", pages: 0 });
+  // Nobody waits for a file that does not come: the next one has a place at once, and so has this one when somebody wants it after all.
+  await w.read("b.pdf", [page(1)]);
+  await w.read("a.pdf", [page(1)], { leftOut: true });
+  expect(await w.named("a.pdf")).toMatchObject({ status: "read", pages: 1 });
+});
+
+test("the start of the reading looks itself whether the file was left out since the place was given", async () => {
+  const w = await world();
+  await w.open([w.file("a.pdf")]);
+  const { id: file } = await w.named("a.pdf");
+  const request = { bytes: 1, pictures: true, copyConfirmed: false };
+  const files = new KnowledgeFiles({
+    ...{ db: w.server.db, entrance: w.entrance, held: async () => new Set<string>() },
+    ...{ pictures: { drop: async () => {} }, recordAudit: async () => {} },
+    limits: { files: 10, fileBytes: 1, textBytes: 1 },
+  });
+  const before = await files.sending(w.expert, w.id, file, request);
+  await w.change("a.pdf", { leftOut: true });
+  await expect(before.begin()).rejects.toMatchObject({ code: "conflict" });
+  expect((await w.named("a.pdf")).status).toBe("left-out");
+  // Asked for after that it is wanted after all.
+  await (await files.sending(w.expert, w.id, file, request)).begin();
+  expect((await w.list()).open?.files[0]?.reason).toBe("needed-again");
+});
+
+test("a request from a page that does not know yet that the file was left out gets no place", async () => {
+  const w = await world();
+  await w.open([w.file("a.pdf")]);
+  await w.change("a.pdf", { leftOut: true });
+  expect(await w.place("a.pdf", { leftOut: false })).toMatchObject({
+    ...{ status: 409, json: { code: "conflict" } },
+  });
+  expect((await w.place("a.pdf", { leftOut: true })).status).toBe(201);
+});
+
+test.each(["refused", "used", "deleted"] as const)(
+  "after the state was %s a place from before brings nothing in, and keeps nobody waiting",
+  async (how) => {
+    const w = await world();
+    await w.open([w.file("a.pdf"), w.file("b.pdf")]);
+    await w.read("a.pdf", [page(1)]);
+    const { json } = await w.place("b.pdf");
+    const state = (await w.list()).open?.state;
+    const { status } = await (how === "refused"
+      ? w.call(w.expert, "POST", `${w.id}/state/refuse`, { state })
+      : how === "used"
+        ? w.use(w.id)
+        : w.call(w.expert, "DELETE", w.id));
+    expect(status).toBeLessThan(300);
+    expect(await w.put(json.place)).toBe(404);
+    const other = await w.source("Zweites", "element:erp", "files");
+    const opened = await w.call(w.expert, "POST", `${other.id}/files`, {
+      ...{ ...ANSWERS, files: [w.file("c.pdf")] },
+    });
+    const { id } = opened.json.open.files[0];
+    const next = await w.call(w.expert, "POST", `${other.id}/files/${id}/place`, {
+      ...{ bytes: BYTES.length, pictures: true, copyConfirmed: false },
+    });
+    expect(next.status).toBe(201);
+  },
+);
+
+test("another title and a page taken out while a place is held change nothing about the file that comes", async () => {
+  const w = await world();
+  await w.open([w.file("a.pdf"), w.file("b.pdf")]);
+  await w.read("a.pdf", [page(1), page(2)]);
+  const held = await w.place("b.pdf");
+  await w.change("b.pdf", { title: "Handbuch" });
+  const [top] = await w.tree("?prepared=true");
+  const [first] = await w.tree(`?prepared=true&parent=${top?.key}`);
+  await w.call(w.expert, "DELETE", `${w.id}/pages/${first?.key}?prepared=true`);
+  const { batch, end } = await w.send("b.pdf", {}, held);
+  await batch(1, { pages: [page(1)] });
+  await batch(2, { total: 1 });
+  await end({ outcome: "done" });
+  expect((await w.list()).open?.files).toMatchObject([
+    { name: "a.pdf", status: "read" },
+    { name: "b.pdf", status: "read", title: "Handbuch", pages: 1 },
+  ]);
+  expect((await w.tree("?prepared=true")).map(({ title }) => title)).toEqual(["a", "Handbuch"]);
+  expect(await w.tree(`?prepared=true&parent=${top?.key}`)).toHaveLength(1);
 });

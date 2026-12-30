@@ -46,6 +46,8 @@ interface Entry {
   tries: number;
   /** A person asked for it once more, with these choices. */
   again?: Choice | undefined;
+  /** It takes the place of another file of its name, so it is sent although that one may be read. */
+  instead?: boolean | undefined;
 }
 
 export const NO_QUEUE: QueueState = {
@@ -66,6 +68,8 @@ export class FileQueue {
   private readonly entries = new Map<string, Entry>();
   private running = false;
   private stopped = false;
+  /** Goes up with everything somebody does. An answer that was on its way meanwhile knows nothing of it. */
+  private changes = 0;
   state: QueueState = NO_QUEUE;
 
   constructor(
@@ -85,13 +89,16 @@ export class FileQueue {
    * there is one at a time.
    */
   add(files: Iterable<{ readonly name: string } & Blob>, prepared: string): void {
+    this.changes++;
     if (this.state.prepared !== prepared) {
       this.entries.clear();
       this.set({ ...NO_QUEUE, prepared });
     }
     const problems = new Map(this.state.problems);
     for (const file of files) {
-      this.entries.set(file.name, { file, tries: 0 });
+      const before = this.entries.get(file.name);
+      if (before !== undefined && isSameFile(before.file, file)) before.tries = 0;
+      else this.entries.set(file.name, { file, tries: 0, instead: before !== undefined });
       problems.delete(file.name);
     }
     this.set({ here: new Set(this.entries.keys()), problems });
@@ -102,6 +109,7 @@ export class FileQueue {
   again(name: string, choice: Choice): void {
     const entry = this.entries.get(name);
     if (entry === undefined) return;
+    this.changes++;
     entry.again = choice;
     entry.tries = 0;
     const problems = new Map(this.state.problems);
@@ -112,8 +120,10 @@ export class FileQueue {
 
   /** A file that is left out is not sent again by a click from before, and what went wrong with it says nothing any more. */
   leaveOut(name: string): void {
+    this.changes++;
     const entry = this.entries.get(name);
-    if (entry !== undefined) entry.again = undefined;
+    // Another one from here on: what was begun with the entry before does not go on ({@link isStill}).
+    if (entry !== undefined) this.entries.set(name, { file: entry.file, tries: 0 });
     const problems = new Map(this.state.problems);
     if (problems.delete(name)) this.set({ problems });
   }
@@ -126,6 +136,7 @@ export class FileQueue {
   /** Nothing more is sent: the state was used or refused. */
   stop(): void {
     this.stopped = true;
+    this.changes++;
     this.letGo();
   }
 
@@ -146,11 +157,12 @@ export class FileQueue {
     if (this.state.stuck) this.set({ stuck: false });
     try {
       while (!this.stopped) {
-        const { prepared } = this.state;
+        const { changes } = this;
         const list = await this.list();
         if (list === undefined || this.stopped) return;
-        // Files for another state were chosen meanwhile, which this answer may not know yet.
-        if (this.state.prepared !== prepared) continue;
+        // Somebody left a file out or chose others meanwhile, which this answer may not know yet.
+        if (this.changes !== changes) continue;
+        const { prepared } = this.state;
         const { open } = list;
         // Used or refused elsewhere, perhaps while nobody answered: files of the same name in another state are not these.
         if (open === null || open.state !== prepared) return this.letGo();
@@ -193,38 +205,75 @@ export class FileQueue {
     const entry = this.entries.get(name);
     if (entry === undefined || this.state.problems.has(name)) return false;
     if (entry.again !== undefined) return true;
+    if (entry.instead) return status !== "left-out";
     return status === "waiting" || (status === "failed" && reason === "needed-again");
   }
 
-  private async send({ id, name, pictures, copyConfirmed }: KnowledgeFile): Promise<void> {
+  private async send(row: KnowledgeFile): Promise<void> {
+    const { id, name, pictures } = row;
     const entry = this.entries.get(name) as Entry;
     if (entry.tries === TRIES) return this.fail(name, entry, "lost");
-    const choice = entry.again ?? { pictures, copyConfirmed };
+    const { again } = entry;
+    // Whether a file may be copied was confirmed for that one alone.
+    const copyConfirmed = row.copyConfirmed && !entry.instead;
+    const choice = again ?? { pictures, copyConfirmed };
+    const leftOut = row.status === "left-out";
     let place: string;
     try {
-      place = await this.api.place(this.source, id, { ...choice, bytes: entry.file.size });
+      place = await this.api.place(this.source, id, {
+        ...{ ...choice, bytes: entry.file.size, leftOut },
+      });
     } catch (error) {
+      if (!this.isStill(name, entry)) return;
+      if (isOutdated(error) && ++entry.tries < TRIES) return;
       const wait = waitOf(error);
       if (wait === undefined) return this.fail(name, entry, problemOf(error));
       this.set({ wait });
       return this.pause(QUEUE_PAUSE[wait]);
     }
+    // Nobody waits for the file any more: the server lets go of a place that is not used.
+    if (!this.isStill(name, entry)) return;
     entry.tries++;
     this.set({ sending: name, wait: null });
     try {
-      if (!(await this.api.isLost(place, entry.file))) entry.again = undefined;
+      if (!(await this.api.isLost(place, entry.file))) {
+        entry.instead = false;
+        if (isSameChoice(entry.again, again)) entry.again = undefined;
+      }
     } catch (error) {
-      this.fail(name, entry, problemOf(error));
+      // The place is gone, too, once the file was left out in another window or the state decided on.
+      if (!isOutdated(error) && !isGone(error)) this.fail(name, entry, problemOf(error));
     }
     this.set({ sending: null });
   }
 
+  /** Whether what was begun with `entry` still holds: not once the file was left out, another one was chosen, or the queue has stopped. */
+  private isStill(name: string, entry: Entry): boolean {
+    return this.entries.get(name) === entry;
+  }
+
   private fail(name: string, entry: Entry, problem: FileProblem): void {
-    // Another file has its place by now.
-    if (this.entries.get(name) !== entry) return;
+    if (!this.isStill(name, entry)) return;
     this.set({ problems: new Map(this.state.problems).set(name, problem) });
   }
 }
+
+/** The very same one chosen once more, as whoever takes the whole folder does. */
+const isSameFile = (one: Blob, other: Blob): boolean =>
+  one.size === other.size &&
+  "lastModified" in one &&
+  "lastModified" in other &&
+  one.lastModified === other.lastModified;
+
+const isSameChoice = (one: Choice | undefined, other: Choice | undefined): boolean =>
+  one?.pictures === other?.pictures && one?.copyConfirmed === other?.copyConfirmed;
+
+/** The page knew something older than the server, such as a file somebody left out in another window: the list says what holds. */
+const isOutdated = (error: unknown): boolean =>
+  error instanceof ApiRequestError && error.code === "conflict";
+
+const isGone = (error: unknown): boolean =>
+  error instanceof ApiRequestError && error.code === "not_found";
 
 /** Whether it may be better in a moment: no answer, or the server is in trouble. What it refuses (the session has ended, the source is gone) stays so. */
 const mayPass = (error: unknown): boolean =>

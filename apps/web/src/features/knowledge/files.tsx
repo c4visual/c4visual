@@ -590,13 +590,10 @@ function FileRow(props: {
             disabled={isLocked || change.isPending}
             aria-label={t("knowledge.files.leaveOutNamed", { name })}
             onClick={() =>
-              change.mutate(
-                {
-                  ...{ file: file.id, title: file.title, leftOut: true },
-                  ...{ version: file.version, edition: file.edition },
-                },
-                { onSuccess: () => queue.leaveOut(name) },
-              )
+              change.mutate({
+                ...{ file: file.id, name, title: file.title, leftOut: true },
+                ...{ version: file.version, edition: file.edition },
+              })
             }
           >
             {t("knowledge.files.leaveOut")}
@@ -682,7 +679,8 @@ function CorrectDialog(props: {
     if (missing !== undefined || isReplaced) return;
     change.mutate(
       {
-        ...{ file: file.id, title: title.trim(), version: version.trim() || null },
+        ...{ file: file.id, name: file.name, title: title.trim() },
+        version: version.trim() || null,
         ...{ edition: edition || null, leftOut: false },
         // Once the words of somebody else stand in the dialog, saving again replaces those.
         ...(isInUse ? { was: wordsOf(isChanged ? file : opened) } : {}),

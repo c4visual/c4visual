@@ -32,6 +32,8 @@ export interface FilePlace {
   readonly subject?: string | (() => Promise<string>);
   /** The person, whose place nobody else can use. */
   readonly by: string | null;
+  /** What it is for, as {@link FilePassages.release} names it: the state and the file. */
+  readonly of?: readonly string[];
 }
 
 interface Passage extends FilePlace {
@@ -110,6 +112,15 @@ export class FilePassages {
     at.timer = setTimeout(() => this.#leave(passage.id), this.#times.place);
     at.timer.unref();
     return { place: passage.id };
+  }
+
+  /**
+   * Lets go of a place for this file or state while nothing has come: it is not wanted any more, and the next one, whoever has it, would wait for the end of
+   * its time. What refuses a file that comes all the same is its `subject`, never this.
+   */
+  release(of: string): void {
+    const passage = this.#passage;
+    if (passage?.at.of?.includes(of) && passage.at.job === undefined) this.#leave(passage.id);
   }
 
   /**

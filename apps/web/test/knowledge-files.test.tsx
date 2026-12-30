@@ -54,7 +54,10 @@ async function open(
     readonly inUse?: KnowledgeFilesResponse["inUse"];
     readonly version?: string;
     readonly counts?: NonNullable<KnowledgeFilesResponse["open"]>["counts"];
-    readonly answer?: (request: ApiRequest, files: KnowledgeFile[]) => Response | undefined;
+    readonly answer?: (
+      request: ApiRequest,
+      files: KnowledgeFile[],
+    ) => Response | Promise<Response> | undefined;
   } = {},
 ) {
   const id = nextId();
@@ -181,7 +184,12 @@ test("files are chosen with both answers, and go one after the other", async () 
     ...{ basis: "licence", text: "CC BY 4.0", ai: false, rightsHolder: "Beispiel AG" },
     files: [{ name: "kurz.pdf", title: "kurz", pictures: true, version: null, edition: null }, {}],
   });
-  expect(asked[1]?.body).toEqual({ bytes: 5, pictures: true, copyConfirmed: false });
+  expect(asked[1]?.body).toEqual({
+    bytes: 5,
+    pictures: true,
+    copyConfirmed: false,
+    leftOut: false,
+  });
 });
 
 test("files in use stay unless somebody unticks them or chooses a new one of the same name", async () => {
@@ -342,7 +350,7 @@ test("a PDF that forbids the copy is read after a confirmation nobody ticks befo
   await user.click(tick);
   await user.click(read);
   await waitFor(() => expect(asked).toHaveLength(2));
-  expect(asked[0]?.body).toEqual({ bytes: 5, pictures: true, copyConfirmed: true });
+  expect(asked[0]?.body).toEqual({ bytes: 5, pictures: true, copyConfirmed: true, leftOut: false });
 });
 
 test("title and edition are corrected, and a file is left out", async () => {
@@ -732,3 +740,27 @@ test.each([
     expect(asked).toHaveLength(1);
   },
 );
+
+test("a file that is left out is not sent, also when the person goes to another page before the answers are there", async () => {
+  const [place, change] = [Promise.withResolvers<Response>(), Promise.withResolvers<Response>()];
+  const { user, row, asked, router } = await open([file("a.pdf", waiting)], {
+    answer: ({ method, url }, files) => {
+      if (method === "POST" && url.endsWith("/place")) return place.promise;
+      if (method !== "PUT") return undefined;
+      Object.assign(files[0] as object, { status: "left-out" });
+      return change.promise;
+    },
+  });
+  await user.upload(screen.getByLabelText(/1 Datei wurde noch nicht gesendet/), pdf("a.pdf"));
+  await waitFor(() => expect(asked).toHaveLength(1));
+  await user.click(row("a.pdf").getByRole("button", { name: "„a.pdf“ weglassen" }));
+  await waitFor(() => expect(asked).toHaveLength(2));
+  await router.navigate({ to: "/r/$ref/landscape", params: { ref: "main" } });
+  await waitFor(() => expect(screen.queryByRole("region", { name: "Wissensquellen" })).toBeNull());
+  const limits = { files: 200, bytes: 100 };
+  change.resolve(json(200, { open: null, inUse: [], confirmed: null, limits }));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  place.resolve(json(201, { place: PLACE }));
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(asked.map(({ url }) => url).filter((url) => url.endsWith(PLACE))).toEqual([]);
+});

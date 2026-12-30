@@ -325,3 +325,170 @@ test("a file that is left out is not sent any more, also when somebody had asked
   one.again("a.pdf", { pictures: true, copyConfirmed: false });
   await vi.waitFor(() => expect(log).toEqual(["b.pdf", "a.pdf"]));
 });
+
+/** Holds back the first answer of `step`; `sent` are the files whose bytes went off. */
+const held = (api: FileQueueApi, step: "list" | "place" | "isLost") => {
+  const [asked, released] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
+  const sent: Blob[] = [];
+  let first = true;
+  const hold = async (at: typeof step) => {
+    if (at !== step || !first) return;
+    first = false;
+    asked.resolve();
+    await released.promise;
+  };
+  const { list, place, isLost } = api;
+  api.list = async (...args) => {
+    const answer = await list(...args);
+    await hold("list");
+    return answer;
+  };
+  api.place = async (...args) => {
+    const answer = await place(...args);
+    await hold("place");
+    return answer;
+  };
+  api.isLost = async (at, file) => {
+    sent.push(file);
+    await hold("isLost");
+    return isLost(at, file);
+  };
+  return { asked: asked.promise, release: released.resolve, sent };
+};
+/** The queue has nothing more to do. */
+const quiet = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+test.each(["list", "place"] as const)(
+  "a file that is left out while the answer to %s is on its way is not sent, and the next one goes",
+  async (step) => {
+    const { api, by } = server(["a.pdf", "b.pdf"]);
+    const { asked, release, sent } = held(api, step);
+    const [a, b] = [blob("a.pdf"), blob("b.pdf")];
+    const one = queue(api);
+    one.add([a, b], STATE);
+    await asked;
+    Object.assign(by("a.pdf"), { status: "left-out" });
+    one.leaveOut("a.pdf");
+    release();
+    await vi.waitFor(() => expect(by("b.pdf").status).toBe("read"));
+    await quiet();
+    expect(sent).toEqual([b]);
+    expect([by("a.pdf").status, one.state.problems.size]).toEqual(["left-out", 0]);
+    // Somebody wants it after all: right after that, and with what they say now.
+    one.again("a.pdf", { pictures: false, copyConfirmed: false });
+    await vi.waitFor(() => expect(sent).toEqual([b, a]));
+  },
+);
+
+test.each(["list", "place"] as const)(
+  "once the queue was stopped nothing is sent, also when the answer to %s comes after that",
+  async (step) => {
+    const { api } = server(["a.pdf"]);
+    const { asked, release, sent } = held(api, step);
+    const one = queue(api);
+    one.add([blob("a.pdf")], STATE);
+    await asked;
+    one.stop();
+    release();
+    await quiet();
+    expect(sent).toEqual([]);
+    expect(one.state).toMatchObject({ sending: null, wait: null });
+  },
+);
+
+test.each(["place", "isLost"] as const)(
+  "another file of the same name chosen while the first waits for %s is the one that is read in the end",
+  async (step) => {
+    const { api, by } = server(["a.pdf"]);
+    const { asked, release, sent } = held(api, step);
+    const fresh = blob("a.pdf");
+    const one = queue(api);
+    one.add([blob("a.pdf")], STATE);
+    await asked;
+    one.add([fresh], STATE);
+    release();
+    await vi.waitFor(() => expect(sent.at(-1)).toBe(fresh));
+    await quiet();
+    // Once, and the confirmation that was for the other file does not hold for it.
+    expect(sent.filter((file) => file === fresh)).toHaveLength(1);
+    expect(by("a.pdf").status).toBe("read");
+  },
+);
+
+test("the same file chosen once more is not sent twice", async () => {
+  const { api, log } = server(["a.pdf", "b.pdf"]);
+  const { asked, release } = held(api, "isLost");
+  const same = () => Object.assign(blob("a.pdf"), { lastModified: 7 });
+  const one = queue(api);
+  one.add([same()], STATE);
+  await asked;
+  // Whoever chooses what is missing takes the whole folder.
+  one.add([same(), blob("b.pdf")], STATE);
+  release();
+  await vi.waitFor(() => expect(log).toEqual(["a.pdf", "b.pdf"]));
+  await quiet();
+  expect(log).toHaveLength(2);
+});
+
+test("a confirmation to copy a file does not hold for another one of its name", async () => {
+  const { api, log, by } = server(["a.pdf"]);
+  const one = queue(api);
+  one.add([blob("a.pdf")], STATE);
+  await vi.waitFor(() => expect(log).toEqual(["a.pdf"]));
+  Object.assign(by("a.pdf"), { copyConfirmed: true });
+  one.add([blob("a.pdf")], STATE);
+  await vi.waitFor(() => expect(log).toEqual(["a.pdf", "a.pdf"]));
+});
+
+test("what somebody asks for while a file is on its way is done after it", async () => {
+  const { api, log } = server(["a.pdf"]);
+  const { asked, release } = held(api, "isLost");
+  const one = queue(api);
+  one.add([blob("a.pdf")], STATE);
+  await asked;
+  one.again("a.pdf", { pictures: false, copyConfirmed: false });
+  release();
+  await vi.waitFor(() => expect(log).toEqual(["a.pdf", "a.pdf bare"]));
+});
+
+test("the server hears whether the file was left out when it was asked for", async () => {
+  const { api, by } = server(["a.pdf"]);
+  const place = vi.spyOn(api, "place");
+  const one = queue(api);
+  one.add([blob("a.pdf")], STATE);
+  await vi.waitFor(() => expect(by("a.pdf").status).toBe("read"));
+  Object.assign(by("a.pdf"), { status: "left-out" });
+  one.leaveOut("a.pdf");
+  one.again("a.pdf", { pictures: true, copyConfirmed: false });
+  await vi.waitFor(() => expect(place).toHaveBeenCalledTimes(2));
+  expect(place.mock.calls.map(([, , { leftOut }]) => leftOut)).toEqual([false, true]);
+});
+
+test.each([
+  ["place", "conflict"],
+  ["isLost", "conflict"],
+  ["isLost", "not_found"],
+] as const)(
+  "a file that somebody left out in another window is no mistake: %s is refused with %s, and the list says why",
+  async (step, code) => {
+    const { api, by } = server(["a.pdf"]);
+    vi.spyOn(api, step).mockImplementationOnce(async () => {
+      Object.assign(by("a.pdf"), { status: "left-out" });
+      throw refusal(code);
+    });
+    const one = queue(api);
+    one.add([blob("a.pdf")], STATE);
+    await vi.waitFor(() => expect(by("a.pdf").status).toBe("left-out"));
+    await quiet();
+    expect([one.state.problems.size, one.state.sending]).toEqual([0, null]);
+  },
+);
+
+test("a server that refuses for ever is not asked for ever", async () => {
+  const { api } = server(["a.pdf"]);
+  const place = vi.spyOn(api, "place").mockRejectedValue(refusal("conflict"));
+  const one = queue(api);
+  one.add([blob("a.pdf")], STATE);
+  await vi.waitFor(() => expect(one.state.problems.get("a.pdf")).toBe("other"));
+  expect(place).toHaveBeenCalledTimes(3);
+});
