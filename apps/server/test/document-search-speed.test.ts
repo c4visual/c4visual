@@ -20,6 +20,11 @@ const DOCUMENTS = 250;
 const SIZE = 20 * 1024;
 const ROUNDS = 5;
 /**
+ * So often a question is measured that takes too long, before it counts as slow: the best one counts (#988). Work beside the test only ever makes one of the two
+ * sides slower for a moment, on a busy machine of CI by a third and more; a search that has become slow is slow each time.
+ */
+const TRIES = 3;
+/**
  * On PostgreSQL, how many times as long as the plain look the search may take in the texts, in the middle between its state before #886, which was too slow, and the one
  * after it; and the whole answer, with a part that does not grow with the texts. That was 5.5 at most.
  */
@@ -129,28 +134,51 @@ async function measure(
   });
   onTestFinished(() => spy.mockRestore());
   const looks: number[] = [];
-  const found = QUERIES.map((query) => ({
-    query,
-    ms: [] as number[],
-    texts: [] as number[],
-    answer: [] as number[],
-  }));
-  // The first round only warms up.
-  for (let round = 0; round <= ROUNDS; round++) {
-    const [plain] = await timeOf(look);
-    if (round > 0) looks.push(plain);
-    for (const one of found) {
-      const [ms] = await timeOf(() => search(one.query));
-      if (round === 0) continue;
-      one.ms.push(ms);
-      one.texts.push(inTexts / plain);
-      one.answer.push(ms / plain);
+  const timesOf = async (queries: readonly string[]) => {
+    const found = queries.map((query) => ({
+      query,
+      ms: [] as number[],
+      texts: [] as number[],
+      answer: [] as number[],
+    }));
+    // The first round only warms up.
+    for (let round = 0; round <= ROUNDS; round++) {
+      const [plain] = await timeOf(look);
+      if (round > 0) looks.push(plain);
+      for (const one of found) {
+        const [ms] = await timeOf(() => search(one.query));
+        if (round === 0) continue;
+        one.ms.push(ms);
+        one.texts.push(inTexts / plain);
+        one.answer.push(ms / plain);
+      }
     }
+    return found.map(({ query, ms, texts, answer }) => ({
+      query,
+      ...{ ms: middleOf(ms), texts: middleOf(texts), answer: middleOf(answer) },
+    }));
+  };
+  type Times = Awaited<ReturnType<typeof timesOf>>[number];
+  const isSlow = ({ ms, texts, answer }: Times) =>
+    ms >= LIMIT_MS ||
+    (where === "PostgreSQL" && (texts >= TIMES_MAX.texts || answer >= TIMES_MAX.answer));
+  const results: Times[] = [];
+  for (let best of await timesOf(QUERIES)) {
+    const { query } = best;
+    for (let tries = 1; isSlow(best) && tries < TRIES; tries++) {
+      const [again] = (await timesOf([query])) as [Times];
+      process.stderr.write(
+        `document search, ${where}, ${query}: in the texts ${best.texts.toFixed(2)} times the plain look, measured again: ${again.texts.toFixed(2)}\n`,
+      );
+      best = {
+        query,
+        ms: Math.min(best.ms, again.ms),
+        texts: Math.min(best.texts, again.texts),
+        answer: Math.min(best.answer, again.answer),
+      };
+    }
+    results.push(best);
   }
-  const results = found.map(({ query, ms, texts, answer }) => ({
-    query,
-    ...{ ms: middleOf(ms), texts: middleOf(texts), answer: middleOf(answer) },
-  }));
   // Past Vitest, which shows nothing of a test that passes.
   if (process.env.C4V_SEARCH_TIMES || process.env.CI) {
     const lines = [
