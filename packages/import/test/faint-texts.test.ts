@@ -271,6 +271,15 @@ test("a ground that the defaults of a file give, or its default styles, is one n
     // One that says "none", as programs write it down.
     [text, inDefaults(`${shd("auto")}<w:highlight w:val="none"/>`, shd("auto")), 1],
     [text, inDefaults("", '<w:shd w:val="nil"/>'), 1],
+    [table("", cell), standard("table", `<w:tcPr>${shd("auto")}</w:tcPr>`), 1],
+    [text, standard("character", `<w:rPr>${shd("auto")}<w:highlight w:val="none"/></w:rPr>`), 1],
+    // Only the name of a colour of the theme.
+    [text, inDefaults('<w:shd w:val="clear" w:fill="auto" w:themeFill="text2"/>'), 0],
+    [
+      text.replace("<w:p>", "<w:p><w:pPr><w:pStyle/></w:pPr>"),
+      standard("paragraph", `<w:pPr>${shd("1F4E79")}</w:pPr>`),
+      0,
+    ],
     // The style of every table that names none, not of one that does, and not of a text beside a table.
     ...[firstRow, `<w:tcPr>${shd("1F4E79")}</w:tcPr>`, glow].flatMap((look) => {
       const styles = standard("table", look) + none;
@@ -291,6 +300,14 @@ test("a ground that the defaults of a file give, or its default styles, is one n
   ];
   for (const [body, styles, marks] of cases)
     expect([body, styles, await marksOf(body, { styles })]).toEqual([body, styles, marks]);
+});
+
+test("styles made to cost much cost little", async () => {
+  const deep = 30_000;
+  const styles = `${"<w:a>".repeat(deep)}${"<w:highlight/>".repeat(deep)}${"</w:a>".repeat(deep)}`;
+  const start = performance.now();
+  expect(await marksOf(p(r("Text", WHITE)), { styles })).toBe(1);
+  expect(performance.now() - start).toBeLessThan(800);
 });
 
 test("a text that is said to be not hidden is one, with an effect or without", async () => {

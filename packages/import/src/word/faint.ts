@@ -40,6 +40,15 @@ function shaded(attrs: Attributes, before: Ground): Ground {
 
 const onlyOn = (said: Said): Said => new Map([...said].filter(([, isOn]) => isOn));
 
+/**
+ * Whether an element of a look shades anything. Written down with nothing in it, as programs do, it shades nothing: in the defaults that would cost every text of the file
+ * its mark. The name of a colour of the theme counts, also where no colour stands beside it.
+ */
+const isShade = (name: string, attrs: Attributes): boolean =>
+  (name === "w:highlight" && wordAttribute(attrs(), "val") !== "none") ||
+  (name === "w:shd" &&
+    (shaded(attrs, NONE) !== NONE || wordAttribute(attrs(), "themeFill") !== undefined));
+
 /** What a style, with those it is based on, does to the text: whether it shades it, and the effects it switches on and off. */
 interface Look {
   readonly isShading: boolean;
@@ -61,6 +70,8 @@ interface Defaults {
 function looksOf(xml: string | undefined, part: string) {
   interface Style {
     readonly kind: Kind | undefined;
+    /** Of all tables or letters that name none, so what it says of nothing must not count. */
+    readonly isForAll: boolean;
     basedOn?: string;
     isShading: boolean;
     effects: Said;
@@ -89,21 +100,20 @@ function looksOf(xml: string | undefined, part: string) {
           const id = wordAttribute(attrs(), "styleId") ?? "";
           const type = wordAttribute(attrs(), "type") ?? "paragraph";
           const kind = KINDS.find((one) => one === type);
-          own = { kind, isShading: false, effects: NOTHING_SAID };
-          styles.set(id, own);
           const isStandard = /^(?:1|true|on)$/.test(wordAttribute(attrs(), "default") ?? "");
+          const isForAll = isStandard && kind !== "paragraph";
+          own = { kind, isForAll, isShading: false, effects: NOTHING_SAID };
+          styles.set(id, own);
           if (isStandard && kind !== undefined) standard[kind] = id;
         } else if (name === "w:rPr") effects = new Effects();
         else if (own === undefined) {
-          // Written down with nothing in it, one shades nothing: here that would cost every text of the file its mark.
-          const isShade =
-            (name === "w:shd" && shaded(attrs, NONE) !== NONE) ||
-            (name === "w:highlight" && wordAttribute(attrs(), "val") !== "none");
-          if (!isShade) effects.read(path, attrs);
-          else if (path.includes("w:rPrDefault")) defaults.areLettersShaded = true;
-          else if (path.includes("w:pPrDefault")) defaults.isShading = true;
+          const [at, around] = path.slice(-3);
+          if (!isShade(name, attrs)) effects.read(path, attrs);
+          else if (at === "w:rPrDefault" && around === "w:rPr") defaults.areLettersShaded = true;
+          else if (at === "w:pPrDefault" && around === "w:pPr") defaults.isShading = true;
         } else if (name === "w:basedOn") own.basedOn = wordAttribute(attrs(), "val");
-        else if (name === "w:shd" || name === "w:highlight") own.isShading = true;
+        else if (name === "w:shd" || name === "w:highlight")
+          own.isShading ||= !own.isForAll || isShade(name, attrs);
         else effects.read(path, attrs);
       },
       close(name) {
@@ -192,7 +202,11 @@ export function faintParagraphs(file: WordPackage): number {
   const place = () => places.at(-1) as Place;
   /** The table comes last: where a style of a paragraph says no more than the defaults do, Word may let the table win, so it switches nothing of it off. */
   const inParagraph = (effects: Said) =>
-    laidOver(laidOver(defaults.effects, effects), place().effects);
+    laidOver(laidOver(laidOver(defaults.effects, effects), place().effects), ofLetters);
+  /** The style of letters that name none. What it switches off would hold only for these. */
+  const letters = lookOf(standard.character, "character");
+  const ofLetters = onlyOn(letters.effects);
+  const areLettersShaded = letters.isShading || defaults.areLettersShaded;
   const styleTable = (id: string | undefined) => {
     const { isShading, effects } = lookOf(id, "table");
     if (isShading) place().ground = undefined;
@@ -230,15 +244,13 @@ export function faintParagraphs(file: WordPackage): number {
           ...{ isShaded: false, isCounted: false },
         };
       } else if (name === "w:pStyle" && parent === "w:pPr" && paragraph !== undefined) {
-        const { isShading, effects } = lookOf(id(), "paragraph");
+        const { isShading, effects } = lookOf(id() ?? standard.paragraph, "paragraph");
         if (!paragraph.isShaded) paragraph.ground = groundOf(isShading);
         paragraph.effects = inParagraph(effects);
       } else if (name === "w:r") {
-        const { isShading, effects } = lookOf(standard.character, "character");
         run = {
-          ground: isShading || defaults.areLettersShaded ? undefined : paragraph?.ground,
-          // What it switches off holds only where the text names no other style.
-          effects: laidOver(paragraph?.effects ?? NOTHING_SAID, onlyOn(effects)),
+          ground: areLettersShaded ? undefined : paragraph?.ground,
+          effects: paragraph?.effects ?? NOTHING_SAID,
           ...{ isSaid: false, isHidden: false },
           own: new Effects(),
         };
