@@ -226,7 +226,14 @@ export function valueStreamNextSteps(
     },
     putAside: stepsOf(model, once.filter(isAside)).length,
     marks: [...marks],
-    unknown: facts.some(({ standing }) => Object.values(standing.checks).includes("unknown")),
+    // Also beside something that is known to be open: what is missing here may be of steps that were put aside.
+    unknown: facts.some(
+      ({ standing: { checks, reasons }, texts }) =>
+        Object.values(checks).includes("unknown") ||
+        input.reports === undefined ||
+        (reasons.instruction !== "notChecked" &&
+          texts.some(({ standing }) => standing === undefined)),
+    ),
   };
 }
 
@@ -241,24 +248,15 @@ interface Finding {
   readonly reads?: readonly DataKey[];
   readonly besides?: readonly DataWay[];
   readonly tool?: LandscapeKey;
-  /** What is wrong with a text of this process: all of it is one step, by its first rule. */
-  readonly textsOf?: ProcessKey;
   readonly mark: string;
 }
 
 /** By rule; within one, the cause that comes first in the flow. */
 function stepsOf(model: CompanyModel, findings: readonly Finding[]): NextStep[] {
-  const order = ({ rule }: Finding) => NEXT_STEP_RULES.indexOf(rule);
-  // What is wrong with the texts of one process mostly goes together: the step of its first rule stands for the rest.
-  const firstOf = (one: Finding) =>
-    findings.find(
-      (other) =>
-        one.textsOf !== undefined && other.textsOf === one.textsOf && order(other) < order(one),
-    );
   const steps = new Map<string, Finding[]>();
   for (const rule of NEXT_STEP_RULES)
     for (const finding of findings)
-      if (finding.rule === rule && firstOf(finding) === undefined) {
+      if (finding.rule === rule) {
         const key = `${rule} ${finding.cause}`;
         steps.set(key, [...(steps.get(key) ?? []), finding]);
       }
@@ -268,25 +266,18 @@ function stepsOf(model: CompanyModel, findings: readonly Finding[]): NextStep[] 
     const readsOf = (one: DataWay) =>
       new Set(
         all.flatMap(({ way, reads = [] }) =>
-          way?.data === one.data && way.to === one.to ? reads : [],
+          way?.data === one.data && way.from === one.from && way.to === one.to ? reads : [],
         ),
       );
     return {
       ...{ rule, places: distinct(all.map(({ place }) => place)) },
-      ways: withoutCovered(
-        model,
-        rule === "undelivered" ? withoutRepeats(model, ways, readsOf) : ways,
-        rule === "handover",
-      ),
+      ways: withoutLines(model, withoutRepeats(model, ways, readsOf)),
       besides: withoutRepeats(
         model,
         all.flatMap(({ besides = [] }) => besides),
       ),
       ...(tool === undefined ? {} : { tool }),
-      marks: all.flatMap((one) => [
-        one.mark,
-        ...findings.filter((other) => firstOf(other) === one).map(({ mark }) => mark),
-      ]),
+      marks: all.map(({ mark }) => mark),
     };
   });
 }
@@ -294,7 +285,8 @@ function stepsOf(model: CompanyModel, findings: readonly Finding[]): NextStep[] 
 /**
  * A whole object and its parts on the way into the same system are the same thing said twice. The object is enough where nothing of it is there: a step reads
  * the whole of it, or every part of it is missing. Otherwise it only stands for the parts that are read, and these are named; so they are when they come from
- * different systems, which the object cannot say. Where neither says everything, both stay. `readsOf`: what the steps read there; left out: nothing is there.
+ * different systems, which the object cannot say. Where neither says everything, both stay. `readsOf`: what the steps read there, or what is carried there by hand; left out:
+ * nothing is there.
  */
 function withoutRepeats(
   model: CompanyModel,
@@ -303,7 +295,13 @@ function withoutRepeats(
 ): DataWay[] {
   const repeated = ways.flatMap((whole) => {
     const parts = relatedData(model)(whole.data).filter((key) => key !== whole.data);
-    const named = ways.filter(({ data, to }) => to === whole.to && parts.includes(data));
+    const named = ways.filter(
+      ({ data, from, to }) =>
+        // A part that comes from elsewhere than the object is another way, unless nobody can say where the object comes from.
+        to === whole.to &&
+        parts.includes(data) &&
+        (from === whole.from || whole.from === undefined),
+    );
     if (model.elements[whole.data]?.kind !== "masterData" || named.length === 0) return [];
     const reads = readsOf?.(whole);
     const isNamed = (part: DataKey) => named.some(({ data }) => data === part);
@@ -316,29 +314,20 @@ function withoutRepeats(
   return ways.filter((way) => !repeated.includes(way));
 }
 
-/**
- * A line comes along with its header on the same way: the header is enough (#938). `withParts`: so is a whole object for its parts, where all of it is
- * carried from the same system by hand.
- */
-function withoutCovered(
-  model: CompanyModel,
-  ways: readonly DataWay[],
-  withParts: boolean,
-): DataWay[] {
+/** A line comes along with its header on the same way: the header is enough (#938). */
+function withoutLines(model: CompanyModel, ways: readonly DataWay[]): DataWay[] {
   const headersOf = ({ data }: DataWay) => factChain(model, data).slice(1);
-  const isCovered = (way: DataWay, at: number) => {
-    const element = model.elements[way.data];
-    return ways.some(
-      (whole, before) =>
-        whole.to === way.to &&
-        whole.from === way.from &&
-        ((withParts && element?.kind === "attributeGroup" && element.parent === whole.data) ||
-          (headersOf(way).includes(whole.data) &&
-            // Of a circle, the first one stays.
-            (before < at || !headersOf(whole).includes(way.data)))),
-    );
-  };
-  return ways.filter((way, at) => !isCovered(way, at));
+  return ways.filter(
+    (way, at) =>
+      !ways.some(
+        (header, before) =>
+          header.to === way.to &&
+          header.from === way.from &&
+          headersOf(way).includes(header.data) &&
+          // Of a circle, the first one stays.
+          (before < at || !headersOf(header).includes(way.data)),
+      ),
+  );
 }
 
 /** Built the same way, equal ones have the same text. */
@@ -495,23 +484,23 @@ function brokenOf(
   return [...brokenTextsOf(model, facts, stepSequences), ...rework];
 }
 
-/** What is wrong with the texts of a process, each by itself: whoever puts one aside still hears of the next (#951). */
+/** What is wrong with the texts of a process: each change and each report by itself, so that none hides behind another that was put aside (#951). */
 function brokenTextsOf(model: CompanyModel, facts: Facts, stepSequences: StepSequences): Finding[] {
-  const { standing, texts, reported } = facts;
+  const { texts, reported } = facts;
   const { place } = findingAt("rework", facts);
   const ofDocument = (document: ModelDocument | undefined): NextStepPlace => ({
     ...place,
     ...(document === undefined ? {} : { document: document.key }),
     ...(document?.department === undefined ? {} : { department: document.department }),
   });
-  if (standing.checks.stillRight !== "open") return [];
+  // Where instructions are not judged, a change in one is not either; what a reader reports counts everywhere.
+  const judged = facts.standing.reasons.instruction === "notChecked" ? [] : texts;
   return [
-    ...texts
+    ...judged
       .filter(({ standing: now }) => now?.changed === true)
       .map(
         ({ document, standing: now }): Finding => ({
           ...{ rule: "instructionChanged", cause: "", place: ofDocument(document) },
-          textsOf: facts.process.key,
           // Of the text, not of the process: it is one thing to do, however many processes it serves.
           mark: `instructionChanged ${document.key} ${digest([
             document.content,
@@ -526,7 +515,6 @@ function brokenTextsOf(model: CompanyModel, facts: Facts, stepSequences: StepSeq
         place: ofDocument(
           at.startsWith("document:") ? model.elements[at as DocumentKey] : undefined,
         ),
-        textsOf: facts.process.key,
         mark: `reportOpen ${at} ${mark}`,
       }),
     ),

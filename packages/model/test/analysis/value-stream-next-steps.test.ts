@@ -165,10 +165,10 @@ describe("what was right and is no longer comes first", () => {
       ["process:c", "x"],
       ["process:d", "x"],
     ]);
-    // What is wrong with the text of `b` is said once.
+    // `b` is among them, also beside its changed instruction: whoever reads that does not know of the report.
     expect(steps(built, { documents, reports })).toEqual([
       ["instructionChanged", "b"],
-      ["reportOpen", "c", "d"],
+      ["reportOpen", "b", "c", "d"],
       ["rework", "a"],
     ]);
   });
@@ -604,6 +604,14 @@ describe("what the model knows about the work", () => {
       expect(steps(built("ware.b", enters("ware.b")))).toEqual([]);
       expect(steps(built("ware.b", enters("ware")))).toEqual([]);
       expect(steps(built("ware.b", enters("ware.a")))).toEqual([["undelivered", "p"]]);
+      // Carried there by hand, the step of that handover says it.
+      const byHand = work(
+        "q",
+        "angebot",
+        { id: "pflegen", system: "shop", writes: ["ware.b"] },
+        { id: "holen", system: "wms", reads: ["ware.b"] },
+      );
+      expect(steps(built("ware.b", byHand))).toEqual([["handover", "q"]]);
     });
 
     test("nothing is claimed while an interface into the system does not say what it carries", () => {
@@ -664,6 +672,14 @@ describe("what the model knows about the work", () => {
     expect(waysOf(line, carried(["auftrag", "position"], ["position", "auftrag"]))).toEqual([
       ["handover", ["data:auftrag"], 2],
     ]);
+    // Only one part is carried: that one is named, and not the whole of it.
+    const arrives = iface("shop_erp", "shop", "erp", { protocol: "rest", carries: ["ware.b"] });
+    expect(
+      waysOf(
+        ...[...ware, group("ware.b", { leading: "shop" }), arrives],
+        carried(["ware.a"], ["ware", "ware.a"]),
+      ),
+    ).toEqual([["handover", ["data:ware.a"], 2]]);
     // Two parts and no whole stay two.
     expect(
       waysOf(
@@ -1005,7 +1021,7 @@ describe("putting a step aside", () => {
     expect(next(text, { ...reported("2"), putAside: aside }).steps).toHaveLength(1);
   });
 
-  describe("several things at the texts of one process are one step, and none hides behind another (#951)", () => {
+  describe("every change and every report speaks for itself, and none hides behind another (#951)", () => {
     const built = full(
       at("auftrag", "a"),
       instruction("a", "a", { content: "eins" }),
@@ -1052,14 +1068,54 @@ describe("putting a step aside", () => {
       ]);
     });
 
-    test("they are one step, which stands for all of them and puts all of them aside", () => {
+    test("the changes are one step, the reports another; one put aside leaves the other", () => {
       const all = input(["a", "a2"], ...REPORTS);
-      expect(shown(all, [])).toEqual([["instructionChanged", key("a"), key("a2")]]);
-      expect(marksOf(all)).toHaveLength(5);
-      expect(shown(all, marksOf(all))).toEqual([]);
-      expect(next(built, { ...all, putAside: new Set(marksOf(all)) }).putAside).toBe(1);
-      expect(shown(input([], ...REPORTS), [])).toEqual([
+      const [changes, reports] = [
+        ["instructionChanged", key("a"), key("a2")],
         ["reportOpen", PROCESS, key("a"), key("a2")],
+      ];
+      expect(shown(all, [])).toEqual([changes, reports]);
+      const [first, second] = next(built, all).steps;
+      expect(shown(all, first?.marks ?? [])).toEqual([reports]);
+      expect(shown(all, second?.marks ?? [])).toEqual([changes]);
+      // Settled, the change takes nothing along that nobody has seen.
+      expect(shown(input([], ...REPORTS), first?.marks ?? [])).toEqual([reports]);
+    });
+
+    test("a report on an instruction of two processes is there, whatever else is wrong at one of them", () => {
+      const shared = full(
+        at("auftrag", "a"),
+        at("auftrag", "b"),
+        instruction("eigen", "a"),
+        document("vertrieb.alle", {
+          kind: "work_instruction",
+          describes: ["a", "b"].map((id) => ({ target: `process:${id}` })),
+        }),
+      );
+      const documents = stands({ ...FULL_STANDS, eigen: "changed", alle: "approved" });
+      const reports = new Map<ElementKey, string>([[key("alle"), "1"]]);
+      expect(steps(shared, { documents, reports })).toEqual([
+        ["instructionChanged", "a"],
+        ["reportOpen", "a"],
+      ]);
+    });
+
+    test("while the reports or a text are not known, nobody can say that something is settled", () => {
+      const documents = stands({ ...FULL_STANDS, z1: "changed", z2: "changed", a: "changed" });
+      // Beside a change that is known, which alone makes „still right“ open.
+      expect(next(built, { documents: input(["a", "a2"]).documents }).unknown).toBe(false);
+      expect(
+        next(built, { documents: input(["a", "a2"]).documents, reports: undefined as never })
+          .unknown,
+      ).toBe(true);
+      expect(next(built, { documents }).unknown).toBe(true);
+    });
+
+    test("where instructions are not judged, a report does not bring up a change", () => {
+      const never = { ...built, workInstructionWarnings: { company: "never" } } as CompanyModel;
+      expect(steps(never, input(["a"]))).toEqual([]);
+      expect(next(never, input(["a"], PROCESS)).steps.map(({ rule }) => rule)).toEqual([
+        "reportOpen",
       ]);
     });
 
