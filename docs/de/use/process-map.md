@@ -114,7 +114,9 @@ Antworten lässt den Hinweis verschwinden.
 
 ## Sehen, was als Nächstes hilft
 
-Ein Klick auf das Abzeichen mit dem Reifegrad öffnet das Panel unter der Karte. Ganz oben nennt **Was hilft als Nächstes?** höchstens drei wirkliche Probleme des Wertstroms: was passiert,
+Über der Karte steht die Zeile **Was hilft als Nächstes?** Sie sagt, wie viele Probleme bekannt sind, und nennt das erste, auch wenn die Karte ausgeblendet ist. Ein Klick klappt den Rest auf, und dieser Browser merkt sich, ob Sie sie offen gelassen haben.
+
+Sie nennt höchstens drei wirkliche Probleme des Wertstroms auf einmal: was passiert,
 in welchem Prozess und Schritt, was helfen würde und wer es lösen kann. Wo Daten von Hand übertragen werden, steht auch der Weg da: System, Daten, System.
 
 ![Was hilft als Nächstes: drei Probleme des Aftermarket-Auftrags. Zweimal werden Daten von Hand übertragen, jeweils mit dem Weg von System zu System, und zu einem Prozess fehlt die Anleitung. Darunter die fehlenden Angaben und die Tabelle, wo die Prozesse stehen](../../img/process-map-next-steps-de.png "Drei Probleme, das wichtigste zuerst. Eine Schaltfläche führt genau zu dem Schritt. Die Tabelle darunter zeigt, wo jeder Prozess steht.")
@@ -169,7 +171,7 @@ Wertstrom ohne Abschnitte oder ohne zugeordneten Kernprozess zeigt **Reifegrad: 
 bewertbar**. [Wertströme und Übergaben](../model/value-streams.md#der-reifegrad) erklärt jede
 Regel.
 
-Die Zahl steht oben im Panel; unter den nächsten Schritten folgen ihre Teile:
+Die Zahl steht oben im Panel; darunter folgen ihre Teile:
 
 | Teil | Zeigt |
 |---|---|

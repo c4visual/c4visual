@@ -15,10 +15,11 @@ import {
 import type { InjectOptions } from "fastify";
 import { describe, expect, test, vi } from "vitest";
 import { createApiToken } from "../src/auth/api-tokens.ts";
-import { knowledgeJobs } from "../src/db/schema.ts";
+import { knowledgeContainer, knowledgeJobs } from "../src/db/schema.ts";
 import { KNOWLEDGE_MAX_WAITING } from "../src/knowledge-jobs/guard.ts";
 import {
   ContainerPresence,
+  KNOWLEDGE_AWAITED_MS,
   KNOWLEDGE_GONE_MS,
   KNOWLEDGE_QUIET_MS,
 } from "../src/knowledge-jobs/presence.ts";
@@ -474,6 +475,99 @@ describe("the page for admins", () => {
     const second = await withContainer({ deps, database: first });
     const after = await (await admin(second)).page();
     expect(after).toMatchObject({ state: "unreachable", lastContactAt: contact });
+  });
+
+  describe("right after a restart of the server", () => {
+    /** An install whose container last asked `ago` before the restart, `never` or in `version`. */
+    async function restarted(ago: number | "never", version = VERSION) {
+      let now = Date.parse("2026-12-28T08:00:00Z");
+      const deps = { now: () => new Date(now) };
+      const asks = (server: TestServer, by = VERSION) =>
+        ask(
+          server,
+          KNOWLEDGE_JOBS_PATHS.wait,
+          { lane: "none" },
+          { [KNOWLEDGE_VERSION_HEADER]: by },
+        );
+      const first = await withContainer({ deps });
+      if (ago !== "never") {
+        await asks(first, version);
+        await eventually(async () => (await first.db.select().from(knowledgeContainer)).length > 0);
+        now += ago;
+      }
+      await first.app.close();
+      const server = await withContainer({ deps, database: first });
+      const { page, start } = await admin(server);
+      const said = async () => {
+        const { state, quiet, awaited, meaning } = await page();
+        return awaited ? `awaited, ${meaning}` : `${state}${quiet ? ", quiet" : ""}, ${meaning}`;
+      };
+      return {
+        ...{ server, said, start },
+        asks: (by?: string) => asks(server, by),
+        advance: (ms: number) => {
+          now += ms;
+        },
+      };
+    }
+
+    test.each([
+      ["never there", "never", VERSION, "waiting, no-container"],
+      ["there a moment ago", 5_000, VERSION, "connected, quiet, no-container"],
+      ["there a minute ago", 55_000, VERSION, "connected, quiet, no-container"],
+      ["there before a long pause", 600_000, VERSION, "unreachable, no-container"],
+      // Both were updated, and it did not come back.
+      ["there in the version before", 5_000, "0.0.1", "unreachable, no-container"],
+    ] as const)(
+      "a container that was %s is awaited for half a minute, then the page says what is known",
+      async (_what, ago, version, after) => {
+        const r = await restarted(ago, version);
+        expect(await r.said()).toBe("awaited, no-container");
+        r.advance(KNOWLEDGE_AWAITED_MS - 1);
+        expect(await r.said()).toBe("awaited, no-container");
+        r.advance(1);
+        expect(await r.said()).toBe(after);
+        await r.asks();
+        expect(await r.said()).toBe("connected, on");
+      },
+    );
+
+    test("whoever asks ends the wait: the container, one of another version, or somebody with a wrong credential", async () => {
+      const r = await restarted(600_000);
+      await r.asks("0.0.1");
+      expect(await r.said()).toBe("version, no-container");
+      await r.asks();
+      expect(await r.said()).toBe("connected, on");
+      const other = await restarted(600_000);
+      await other.server.app.inject({
+        method: "POST",
+        url: KNOWLEDGE_JOBS_PATHS.wait,
+        payload: {},
+      });
+      expect(await other.said()).toBe("unreachable, no-container");
+    });
+
+    test("the half minute begins when the server can be asked, not while it waits for its database", async () => {
+      const r = await restarted(600_000);
+      r.advance(KNOWLEDGE_AWAITED_MS);
+      expect(await r.said()).toBe("unreachable, no-container");
+      await r.server.app.listen({ host: "127.0.0.1", port: 0 });
+      expect(await r.said()).toBe("awaited, no-container");
+      // A clock that is set back does not prolong it.
+      r.advance(-3_600_000);
+      expect(await r.said()).not.toContain("awaited");
+    });
+
+    test("a job starts or is refused as without the wait, and is done once the container asks", async () => {
+      const gone = await restarted(600_000);
+      expect((await gone.start()).statusCode).toBe(409);
+      const r = await restarted(5_000);
+      expect((await r.start()).statusCode).toBe(200);
+      expect(await r.said()).toBe("awaited, no-container");
+      const offer = KnowledgeJobOffer.parse((await wait(r.server)).json());
+      expect(offer.job.kind).toBe("self-test");
+      expect(await r.said()).toBe("connected, on");
+    });
   });
 
   test("a stranger who asks is mentioned for some minutes, and not once the container has been seen", async () => {

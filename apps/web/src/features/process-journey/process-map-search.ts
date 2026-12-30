@@ -7,8 +7,8 @@
  * shows the archived processes under the map instead of the active ones (#272); `status=approved`
  * (or `draft`, `in_review`, `rework`, `none` for „ohne Status“) lists only the processes with that
  * review status (#402). `report=<id>` opens the maturity panel with that AI review report (#399:
- * the link of an AI proposal). So does `goal=people` or `goal=system` of a link from 0.6.3, where
- * one could choose what „Was hilft als Nächstes?“ puts first; it does nothing else.
+ * the link of an AI proposal). `goal=people` or `goal=system` of a link from 0.6.3, where
+ * one could choose what „Was hilft als Nächstes?“ puts first, opens that line; it does nothing else.
  */
 import {
   type CompanyModel,
@@ -40,7 +40,7 @@ export interface ProcessMapSearch {
   readonly report?: string;
   /** The cards' review status filter (#402): a status, or `none` for „ohne Status“. */
   readonly status?: ReviewStatusFilter;
-  /** Only in links from 0.6.3: they opened the maturity panel. */
+  /** Only in links from 0.6.3: „Was hilft als Nächstes?“ is open. */
   readonly goal?: "system" | "people";
 }
 

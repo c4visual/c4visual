@@ -69,7 +69,7 @@ function server(options: {
     if (path === "/state" && options.prepared === true)
       return json(200, {
         ...source(true).details?.maintenance?.open,
-        ...{ pages: 103, report, dictionary: null, live: LIVE },
+        ...{ pages: 103, report, dictionary: null, live: LIVE, answers: null },
       });
     if (path === "/state/use") return json(200, source(false));
     if (path === "/updates/start" && options.refused !== undefined)

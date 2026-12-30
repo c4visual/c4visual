@@ -917,12 +917,12 @@
       "loading": "Loading status …",
       "never": "none yet",
       "note": {
-        "off": "<b>No knowledge container is set up.</b> C4visual works without it as usual. To switch it on, set <code>{{profiles}}=knowledge</code> and <code>{{token}}</code> (or <code>{{tokenFile}}</code>) in the file .env and restart C4visual.",
+        "off": "<b>No knowledge container is set up.</b> C4visual works without it as usual. To switch it on in an install with <code>compose.yaml</code>, set <code>{{profiles}}=knowledge</code> and <code>{{token}}</code> (or <code>{{tokenFile}}</code>) in the file <code>.env</code> and start C4visual again. Quick start, Kubernetes and single containers have ways of their own; they are in the guide.",
         "offButAsked": "<b>Somebody asked for jobs of a knowledge container</b> (last time {{asked}}), but none is set up here. If it is your container, set <code>{{token}}</code> (or <code>{{tokenFile}}</code>) to the same value on both sides and restart both.",
         "refused": "<b>Somebody asked for jobs with wrong credentials</b> (last time {{asked}}). If it is your knowledge container, set <code>{{token}}</code> to the same value on both sides and restart both.",
         "unreachable": "<b>The knowledge container cannot be reached</b>, since {{since}}. New content waits until it is back. Check that it is running, and look into its log.",
         "version": "<b>The server and the knowledge container are of different versions right now</b>: server {{serverVersion}}, container {{version}}. That is normal during an update: update the other one, too. Until then the jobs wait, and then they go on.",
-        "waiting": "<b>The knowledge container has not been in touch yet.</b> The server is ready. Check that the container is running (<code>{{profiles}}=knowledge</code>), and look into its log."
+        "waiting": "<b>The knowledge container has not been in touch yet.</b> The server is ready. Check that the container is running, and look into its log. In an install with <code>compose.yaml</code> it only runs with <code>{{profiles}}=knowledge</code> in the file <code>.env</code>."
       },
       "panel": "Status",
       "reason": {
@@ -942,6 +942,7 @@
         "error": "The index could not be rebuilt. Please try again.",
         "hint": "The search in the knowledge base goes through documents, the data dictionary and pages from outside. Its index is derived from them and builds itself.",
         "meaning": {
+          "awaited": "Whether it also searches by meaning is shown here as soon as the knowledge container has been in touch.",
           "broken": "It does not search by meaning right now: the search model in the knowledge container does not work. Its log names the error; the container keeps trying.",
           "busy": "It does not search by meaning right now: the knowledge container is reading a file. It goes on by itself afterwards.",
           "memory": "It does not search by meaning: the knowledge container has too little memory for that. It needs at least 1.5 GB, better 2 (C4V_KNOWLEDGE_MEMORY).",
@@ -963,6 +964,7 @@
       "startGone": "The knowledge container is not connected right now.",
       "startSelfTest": "Start self-test",
       "state": {
+        "awaited": "Waiting for the container",
         "connected": "Connected",
         "off": "Not set up",
         "quiet": "No contact right now",
@@ -5403,6 +5405,13 @@
         },
         "lastKnown": "How the instructions stand could not be loaded. What you see is the last state that is known.",
         "lastKnownReports": "Whether readers' reports are open could not be loaded. What you see is the last state that is known.",
+        "line": {
+          "allDone": "No problem is known, and all entries are complete.",
+          "count_one": "{{count}} problem",
+          "count_other": "{{count}} problems",
+          "first": "First: {{title}}",
+          "unsure": "Not everything can be looked up just now."
+        },
         "loading": "Looking up how the instructions stand …",
         "missing": {
           "alone": "Some entries are still missing: {{list}}.",
@@ -7064,6 +7073,7 @@
       "unnamed": "not named",
       "unread_one": "{{number}} row was not read",
       "unread_other": "{{number}} rows were not read",
+      "useText": "With the list these hold: {{basis}} ({{text}}). Excerpts to an AI: {{ai}}.",
       "which": {
         "added": "New tables",
         "changed": "Changed tables",
@@ -7161,10 +7171,18 @@
       },
       "fallingAway_one": "{{number}} file in use now falls away:",
       "fallingAway_other": "{{number}} files in use now fall away:",
+      "former": "The version that was read stays, the new one was not taken.",
+      "formerPictures": "Or you leave out the version that was read first and then read the new one once more.",
+      "formerUsed_one": "The earlier version of this file will be used, because the new one was not read:",
+      "formerUsed_other": "The earlier version of these files will be used, because the new one was not read:",
       "goOn": "Go on sending",
       "help": "For example the vendor’s manuals, training slides or a wiki saved as a zip file. Each file is read on its own, and you see for each what is missing.",
+      "keepRead": "Keep the version that was read",
+      "keepReadNamed": "Keep the version of “{{name}}” that was read",
       "leaveOut": "Leave out",
       "leaveOutNamed": "Leave out “{{name}}”",
+      "leaveOutWhole": "Leave out altogether",
+      "leaveOutWholeNamed": "Leave out “{{name}}” altogether",
       "look": "Look before you use the state: do they contain names, faces, customer data or marks such as “confidential”?",
       "lookAt": "Look at it",
       "lookNamed": "Look at “{{name}}”",
@@ -7175,6 +7193,11 @@
       "otherName": "This file has another name. Needed is “{{name}}”.",
       "pages_one": "{{number}} page",
       "pages_other": "{{number}} pages",
+      "pending": {
+        "again": "It is read once more as soon as it is its turn.",
+        "compared": "It is compared with the file you had chosen before.",
+        "other": "Another version is waiting."
+      },
       "pictures_one": "{{number}} picture",
       "pictures_other": "{{number}} pictures",
       "prepared": "New files, prepared {{by}} since {{date}}. They are deleted after 24 hours without a change.",
@@ -7183,6 +7206,10 @@
         "other": "The file could not be sent.",
         "proxy": "The file is larger than the way to the server allows. An admin can change that in the web server in front of it. Or choose a smaller one with the same name, or leave it out.",
         "too-large": "The file is larger than allowed. Choose a smaller one with the same name, or leave it out."
+      },
+      "problemKept": {
+        "proxy": "The file is larger than the way to the server allows. An admin can change that in the web server in front of it. Or choose a smaller one with the same name, or keep the version that was read.",
+        "too-large": "The file is larger than allowed. Choose a smaller one with the same name, or keep the version that was read."
       },
       "read": "Read it all the same",
       "readNamed": "Read “{{name}}” all the same",
@@ -7222,6 +7249,8 @@
       "send": "Read",
       "sendAgain": "Send once more",
       "sendAgainNamed": "Send “{{name}}” once more",
+      "sendAnyway": "Send anyway",
+      "sendAnywayNamed": "Send “{{name}}” anyway",
       "sending": "Being sent",
       "status": {
         "failed": "Not read",
@@ -7247,9 +7276,13 @@
       "textless_other": "{{number}} of {{all}} pages are pictures without text",
       "title": "Files",
       "titleField": "Title",
+      "toBeReplaced_one": "“{{name}}” is still to be replaced or read again. After that you can use the new state.",
+      "toBeReplaced_other": "{{number}} files are still to be replaced or read again. After that you can use the new state.",
       "tooLarge": "Larger than {{size}} MB: {{names}}",
       "tooMany": "A source holds at most {{number}} files. Chosen: {{chosen}}, staying: {{stay}}.",
       "underWay": "{{done}} of {{all}} files are done. Please keep C4visual open until then.",
+      "unsent": "The new state has been used or refused somewhere else meanwhile. Not sent any more: {{names}}",
+      "unsure": "This file was read already, so it was not sent again.",
       "useText_one": "You confirm for {{number}} file by {{holder}}: {{basis}} ({{text}}). Excerpts to an AI: {{ai}}. Your name, the day and the name of the file are stored with it. Have you looked for names, faces, customer data or confidential marks in it?",
       "useText_other": "You confirm for {{number}} files by {{holder}}: {{basis}} ({{text}}). Excerpts to an AI: {{ai}}. Your name, the day and the names of the files are stored with it. Have you looked for names, faces, customer data or confidential marks in them?",
       "version": "version {{version}}",
@@ -7400,7 +7433,7 @@
       "recognised": "In the original this page is a picture. The text below it was recognised automatically: letters and numbers may be wrong. If in doubt, the picture counts.",
       "remove": "Remove page for good",
       "removeError": "The page could not be removed. Please try again.",
-      "removeText": "The page disappears at once from all knowledge sources of this system and its modules, prepared states included, and with it every page with the same text. No new state brings it in again. The pages below it stay. This cannot be undone; backups made before still hold the page.",
+      "removeText": "The page disappears at once from all knowledge sources of this system and its modules, prepared states included, and with it every page with the same text. It does not come in again from this wiki. In another version or language of the wiki it stays when the text there is another one. The pages below it stay. This cannot be undone; backups made before still hold the page.",
       "removeTextFile": "The page disappears at once from all knowledge sources of this system and its modules, prepared states included, and with it every page with the same text. With this text it does not come in again. When a new edition has another text at this place, the prepared state names the place, and you decide. This cannot be undone; backups made before still hold the page.",
       "removeTitle": "Remove “{{title}}” for good?",
       "removed": "The page was removed for good.",
@@ -7621,6 +7654,8 @@
       "zip": "Another way is a zip file with the pages, if the company may have them."
     },
     "state": {
+      "answerChanged": "Changed in the meantime: {{what}}, before <b>{{before}}</b>, now <b>{{now}}</b>.",
+      "answersBack": "Somebody had changed an answer in the meantime. What you saw holds again now. Nothing has been used yet.",
       "changes": {
         "added": "New pages",
         "below": "below “<foreign>{{title}}</foreign>”",
@@ -7639,6 +7674,7 @@
       "loadError": "What changes could not be loaded. Please reload the page.",
       "look": "Look at the prepared pages",
       "lookTables": "Look at the prepared tables",
+      "notUsedYet": "Nothing has been used yet.",
       "paused": "New state, stopped, {{by}} since {{date}}",
       "person": "by {{name}}",
       "refuse": "Refuse the new state",
@@ -7647,6 +7683,8 @@
       "removed_other": "{{number}} pages were removed for good earlier and stay out.",
       "report_one": "{{pages}} page: <added>{{added}} new</added>, <changed>{{changed}} changed</changed>, <gone>{{gone}} gone</gone>.",
       "report_other": "{{pages}} pages: <added>{{added}} new</added>, <changed>{{changed}} changed</changed>, <gone>{{gone}} gone</gone>.",
+      "samePlaceOfWiki_one": "One page may have been removed for good before. Look at it before you use the state. If it should stay out, remove it again:",
+      "samePlaceOfWiki_other": "{{number}} pages may have been removed for good before. Look at them before you use the state. If they should stay out, remove them again:",
       "samePlace_one": "At one place a page was removed for good earlier, and another text stands there now. Look at the original before you use the state:",
       "samePlace_other": "At {{number}} places a page was removed for good earlier, and another text stands there now. Look at the original before you use the state:",
       "schedule": "by the schedule",
@@ -7728,7 +7766,7 @@
         "ended": "Meanwhile somebody has said that the original does not exist any more.",
         "fewer-pages": "It has fewer than half as many pages as before.",
         "licence": "The site names another licence now. Before: {{before}}. Now: {{now}}.",
-        "same-place": "Where a page was once removed for good there is another text now."
+        "same-place": "There may be a page among them that was removed for good before."
       },
       "monthly": "Monthly",
       "never": "Never",
@@ -10777,6 +10815,10 @@
         "systems": "System guides",
         "tests": "Test cases"
       }
+    },
+    "unread": {
+      "here": "Not everything in this version can be read just now. There may be more to do than is shown here. It is tried again in a few minutes. If it stays like this, an admin finds the reason in the server log.",
+      "there": "Not everything in {{refs}} can be read just now. More may wait there than is shown here. It is tried again in a few minutes."
     },
     "update": {
       "decide": "A new state has been waiting for a decision since {{date}}.",

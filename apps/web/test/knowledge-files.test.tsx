@@ -1,6 +1,7 @@
 // The files of one upload on the card of their source (#661): choosing them with both answers, what became of each, and the decision.
 import type {
   KnowledgeFile,
+  KnowledgeFilesAnswers,
   KnowledgeFilesResponse,
   KnowledgeOpenState,
   KnowledgeSource,
@@ -8,7 +9,7 @@ import type {
 import { type CompileResult, compile } from "@c4visual/engine";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { beforeAll, expect, test } from "vitest";
-import { type ApiRequest, json, REFS, renderApp, session } from "./helpers";
+import { type ApiRequest, apiErrorResponse, json, REFS, renderApp, session } from "./helpers";
 import { queriesSettled } from "./settle";
 
 const STATE = "0b0c7a52-6b8e-4c0e-9d3f-2f1f5a5a0002";
@@ -44,9 +45,16 @@ const file = (name: string, over: Partial<KnowledgeFile> = {}): KnowledgeFile =>
 });
 const waiting: Partial<KnowledgeFile> = { status: "waiting", pages: 0, page: null, reason: null };
 
+const ANSWERS: KnowledgeFilesAnswers = {
+  ...{ basis: "contract", text: "Wartungsvertrag 12", ai: false },
+  rightsHolder: "Beispiel ERP AG",
+};
+
 async function open(
   files: readonly KnowledgeFile[] | null,
   options: {
+    /** What holds for the prepared files; a test may change it as somebody else would. */
+    readonly answers?: KnowledgeFilesAnswers;
     readonly confirmed?: KnowledgeFilesResponse["confirmed"];
     readonly container?: boolean;
     readonly most?: number;
@@ -54,6 +62,8 @@ async function open(
     readonly inUse?: KnowledgeFilesResponse["inUse"];
     readonly version?: string;
     readonly counts?: NonNullable<KnowledgeFilesResponse["open"]>["counts"];
+    /** Somebody has used or refused the state in another window. */
+    readonly isDecided?: () => boolean;
     readonly answer?: (
       request: ApiRequest,
       files: KnowledgeFile[],
@@ -64,10 +74,7 @@ async function open(
   const list = `/api/v1/knowledge/sources/${id}`;
   const asked: ApiRequest[] = [];
   let there = files === null ? null : files.map((one) => ({ ...one }));
-  const answers = {
-    ...({ basis: "contract", text: "Wartungsvertrag 12", ai: false } as const),
-    rightsHolder: "Beispiel ERP AG",
-  };
+  const answers = options.answers ?? { ...ANSWERS };
   const prepared: KnowledgeOpenState = {
     ...{ id: STATE, status: "filling", reason: null, preparedBy: "Eva Beispiel" },
     ...{ preparedKind: "person", since: AT, changedAt: AT, visible: true },
@@ -114,6 +121,7 @@ async function open(
     routes: (request) => {
       if (!request.url.startsWith("/api/v1/knowledge")) return undefined;
       if (request.method !== "GET") asked.push(request);
+      if (options.isDecided?.()) there = null;
       const answer = options.answer?.(request, there ?? []);
       if (answer !== undefined) return answer;
       if (request.url === `${list}/files`) {
@@ -127,7 +135,7 @@ async function open(
         return json(200, { sources: [source()], container: options.container ?? true });
       if (request.url === `${list}/state`)
         return json(200, {
-          ...{ ...prepared, pages: 241, live: null, dictionary: null },
+          ...{ ...prepared, pages: 241, live: null, dictionary: null, answers },
           report: {
             ...{ added: 241, changed: 0, same: 0, gone: 0, removed: 0, samePlace: 0 },
             ...{
@@ -388,7 +396,122 @@ test("the decision says for which files which answers are confirmed", async () =
     "2 Dateien, die jetzt in Verwendung sind, fallen weg:alt.pdfpreise.pdf",
   );
   await user.click(within(dialog).getByRole("button", { name: "Neuen Stand verwenden" }));
-  await waitFor(() => expect(asked[0]?.body).toEqual({ state: STATE, changedAt: AT, live: null }));
+  // With what was shown, so that the server can tell when others hold by then.
+  await waitFor(() =>
+    expect(asked[0]?.body).toEqual({
+      ...{ state: STATE, changedAt: AT, live: null },
+      answers: ANSWERS,
+    }),
+  );
+});
+
+test("an answer that changed meanwhile is asked about once more, and nothing is used before (#943)", async () => {
+  const answers = { ...ANSWERS };
+  const { user, region, asked } = await open([file("a.pdf")], {
+    answers,
+    answer: ({ url, body }) => {
+      if (!url.endsWith("/state/use")) return undefined;
+      if ((body as { answers: typeof ANSWERS }).answers.ai) return json(500, {});
+      answers.ai = true;
+      return apiErrorResponse(409, "knowledge_answers_changed");
+    },
+  });
+  await user.click(await within(region).findByRole("button", { name: "Neuen Stand verwenden" }));
+  const use = async () =>
+    user.click(
+      within(await screen.findByRole("dialog")).getByRole("button", {
+        name: "Neuen Stand verwenden",
+      }),
+    );
+  const said = "Inzwischen geändert:";
+  expect((await screen.findByRole("dialog")).textContent).toContain("Auszüge an eine KI: Nein.");
+  expect(screen.queryByText(said, { exact: false })).toBeNull();
+  await use();
+  await screen.findByRole("alert");
+  expect(changes()).toEqual([
+    "Inzwischen geändert: Auszüge an eine KI, vorher Nein, jetzt Ja.",
+    "Es wurde noch nichts verwendet.",
+  ]);
+  expect(screen.getByRole("dialog").textContent).toContain("Auszüge an eine KI: Ja.");
+  // Whoever does not want that leaves, and nothing says that something went wrong.
+  await user.click(screen.getByRole("button", { name: "Abbrechen" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(screen.queryByRole("alert")).toBeNull();
+  await user.click(within(region).getByRole("button", { name: "Neuen Stand verwenden" }));
+  expect((await screen.findByRole("dialog")).textContent).not.toContain(said);
+  await use();
+  await waitFor(() => expect(asked).toHaveLength(2));
+  expect(asked.map(({ body }) => (body as { answers: typeof ANSWERS }).answers.ai)).toEqual([
+    false,
+    true,
+  ]);
+});
+
+/** What the question says has changed since the person saw it, line by line. */
+const changes = () =>
+  [...document.querySelectorAll("[data-knowledge-answers-changed] p")].map(
+    ({ textContent }) => textContent,
+  );
+
+test("„vorher“ is what the person confirmed last, and an answer that is back says so (#943)", async () => {
+  const answers = { ...ANSWERS };
+  // Somebody changes the answer to and fro, always a moment before this person confirms.
+  const now = [true, false, null];
+  const { user, region } = await open([file("a.pdf")], {
+    answers,
+    answer: ({ url }) => {
+      if (!url.endsWith("/state/use")) return undefined;
+      const next = now.shift();
+      if (next != null) answers.ai = next;
+      return apiErrorResponse(409, "knowledge_answers_changed");
+    },
+  });
+  await user.click(await within(region).findByRole("button", { name: "Neuen Stand verwenden" }));
+  const use = async () =>
+    user.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Neuen Stand verwenden" }),
+    );
+  await use();
+  await waitFor(() => expect(changes()[0]).toContain("vorher Nein, jetzt Ja."));
+  await use();
+  await waitFor(() => expect(changes()[0]).toContain("vorher Ja, jetzt Nein."));
+  await use();
+  await waitFor(() =>
+    expect(changes()).toEqual([
+      "Jemand hatte inzwischen eine Antwort geändert. Jetzt gilt wieder, was Sie gesehen haben. Es wurde noch nichts verwendet.",
+    ]),
+  );
+});
+
+test("answers that change while the question is open are not swapped in silence (#943)", async () => {
+  const answers = { ...ANSWERS };
+  const { user, region, queryClient } = await open([file("a.pdf")], { answers });
+  await user.click(await within(region).findByRole("button", { name: "Neuen Stand verwenden" }));
+  await screen.findByRole("dialog");
+  Object.assign(answers, { ai: true, text: "Vertrag <13> & Anlage", rightsHolder: "Neue AG" });
+  await queryClient.invalidateQueries();
+  await screen.findByRole("alert");
+  // One below the other, each from what to what, and whatever somebody typed as they typed it.
+  expect(changes()).toEqual([
+    "Inzwischen geändert: Auszüge an eine KI, vorher Nein, jetzt Ja.",
+    "Inzwischen geändert: Grundlage der Kopie, vorher Vertrag (Wartungsvertrag 12), jetzt Vertrag (Vertrag <13> & Anlage).",
+    "Inzwischen geändert: Rechteinhaber, vorher Beispiel ERP AG, jetzt Neue AG.",
+    "Es wurde noch nichts verwendet.",
+  ]);
+  expect(screen.getByRole("dialog").textContent).toContain("Auszüge an eine KI: Ja.");
+});
+
+test("without the list of files nobody is asked: the question could not say for what (#943)", async () => {
+  let isBroken = false;
+  const { region, queryClient } = await open([file("a.pdf")], {
+    answer: ({ url, method }) =>
+      isBroken && method === "GET" && url.endsWith("/files") ? json(500, {}) : undefined,
+  });
+  await within(region).findByRole("button", { name: "Neuen Stand verwenden" });
+  isBroken = true;
+  await queryClient.resetQueries();
+  await queriesSettled(queryClient);
+  expect(within(region).queryByRole("button", { name: "Neuen Stand verwenden" })).toBeNull();
 });
 
 test("a file that stays was confirmed with other answers: the question names them before the new ones hold for it", async () => {
@@ -803,10 +926,168 @@ test("while another file of its name waits to take its place, a file that was re
   isBusy = true;
   const other = new File(["%PDF-2"], "a.pdf", { type: "application/pdf", lastModified: 1 });
   await user.upload(screen.getByLabelText(/1 Datei wurde noch nicht gesendet/), other);
-  await row("a.pdf").findByText("Wartet");
+  await row("a.pdf").findByText("Eine andere Fassung wartet.");
+  row("a.pdf").getByText("Gelesen");
   await waitFor(() => expect(asked).toHaveLength(3));
   expect(asked[2]?.body).toMatchObject({ bytes: 6, leftOut: false });
   await waitFor(() => expect(region.textContent).toContain(STAY));
+  // Until then nobody uses the one before by mistake.
+  const use = () => within(region).queryByRole("button", { name: "Neuen Stand verwenden" });
+  expect(use()).toBeNull();
+  within(region).getByText(/^„a.pdf“ soll noch ersetzt oder neu gelesen werden/);
+  await user.click(
+    row("a.pdf").getByRole("button", { name: "Gelesene Fassung von „a.pdf“ behalten" }),
+  );
+  await waitFor(() => expect(use()).not.toBeNull());
+  expect(row("a.pdf").queryByText("Eine andere Fassung wartet.")).toBeNull();
+});
+
+test("a read file whose replacement was not taken says why, and so does the question before the state is used", async () => {
+  const { user, region, row } = await open([
+    file("a.pdf", { reason: "damaged" }),
+    file("bb.pdf", { reason: "restricted" }),
+    file("ccc.pdf"),
+    file("dddd.pdf", { reason: "limit-all-pictures", pictureCount: 3 }),
+  ]);
+  await row("a.pdf").findByText(/^Die gelesene Fassung bleibt, die neue wurde nicht übernommen\. /);
+  row("a.pdf").getByText("Gelesen");
+  row("a.pdf").getByLabelText(/berichtigte Datei mit dem Namen „a.pdf“/);
+  row("bb.pdf").getByText("Im PDF steht: Kopieren nicht erlaubt.");
+  // Both ways out are named.
+  row("dddd.pdf").getByText(
+    /ohne Bilder zu lesen\. Oder Sie lassen die gelesene Fassung zuerst weg/,
+  );
+  await user.click(await within(region).findByRole("button", { name: "Neuen Stand verwenden" }));
+  const dialog = await screen.findByRole("dialog", { name: "Neuen Stand verwenden" });
+  expect(dialog.textContent).toContain(
+    "Von diesen Dateien wird die frühere Fassung verwendet, weil die neue nicht gelesen wurde:a.pdfbb.pdfdddd.pdf",
+  );
+});
+
+test("what a read version waits for can be dropped without losing it, and leaving out says that both go", async () => {
+  const { user, row } = await open([file("a.pdf"), file("bb.pdf", waiting)], {
+    answer: ({ method, url }) =>
+      method === "POST" && url.endsWith("/place")
+        ? json(413, { code: "payload_too_large", message: "", details: { maxBytes: 1 } })
+        : undefined,
+  });
+  row("a.pdf").getByRole("button", { name: "„a.pdf“ weglassen" });
+  const other = new File(["%PDF-2"], "a.pdf", { type: "application/pdf" });
+  await user.upload(screen.getByLabelText(/1 Datei wurde noch nicht gesendet/), other);
+  await row("a.pdf").findByText(/oder behalten Sie die gelesene Fassung\.$/);
+  row("a.pdf").getByRole("button", { name: "„a.pdf“ ganz weglassen" });
+  await user.click(row("a.pdf").getByRole("button", { name: /^Gelesene Fassung von/ }));
+  await waitFor(() => row("a.pdf").getByRole("button", { name: "„a.pdf“ weglassen" }));
+});
+
+test.each([
+  ["left out", { status: "left-out" }, true],
+  ["too slow", { status: "failed", reason: "too-slow" }, false],
+  ["at a limit, with a version that was read", { reason: "limit-pages" }, false],
+] as const)(
+  "after the page was loaded again a file that is %s is chosen at its row and goes",
+  async (_, over, leftOut) => {
+    const { user, row, asked } = await open([file("a.pdf", over)], {
+      answer: ({ method, url }) =>
+        method === "POST" && url.endsWith("/place")
+          ? json(409, { code: "knowledge_busy", message: "" })
+          : undefined,
+    });
+    const field = await row("a.pdf").findByLabelText(/hat „a.pdf“ nicht mehr/);
+    // One nobody chose for this state is not taken.
+    await user.upload(field, pdf("x.pdf"));
+    expect(asked).toEqual([]);
+    await user.upload(field, pdf("a.pdf"));
+    await waitFor(() => expect(asked).toHaveLength(1));
+    expect(asked[0]?.body).toMatchObject({ leftOut, copyConfirmed: false });
+  },
+);
+
+test("a replacement that forbids the copy is read after its own confirmation", async () => {
+  const { user, row, asked } = await open(
+    [file("a.pdf", { reason: "restricted", copyConfirmed: true })],
+    {
+      answer: ({ method, url }) =>
+        method === "POST" && url.endsWith("/place")
+          ? json(413, { code: "payload_too_large", message: "" })
+          : undefined,
+    },
+  );
+  await user.upload(await row("a.pdf").findByLabelText(/hat „a.pdf“ nicht mehr/), pdf("a.pdf"));
+  const tick = await row("a.pdf").findByRole<HTMLInputElement>("checkbox");
+  expect([tick.checked, asked]).toEqual([false, []]);
+  await user.click(tick);
+  await user.click(row("a.pdf").getByRole("button", { name: "„a.pdf“ trotzdem einlesen" }));
+  await waitFor(() => expect(asked[0]?.body).toMatchObject({ copyConfirmed: true }));
+});
+
+test("nobody is asked to confirm the copy for a file that could not even be sent", async () => {
+  const { user, row, asked } = await open(
+    [file("a.pdf", { ...waiting, status: "failed", reason: "restricted", restricted: true })],
+    {
+      answer: ({ method, url }) =>
+        method === "POST" && url.endsWith("/place")
+          ? json(500, { code: "internal_error", message: "" })
+          : undefined,
+    },
+  );
+  const other = new File(["another one"], "a.pdf", { type: "application/pdf" });
+  await user.upload(await row("a.pdf").findByLabelText(/hat „a.pdf“ nicht mehr/), other);
+  await row("a.pdf").findByRole("alert");
+  expect(row("a.pdf").queryByRole("checkbox")).toBeNull();
+  expect(row("a.pdf").queryByText(/Kopieren nicht erlaubt/)).toBeNull();
+  await user.click(row("a.pdf").getByRole("button", { name: /„a.pdf“ noch einmal/ }));
+  await waitFor(() => expect(asked).toHaveLength(2));
+  expect(asked[1]?.body).toMatchObject({ copyConfirmed: false });
+});
+
+test("a file chosen after the page was loaded again takes no confirmation of its name along", async () => {
+  const confirmed = { restricted: true, copyConfirmed: true };
+  const { user, asked } = await open(
+    [file("a.pdf", { ...waiting, status: "failed", reason: "needed-again", ...confirmed })],
+    {
+      answer: ({ method, url }) =>
+        method === "POST" && url.endsWith("/place")
+          ? json(413, { code: "payload_too_large", message: "" })
+          : undefined,
+    },
+  );
+  const field = screen.getByLabelText(/1 Datei wurde noch nicht gesendet/);
+  await user.upload(field, new File(["different bytes"], "a.pdf", { type: "application/pdf" }));
+  await waitFor(() => expect(asked).toHaveLength(1));
+  expect(asked[0]?.body).toMatchObject({ copyConfirmed: false });
+});
+
+test("a read file that is chosen again with the same size goes only when somebody says so", async () => {
+  const { user, region, row, asked } = await open([file("a.pdf"), file("bb.pdf", waiting)], {
+    answer: ({ method, url }) =>
+      method === "POST" && url.endsWith("/place")
+        ? json(409, { code: "knowledge_busy", message: "" })
+        : undefined,
+  });
+  await user.upload(screen.getByLabelText(/1 Datei wurde noch nicht gesendet/), pdf("a.pdf"));
+  await row("a.pdf").findByText(
+    "Diese Datei wurde schon gelesen und deshalb nicht noch einmal gesendet.",
+  );
+  expect(asked).toEqual([]);
+  within(region).getByRole("button", { name: "Neuen Stand verwenden" });
+  await user.click(row("a.pdf").getByRole("button", { name: "„a.pdf“ trotzdem senden" }));
+  await waitFor(() => expect(asked).toHaveLength(1));
+  await row("a.pdf").findByText("Eine andere Fassung wartet.");
+});
+
+test("a state that is decided on somewhere else leaves the names of the files that were not sent", async () => {
+  let isGone = false;
+  const { user, region } = await open([file("a.pdf"), file("bb.pdf", waiting)], {
+    isDecided: () => isGone,
+    answer: ({ method, url }) => {
+      if (method !== "POST" || !url.endsWith("/place")) return undefined;
+      isGone = true;
+      return json(409, { code: "conflict", message: "" });
+    },
+  });
+  await user.upload(screen.getByLabelText(/1 Datei wurde noch nicht gesendet/), pdf("bb.pdf"));
+  await waitFor(() => expect(region.textContent).toContain("Nicht mehr gesendet: bb.pdf"));
 });
 
 test("whether a PDF may be copied is asked anew for another file of its name", async () => {

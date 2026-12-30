@@ -125,5 +125,6 @@ each open proposal: `duty` (`experts`, `conflict`, `org:<id>`), the `answer` it 
 
 **The weekly summary (#573).** `mail/summaries.ts`, one row per person in `work_summary_mails`. The first round after Monday 05:00 UTC compares the
 hashes of `WaitingService.everything` with `seen`; something new sets `queued_at`. `prepare` reads recipient and numbers again. Nothing is
-decided from an incomplete list, neither the look nor the mail: after a start it knows nothing yet. One that stays incomplete for `PATIENCE_MS` costs
-that week's summary and leaves `seen` as it was. Tests: `test/mail-summaries.test.ts`.
+decided from an incomplete list, neither the look nor the mail: after a start it knows nothing yet. For one that stays incomplete for `PATIENCE_MS` the
+log says that the summaries are late (#940). From then on `SummaryMemory.owed` holds who still gets one: looked at every ten minutes, sent once the list is complete, until Friday 05:00 UTC. Their rows have the
+week by then and `seen` as it was, so the next Monday tells everything when it never came, or when the process ended before. Tests: `test/mail-summaries.test.ts`.

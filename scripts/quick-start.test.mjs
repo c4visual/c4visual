@@ -7,15 +7,17 @@
 // the demo company is loaded and only because the quick start names their list
 // (`C4V_QUICKSTART_LOGINS`; apps/server/test/quickstart-logins.test.ts). The running quick
 // start is checked by scripts/quick-start-smoke.mjs (CI job `docker`, from
-// scripts/docker-smoke.mjs).
+// scripts/docker-smoke.mjs). compose.quickstart.knowledge.yaml adds the knowledge container to it (#931): the commands of
+// docs/operate/knowledge-container.md, compose.yaml's hardening and networks, and a credential in a volume of its own.
 
 import { existsSync, readFileSync } from "node:fs";
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import { DEMO_USERS } from "./demo-seed.mjs";
 import {
   DEFAULTS,
   parseQuickStartLog,
   QUICK_START_FILE,
+  QUICK_START_KNOWLEDGE_FILE,
   QUICK_START_LOGINS,
   quickStartServices,
 } from "./quick-start-smoke.mjs";
@@ -27,6 +29,7 @@ const page = read("docs/getting-started/quick-start.md");
 const pageDe = read("docs/de/getting-started/quick-start.md");
 const readme = read("README.md");
 const quickStart = read(QUICK_START_FILE);
+const withKnowledge = read(QUICK_START_KNOWLEDGE_FILE);
 const compose = read("compose.yaml");
 const dockerfile = read("Dockerfile");
 
@@ -400,4 +403,99 @@ test("the smoke test runs the same file on a port and project of its own", () =>
   expect(smoke).toContain("await quickStartSmoke(quickStart)");
   // The project beside the smoke test's own, named after it.
   expect(smoke).toMatch(/project: `\$\{options\.project\}-quickstart`/);
+});
+
+describe("the knowledge container beside the quick start (#931)", () => {
+  /** What the guide says for the quick start, in either language. */
+  const guides = [
+    ["docs/operate/knowledge-container.md", "## Quick start"],
+    ["docs/de/operate/knowledge-container.md", "## Schnellstart"],
+  ].map(([file, heading]) => {
+    const text = read(file);
+    const start = text.indexOf(`\n${heading}\n`);
+    expect(start, file).toBeGreaterThan(-1);
+    // The commands of a numbered step are indented.
+    return text.slice(start + 1, text.indexOf("\n## ", start + 1)).replace(/^ {3}/gm, "");
+  });
+  const both = `docker compose -f ${QUICK_START_FILE} -f ${QUICK_START_KNOWLEDGE_FILE}`;
+  /** A setting of a service with everything below it. */
+  const setting = (block, name) =>
+    new RegExp(`^ {4}${name}:.*\\n(?: {6,}.*\\n)*`, "m").exec(block)?.[0];
+
+  test("the guide gets both files, of one version, and starts them with one command", () => {
+    const [guide, german] = guides.map(shellLines);
+    expect(guide.slice(0, 3)).toEqual([
+      `curl -fsSLO https://raw.githubusercontent.com/c4visual/c4visual/main/${QUICK_START_FILE}`,
+      `curl -fsSLO https://raw.githubusercontent.com/c4visual/c4visual/main/${QUICK_START_KNOWLEDGE_FILE}`,
+      `${both} up -d`,
+    ]);
+    expect(guide).toContain(`${both} down -v`);
+    // Off again: the server without the second file, and the container it leaves behind gone.
+    expect(guide).toContain(`docker compose -f ${QUICK_START_FILE} up -d --remove-orphans`);
+    const strip = (lines) => lines.map((line) => line.replace(/\s+#.*$/, ""));
+    expect(strip(german)).toEqual(strip(guide));
+    for (const text of [page, pageDe])
+      expect(text).toMatch(/knowledge-container\.md#(?:quick-start|schnellstart)\)/);
+  });
+
+  test("nothing to edit: no required variable, no profile, nothing published", () => {
+    expect(withKnowledge).not.toMatch(/\$\{[A-Z0-9_]+:\?/);
+    expect(withKnowledge).not.toMatch(/^ +(?:profiles|ports|env_file):/m);
+    expect(quickStartServices(withKnowledge)).toEqual([
+      "knowledge-credential",
+      "c4visual",
+      "knowledge",
+    ]);
+  });
+
+  test("the container has compose.yaml's limits and networks, and the server its two", () => {
+    const [here, there] = [service(withKnowledge, "knowledge"), service(compose, "knowledge")];
+    for (const name of [
+      "restart",
+      "init",
+      "networks",
+      "pids_limit",
+      "read_only",
+      "tmpfs",
+      "cap_drop",
+      "security_opt",
+    ]) {
+      const wanted = setting(there, name);
+      expect(wanted, name).toBeDefined();
+      expect(setting(here, name), name).toBe(wanted);
+    }
+    for (const [name, value] of [
+      ["mem_limit", "2g"],
+      ["memswap_limit", "2g"],
+      ["cpus", "2"],
+    ]) {
+      expect(setting(there, name), name).toContain(`:-${value}}`);
+      expect(setting(here, name), name).toBe(`    ${name}: ${value}\n`);
+    }
+    expect(setting(service(withKnowledge, "c4visual"), "networks")).toBe(
+      setting(service(compose, "c4visual"), "networks"),
+    );
+    expect(withKnowledge).toMatch(/^networks:\n(?: +#.*\n)* {2}knowledge:\n {4}internal: true\n/m);
+  });
+
+  test("the credential has a volume of its own: the container that reads foreign files sees none of the other secrets", () => {
+    const volumes = (name) => setting(service(withKnowledge, name), "volumes");
+    expect(volumes("knowledge-credential")).toBe(
+      "    volumes:\n      - knowledge-credential:/run/c4visual-knowledge\n",
+    );
+    for (const name of ["c4visual", "knowledge"]) {
+      expect(volumes(name), name).toBe(
+        "    volumes:\n      - knowledge-credential:/run/c4visual-knowledge:ro\n",
+      );
+      expect(service(withKnowledge, name), name).toContain(
+        "      C4V_KNOWLEDGE_TOKEN_FILE: /run/c4visual-knowledge/token\n",
+      );
+    }
+    // The quick start's own volume, with the passwords.
+    expect(withKnowledge).not.toMatch(/\bsecrets:/);
+    const init = service(withKnowledge, "knowledge-credential");
+    const postgres = /^ {4}image: (postgres:\S+)$/m.exec(compose)?.[1];
+    expect(init).toContain(`    image: ${postgres}\n`);
+    expect(init).toContain("    network_mode: none\n");
+  });
 });

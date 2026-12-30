@@ -15,6 +15,15 @@ export interface Version {
   readonly head: string;
 }
 
+/** What is known of the texts of a version. */
+export interface VersionStanding {
+  readonly texts: readonly WaitingText[];
+  /** `false` while it is still being worked out: `texts` may be older ones, or a guess. */
+  readonly current: boolean;
+  /** It could not be read again and again: nobody waits for it, and what is in it is not known. */
+  readonly leftOut: boolean;
+}
+
 /** A text that is not simply approved and unchanged. */
 export interface WaitingText {
   readonly document: DocumentKey;
@@ -43,6 +52,8 @@ interface Kept {
   readonly records: string;
   readonly at: number;
   readonly texts: readonly WaitingText[];
+  /** The head and the records that were last read ({@link stateOf}), and `texts` with them unless they were left out; `undefined` for a guess. */
+  readonly answers: string | undefined;
   /** The state of some of them is a guess: their history is still being looked up (#823). */
   readonly unsure: boolean;
   /** How often in a row the version could not be read: `texts` are older ones then, or none. */
@@ -67,7 +78,10 @@ const FAILED_RETRY_MS = 60_000;
 /** The open version with a guess in it is looked at again this much later, also when no record was stored: its sweep may have found nothing. */
 const UNSURE_AGAIN_MS = 10_000;
 
-/** One that failed this often in a row is left out until {@link MAX_AGE_MS} is over: it must not keep every list and mail waiting. */
+/**
+ * One that failed this often in a row is left out until {@link MAX_AGE_MS} is over: it must not keep every list and mail waiting. Its texts
+ * stay only when they were read for this very head and these records.
+ */
 const MAX_FAILURES = 3;
 
 /** Somebody confirmed a text somewhere: the other versions, which may hold the same one, are looked at again this much later. So are those with a guess in them. */
@@ -94,7 +108,7 @@ export class VersionTexts {
     versions: readonly Version[],
     open: string | undefined,
     waitMs = TEXTS_WAIT_MS,
-  ): Promise<ReadonlyMap<string, { texts: readonly WaitingText[]; current: boolean }>> {
+  ): Promise<ReadonlyMap<string, VersionStanding>> {
     const known = new Set(versions.map(({ ref }) => ref));
     for (const ref of this.kept.keys()) if (!known.has(ref)) this.kept.delete(ref);
     const missing = versions
@@ -115,16 +129,23 @@ export class VersionTexts {
       await this.settled(missing, waitMs);
     }
     return new Map(
-      versions.map((version) => [
-        version.ref,
-        {
-          texts: this.kept.get(version.ref)?.texts ?? [],
-          // A guess counts as open, though nothing better is known at this moment.
-          current:
-            this.isCurrent(version, version.ref === open) &&
-            this.kept.get(version.ref)?.unsure !== true,
-        },
-      ]),
+      versions.map((version) => {
+        const kept = this.kept.get(version.ref);
+        const isCurrent = this.isCurrent(version, version.ref === open);
+        return [
+          version.ref,
+          {
+            texts: kept?.texts ?? [],
+            // A guess counts as open, though nothing better is known at this moment.
+            current: isCurrent && kept?.unsure !== true,
+            leftOut:
+              isCurrent &&
+              kept !== undefined &&
+              kept.failures > 0 &&
+              kept.answers !== this.stateOf(version.head),
+          },
+        ];
+      }),
     );
   }
 
@@ -143,10 +164,19 @@ export class VersionTexts {
     const kept = this.kept.get(ref);
     if (kept === undefined || kept.head !== head) return false;
     const age = this.deps.now().getTime() - kept.at;
-    if (kept.failures > 0) return kept.failures >= MAX_FAILURES && age < MAX_AGE_MS;
+    if (kept.failures > 0) {
+      if (kept.failures < MAX_FAILURES || age >= MAX_AGE_MS) return false;
+      // Left out, or something was stored since the texts were read: then they are no answer any more.
+      return kept.texts.length === 0 || kept.answers === this.stateOf(head);
+    }
     if (kept.unsure && age >= (open ? UNSURE_AGAIN_MS : ELSEWHERE_MS)) return false;
     if (kept.records === this.deps.approvals.recordsAt(head)) return age < MAX_AGE_MS;
     return !open && age < ELSEWHERE_MS;
+  }
+
+  /** What an answer about `head` depends on. */
+  private stateOf(head: string, records = this.deps.approvals.recordsAt(head)): string {
+    return `${head} ${records}`;
   }
 
   /** Whether the version failed a moment ago. */
@@ -222,16 +252,21 @@ export class VersionTexts {
     const before = this.kept.get(ref);
     let failures = 0;
     let unsure = false;
+    let answers: string | undefined;
     try {
       const { compiled, texts: all } = await approvals.textsAt(ref, head);
       texts = all.flatMap((text) => waitingText(compiled, text));
       unsure = all.some((text) => text.unsure === true);
+      answers = unsure ? undefined : this.stateOf(head, records);
     } catch (error) {
       failures = (before?.head === head ? before.failures : 0) + 1;
       log.error({ err: error, ref, commit: head }, "texts of a version not looked up");
-      texts = before?.texts ?? [];
+      answers = before?.answers;
+      // Older texts help while the list says that it is not complete; after that they would pass for those of this head.
+      const isLeftOut = failures >= MAX_FAILURES && answers !== this.stateOf(head, records);
+      texts = isLeftOut ? [] : (before?.texts ?? []);
     }
-    this.kept.set(ref, { head, records, at: now().getTime(), texts, unsure, failures });
+    this.kept.set(ref, { head, records, at: now().getTime(), texts, answers, unsure, failures });
   }
 }
 

@@ -35,6 +35,7 @@ const status = (
 ): KnowledgeContainerResponse => ({
   state: "connected",
   quiet: false,
+  awaited: false,
   meaning: "on",
   serverVersion: "0.6.3",
   version: "0.6.3",
@@ -53,6 +54,8 @@ async function openPage(
     readonly role?: "admin" | "expert";
     readonly start?: () => Response;
     readonly index?: () => unknown;
+    /** The next answer of the status instead of the initial one; `null`: the server is away. */
+    readonly status?: () => KnowledgeContainerResponse | null | undefined;
   } = {},
 ) {
   const requests: ApiRequest[] = [];
@@ -67,7 +70,10 @@ async function openPage(
         return json(200, { passages: 0, complete: false, vectors: 0 });
       if (request.url !== STATUS && request.url !== SELF_TEST) return undefined;
       requests.push(request);
-      if (request.url === STATUS) return json(200, initial);
+      if (request.url === STATUS) {
+        const answer = options.status?.();
+        return answer === null ? new Response(null, { status: 502 }) : json(200, answer ?? initial);
+      }
       return options.start?.() ?? json(200, { ...initial, jobs: [job()] });
     },
   });
@@ -139,7 +145,10 @@ describe("Administration · Wissens-Container", () => {
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Wissens-Container");
     const text = note("Es ist kein Wissens-Container eingerichtet.");
     expect(text).toContain("C4visual arbeitet ohne ihn wie gewohnt.");
-    expect(text).toContain("COMPOSE_PROFILES=knowledge und C4V_KNOWLEDGE_TOKEN");
+    // For which install the two settings are, and that there are other ways (#931).
+    expect(text).toMatch(
+      /mit compose\.yaml .*COMPOSE_PROFILES=knowledge und C4V_KNOWLEDGE_TOKEN .*\.env .*Schnellstart.*Anleitung/,
+    );
     expect(within(fact("Zustand")).getByText("Nicht eingerichtet")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Anleitung" }).getAttribute("href")).toBe(
       "/help/de/operate/knowledge-container",
@@ -160,13 +169,16 @@ describe("Administration · Wissens-Container", () => {
     ["waiting", AT, /mit falschen Zugangsdaten/, "Noch nicht gemeldet"],
     ["unreachable", null, /ist nicht erreichbar/, "Nicht erreichbar"],
     ["unreachable", AT, /mit falschen Zugangsdaten/, "Nicht erreichbar"],
-  ] as const)("%s (refused: %s) says what to look at", async (state, refusedAt, words, chip) => {
+    ["quiet", AT, /mit falschen Zugangsdaten/, "Gerade kein Kontakt"],
+  ] as const)("%s (refused: %s) says what to look at", async (known, refusedAt, words, chip) => {
+    const quiet = known === "quiet";
+    const state = quiet ? "connected" : known;
     await openPage(
-      status({ state, refusedAt, ...(state === "waiting" ? { lastContactAt: null } : {}) }),
+      status({ state, quiet, refusedAt, ...(state === "waiting" ? { lastContactAt: null } : {}) }),
     );
     expect(note(words)).not.toBe("");
     expect(within(fact("Zustand")).getByText(chip)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Selbsttest starten" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Selbsttest starten" }) !== null).toBe(quiet);
   });
 
   test("different versions: no fault, but both numbers and what to do", async () => {
@@ -184,6 +196,60 @@ describe("Administration · Wissens-Container", () => {
     expect(fact("Letzter Kontakt").textContent).toBe(formatDateTime("de", AT));
     expect(screen.queryByRole("link", { name: "Anleitung" })).toBeNull();
     expect(screen.getByText(/^Nach Sinn sucht sie nur mit dem Wissens-Container/)).toBeTruthy();
+  });
+
+  test.each([
+    [
+      "de",
+      ["Zustand", "Wartet auf den Container"],
+      "Ob sie auch nach Sinn sucht, steht hier, sobald sich der Wissens-Container gemeldet hat.",
+      "Anleitung",
+    ],
+    [
+      "en",
+      ["State", "Waiting for the container"],
+      "Whether it also searches by meaning is shown here as soon as the knowledge container has been in touch.",
+      "Guide",
+    ],
+  ] as const)(
+    "the server has just started: it waits for the container, whatever was known before (%s)",
+    async (locale, [label, chip], search, guide) => {
+      for (const state of ["waiting", "unreachable", "version", "connected"] as const) {
+        const before = { state, quiet: state === "connected", meaning: "no-container" } as const;
+        const { unmount } = await openPage(status({ ...before, awaited: true }), { locale });
+        expect(fact(label).textContent).toBe(chip);
+        expect(screen.getByText(search)).toBeTruthy();
+        expect(screen.queryByRole("link", { name: guide })).toBeNull();
+        unmount();
+      }
+    },
+  );
+
+  test("an open page shows a container that was set up or came back, without being loaded again", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    onTestFinished(() => void vi.useRealTimers());
+    const answers = [
+      OFF,
+      status({ ...OFF, state: "waiting", awaited: true }),
+      status(),
+      // The server restarts.
+      null,
+      status({ state: "unreachable", meaning: "no-container", awaited: true }),
+      status({ state: "unreachable", meaning: "no-container" }),
+    ];
+    await openPage(OFF, { status: () => answers.shift() });
+    const next = async (ms: number, chip: string) => {
+      await act(() => vi.advanceTimersByTimeAsync(ms));
+      expect(await within(fact("Zustand")).findByText(chip)).toBeTruthy();
+    };
+    await next(0, "Nicht eingerichtet");
+    await next(KNOWLEDGE_IDLE_POLL_MS, "Wartet auf den Container");
+    await next(KNOWLEDGE_BUSY_POLL_MS, "Verbunden");
+    // What was known stays while nobody answers, and the page goes on asking.
+    await next(KNOWLEDGE_IDLE_POLL_MS, "Verbunden");
+    await next(KNOWLEDGE_IDLE_POLL_MS, "Wartet auf den Container");
+    await next(KNOWLEDGE_BUSY_POLL_MS, "Nicht erreichbar");
+    expect(note(/ist nicht erreichbar/)).not.toBe("");
   });
 
   test("connected: no note, the jobs with their progress", async () => {
@@ -252,10 +318,11 @@ describe("Administration · Wissens-Container", () => {
     expect(requests).toEqual([]);
   });
 
-  test("reads the status often while something is to do, rarely otherwise, never without a container", () => {
+  test("reads the status often while something is to do or the container is awaited, rarely otherwise", () => {
     expect(knowledgePollInterval(status({ jobs: [job()] }))).toBe(KNOWLEDGE_BUSY_POLL_MS);
     expect(knowledgePollInterval(status())).toBe(KNOWLEDGE_IDLE_POLL_MS);
-    expect(knowledgePollInterval(OFF)).toBe(false);
+    expect(knowledgePollInterval(status({ awaited: true }))).toBe(KNOWLEDGE_BUSY_POLL_MS);
+    expect(knowledgePollInterval(OFF)).toBe(KNOWLEDGE_IDLE_POLL_MS);
     expect(knowledgePollInterval(undefined)).toBe(false);
   });
 });

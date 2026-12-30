@@ -177,8 +177,8 @@ export class KnowledgeJobs {
   }
 
   /** What the jobs that wait or run fill: it must stay until they have ended. */
-  async heldSubjects(): Promise<ReadonlySet<string>> {
-    const rows = await this.#options.db
+  async heldSubjects(db: Database = this.#options.db): Promise<ReadonlySet<string>> {
+    const rows = await db
       .select({ subject: knowledgeJobs.subject })
       .from(knowledgeJobs)
       .where(and(isNotNull(knowledgeJobs.subject), inArray(knowledgeJobs.status, [...OPEN])));

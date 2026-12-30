@@ -137,8 +137,8 @@ everybody can download it, also when the owner waits with the tag or decides aga
    consistently in package manifests and the `.vsix`, and as the default image tag of
    `compose.yaml`, `compose.quickstart.yaml` and the Kubernetes base
    (`deploy/kubernetes/base/c4visual.yaml`) (`ghcr.io/c4visual/c4visual:<version>`; the
-   quick start's readers download that file from `main`), and of the knowledge container in `compose.yaml` and
-   `deploy/kubernetes/components/knowledge/knowledge.yaml`. Name it as the released one in the README's status, in the support table of
+   quick start's readers download that file from `main`), and of the knowledge container in `compose.yaml`,
+   `compose.quickstart.knowledge.yaml` and `deploy/kubernetes/components/knowledge/knowledge.yaml`. Name it as the released one in the README's status, in the support table of
    [SECURITY.md](../../SECURITY.md) and in the [roadmap](../product/roadmap.md): after the tag no file can change any more. Keep the version consistency tests green.
    Add the real `## [x.y.z] - YYYY-MM-DD` section to [CHANGELOG.md](../../CHANGELOG.md), with upgrade
    steps and language compatibility notes, in the form of [Release notes](#release-notes).

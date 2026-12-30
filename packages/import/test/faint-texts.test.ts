@@ -144,6 +144,172 @@ test.each(EFFECTS)("%s does not show white text on paper, %s does", async (none,
   expect(await marks(WHITE + (none.includes("textOutline") ? "<w:shadow/>" : LINE) + none)).toBe(0);
 });
 
+/** A style of this kind with these effects, based on another one. */
+const effectful = (id: string, kind: string, look: string, basedOn = "") =>
+  style(id, kind, `${basedOn && `<w:basedOn w:val="${basedOn}"/>`}<w:rPr>${look}</w:rPr>`);
+const inStyle = (id: string, look: string) => p(r("Text", look), styled(id));
+const inLetters = (id: string, look: string) =>
+  p(r("Text", `<w:rStyle w:val="${id}"/>${look}`), "");
+
+test.each(EFFECTS)(
+  "a text says %s, its style says %s: only what is off is off",
+  async (none, seen) => {
+    const isSaid = !none.includes("w14:textOutline") || none.includes("noFill");
+    const other = none.includes("w:imprint") ? "<w:shadow/>" : "<w:imprint/>";
+    const defaults = `<w:docDefaults><w:rPrDefault><w:rPr>${seen}</w:rPr></w:rPrDefault></w:docDefaults>`;
+    const more = {
+      styles: [
+        effectful("P", "paragraph", seen),
+        effectful("PChild", "paragraph", "", "P"),
+        effectful("PBoth", "paragraph", other, "P"),
+        effectful("POff", "paragraph", none, "P"),
+        effectful("C", "character", seen),
+        effectful("CChild", "character", "", "C"),
+        effectful("COff", "character", none, "C"),
+        effectful("T", "table", seen),
+      ].join(""),
+    };
+    const inTable = (look: string) => table(named("T"), tr(tc(p(r("Text", look)))));
+    const cases: readonly (readonly [string, object, number])[] = [
+      // Said by the style of the paragraph, of the letters, of the table, one of these is based on, or the whole file.
+      ...["P", "PChild"].map((id) => [inStyle(id, WHITE), more, 0] as const),
+      ...["C", "CChild"].map((id) => [inLetters(id, WHITE), more, 0] as const),
+      [inTable(WHITE), more, 0],
+      [p(r("Text", WHITE)), { styles: defaults }, 0],
+      // The text takes it back. An outline that says nothing takes nothing back.
+      ...["P", "PChild"].map((id) => [inStyle(id, WHITE + none), more, isSaid ? 1 : 0] as const),
+      ...["C", "CChild"].map((id) => [inLetters(id, WHITE + none), more, isSaid ? 1 : 0] as const),
+      [inTable(WHITE + none), more, isSaid ? 1 : 0],
+      [p(r("Text", WHITE + none)), { styles: defaults }, isSaid ? 1 : 0],
+      // A style takes back what the one it is based on says.
+      [inStyle("POff", WHITE), more, isSaid ? 1 : 0],
+      [inLetters("COff", WHITE), more, isSaid ? 1 : 0],
+      // Another effect stays, the one that is off as well when the text switches it on.
+      [inStyle("PBoth", WHITE + none), more, 0],
+      [inStyle("POff", WHITE + seen), more, 0],
+    ];
+    for (const [body, file, marks] of cases)
+      expect([body, await marksOf(body, file)]).toEqual([body, marks]);
+  },
+);
+
+test("where one style only may switch off the effect of another, nobody can say it", async () => {
+  const off = '<w:shadow w:val="0"/>';
+  const glow = (rad: number) => w14("glow", `rad="${rad}"`, BLACK);
+  const part = (look: string) =>
+    `<w:tblStylePr w:type="firstRow"><w:rPr>${look}</w:rPr></w:tblStylePr>`;
+  const more = {
+    styles: [
+      effectful("Lit", "paragraph", `<w:shadow/>${glow(63500)}`),
+      effectful("Shadow", "paragraph", "<w:shadow/>"),
+      effectful("Glow", "paragraph", glow(63500)),
+      effectful("NoShadow", "character", off),
+      effectful("NoGlow", "character", glow(0)),
+      effectful("NoGlowText", "paragraph", glow(0)),
+      effectful("Twice", "paragraph", `<w:shadow/></w:rPr><w:rPr>${off}`),
+      style("Head", "table", part(glow(63500))),
+      style("Dull", "table", `<w:basedOn w:val="Head"/><w:rPr>${glow(0)}</w:rPr>${part(glow(0))}`),
+      effectful("Odd", "character", "", "Glow"),
+    ].join(""),
+  };
+  const both = (id: string, letters: string) =>
+    p(r("Text", `<w:rStyle w:val="${letters}"/>${WHITE}`), styled(id));
+  const inTable = (id: string, content: string) => table(named(id), tr(tc(content)));
+  const cases: readonly (readonly [string, number])[] = [
+    // A switch that is off in the style of the letters leaves the one of the paragraph as it is; any other effect is replaced.
+    [both("Shadow", "NoShadow"), 0],
+    [both("Glow", "NoGlow"), 1],
+    [both("Lit", "NoGlow"), 0],
+    // A style of another kind may not count for this text.
+    [both("Glow", "NoGlowText"), 0],
+    [p(r("Text", `<w:rStyle w:val="Odd"/>${WHITE}`)), 0],
+    // Any part of a table style, also of the one it is based on, and a table in another one.
+    [inTable("Dull", p(r("Text", WHITE))), 0],
+    [inTable("Dull", p(r("Text", WHITE + glow(0)))), 1],
+    // Word may let a table win over a paragraph that says no more than the defaults.
+    [inTable("Dull", inStyle("NoGlowText", WHITE)), 0],
+    [inTable("Dull", inStyle("NoGlowText", WHITE + glow(0))), 1],
+    [inTable("Dull", both("NoGlowText", "NoGlow")), 1],
+    [inStyle("Twice", WHITE), 0],
+    [inTable("Head", inTable("NoSuch", p(r("Text", WHITE), shd("FFFFFF"))) + p("")), 0],
+    // Of two at one text, one is off.
+    [inStyle("Lit", WHITE + off), 0],
+    [inStyle("Lit", WHITE + off + glow(0)), 1],
+  ];
+  for (const [body, marks] of cases)
+    expect([body, await marksOf(body, more)]).toEqual([body, marks]);
+});
+
+/** The defaults of a file, and a style that holds for all of its kind that name none. */
+const inDefaults = (letters: string, paragraphs = "") =>
+  `<w:docDefaults><w:rPrDefault><w:rPr>${letters}</w:rPr></w:rPrDefault><w:pPrDefault><w:pPr>${paragraphs}</w:pPr></w:pPrDefault></w:docDefaults>`;
+const standard = (kind: string, content: string) =>
+  style("Standard", kind, content).replace("<w:style ", '<w:style w:default="1" ');
+
+test("a ground that the defaults of a file give, or its default styles, is one nobody can say", async () => {
+  const text = p(r("Text", WHITE));
+  const cell = tr(tc(text));
+  const firstRow = `<w:tblStylePr w:type="firstRow"><w:tcPr>${shd("4472C4")}</w:tcPr></w:tblStylePr>`;
+  const glow = `<w:rPr>${w14("glow", 'rad="63500"', BLACK)}</w:rPr>`;
+  const none = style("Named", "table", "") + style("Letters", "character", "");
+  const cases: readonly (readonly [string, string, number])[] = [
+    // The letters of the file, or its paragraphs.
+    ...[inDefaults(shd("1F4E79")), inDefaults('<w:highlight w:val="darkBlue"/>')].flatMap(
+      (styles) =>
+        [
+          [text, styles, 0],
+          // Whatever paragraph or cell they stand in: they lie above it.
+          [p(r("Text", WHITE), shd("FFFFFF")), styles, 0],
+          [table("", tr(tc(text, shd("FFFFFF")))), styles, 0],
+          // Only the text itself says something else.
+          [p(r("Text", `${WHITE}<w:highlight w:val="white"/>`)), styles, 1],
+        ] as const,
+    ),
+    [text, inDefaults("", shd("1F4E79")), 0],
+    [p(r("Text", WHITE), styled("Named")), inDefaults("", shd("1F4E79")) + none, 0],
+    [p(r("Text", WHITE), shd("FFFFFF")), inDefaults("", shd("1F4E79")), 1],
+    // One that says "none", as programs write it down.
+    [text, inDefaults(`${shd("auto")}<w:highlight w:val="none"/>`, shd("auto")), 1],
+    [text, inDefaults("", '<w:shd w:val="nil"/>'), 1],
+    [table("", cell), standard("table", `<w:tcPr>${shd("auto")}</w:tcPr>`), 1],
+    [text, standard("character", `<w:rPr>${shd("auto")}<w:highlight w:val="none"/></w:rPr>`), 1],
+    // Only the name of a colour of the theme.
+    [text, inDefaults('<w:shd w:val="clear" w:fill="auto" w:themeFill="text2"/>'), 0],
+    [
+      text.replace("<w:p>", "<w:p><w:pPr><w:pStyle/></w:pPr>"),
+      standard("paragraph", `<w:pPr>${shd("1F4E79")}</w:pPr>`),
+      0,
+    ],
+    // The style of every table that names none, not of one that does, and not of a text beside a table.
+    ...[firstRow, `<w:tcPr>${shd("1F4E79")}</w:tcPr>`, glow].flatMap((look) => {
+      const styles = standard("table", look) + none;
+      return [
+        [table("", cell), styles, 0],
+        [`<w:tbl>${cell}</w:tbl>`, styles, 0],
+        [table(named("Named"), cell), styles, 1],
+        [table(named("Named"), tr(tc(table("", cell) + p("")))), styles, 0],
+        [text + table("", tr(tc(p("")))), styles, 1],
+      ] as const;
+    }),
+    [table("", tr(tc(text, shd("FFFFFF")))), standard("table", firstRow), 1],
+    [table("", cell), standard("table", '<w:tblPr><w:tblInd w:w="0"/></w:tblPr>'), 1],
+    // The style of all letters.
+    [text, standard("character", `<w:rPr>${shd("1F4E79")}</w:rPr>`), 0],
+    [text, standard("character", glow), 0],
+    [text, standard("character", ""), 1],
+  ];
+  for (const [body, styles, marks] of cases)
+    expect([body, styles, await marksOf(body, { styles })]).toEqual([body, styles, marks]);
+});
+
+test("styles made to cost much cost little", async () => {
+  const deep = 30_000;
+  const styles = `${"<w:a>".repeat(deep)}${"<w:highlight/>".repeat(deep)}${"</w:a>".repeat(deep)}`;
+  const start = performance.now();
+  expect(await marksOf(p(r("Text", WHITE)), { styles })).toBe(1);
+  expect(performance.now() - start).toBeLessThan(800);
+});
+
 test("a text that is said to be not hidden is one, with an effect or without", async () => {
   const shown = '<w:vanish w:val="0"/>';
   expect(await marksOf(p(r("Text", WHITE + shown)))).toBe(1);

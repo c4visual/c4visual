@@ -283,15 +283,17 @@ for (const locale of LOCALES) {
     test(`process map: what helps next (${locale})`, async ({ page }) => {
       await showMode(page, "keyuser");
       await page.goto("/r/main/process?stream=aftermarket");
-      await page.locator("[data-maturity-badge]").click();
       const section = page.locator("[data-next-steps]");
+      await section
+        .getByRole("button", { name: tr("explore.processMap.nextSteps.title"), exact: true })
+        .click();
       await expect(section.locator("[data-next-step]")).toHaveCount(3);
       await section
         .getByText(tr("explore.processMap.nextSteps.table.title"), { exact: true })
         .click();
       await page
-        .locator("[data-maturity-panel]")
-        .evaluate((panel) => panel.scrollIntoView({ block: "start" }));
+        .locator("[data-next-steps]")
+        .evaluate((line) => line.scrollIntoView({ block: "start" }));
       await shoot(page, "process-map-next-steps", locale);
     });
 
@@ -311,7 +313,10 @@ for (const locale of LOCALES) {
       // hint's card has the focus, so its line shows too (#267); a hover would not survive
       // `shoot`, which moves the pointer away.
       await map.getByRole("button", { name: /Zukaufkomponenten/ }).focus();
-      await map.evaluate((section) => section.scrollIntoView({ block: "start" }));
+      // From below the line „Was hilft als Nächstes?“ on, or the hint's card would be cut off.
+      await map
+        .locator("[data-next-steps] + *")
+        .evaluate((below) => below.scrollIntoView({ block: "start" }));
       await page.mouse.move(0, 0);
       await expect(map.locator(".react-flow__edge")).toHaveCount(3);
       await shoot(page, "process-map-selected", locale);

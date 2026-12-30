@@ -11,15 +11,20 @@
 // `quickstart` service printed the address and the admin's password, that the admin signs in
 // with it and may load the demo company, that no printed login of the demo's people signs in
 // before the demo load and each one does with its role after it (the server creates them as the
-// load's last step), and that a second start keeps the secrets and the accounts. Ends with
-// `down -v`. Needs Docker with Compose v2 and Node 24+; no shell, so it runs on Windows too.
+// load's last step), and that a second start keeps the secrets and the accounts. Then compose.quickstart.knowledge.yaml
+// is layered over it, as the guide says (#931): the knowledge container of the same tag (`<image>-knowledge`) is connected
+// and passes the self-test with a credential nobody wrote, sees no other secret, and is off again without the second file,
+// with everything still there. Ends with `down -v`. Needs Docker with Compose v2 and Node 24+; no shell, so it runs on Windows too.
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { composeEnv, parseStackArgs, ROOT, run } from "./compose-stack.mjs";
+import { knowledgeImageOf } from "./knowledge-smoke.mjs";
 
 export const QUICK_START_FILE = "compose.quickstart.yaml";
+/** Layered over it, the knowledge container (docs/operate/knowledge-container.md, "Quick start"). */
+export const QUICK_START_KNOWLEDGE_FILE = "compose.quickstart.knowledge.yaml";
 export const DEFAULTS = {
   port: 3996,
   project: "c4visual-quickstart-smoke",
@@ -48,12 +53,12 @@ export const QUICK_START_LOGINS = [
   { username: "management", role: "viewer", departments: [] },
 ];
 
-/** The services of compose.quickstart.yaml (keys indented by two spaces below `services:`). */
+/** The services of compose.quickstart.yaml, or of `compose` (keys indented by two spaces below `services:`). */
 export function quickStartServices(
   compose = readFileSync(path.join(ROOT, QUICK_START_FILE), "utf8"),
 ) {
   const start = compose.search(/^services:$/m);
-  const end = compose.search(/^volumes:$/m);
+  const end = compose.search(/^(?:networks|volumes):$/m);
   return [...compose.slice(start, end).matchAll(/^ {2}([a-z][a-z0-9-]*):$/gm)].map(([, n]) => n);
 }
 
@@ -77,6 +82,7 @@ export async function quickStartSmoke(options) {
   const env = {
     ...composeEnv(),
     C4V_IMAGE: options.image,
+    C4V_KNOWLEDGE_IMAGE: knowledgeImageOf(options.image),
     C4V_HTTP_PORT: String(options.port),
   };
   const compose = (args, extra) =>
@@ -85,6 +91,8 @@ export async function quickStartSmoke(options) {
       detailLines: 20,
       ...extra,
     });
+  /** The same with the second file. */
+  const withKnowledge = (args) => compose(["-f", QUICK_START_KNOWLEDGE_FILE, ...args]);
   const base = `http://127.0.0.1:${options.port}`;
   const signIn = (login) =>
     fetch(`${base}/api/v1/auth/login`, {
@@ -120,7 +128,7 @@ export async function quickStartSmoke(options) {
   );
   console.log(`Quick start: compose project ${options.project} on ${base} ...`);
   // A stack left over by an interrupted run must not leak its secrets into this one.
-  await compose(["down", "-v", "--remove-orphans"]);
+  await withKnowledge(["down", "-v", "--remove-orphans"]);
   try {
     await compose(["up", "-d", "--no-build"]);
     await waitFor("GET /api/v1/health answers ok", async () => {
@@ -214,13 +222,56 @@ export async function quickStartSmoke(options) {
       "a second start prints the same logins",
     );
     await sessions(second.logins, ready, "each login signs in again after the restart");
+
+    // The knowledge container beside it, and off again.
+    const admin = await signIn(second);
+    const again = admin.headers
+      .getSetCookie()
+      .map((value) => value.split(";")[0])
+      .join("; ");
+    const PAGE = "/api/v1/admin/knowledge-container";
+    const get = async (path, method = "GET") => {
+      const answer = await fetch(`${base}${path}`, { method, headers: { cookie: again } });
+      return answer.ok ? answer.json() : undefined;
+    };
+    const wikiPage = () => get(`/api/v1/knowledge/sources/${of("wiki")}/pages/${pages[0]?.key}`);
+    await withKnowledge(["up", "-d", "--no-build"]);
+    await waitFor("the knowledge container is connected", async () => {
+      return (await get(PAGE))?.state === "connected";
+    });
+    await get(`${PAGE}/self-test`, "POST");
+    await waitFor("the self-test is done", async () => {
+      return (await get(PAGE))?.selfTest?.status === "done";
+    });
+    check(
+      true,
+      "with the second file the knowledge container is connected and passes the self-test",
+    );
+    const seen = await withKnowledge([
+      ...["exec", "-T", "knowledge", "node", "-p"],
+      `[...require("fs").readFileSync("/proc/mounts", "utf8").matchAll(/ (\\/run\\/\\S+)/g)].map(([, at]) => at + ":" + require("fs").readdirSync(at)).join()`,
+    ]);
+    check(
+      String(seen.stdout).trim() === "/run/c4visual-knowledge:token",
+      "it sees its credential and none of the quick start's other secrets",
+    );
+    await compose(["up", "-d", "--no-build", "--remove-orphans"]);
+    await waitFor("the server answers without it", async () => {
+      return (await get(PAGE))?.state === "off";
+    });
+    const running = await compose(["ps", "--all", "--services"]);
+    check(
+      !String(running.stdout).includes("knowledge") &&
+        (await wikiPage())?.title === pages[0]?.title,
+      "without the second file it is off and gone, and what was brought in can still be read",
+    );
   } catch (error) {
     const logs = await compose(["logs", "--tail", "40", "c4visual", "postgres"]).catch(() => null);
     // Never the quickstart service's log: it holds the passwords.
     if (logs) console.error(`\n--- docker compose logs ---\n${logs.stdout}${logs.stderr}`);
     throw error;
   } finally {
-    await compose(["down", "-v", "--remove-orphans"]).catch((error) =>
+    await withKnowledge(["down", "-v", "--remove-orphans"]).catch((error) =>
       console.error(error.message),
     );
   }

@@ -3062,7 +3062,12 @@ export const ROUTES = {
     status: 200,
     request: { params: KnowledgeSourceParams, body: UseKnowledgeStateRequest },
     response: KnowledgeSource,
-    errors: ["not_found", "knowledge_state_changed", "knowledge_answers_missing"],
+    errors: [
+      "not_found",
+      "knowledge_state_changed",
+      "knowledge_answers_changed",
+      "knowledge_answers_missing",
+    ],
   },
   refuseKnowledgeState: {
     method: "POST",

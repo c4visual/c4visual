@@ -835,7 +835,11 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     db,
     ...{ entrance, pictures, recordAudit },
     limits: config.knowledge,
-    held: () => knowledgeJobs.heldSubjects(),
+    held: (tx) => knowledgeJobs.heldSubjects(tx),
+    onItsWay: () => {
+      const { taken } = knowledgeFiles;
+      return taken?.hasBegun === true ? taken.of[0] : undefined;
+    },
     log: app.log,
     ...(deps.now ? { now: deps.now } : {}),
   });
@@ -963,6 +967,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     now: deps.now ?? (() => new Date()),
     log: app.log,
   });
+  app.addHook("onListen", async () => knowledgePresence.opened());
   const onSiteRest: OnSiteRest = (state, how) => siteUpdates.onRest(state, how);
   const knowledgeJobs = new KnowledgeJobs({
     db,
@@ -1446,7 +1451,6 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     hasRef: async (ref) => (await models.resolve(ref)) !== null,
     pictures,
     recordAudit,
-    held: () => knowledgeJobs.heldSubjects(),
     ...(deps.now ? { now: deps.now } : {}),
   });
   registerKnowledgeRoutes(app, {

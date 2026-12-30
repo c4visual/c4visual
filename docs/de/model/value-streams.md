@@ -319,7 +319,7 @@ am meisten bei der Steuerung (noch kein Prozess hat einen Lebenszyklus, und zwei
 den Daten (die meisten Felder haben keine Beschreibung), der Aftermarket-Auftrag auch bei der
 Abdeckung (mehrere seiner Prozesse sind noch nicht abgestimmt).
 
-**So steigt er:** Das Panel nennt die Elemente, die Punkte kosten, jeweils mit dem Grund. Darüber nennt **Was hilft als Nächstes?** höchstens drei Probleme für den Anfang
+**So steigt er:** Das Panel nennt die Elemente, die Punkte kosten, jeweils mit dem Grund. Womit man bei der Arbeit selbst anfängt, sagt die Zeile **Was hilft als Nächstes?** über der Karte
 ([Sehen, was als Nächstes hilft](../use/process-map.md#sehen-was-als-nächstes-hilft)).
 
 - Ordnen Sie jedem Abschnitt einen Prozess zu und die Kernprozesse der Abteilungen einem

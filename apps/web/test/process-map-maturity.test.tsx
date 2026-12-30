@@ -206,7 +206,6 @@ describe("the target fit („Zielbild“, spec 1.4)", () => {
     const panel = screen.getByRole("region", { name: "Reifegrad · Order-to-Cash" });
     const dimensions = within(panel).getAllByRole("heading", { level: 4 });
     expect(dimensions.map((heading) => heading.textContent)).toEqual([
-      "Was hilft als Nächstes?",
       "Abdeckung Gewicht 17 %",
       "Durchgängigkeit Gewicht 17 %",
       "Systemunterstützung Gewicht 17 %",

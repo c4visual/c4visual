@@ -25,9 +25,9 @@ export function registerKnowledgeContainerRoutes(
   const answer = async (): Promise<KnowledgeContainerResponse> => {
     const listed = await jobs.list();
     // Read at one moment, so what is said of the search by meaning fits what is said of the container.
-    const { state, quiet, contact } = await presence.state();
+    const { state, quiet, awaited, contact } = await presence.state();
     return {
-      ...{ state, quiet, meaning: deps.meaning.state },
+      ...{ state, quiet, awaited, meaning: deps.meaning.state },
       serverVersion: deps.version,
       version: contact?.version ?? null,
       lastContactAt: contact?.at.toISOString() ?? null,

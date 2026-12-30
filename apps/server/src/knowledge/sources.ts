@@ -55,15 +55,17 @@ import { ApiProblem } from "../errors.ts";
 import type { PictureService, StoredPicture } from "../pictures/service.ts";
 import type { RecordAudit } from "../write/audit.ts";
 import { compareEdition, compareWiki, type Differences } from "./addresses.ts";
+import { notAside } from "./aside.ts";
 import { differencesOf, matchState } from "./dictionary-match.ts";
 import { findTables } from "./dictionary-search.ts";
-import { openStateOf, seesState } from "./entrance.ts";
+import { holdingAnswers, openStateOf, seesState } from "./entrance.ts";
 import { copyRemoved, removedFrom, takeOut } from "./removed.ts";
 import {
   lockRoot,
   lockSource,
   lockStates,
   nameOf,
+  openState,
   rootOf,
   type SourceRow,
   type StateRow,
@@ -79,8 +81,6 @@ export interface KnowledgeSourceServiceDeps {
   readonly hasRef: (ref: string) => Promise<boolean>;
   readonly pictures: Pick<PictureService, "read" | "stateOf" | "drop" | "describe">;
   readonly recordAudit: RecordAudit;
-  /** The states a job fills right now, as {@link KnowledgeFiles} asks for them; without it none. */
-  readonly held?: () => Promise<ReadonlySet<string>>;
   readonly now?: () => Date;
 }
 
@@ -171,8 +171,25 @@ export class KnowledgeSourceService {
         if ((await tx.$count(knowledgeStates, states)) > 0)
           throw new ApiProblem("conflict", "A source with content keeps its kind");
       }
+      const { rightsHolder } = facts;
+      if (source !== undefined && rightsHolder !== null && rightsHolder !== source.rightsHolder)
+        await this.nameHolder(tx, id, rightsHolder);
       return facts;
     });
+  }
+
+  /**
+   * The newer name of who holds the rights goes into the answers of files that wait: they have no time of their own for it, as the other two answers have, and would put the older
+   * one back when they come into use.
+   */
+  private async nameHolder(tx: Database, id: string, rightsHolder: string): Promise<void> {
+    await lockStates(tx, { source: id });
+    const state = await openState(tx, id);
+    if (state?.answers == null || !("rightsHolder" in state.answers)) return;
+    await tx
+      .update(knowledgeStates)
+      .set({ answers: { ...state.answers, rightsHolder } })
+      .where(eq(knowledgeStates.id, state.id));
   }
 
   setBasis(
@@ -484,6 +501,7 @@ export class KnowledgeSourceService {
       },
       dictionary: state.dictionary,
       live: source.liveState,
+      answers: holdingAnswers(state, source),
     };
   }
 
@@ -500,9 +518,7 @@ export class KnowledgeSourceService {
         .from(knowledgeStateFiles)
         .where(eq(knowledgeStateFiles.state, id));
       if (files.length === 0) return undefined;
-      // One that says so without a job was left behind: that counts as failed, here as in the list of files.
-      const isRead = files.some(({ status }) => status === "reading");
-      if (isRead && (await this.deps.held?.())?.has(id)) return undefined;
+      if (files.some(({ status }) => status === "reading")) return undefined;
     }
     const name = `${id} ${base} ${state.changedAt.toISOString()} ${JSON.stringify(state.report)}`;
     const known = this.comparisons.get(name);
@@ -589,6 +605,7 @@ export class KnowledgeSourceService {
       .where(
         and(
           eq(knowledgeStatePages.state, state.id),
+          notAside,
           parent === undefined
             ? isNull(knowledgeStatePages.below)
             : eq(knowledgeStatePages.below, this.placeAt(state.id, parent)),

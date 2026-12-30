@@ -1,16 +1,8 @@
-import { inflateSync } from "node:zlib";
+import { isDictionary, Objects } from "./objects";
 
 // A file whose list of pages names one that is not in it. pdf.js stops at the first of them and forgets all pages behind it without a word. So the missing ones are
 // written behind the file as empty pages, as a program does that adds a change to a PDF file, and pdf.js finds all the others.
 
-/** What is unpacked and looked at of one file, in bytes: the file is hostile, and each number of an object may be named again and again. */
-const LOOKED_MAX = 100_000_000;
-/** What looking into a stream costs at least, whatever comes out of it. */
-const LOOK = 20_000;
-/** The text of one object that is looked at, and of the entries before a stream. */
-const OBJECT_MAX = 4_000_000;
-const ENTRIES_MAX = 2000;
-const OBJECTS_MAX = 1_000_000;
 const PAGES_MAX = 20_000;
 const DEPTH_MAX = 60;
 
@@ -26,149 +18,6 @@ const referenceIn = (text: string, key: string): Reference | undefined => {
 };
 
 const REFERENCES = /(\d{1,9})\s{1,99}(\d{1,5})\s{1,99}R\b/g;
-
-const isDictionary = (text: string | undefined): text is string => text?.startsWith("<<") === true;
-
-/** Without the comments and spaces before it. */
-const stripped = (text: string): string => {
-  let at = 0;
-  for (;;) {
-    while (at < text.length && /[\s\0]/.test(text[at] as string)) at++;
-    if (text[at] !== "%") return at === 0 ? text : text.slice(at);
-    while (at < text.length && !/[\r\n]/.test(text[at] as string)) at++;
-  }
-};
-
-/** Where an object stands: at a place of the file, or in a stream that was unpacked. `before`: an earlier one with the same number. */
-interface Place {
-  readonly at: number;
-  readonly to?: number;
-  readonly from?: string;
-  readonly before: Place | undefined;
-}
-
-/** The objects of a file by their number. */
-class Objects {
-  readonly #file: Buffer;
-  readonly #places = new Map<number, Place>();
-  #left = LOOKED_MAX;
-  #count = 0;
-
-  constructor(file: Buffer) {
-    this.#file = file;
-    // Whether they stand for themselves or in a stream of several, in the order of the file. Each search goes on where the last one ended.
-    let packed = file.indexOf("/ObjStm");
-    let at = this.#next(0);
-    while (at !== undefined && !this.isSpent) {
-      const next = this.#next(at.behind);
-      this.#add(at.number, { at: at.behind });
-      while (packed !== -1 && packed < at.behind) packed = file.indexOf("/ObjStm", at.behind);
-      if (packed !== -1 && (next === undefined || packed < next.behind)) this.#unpack(at.behind);
-      at = next;
-    }
-  }
-
-  #add(number: number, place: Omit<Place, "before">): void {
-    this.#places.set(number, { ...place, before: this.#places.get(number) });
-    if (++this.#count > OBJECTS_MAX) this.#left = 0;
-  }
-
-  /** The next "12 0 obj", with whatever spaces between. */
-  #next(from: number): { readonly number: number; readonly behind: number } | undefined {
-    for (
-      let at = this.#file.indexOf("obj", from);
-      at !== -1;
-      at = this.#file.indexOf("obj", at + 3)
-    ) {
-      // Mostly the end of one, "endobj".
-      if ((this.#file[at - 1] ?? 0) > 32) continue;
-      const before = this.#file.toString("latin1", Math.max(0, at - 40), at);
-      const found = /(\d{1,9})[\s\0]{1,12}\d{1,5}[\s\0]{1,12}$/.exec(before);
-      if (found !== null) return { number: Number(found[1]), behind: at + 3 };
-    }
-    return undefined;
-  }
-
-  /** The last one with a number that is a dictionary, or the last one: a text of the file may look like the beginning of one. `undefined`: it is not there. */
-  of(number: number): string | undefined {
-    const last = this.#places.get(number);
-    let first: string | undefined;
-    for (let place = last, tries = 0; place && tries < 20 && !this.isSpent; tries++) {
-      const text = this.#textAt(place);
-      if (isDictionary(text)) return text;
-      first ??= text;
-      place = place.before;
-    }
-    return first;
-  }
-
-  #textAt({ at, to, from }: Place): string {
-    if (from !== undefined) {
-      const text = from.slice(at, Math.min(to ?? Infinity, at + OBJECT_MAX));
-      this.#left -= text.length + 100;
-      return stripped(text);
-    }
-    const about = this.#file.subarray(at, at + OBJECT_MAX);
-    const end = about.indexOf("endobj");
-    this.#left -= (end === -1 ? about.length : end) + 100;
-    return stripped(about.toString("latin1", 0, end === -1 ? undefined : end));
-  }
-
-  /** Whether an object stands for itself in the file, as every stream does. */
-  isPlain(number: number): boolean {
-    let place = this.#places.get(number);
-    while (place?.from !== undefined) place = place.before;
-    return (
-      place !== undefined &&
-      !/^\s*null\b/.test(this.#file.toString("latin1", place.at, place.at + 40))
-    );
-  }
-
-  /** Whether so much was looked at that nothing more is said. */
-  get isSpent(): boolean {
-    return this.#left <= 0;
-  }
-
-  /** Takes the objects out of a stream. */
-  #unpack(from: number): void {
-    this.#left -= LOOK;
-    const about = this.#file.toString("latin1", from, from + ENTRIES_MAX);
-    const begin = about.indexOf("stream");
-    const numberOf = (key: string) =>
-      Number(new RegExp(`/${key}\\s{0,99}(\\d{1,9})`).exec(about.slice(0, begin))?.[1]);
-    const [count, first] = [numberOf("N"), numberOf("First")];
-    if (begin === -1 || !(count > 0) || !(first > 0) || this.isSpent) return;
-    const start = from + begin + (about[begin + 6] === "\r" ? 8 : 7);
-    let data = this.#file.subarray(start, start + this.#left);
-    if (about.slice(0, begin).includes("/Filter")) {
-      try {
-        // It ends by itself, whatever stands behind it.
-        data = inflateSync(data, { maxOutputLength: this.#left });
-      } catch {
-        this.#left -= OBJECT_MAX;
-        return;
-      }
-    }
-    this.#left -= data.length;
-    const text = data.toString("latin1");
-    // Two numbers for each: its own, and where it begins behind `first`.
-    const numbers = /\d{1,9}/g;
-    const next = () => {
-      const found = numbers.exec(text);
-      return found === null || found.index >= first ? undefined : Number(found[0]);
-    };
-    let [number, at] = [next(), next()];
-    for (let one = 0; one < count && number !== undefined && at !== undefined; one++) {
-      const [following, to] = [next(), next()];
-      this.#add(number, {
-        ...{ from: text, at: first + at },
-        ...(to === undefined ? {} : { to: first + to }),
-      });
-      if (this.isSpent) return;
-      [number, at] = [following, to];
-    }
-  }
-}
 
 /** The pages a file names that are not in it; `undefined`: its list of pages cannot be read here. */
 function missingPages(objects: Objects, root: Reference): Reference[] | undefined {
@@ -237,33 +86,4 @@ export function withMissingPages(
     file: new Uint8Array(Buffer.concat([file, Buffer.from(written, "latin1")])),
     missing: new Set(own.keys()),
   };
-}
-
-/**
- * The ones among these pages, by their objects, that name a content and have none of it in the file. A page that is empty on purpose names one that is there, or
- * none at all. Nothing is said of a file that costs too much to look through.
- */
-export function withoutContent(data: Uint8Array, pages: Iterable<number>): Set<number> {
-  const objects = new Objects(Buffer.from(data.buffer, data.byteOffset, data.byteLength));
-  const lacking = new Set<number>();
-  for (const page of pages) {
-    const text = objects.of(page);
-    const at = text?.indexOf("/Contents") ?? -1;
-    if (objects.isSpent) return new Set();
-    if (text === undefined || at === -1) continue;
-    const isPart = (one: string) =>
-      [...one.matchAll(REFERENCES)].some(([, number]) => objects.isPlain(Number(number)));
-    const named = referenceIn(text, "/Contents")?.[0];
-    if (named === undefined) {
-      const list = /^\s*\[([^\]]{0,100000})\]/.exec(text.slice(at + 9, at + 100_100))?.[1];
-      if (list !== undefined && /\d/.test(list) && !isPart(list)) lacking.add(page);
-      continue;
-    }
-    // One reference leads to the content, or to the list of its parts.
-    const found = objects.of(named);
-    const isList = found?.startsWith("[") === true;
-    if (isList ? /\d/.test(found) && !isPart(found.slice(0, 100_000)) : !objects.isPlain(named))
-      lacking.add(page);
-  }
-  return lacking;
 }
