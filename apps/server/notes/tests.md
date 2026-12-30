@@ -425,7 +425,7 @@
     commit's re-plan and the proposal's create.
 
   `test/import-limit.test.ts` planned 250 new systems and 250 new interfaces, whose two files grew with each operation: 16 to
-  30 s in CI (#866). Its 500 operations now mostly change small files: 1.1 s instead of 7.1 s here, side by side.
+  30 s in CI (#866). Its 500 operations now mostly change small files: 3.9 s in CI.
 - **What a request costs in git:** resolving a ref name runs one process
   (`for-each-ref`; the name is checked in-process), a full commit id one (`cat-file`) the
   first time and none once this `GitWorkspace` has read it (its bounded memory by object id) or the server has compiled it (`ModelService.resolve` asks the compile cache first);

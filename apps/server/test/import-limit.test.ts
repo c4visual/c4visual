@@ -11,7 +11,7 @@ import { EXAMPLE_UPLOAD_TIMEOUT, WORKSPACE_CONFIG } from "./model-fixtures.ts";
 // Each request plans the 500 operations once in the compile pool, the preview and then the commit. After each operation the
 // changed file is parsed again (notes/spreadsheet-import.md, "Speed"), so most rows change a system that has a small file of
 // its own. With 250 new systems and 250 new interfaces, whose two files grew with each operation, the test took 16 to 30 s in
-// CI (#866). One test, one server.
+// CI; like this it takes 3.9 s there (#866). One test, one server.
 
 /** Systems the catalog has already, each in a file of its own, and what the list changes of each. */
 const EXISTING = 48;
