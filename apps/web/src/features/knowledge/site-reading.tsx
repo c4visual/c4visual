@@ -59,7 +59,7 @@ export function SiteProgress({ source }: { readonly source: KnowledgeSource }) {
     wasReading.current = isReading;
   }, [client, dataUpdatedAt, isReading, source.id]);
   if (progress === undefined) return null;
-  const { left, start, closed, byPerson, pause } = progress;
+  const { left, questions, start, closed, byPerson, pause } = progress;
   const number = new Intl.NumberFormat(locale);
   return (
     <div data-knowledge-site={progress.status}>
@@ -69,8 +69,8 @@ export function SiteProgress({ source }: { readonly source: KnowledgeSource }) {
           : t(byPerson ? "knowledge.site.paused" : "knowledge.site.stopped", { start })}{" "}
         {t("knowledge.site.left", { count: left, number: number.format(left) })}
         {isReading &&
-          left > 0 &&
-          ` ${t("knowledge.site.timeLeft", { duration: duration(t, left * pause) })}`}
+          questions > 0 &&
+          ` ${t("knowledge.site.timeLeft", { duration: duration(t, questions * pause) })}`}
         {isReading && ` ${t("knowledge.site.goesOn")}`}
       </p>
       {closed !== null && (

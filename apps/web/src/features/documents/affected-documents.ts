@@ -75,8 +75,12 @@ const STATE_KEYS = {
   ready: "ready",
 } as const satisfies Record<RowState, string>;
 
-export function stateText(t: Translate, row: Pick<AffectedRow, "state" | "department">): string {
+export function stateText(
+  t: Translate,
+  row: Pick<AffectedRow, "state" | "department" | "document">,
+): string {
   if (row.state === undefined) return "";
+  if (row.document?.unsure === true) return t("documents.standing.unsure.mark");
   // A document of the catalog is about systems.
   const system = row.state === "step-changed" && row.department === undefined;
   return t(`documents.affected.state.${system ? "systemChanged" : STATE_KEYS[row.state]}`);

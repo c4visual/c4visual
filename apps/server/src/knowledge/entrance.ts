@@ -21,7 +21,7 @@ import {
   type UseKnowledgeStateRequest,
 } from "@c4visual/api-contract";
 import { cleanForeignText } from "@c4visual/markdown";
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import type { Principal, Transport } from "../auth/permissions.ts";
 import type { Database } from "../db/client.ts";
 import {
@@ -41,8 +41,9 @@ import {
 import { ApiProblem } from "../errors.ts";
 import type { PictureService } from "../pictures/service.ts";
 import type { RecordAudit } from "../write/audit.ts";
-import { countFiles, goneOf, newAddress, rememberGone } from "./addresses.ts";
+import { countFiles, freshAddress, newAddress, rememberGone } from "./addresses.ts";
 import { closeReport, emptyDictionaryReport, isSeen, storeTables } from "./dictionary.ts";
+import { settleWiki } from "./moved.ts";
 import type { PageChecker } from "./page-checker.ts";
 import {
   contentHashOf,
@@ -143,6 +144,8 @@ export const EMPTY_REPORT: KnowledgeReport = {
   unreadExamples: [],
   samePlace: 0,
   samePlaces: [],
+  picturesGone: 0,
+  picturesGoneFrom: [],
 };
 
 /** A page's place in one state, made of its reference. Its address, which people use, is another thing (`addresses.ts`). */
@@ -542,6 +545,24 @@ export class KnowledgeEntrance {
           ).map((row) => [row.key, row] as const),
     );
 
+    // Places that are the address of another article since it was moved: whoever stands there now needs one of its own.
+    const foreign = new Set(
+      !isWiki || state.base === null
+        ? []
+        : (
+            await tx
+              .select({ address: knowledgeStatePages.address })
+              .from(knowledgeStatePages)
+              .where(
+                and(
+                  eq(knowledgeStatePages.state, state.base),
+                  inArray(knowledgeStatePages.address, references),
+                  ne(knowledgeStatePages.address, knowledgeStatePages.key),
+                ),
+              )
+          ).map(({ address }) => address),
+    );
+
     const report = structuredClone(state.report) as {
       -readonly [Name in keyof KnowledgeReport]: KnowledgeReport[Name];
     };
@@ -554,7 +575,9 @@ export class KnowledgeEntrance {
       page: number,
       place: { readonly parent: string | null; readonly position: number },
       readAt: Date,
-      address = newAddress(state, isWiki, key),
+      // In a wiki the place names the page, unless the numbers of its articles say otherwise in the end (`movedArticles`).
+      address = (isWiki ? inUse.get(key)?.address : undefined) ??
+        (foreign.has(key) ? freshAddress(state, key) : newAddress(state, isWiki, key)),
     ) => {
       places.push({ state: stateId, key, address, page, ...place, below: place.parent, readAt });
     };
@@ -761,9 +784,7 @@ export class KnowledgeEntrance {
       .select({ kind: knowledgeSources.kind })
       .from(knowledgeSources)
       .where(eq(knowledgeSources.id, state.source));
-    return of?.kind === "wiki"
-      ? { gone: await goneOf(tx, state.base, state.id) }
-      : countFiles(tx, state);
+    return of?.kind === "wiki" ? settleWiki(tx, state) : countFiles(tx, state);
   }
 
   /**

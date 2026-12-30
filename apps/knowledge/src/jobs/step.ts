@@ -71,6 +71,9 @@ export class Step {
   #pages: Found[] = [];
   #unread: SiteBatch["unread"] = [];
   #skipped: string[] = [];
+  #stays: string[] = [];
+  /** By the listed address: the pages of the files that were left out because of their licence. */
+  readonly #barred = new Map<string, readonly string[]>();
   #found: string[] = [];
   #bytes = 0;
   #sentAt: number;
@@ -93,9 +96,12 @@ export class Step {
 
   async add(listed: string, page: Outcome): Promise<void> {
     if ("leftOut" in page) return this.leaveOut(listed, page.leftOut);
-    const bytes = size(page);
+    const barred = this.#barred.get(listed);
+    this.#barred.delete(listed);
+    const one = { listed, page, ...(barred === undefined ? {} : { barred: [...barred] }) };
+    const bytes = size(one);
     if (this.#bytes + bytes > BATCH_BYTES) await this.send();
-    this.#pages.push({ listed, page });
+    this.#pages.push(one);
     this.#bytes += bytes;
     await this.#sendWhenDue();
   }
@@ -109,6 +115,17 @@ export class Step {
   async skip(listed: string): Promise<void> {
     this.#skipped.push(listed);
     await this.#sendWhenDue();
+  }
+
+  /** An article that has not changed, and neither have the licences of its pictures. */
+  async stay(listed: string): Promise<void> {
+    this.#stays.push(listed);
+    await this.#sendWhenDue();
+  }
+
+  /** Says with the page that comes for `listed` which files its licence keeps out. */
+  bar(listed: string, files: readonly string[]): void {
+    if (files.length > 0) this.#barred.set(listed, files.slice(0, 500));
   }
 
   /** The articles that the interface of a MediaWiki names, and at the end that these were all. */
@@ -150,11 +167,12 @@ export class Step {
   }
 
   get #waiting(): number {
-    return this.#pages.length + this.#unread.length + this.#skipped.length + this.#found.length;
+    const small = this.#unread.length + this.#skipped.length + this.#stays.length;
+    return this.#pages.length + small + this.#found.length;
   }
 
   async #sendWhenDue(): Promise<void> {
-    const isMany = this.#unread.length + this.#skipped.length >= 500;
+    const isMany = this.#unread.length + this.#skipped.length + this.#stays.length >= 500;
     if (this.#isDue || isMany || this.#pages.length >= SITE_BATCH_LIMITS.pages) await this.send();
   }
 
@@ -162,19 +180,26 @@ export class Step {
     const pages = this.#pages;
     const unread = this.#unread;
     const skipped = this.#skipped;
+    const stays = this.#stays;
     const found = this.#found;
     if (this.#waiting === 0) return;
     this.#pages = [];
     this.#unread = [];
     this.#skipped = [];
+    this.#stays = [];
     this.#found = [];
     this.#bytes = 0;
     this.#sentAt = this.#now();
     // The addresses first: a page is done with the batch that brings it, and then its links must be on the list.
     for (const part of inParts(found))
       await this.#context.batch({ pages: [], unread: [], found: part });
-    if (pages.length + unread.length + skipped.length === 0) return;
-    const rest = { unread, ...(skipped.length > 0 ? { skipped } : {}), found: [] };
+    const others = unread.length + skipped.length + stays.length;
+    if (pages.length + others === 0) return;
+    const rest = {
+      ...{ unread, found: [] },
+      ...(skipped.length > 0 ? { skipped } : {}),
+      ...(stays.length > 0 ? { stays } : {}),
+    };
     try {
       await this.#context.batch({ pages, ...rest });
     } catch (error) {
@@ -193,7 +218,7 @@ export class Step {
           });
         }
       }
-      if (unread.length + skipped.length > 0) await this.#context.batch({ pages: [], ...rest });
+      if (others > 0) await this.#context.batch({ pages: [], ...rest });
     }
   }
 
@@ -220,13 +245,20 @@ function* inParts(addresses: readonly string[]): Generator<string[]> {
 }
 
 /** What became of a page: read, left out, or no page of this reading. */
-type Answered = Outcome | { readonly leftOut: Unread; readonly again?: true } | "no-article";
+export type Answered =
+  | Outcome
+  | { readonly leftOut: Unread; readonly again?: true }
+  | "no-article"
+  /** The state in use has it, and it stays as it is there. */
+  | "stays";
 
 /** Goes through the list of the server to its end. A page that did not work today is held back until the site has answered again. */
 export async function readList(
   context: JobContext,
   step: Step,
   read: (listed: string, pageId: number | undefined) => Promise<Answered>,
+  /** Which of the articles that have not changed stay without being read. */
+  staysOf: (kept: SiteNext["kept"]) => Promise<ReadonlySet<string>> = async () => new Set(),
 ): Promise<void> {
   /** Should the site close, they stay on the list for the next run. */
   const again = new Map<string, Unread>();
@@ -236,17 +268,26 @@ export async function readList(
     again.clear();
   };
   for (;;) {
-    const { addresses, pageIds } = SiteNext.parse(await context.nextStep());
+    const { addresses, pageIds, kept } = SiteNext.parse(await context.nextStep());
     if (addresses.length === 0) return;
     const fresh = addresses.flatMap((address, at) =>
       again.has(address) ? [] : [[address, pageIds[at]] as const],
     );
     // Only they are left, and they are not asked for a third time.
     if (fresh.length === 0) await giveUp();
+    const stays = await staysOf(kept.filter(({ address }) => !again.has(address)));
     for (const [listed, pageId] of fresh) {
+      if (stays.has(listed)) {
+        await step.stay(listed);
+        continue;
+      }
       const answer = await read(listed, pageId);
-      if (answer !== "no-article" && "leftOut" in answer && "again" in answer) {
+      if (typeof answer !== "string" && "leftOut" in answer && "again" in answer) {
         again.set(listed, answer.leftOut);
+        continue;
+      }
+      if (answer === "stays") {
+        await step.stay(listed);
         continue;
       }
       await giveUp();

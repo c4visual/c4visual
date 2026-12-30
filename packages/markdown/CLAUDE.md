@@ -12,8 +12,10 @@ Two entries, so that a page that only draws a tree does not load the parser (38 
 | `Block`, `Inline`, `ListItem`, `Align`, `CodeInfo` | The tree: everything a page may show of a text |
 | `safeHref(address)` | The address of a link that may be opened (`http`, `https`, `mailto`), else `undefined` |
 | `picturesIn(tree)`, `hasContent(line)` | The pictures a tree shows; whether something of a line is to be seen |
+| `changedFigures(before, after)` | The sentences of a text with a number, an amount or a limit that are gone or read differently in another one ([below](#sentences-with-numbers)) |
 | `cleanForeignText(text)` | A text from outside without what no reader sees |
 | `picturesOf(text)`, `renamePictures(text, named)`, `withoutPictures(text)` | The pictures in a text a reader of files has written, without a parser |
+| `creditsOf(text)` | The licences a reader of a wiki has written behind the pictures; `undefined` when one has none |
 | `numberedHeadings(text)` | The headings of a text in the order the search numbers them (`passagesOf` of the server) |
 
 | Export of `./parse` | Purpose |
@@ -38,7 +40,20 @@ Two entries, so that a page that only draws a tree does not load the parser (38 
 - `picturesIn` must find what `picturesOf` (`@c4visual/model`) finds (`test/parse.test.ts`).
 - The parser's character names use the DOM in browsers; the web app replaces them
   (`apps/web/src/lib/character-references.ts`).
-- The writer (`write-markdown.ts`), the comparison and the workers stay in `apps/web`: nobody else needs them.
+- The writer (`write-markdown.ts`), the comparison of two texts and the workers stay in `apps/web`: nobody else needs them.
+
+## Sentences with numbers
+
+`changedFigures` (`figures.ts`, #837) is for whoever revises a text or has it revised by the AI, in the web app and in the measurement of the drafts. Fixed rules for German and English, no AI, no parser.
+
+- **No change:** the same sentence at any place, whatever its marks, articles, endings, the way its number is written, „max.“ for „höchstens“, „Sie“, or the order of the words within one of its parts (between commas and „und“). With two amounts of one kind the order counts, since it says which
+  belongs to what. A sentence that only stands inside a longer one is a change: what was added may turn it round („nicht“, „nur auf Anfrage“).
+- **Its kind:** `missing`, `number` (a number, its unit or its limit is another one: „ab“ and „über“ are two limits) or `wording`. The last one is what the AI did in the measured case: the number was still there.
+- **What counts as a number:** everything with a digit, but for codes (two capital letters and more), numbers of orders, and places in the text („Schritt 3“) without a unit behind them; and numbers in words. „1,250“ is read by the language of the text.
+- **What a new text leaves open** („Offen:“) took no rule's place.
+- **What it cannot find:** a rule without a number, a new sentence that is wrong, and two limits that changed places under two headings. No page and no guide may say that nothing was lost, or that every change is shown.
+- **Time:** each changed sentence is held against at most 44 others, those with its rare words and those about where it stood. Above 4,000 changed ones the answer is `undefined`, and the page says that nothing is compared.
+- `test/revisions.ts` holds the measured revisions with what a person wants to see, written before the rule ran. A change of the rule is measured there: entries nobody wants stay below one in three.
 
 ## Cleaning foreign text
 

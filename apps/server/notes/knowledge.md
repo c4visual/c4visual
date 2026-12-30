@@ -49,6 +49,8 @@ who answered on what basis a copy is kept.
 - **Nothing is changed while a file is being read** (`conflict`): the row's `before` would no longer be true.
 - **Title, version and day of the edition stand on the pages.** A correction makes new rows for them (`renamePages`), never changes one: the state in use may share it. The database keeps `original` in an order of its own, so the fingerprint is made of the parts in
   the order they were sent.
+- **A file in use is corrected in place** (`correctInUse`, #803), at once for everybody, by whoever maintains sources: version and day on the rows themselves, since the search makes nothing of them and a manual need not be indexed again; a new title makes a new row, and that is how the search
+  learns of it. A prepared state that keeps the file gets the correction, too, but for what was changed there; one that has the file anew does not: a row both share is copied for it first (`apart`), and the one in use keeps its passages. The pages are locked by their id before the first is written (`lockPagesOf`), beside `KnowledgeTidy`. `was` says what the person saw: whoever comes second is told (`conflict`). `knowledge_confirmations` stays as it was confirmed.
 - **A correction keeps to the limit of all texts,** by what it adds once `dropPages` has let go of the old rows: the pages of a file that stays are needed twice until the state is used. Over it `knowledge_texts_full` takes the whole change back.
 - **A row that says `reading` without a job** (a stop between the two) is shown as `needed-again` and tidied by whatever is done next (`tidyLeftBehind`).
 - **`knowledge_confirmations`** says who used which files on what answers, one row for each use, for as long as the source is there.
@@ -107,8 +109,11 @@ hundreds of thousands of pages.
 **Place and address** (`addresses.ts`, #663). `key` of `knowledge_state_pages` is the **place** of a page in this state: made of its reference (`pageKey`), so a sender knows it beforehand. Batches, `stays`, `parent`, `below`, `removed.ts` and the
 `page:` links in texts speak of places. `address` is what everybody outside gets as `key`: the routes, the tree, the places a report names. It is given once and kept, because in a manual with one page put in at the front every page stands somewhere else.
 
-- **A new way of reading answers `address`, never `key`.** The two are the same in a wiki and in the first state of a source, so a mistake shows only from the second edition of a file on: test with one (`knowledge-addresses.test.ts`).
+- **A new way of reading answers `address`, never `key`.** The two are the same in the first state of a source and for most pages of a wiki, so a mistake shows only from the second edition of a file on: test with one (`knowledge-addresses.test.ts`).
 - **A new page** gets its place as address in a wiki and in the first state; later an address made of the state's id, which nobody ever had. So the address of a page that is gone never leads to another one.
+- **An article of a MediaWiki that was moved** keeps its address (`moved.ts`, #836): when the state ends, its number tells it, and the report counts it as changed. Only when both states were read from the same wiki (`articles` of the reading), and when at least half of the titles that are in both kept their number: a wiki that was built anew gives other numbers to
+  the same titles, and then an address belongs to its title. An article that is on the list and could not be read leaves its address to nobody. Whatever takes its old title gets an address of its own, also when it comes in a later update
+  (`foreign` in `store`). A wiki that gives no numbers has none of this.
 - **When a state of files ends**, `compareEdition` finds each page of a file again, file by file by their names, and gives it its old address; the report counts from that. It only reads, so the numbers can be shown before (#661). Until then a page of a file somebody brought in again
   has an address of its own.
 - **A page taken out of a prepared state** changes its numbers (`takeOut`, #836), and so does one that leaves the state in use: files are compared once more (`countFiles`), a wiki is counted from its pages (`countWiki`).
@@ -118,12 +123,20 @@ hundreds of thousands of pages.
 - **A source with content keeps its kind** (`conflict`), since the addresses hang on it.
 - **An address without a page** says since when, if it had one (`knowledge_gone_pages`, `knowledge_page_gone`): `rememberGone` when a state is replaced, `takeOut` when a page is taken out of the state in use. The table holds the address and the day, nothing that says what the page was
   or why it went. (Whoever compares the day with the one the pages in use came in can tell that a page went by itself.) Only after `readable`, and never for a prepared state. A page of a wiki that comes back is forgotten there.
-- **Links are never rewritten in the text,** which is compared and hashed: a page answers `links`, what is written and the address it leads to in this state.
+- **Links are never rewritten in the text,** which is compared and hashed: a page answers `links`, what is written and the address it leads to in this state. A link over a redirect of a wiki read page by page names an address that has no page: the list of the reading keeps such an address with the number of the article it led to (#836), and so does the old place of an article that has moved, which is its address.
+
+**Which pages a prepared state changes** (#805): `GET …/state/changes?what=added|changed|gone`, and `change` on a page of its tree. Files are told by `compareEdition`, a wiki by the addresses of its pages (`wikiDifferences`), so the lists are the numbers of the report. Nothing is
+stored: `KnowledgeSourceService.compared` keeps the last four comparisons for a minute, each for the state as it was. No answer in the first state of a source, where all is new, and while a job reads a file or a wiki, when what is still to come would look gone. The same rule as for `counts` of the list of files, or the card would show numbers without pages.
 
 **Finding a page again** (`editions.ts`, pure), in this order:
 
-1. By its path **and** its title, in a zip, also when its old text stands elsewhere now (#828). Not when the text went along with the same title or one that only counts further („Kapitel 2“, „Anhang B“): an export numbers its files, and with a chapter put in at the front path and title
-   both stay where they are and only the text tells. Nor when text after text went one path further and every title stayed („Erster Teil“, „Zweiter Teil“). And a title that stands there more than once counts only when the pages its texts went to and came from kept their path and title, too. A title that only repeats the name of the file (`isCalledAfterFile`) is none here.
+1. By its path **and** its title, in a zip, also when its old text stands elsewhere now (#828): `a.html` „Buchen“ is written anew, and `b.html` „Prüfen“ holds the old text of `a.html`; both keep their addresses. Four limits, because an export that numbers its files looks the same when a
+   chapter is put in at the front: path and title stay where they are, and only the text tells.
+   - **The title only counts** (`uncounted`): `01.html` „Kapitel 1“, `02.html` „Kapitel 2“. The text of `01` stands in `02` now, and the two titles differ in nothing but the number, so the address goes with the text. The same for „Anhang A“ and „Anhang B“, and for one title on every page.
+   - **Every text went one path further** (`further`): `01.html` „Erster Teil“, `02.html` „Zweiter Teil“, `03.html` „Dritter Teil“. No number tells it, but the text of `01` stands in `02`, that of `02` in `03`, and every title stayed: a row of two steps or more goes with the text. One step
+     alone is the case above, and two pages that swapped their texts are a ring; both keep path and title.
+   - **The title is the name of the file** (`isCalledAfterFile`): the reader calls `buchen.html` „buchen“ when it has no title, which says nothing its path does not say.
+   - **The title stands there more than once** (`stayed`): „Übersicht“ in every folder. It may be at the same path by chance, so the pages the texts went to and came from have to have kept their path and title, too.
 2. By its text where that stands alone.
 3. By its reference where that names it in every edition (the page of the file itself, a page of a zip by its path), unless a title that stands once in each edition waits for its page at another path. A page with others below it is found here in any case: without it no title
    below it counts.

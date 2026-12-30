@@ -326,6 +326,7 @@ const KNOWLEDGE_WHAT = {
   "read-site": "knowledgeReadSite",
   "update-site": "knowledgeUpdateSite",
   schedule: "knowledgeSchedule",
+  "correct-file": "knowledgeCorrectFile",
 } as const satisfies Record<KnowledgeAction, string>;
 
 const PICTURE_WHAT = {

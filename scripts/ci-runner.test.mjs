@@ -152,6 +152,7 @@ test("every workflow job asks for these runners only while CI_RUNNER is self-hos
     "ci.yml extension": runner,
     "ci.yml windows": "windows-latest",
     "ci.yml dco": runner,
+    "coverage.yml measure": runner,
     "coverage.yml coverage": runner,
     "docs.yml build": runner,
     "docs.yml deploy": runner,

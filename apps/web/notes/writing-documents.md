@@ -98,6 +98,8 @@ the CSP).
   could not be loaded is not a deleted one: the page offers to try again and opens nothing, since its pictures would be lost with the save. `base` is the text the AI revised: a change since then ends in the known question. „Änderungen“ shows `TextDifference` for a revision.
 - **Before each save** (`SaveDocumentDialog`'s `before`) the draft's pictures go into the store and `markAiTexts` gets exactly the text that is saved; an error there saves nothing.
   Afterwards the draft is deleted.
+- **`ChangedFigures`** (`changed-figures.tsx`, #837) shows in the panel of a revision the sentences with a number that are gone or read differently, against `base` (`Base.tree`), from the text as it is now. The rule is `changedFigures` of `@c4visual/markdown`. It never says that nothing was lost: without an
+  entry there is no word. In the Markdown view, and where a text cannot be read, one line says that nothing is compared.
 - **`openPoints`** (`documents/open-points.ts`) counts what begins with „Offen:“ or „Open:“, in the panel and, for every text, in the save dialog; with several test cases it also says in which (`openIn`), and the title counts them (`DocumentChange.title`).
 
 Tests: `ai-drafts.test.tsx`, `open-points.test.ts`, `e2e/interview/document-drafts.spec.ts` (with `--interview-mock`).

@@ -28,9 +28,14 @@ import { StandingMark, StandingNote, useDocumentStates } from "./document-standi
 import type { DocumentGroup, ListedDocument, ProcessDocuments } from "./process-documents";
 import { documentTextQuery } from "./queries";
 
+interface StepName {
+  readonly id: string;
+  readonly name: string;
+}
+
 /** The step chosen on the page, and how the instructions choose one. */
 export interface InstructionStep {
-  readonly chosen: { readonly id: string; readonly name: string } | undefined;
+  readonly chosen: StepName | undefined;
   /** Another number for each choice, also of the same step again: the instructions follow it. */
   readonly choice: number;
   /** Chooses a step as a click on the diagram does; `then` runs once it is chosen, not when the user stays. */
@@ -66,6 +71,10 @@ export function ProcessInstructions(
   props: Props & {
     readonly visible?: boolean;
     readonly className?: string;
+    /** What else there is for the step the page marks, chosen or not: „Wissen zu ERP“. */
+    readonly ofMarked?: { readonly step: StepName; readonly content: ReactNode } | undefined;
+    /** Nobody knows yet whether there is: then nothing says that the process has no documents. */
+    readonly isAsking?: boolean;
     /** What may be done here, under the list (the rail's „Vorhandenes Dokument verknüpfen“). */
     readonly action?: ReactNode;
   },
@@ -88,6 +97,12 @@ export function ProcessInstructions(
     chosen === undefined
       ? documents.groups
       : documents.groups.filter((group) => group.step?.id === chosen.id);
+  const { ofMarked } = props;
+  // Below the documents of its step, whose name stands there already; else on its own, and first.
+  const standsAlone =
+    ofMarked !== undefined &&
+    ofMarked.step.id !== chosen?.id &&
+    !groups.some((group) => group.step?.id === ofMarked.step.id);
   const single = chosen !== undefined && groups[0]?.documents.length === 1;
 
   const root = useRef<HTMLDivElement>(null);
@@ -141,13 +156,20 @@ export function ProcessInstructions(
           {t("documents.process.missing")}
         </p>
       )}
-      {documents.count === 0 && !documents.missing && (
-        <PanelMessage>{t("documents.process.none")}</PanelMessage>
+      {documents.count === 0 &&
+        !documents.missing &&
+        ofMarked === undefined &&
+        props.isAsking !== true && <PanelMessage>{t("documents.process.none")}</PanelMessage>}
+      {standsAlone && (
+        <section data-marked-step={ofMarked.step.id} className="border-border border-b">
+          <StepHeading>{t("documents.process.step", { step: ofMarked.step.name })}</StepHeading>
+          {ofMarked.content}
+        </section>
       )}
       {groups.map((group) => (
         <section key={group.step?.id ?? ""} data-document-group={group.step?.id ?? ""}>
           {chosen === undefined && (
-            <h3 className="break-words px-[18px] pt-3.5 pb-1 text-[13px] text-text-muted">
+            <StepHeading>
               {group.step === undefined
                 ? t("documents.process.whole")
                 : group.step.gone
@@ -156,7 +178,7 @@ export function ProcessInstructions(
               {group.step?.gone === true && audience === "expert" && (
                 <span className="ml-2 font-mono text-xs">{group.step.id}</span>
               )}
-            </h3>
+            </StepHeading>
           )}
           {group.documents.map((entry) => {
             const place = placeOf(group, entry);
@@ -171,10 +193,21 @@ export function ProcessInstructions(
               />
             );
           })}
+          {group.step !== undefined && group.step.id === ofMarked?.step.id && ofMarked.content}
         </section>
       ))}
+      {/* A chosen step without a document: its name stands above. */}
+      {chosen !== undefined && chosen.id === ofMarked?.step.id && groups.length === 0 && (
+        <>{ofMarked.content}</>
+      )}
       {props.action}
     </div>
+  );
+}
+
+function StepHeading({ children }: { readonly children: ReactNode }) {
+  return (
+    <h3 className="break-words px-[18px] pt-3.5 pb-1 text-[13px] text-text-muted">{children}</h3>
   );
 }
 

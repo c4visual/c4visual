@@ -350,7 +350,7 @@ test("matching backups quiesce the app and use a read-only named-volume helper",
   expect(smoke.indexOf('await compose(["stop", "c4visual"])')).toBeLessThan(
     smoke.indexOf("backupBundleArgs(override)"),
   );
-  expect(smoke.indexOf("backupBundleArgs(override)")).toBeLessThan(smoke.indexOf('"pg_dump"'));
+  expect(smoke.indexOf("backupBundleArgs(override)")).toBeLessThan(smoke.indexOf("BACKUP_DUMP"));
 });
 
 /** A section of the guide: `## Name` or `### Name` up to the next heading of that level or above. */

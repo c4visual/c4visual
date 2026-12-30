@@ -40,7 +40,7 @@ import type { C4visualScopeProvider } from "./scope-provider.js";
 import { type SourceFileArea, sourceFileArea } from "./source-files.js";
 import { repeatedStatementFindings } from "./statement-checks.js";
 import { isLowerSnakeCase, Suggestions, toLowerSnakeCase } from "./suggestions.js";
-import { swallowedSoftKeyword } from "./syntax-errors.js";
+import { hasSwallowedSoftKeyword, swallowedSoftKeyword } from "./syntax-errors.js";
 import { targetCategoryFindings, valueFinding } from "./value-checks.js";
 
 const UNKNOWN_REFERENCE = "C4V-REF-001";
@@ -102,6 +102,17 @@ export function linkingDiagnostics(
   checkPlacement(root, area, recovered, report);
   checkDepartmentIds(root, scopes, recovered, report);
   return diagnostics;
+}
+
+/**
+ * Whether {@link linkingDiagnostics} may find a syntax error (`isSyntaxError`) in a file: a document without `kind`, or a soft
+ * keyword that an unfinished statement swallowed, which is one only when it names nothing. From the syntax tree alone.
+ */
+export function maySyntaxErrorNeedLinks(document: LangiumDocument<ast.SourceFile>): boolean {
+  const root = document.parseResult.value;
+  return (
+    hasSwallowedSoftKeyword(root) || AstUtils.streamAst(root).some(kindlessDocuments(document))
+  );
 }
 
 /** `true` for a document at the top level of a file, and for its statements. */

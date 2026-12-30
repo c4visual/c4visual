@@ -340,6 +340,29 @@ test("„Anleitungen“ marks them and filters by how a text stands; the address
   await waitFor(() => expect(listed()).toEqual([]));
 });
 
+test("a text that is still looked up says so, in its place and above the list, and never as if it were settled (#823)", async () => {
+  const states: typeof STATES = [
+    { document: KEY, state: "approved", changed: true },
+    { document: "document:einkauf.pruefen", state: "taken-over", changed: false, unsure: true },
+    { document: GUIDE, state: "taken-over", changed: false, unsure: true },
+  ];
+  await open({ url: "/r/main/instructions", states });
+  expect(
+    await screen.findByText(/Bei 2 Texten sieht C4visual noch in der Versionsgeschichte nach/),
+  ).toBeTruthy();
+  const place = document.querySelector('section [data-document="document:einkauf.pruefen"]');
+  expect(place?.querySelector("[data-standing-unsure]")?.textContent).toBe(
+    "Stand wird noch nachgesehen",
+  );
+  expect(document.querySelectorAll("section [data-standing-mark]")).toHaveLength(1);
+});
+
+test("without such a text nothing is said of it", async () => {
+  await open({ url: "/r/main/instructions", states: STATES });
+  await waitFor(() => expect(listed()).toHaveLength(3));
+  expect(document.querySelector("[data-unsure], [data-standing-unsure]")).toBeNull();
+});
+
 test("a document found by its text is marked, on the page and in the palette", async () => {
   const { user } = await open({ url: "/r/main/instructions", states: STATES });
   await pasteInto(user, await screen.findByRole("searchbox"), "starten");

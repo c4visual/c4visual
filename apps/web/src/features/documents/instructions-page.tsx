@@ -32,7 +32,7 @@ import { WordImportButton } from "../word-import/word-import-button";
 import { AiDraftLink } from "./ai-draft-links";
 import { DocumentLinks } from "./document-links";
 import { MarkedText, useDocumentPlace, useDocumentSearch } from "./document-search";
-import { StandingMark, useDocumentStates } from "./document-standing";
+import { StandingMark, UnsureNote, useDocumentStates } from "./document-standing";
 import {
   documentsInState,
   INSTRUCTION_LISTS,
@@ -160,6 +160,10 @@ function Instructions({
     pending: statesPending,
     failed: statesFailed,
   } = useDocumentStates(currentRef, texts);
+  const unsure = useMemo(
+    () => [...(states?.values() ?? [])].filter((one) => one.unsure).length,
+    [states],
+  );
   const { state } = search;
   const among = useMemo(() => documentsInState(states?.values(), state), [states, state]);
   const groups = useMemo(
@@ -288,6 +292,7 @@ function Instructions({
           }
         />
       </div>
+      <UnsureNote count={unsure} />
       <p role="status" className="m-0 text-[13px] text-text-muted">
         {[
           ...((shown.size === 0 && hits.length > 0) ||

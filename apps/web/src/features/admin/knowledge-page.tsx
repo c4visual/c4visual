@@ -1,7 +1,6 @@
 import {
   KNOWLEDGE_VARIABLES,
   type KnowledgeContainerResponse,
-  type KnowledgeContainerState,
   type KnowledgeJobReason,
   type KnowledgeJobStatus,
 } from "@c4visual/api-contract";
@@ -21,6 +20,7 @@ import {
   KNOWLEDGE_IDLE_POLL_MS,
   knowledgeContainerQuery,
   knowledgeIndexQuery,
+  knowledgeStateLabel,
   useRebuildKnowledgeIndex,
   useStartKnowledgeSelfTest,
 } from "./knowledge-query";
@@ -29,14 +29,6 @@ const GUIDE = "operate/knowledge-container";
 const HEAD =
   "whitespace-nowrap py-2.5 text-left font-semibold text-text-muted text-xs uppercase tracking-[0.04em]";
 const CELL = "py-2.5 align-top";
-
-const STATE_LABELS = {
-  off: "admin.knowledge.state.off",
-  waiting: "admin.knowledge.state.waiting",
-  connected: "admin.knowledge.state.connected",
-  unreachable: "admin.knowledge.state.unreachable",
-  version: "admin.knowledge.state.version",
-} as const satisfies Record<KnowledgeContainerState, string>;
 
 const REASON_LABELS = {
   unreachable: "admin.knowledge.reason.unreachable",
@@ -109,7 +101,7 @@ export function KnowledgeContainerPage() {
           <StateNote status={status} />
           <StatusPanel status={status} testing={testing} />
           {status.state !== "off" && <JobsPanel jobs={status.jobs} />}
-          <SearchPanel />
+          <SearchPanel meaning={status.meaning} />
         </>
       )}
     </AdminPage>
@@ -164,7 +156,7 @@ function StateNote({ status }: { readonly status: KnowledgeContainerResponse }) 
 }
 
 /** How far the index of the search is; it works without the container, too. */
-function SearchPanel() {
+function SearchPanel({ meaning }: Pick<KnowledgeContainerResponse, "meaning">) {
   const { t } = useTranslation();
   const { locale } = useLocale();
   // Also when it is complete: content comes in while the page is open, and what the meaning needs is computed long after the words are there.
@@ -186,7 +178,7 @@ function SearchPanel() {
         })}
       </p>
       <p>
-        {t(`admin.knowledge.search.meaning.${index.meaning}`, {
+        {t(`admin.knowledge.search.meaning.${meaning}`, {
           passages,
           vectors: index.vectors.toLocaleString(locale),
         })}
@@ -215,7 +207,7 @@ function StatusPanel(props: {
     <Panel title={t("admin.knowledge.panel")} bodyClassName="flex flex-col gap-4 p-[18px] text-sm">
       <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Fact label={t("admin.knowledge.fields.state")}>
-          <Chip>{t(STATE_LABELS[status.state])}</Chip>
+          <Chip>{t(knowledgeStateLabel(status))}</Chip>
         </Fact>
         <Fact label={t("admin.knowledge.fields.version")}>
           {status.version === null ? (

@@ -5,15 +5,21 @@
 import type { DictionaryReport, DictionarySummary, KnowledgeSource } from "@c4visual/api-contract";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { DialogNote, DialogSection } from "../../components/dialog-parts";
+import {
+  DialogNote,
+  DialogSection,
+  LONG_DIALOG,
+  LONG_DIALOG_BODY,
+} from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
 import { ApiRequestError } from "../../lib/api";
+import { cn } from "../../lib/utils";
 import { formatDate } from "../account/api-tokens";
 import { FieldError, fieldClass } from "../edit/fields";
 import { FileLost, useDictionaryUpload } from "./knowledge-data";
-import { answersOf, Field, givenAnswers, KnowledgeQuestions } from "./questions";
+import { answersOf, Field, givenAnswers, KnowledgeQuestions, useFirstMissing } from "./questions";
 
 const FILES = ".csv,.gz,.tsv,.txt,.xlsx,.xls,.ods";
 /** Databases and schemas a line names. */
@@ -31,32 +37,36 @@ export function DictionaryUploadDialog(props: {
   const upload = useDictionaryUpload();
   const [file, setFile] = useState<File>();
   const [answers, setAnswers] = useState(() => answersOf(source));
-  const [tried, setTried] = useState(false);
+  const [tries, setTries] = useState(0);
+  const tried = tries > 0;
+  const body = useFirstMissing(tries);
   const busy = upload.isPending;
   const noFile = tried && file === undefined ? t("knowledge.dictionary.noFile") : undefined;
   const submit = () => {
-    setTried(true);
+    setTries((times) => times + 1);
     const given = givenAnswers("dictionary", answers);
     if (file === undefined || given === undefined) return;
     upload.mutate({ source: source.id, file, answers: given }, { onSuccess: props.onClose });
   };
   return (
     <Dialog open onOpenChange={(open) => !open && !busy && props.onClose()}>
-      <DialogContent className="w-[640px]">
+      <DialogContent className={cn(LONG_DIALOG, "w-[640px]")}>
         <div className="border-border border-b px-[18px] py-3.5">
           <DialogTitle>{t("knowledge.dictionary.bringIn")}</DialogTitle>
           <DialogDescription>{t("knowledge.dictionary.help")}</DialogDescription>
         </div>
-        <div className="flex max-h-[65vh] flex-col gap-5 overflow-y-auto px-[18px] py-4">
+        <div ref={body} className={cn(LONG_DIALOG_BODY, "flex flex-col gap-5 px-[18px] py-4")}>
           <DialogSection title={t("knowledge.dictionary.file")}>
             <Field
               id={`${id}-file`}
               label={t("knowledge.dictionary.choose")}
+              required
               help={t("knowledge.dictionary.fileHelp")}
             >
               <input
                 id={`${id}-file`}
                 type="file"
+                required
                 accept={FILES}
                 disabled={busy}
                 aria-invalid={noFile !== undefined}

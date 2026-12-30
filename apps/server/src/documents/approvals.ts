@@ -82,6 +82,8 @@ export interface TextState {
   readonly document: TextDocument;
   readonly state: DocumentStates[number]["state"];
   readonly standing: Standing | undefined;
+  /** As in `DocumentStatesResponse`. */
+  readonly unsure?: true;
 }
 
 const NOBODY: TextApproval = {
@@ -112,7 +114,7 @@ interface Known {
 
 /**
  * Texts of a version without a record that are looked up in git for the list of its states: each costs a walk, and the sweep makes the
- * records soon. The rest reads „Übernommen“ without a mark until then, or, in a version that no shared branch has, as nobody's.
+ * records soon. Until then the rest is `unsure`: it reads „Übernommen“ without a mark, or, in a version that no shared branch has, as nobody's.
  */
 const UNRECORDED_MAX = 20;
 
@@ -155,6 +157,8 @@ export class DocumentApprovals {
   readonly histories: Histories;
   private readonly commits: CommitRecords;
   private readonly sweeper: ApprovalSweep;
+  /** Heads whose update is being recorded, or waits for another try: no sweep may read them meanwhile. */
+  private readonly recording = new Set<string>();
   private readonly states = new LruCache<string, Promise<DocumentStates>>(STATES);
   private readonly retryAfterMs: readonly number[];
   /** Records that failed and wait for their next try, each with what starts it at once. */
@@ -193,6 +197,7 @@ export class DocumentApprovals {
   private async record(event: RefUpdateEvent, tries: number): Promise<void> {
     const { ref, new: head } = event;
     if (head === null) return;
+    this.recording.add(head);
     const errors: unknown[] = [];
     try {
       // Before any history of the head is read for good.
@@ -209,7 +214,10 @@ export class DocumentApprovals {
     if (refKind(ref) === "main" && tries === 0) this.histories.mainAt(head);
     this.records.changed(head);
     try {
-      if (isApprovingRef(ref) && event.origin !== "ref") await this.recordUpdate(event, head);
+      if (isApprovingRef(ref) && event.origin !== "ref") {
+        await this.recordUpdate(event, head);
+        this.sweeper.goesOn(event.old, head);
+      }
       // Set onto commits that exist already: nobody let a text in, so the commits themselves tell.
       else if (isSharedRef(ref) && tries === 0)
         this.sweeper.later([head], refKind(ref) === "demo" ? 0 : undefined);
@@ -218,12 +226,14 @@ export class DocumentApprovals {
       this.log.error({ err: error, ref, commit: head }, "document approvals not recorded");
     }
     // A version that cannot be read stays so.
-    if (errors.some((error) => !isUnreadable(error))) this.retry(event, tries);
+    if (!errors.some((error) => !isUnreadable(error)) || !this.retry(event, tries))
+      this.recording.delete(head);
   }
 
-  private retry(event: RefUpdateEvent, tries: number): void {
+  /** `false`: it was the last try. */
+  private retry(event: RefUpdateEvent, tries: number): boolean {
     const wait = this.retryAfterMs[tries];
-    if (wait === undefined || this.stopped) return;
+    if (wait === undefined || this.stopped) return false;
     let now = () => {};
     const due = new Promise<void>((resolve) => {
       const timer = setTimeout(resolve, wait);
@@ -236,6 +246,7 @@ export class DocumentApprovals {
     const again = due.then(() => this.record(event, tries + 1));
     this.waiting.set(again, now);
     void again.finally(() => this.waiting.delete(again));
+    return true;
   }
 
   private async recordUpdate(event: RefUpdateEvent, head: string): Promise<void> {
@@ -414,8 +425,13 @@ export class DocumentApprovals {
    */
   async statesAt(ref: string, head: string): Promise<DocumentStates> {
     const side = await this.sideOf(ref);
-    const key = `${this.records.revision} ${head} ${side?.target ?? ""} ${side?.source ?? ""}`;
+    const key = `${this.told()} ${head} ${side?.target ?? ""} ${side?.source ?? ""}`;
     return remembered(this.states, key, () => this.readStates(ref, head, side));
+  }
+
+  /** Another one, and what was told of the texts is old. */
+  private told(): string {
+    return `${this.records.revision}.${this.sweeper.seen}`;
   }
 
   private async readStates(
@@ -425,10 +441,11 @@ export class DocumentApprovals {
   ): Promise<DocumentStates> {
     const compiled = await this.models().compiledCommit(head);
     return (await this.standingsAt(ref, head, side, compiled)).map(
-      ({ document, state, standing }) => ({
+      ({ document, state, standing, unsure }) => ({
         document: document.key,
         state,
         changed: (standing?.changes.length ?? 0) > 0,
+        ...(unsure === true ? { unsure } : {}),
       }),
     );
   }
@@ -456,6 +473,7 @@ export class DocumentApprovals {
   ): Promise<TextState[]> {
     const documents = textDocuments(compiled.model);
     if (documents.length === 0) return [];
+    const told = this.told();
     const [here, records] = await Promise.all([
       history(),
       this.records.of([...new Set(documents.map(({ content }) => content))]),
@@ -492,6 +510,17 @@ export class DocumentApprovals {
     const unknown = found.some(({ known, standing }) => known !== null && standing === undefined);
     const shared = !unknown || (await this.commits.isShared(ref, head));
     const isLetIn = ({ key }: TextDocument) => shared || (sides !== undefined && !looked.has(key));
+    const guessed = found.filter(
+      ({ document, known, standing }) =>
+        known !== null && standing === undefined && !looked.has(document.key),
+    );
+    // A shared version gets its records from a sweep; in any other one what is left once all of those were looked at is nobody's.
+    const isUnsure =
+      guessed.length > 0 &&
+      ((await this.sweeper.isAhead(head, shared, (one) => this.recording.has(one))) ||
+        // The sweep came to its end while this was worked out: what was read before is old, and the next answer has it.
+        this.told() !== told);
+    const unsure = new Set(isUnsure ? guessed.map(({ document }) => document.key) : []);
     return found.map(({ document, known, standing }) => ({
       document,
       state:
@@ -499,6 +528,7 @@ export class DocumentApprovals {
           ? "proposed"
           : (standing?.approval.state ?? (isLetIn(document) ? "taken-over" : "proposed")),
       standing,
+      ...(unsure.has(document.key) ? { unsure: true as const } : {}),
     }));
   }
 

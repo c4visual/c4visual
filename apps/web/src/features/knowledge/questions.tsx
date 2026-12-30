@@ -7,7 +7,7 @@ import {
   type KnowledgeSource,
   type KnowledgeSourceFacts,
 } from "@c4visual/api-contract";
-import { type ReactNode, useId } from "react";
+import { type ReactNode, useEffect, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { DialogNote, DialogSection } from "../../components/dialog-parts";
 import { choiceClass, FieldError, fieldClass, LABEL } from "../edit/fields";
@@ -37,6 +37,15 @@ export function givenAnswers(
   return { basis, text: text.trim(), ai };
 }
 
+/** For the body of a form. `tries`: how often somebody wanted to go on; each time the first field that stops them gets the focus and comes into sight. */
+export function useFirstMissing(tries: number) {
+  const body = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (tries > 0) body.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
+  }, [tries]);
+  return body;
+}
+
 interface QuestionProps {
   readonly of: KnowledgeSourceFacts["kind"];
   readonly answers: TypedAnswers;
@@ -58,9 +67,10 @@ export function BasisQuestion(props: QuestionProps) {
     tried && value.trim() === "" ? t("knowledge.dialog.required") : undefined;
   return (
     <DialogSection title={t("knowledge.dialog.basis")}>
-      <Field id={`${id}-basis`} label={t("knowledge.field.basis")}>
+      <Field id={`${id}-basis`} label={t("knowledge.field.basis")} required>
         <select
           id={`${id}-basis`}
+          required
           value={basis}
           disabled={busy}
           aria-invalid={missing(basis) !== undefined}
@@ -82,12 +92,14 @@ export function BasisQuestion(props: QuestionProps) {
       <Field
         id={`${id}-text`}
         label={t("knowledge.field.basisText")}
+        required
         help={t(
           isDictionary ? "knowledge.dictionary.basisTextHelp" : "knowledge.field.basisTextHelp",
         )}
       >
         <textarea
           id={`${id}-text`}
+          required
           rows={2}
           maxLength={2000}
           value={text}
@@ -143,14 +155,24 @@ export function KnowledgeQuestions(props: QuestionProps) {
 export function Field(props: {
   readonly id: string;
   readonly label: string;
+  /** Says so beside the label. A screen reader hears it from `required` of the control itself. */
+  readonly required?: boolean | undefined;
   readonly help?: string | undefined;
   readonly children: ReactNode;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
-      <label htmlFor={props.id} className={LABEL}>
-        {props.label}
-      </label>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <label htmlFor={props.id} className={LABEL}>
+          {props.label}
+        </label>
+        {props.required && (
+          <span aria-hidden="true" className="text-text-muted text-xs">
+            {t("knowledge.dialog.mandatory")}
+          </span>
+        )}
+      </div>
       {props.children}
       {props.help !== undefined && (
         <span id={`${props.id}-help`} className="text-text-muted text-xs leading-[18px]">

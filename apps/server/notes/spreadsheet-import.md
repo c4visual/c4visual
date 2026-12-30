@@ -163,10 +163,22 @@ submit.
   `0026_import_origin` adds `import` to the origin checks of `audit_events` and `proposals`.
 - **Body limit:** the base64 of a file at `C4V_UPLOAD_MAX_MB` plus 1 MiB; the reader refuses a
   larger file with 413 `payload_too_large` (`PayloadTooLargeDetails`).
-- **Speed:** 500 operations (250 systems and 250 interfaces) take about 3 s per request on an
-  idle machine (`test/import-limit.test.ts`: preview and commit in one test, under the example
-  upload's timeout). Each operation relinks the file it grew; the `dsl` planners' declaration
-  lookups are cached per syntax tree.
+- **Speed:** the time grows with the number of operations and with the size of the files they change, since a changed file is parsed
+  again after each operation; the size of the whole workspace counts less. The preview plans once, the commit once more. Measured on 2026-12-30 on a fast desktop computer with other
+  work beside it, half new systems and half new interfaces. "Before" is 0.6.3 and earlier, when every file that refers to anything in the
+  changed one was linked again after each operation (#870):
+
+  | Demo company (51 `.c4v` files) | Before | Now |
+  |---|---|---|
+  | Preview of 500 operations, through the server | 18.6 s | 6.1 s |
+  | Commit of them, through the server | 23.3 s | 5.6 s |
+  | Planning alone (`applyOperations`), 50 operations | 1.5 s | 0.5 s |
+  | Planning alone, 250 operations | 7.6 s | 2.0 s |
+  | Planning alone, 500 operations | 16.0 s | 4.8 s |
+
+  "Through the server" is a test server in one process with a real git repository, without a network or a proxy. Before and now ran one after the
+  other. The same planning took up to 23.7 s before while more ran on that computer, so compare the columns, not single numbers. The `dsl` planners' declaration
+  lookups are cached per syntax tree. `test/import-limit.test.ts` says nothing about the speed: its 500 operations mostly change small files.
 - **Template** (`importTemplate` of `@c4visual/import`, route `importTemplate` in `routes/imports.ts`,
   `importTemplateOf` in `write/imports.ts`: every viewer-up reading role over REST,
   token scope `read`, no grant-only access; `authorizeChange(read)`, then `ModelService.getCompiled` of

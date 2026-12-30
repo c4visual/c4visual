@@ -127,7 +127,14 @@ async function open(
           ...{ ...prepared, pages: 241, live: null, dictionary: null },
           report: {
             ...{ added: 241, changed: 0, same: 0, gone: 0, removed: 0, samePlace: 0 },
-            ...{ lost: {}, unread: {}, unreadExamples: [], samePlaces: [] },
+            ...{
+              lost: {},
+              unread: {},
+              unreadExamples: [],
+              samePlaces: [],
+              picturesGone: 0,
+              picturesGoneFrom: [],
+            },
           },
         });
       return undefined;
@@ -157,6 +164,8 @@ test("files are chosen with both answers, and go one after the other", async () 
   const dialog = within(await screen.findByRole("dialog", { name: "Dateien einbringen" }));
   await user.click(dialog.getByRole("button", { name: "Einlesen" }));
   expect(dialog.getByText("Bitte wählen Sie mindestens eine Datei.")).toBeTruthy();
+  // The dialog is longer than the window, so what is missing comes into sight.
+  expect(document.activeElement).toBe(dialog.getByLabelText("Dateien wählen"));
   await user.type(dialog.getByLabelText("Wer hat die Rechte an diesen Dateien?"), "Beispiel AG");
   await user.upload(dialog.getByLabelText("Dateien wählen"), [pdf("kurz.pdf"), pdf("lang24.pdf")]);
   await user.click(dialog.getByRole("button", { name: "Einlesen" }));
@@ -202,6 +211,30 @@ test("files in use stay unless somebody unticks them or chooses a new one of the
   await user.click(dialog.getByRole("button", { name: "Einlesen" }));
   await waitFor(() => expect(asked[0]?.body).toMatchObject({ stay: ["b.pdf"] }));
   expect(asked[0]?.body).toMatchObject({ files: [{ name: "a.pdf" }] });
+});
+
+test("many files in use are one line that says how many stay, and opens", async () => {
+  const names = Array.from({ length: 11 }, (_, n) => `buch-${n + 1}.pdf`);
+  const { user, region } = await open(null, {
+    inUse: names.map((name) => ({
+      ...{ name, title: name, version: null, edition: null, restricted: false },
+    })),
+    confirmed: {
+      ...{ by: "Eva Beispiel", at: AT, files: [] },
+      answers: { basis: "contract", text: "x", ai: false, rightsHolder: "y" },
+    },
+  });
+  await user.click(await within(region).findByRole("button", { name: "Neue Dateien einbringen" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  const line = dialog.getByText(/11 von 11 Dateien bleiben\./);
+  expect(line.closest("details")?.open).toBe(false);
+  // A new one of the same name takes the place of the old one, and the line counts on.
+  await user.upload(dialog.getByLabelText("Dateien wählen"), [pdf("buch-3.pdf")]);
+  expect(line.textContent).toContain("10 von 11 Dateien bleiben.");
+  await user.click(line);
+  expect(line.closest("details")?.open).toBe(true);
+  await user.click(dialog.getByRole("checkbox", { name: /buch-1\.pdf/ }));
+  expect(line.textContent).toContain("9 von 11 Dateien bleiben.");
 });
 
 test("files that stay count for the most a source holds, and the message says how many", async () => {
@@ -425,7 +458,7 @@ test("who confirmed the files in use stays to be seen", async () => {
   });
   await within(region).findByText("1 Datei, bestätigt von Eva Beispiel am 03.11.2026");
   expect(region.textContent).toContain(
-    "a.pdf, Version 3. Im PDF steht: Kopieren nicht erlaubt. Dass das Unternehmen den Text kopieren darf, hat Eva Beispiel bestätigt.",
+    "Version 3 · a.pdfIm PDF steht: Kopieren nicht erlaubt. Dass das Unternehmen den Text kopieren darf, hat Eva Beispiel bestätigt.",
   );
 });
 
@@ -600,3 +633,102 @@ test("files chosen for an upload that was replaced meanwhile are not sent, and t
   await waitFor(() => expect(asked).toHaveLength(1));
   expect(asked[0]?.url).toContain(PLACE);
 });
+
+const IN_USE = "0b0c7a52-6b8e-4c0e-9d3f-2f1f5a5d0001";
+const usedFile = (over: object = {}) => ({
+  ...{ id: IN_USE, name: "a.pdf", title: "a.pdf", version: null, edition: null, restricted: false },
+  ...over,
+});
+const confirmedAs = (...names: string[]) => ({
+  ...{ by: "Eva Beispiel", at: AT },
+  answers: {
+    ...({ basis: "contract", text: "x", ai: false } as const),
+    rightsHolder: "y",
+  },
+  files: names.map((name) => ({ name, version: null, edition: null, copyConfirmed: false })),
+});
+
+test("a file in use is corrected without the container, and the list says today's words", async () => {
+  const { user, region, asked, list } = await open(null, {
+    container: false,
+    inUse: [usedFile({ title: "Titel A", version: "7.1" })],
+    confirmed: confirmedAs("a.pdf"),
+    answer: ({ method }) => (method === "PUT" ? json(200, {}) : undefined),
+  });
+  await within(region).findByText("Titel A");
+  expect(region.textContent).toContain("Titel AVersion 7.1 · a.pdf");
+  // One file has nothing to fold away.
+  expect(region.querySelector("details")?.open).toBe(true);
+  await user.click(within(region).getByRole("button", { name: "Angaben zu „a.pdf“ ändern" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  expect(
+    dialog.getByText("Die Änderung gilt sofort für alle, die diese Seiten lesen."),
+  ).toBeTruthy();
+  await user.clear(dialog.getByLabelText("Titel"));
+  await user.type(dialog.getByLabelText("Titel"), "Handbuch");
+  await user.click(dialog.getByRole("button", { name: "Speichern" }));
+  await waitFor(() => expect(asked).toHaveLength(1));
+  expect(asked[0]).toMatchObject({
+    url: `${list}/files/${IN_USE}`,
+    body: {
+      ...{ title: "Handbuch", version: "7.1", edition: null, leftOut: false },
+      was: { title: "Titel A", version: "7.1", edition: null },
+    },
+  });
+});
+
+test("what somebody else has written meanwhile is shown before it is replaced", async () => {
+  const inUse = [usedFile()];
+  const { user, region, asked } = await open(null, {
+    inUse,
+    confirmed: confirmedAs("a.pdf", "b.pdf"),
+    answer: ({ method }) => {
+      if (method !== "PUT") return undefined;
+      inUse[0] = usedFile({ title: "Handbuch von Eva", version: "8" });
+      return json(409, { code: "conflict", message: "" });
+    },
+  });
+  await within(region).findByText(/2 Dateien, bestätigt/);
+  expect(region.querySelector("details")?.open).toBe(false);
+  await user.click(within(region).getByText(/2 Dateien, bestätigt/));
+  await user.click(within(region).getByRole("button", { name: "Angaben zu „a.pdf“ ändern" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  await user.type(dialog.getByLabelText("Version"), "9");
+  await user.click(dialog.getByRole("button", { name: "Speichern" }));
+  const note = await dialog.findByRole("alert");
+  expect(note.textContent).toContain("Jemand anders hat diese Angaben geändert");
+  expect(note.textContent).toContain("Titel: Handbuch von Eva, Version 8");
+  // What was typed stays, and saving again is about the words that stand there now.
+  expect(dialog.getByLabelText<HTMLInputElement>("Version").value).toBe("9");
+  await user.click(dialog.getByRole("button", { name: "Speichern" }));
+  await waitFor(() => expect(asked).toHaveLength(2));
+  expect(asked[1]?.body).toMatchObject({ was: { title: "Handbuch von Eva", version: "8" } });
+});
+
+test.each([
+  ["a new edition", [usedFile({ id: PLACE })]],
+  ["nothing", []],
+])(
+  "when %s has taken the place of the file meanwhile, nothing is saved and the dialog says so",
+  async (_, after) => {
+    const inUse = [usedFile()];
+    const { user, region, asked } = await open(null, {
+      inUse,
+      confirmed: confirmedAs("a.pdf"),
+      answer: ({ method }) => {
+        if (method !== "PUT") return undefined;
+        inUse.splice(0, 1, ...after);
+        return json(404, { code: "not_found", message: "" });
+      },
+    });
+    await user.click(
+      await within(region).findByRole("button", { name: "Angaben zu „a.pdf“ ändern" }),
+    );
+    const dialog = within(await screen.findByRole("dialog"));
+    await user.click(dialog.getByRole("button", { name: "Speichern" }));
+    expect((await dialog.findByRole("alert")).textContent).toContain("nicht mehr in Verwendung");
+    const save = dialog.getByRole<HTMLButtonElement>("button", { name: "Speichern" });
+    await waitFor(() => expect(save.disabled).toBe(true));
+    expect(asked).toHaveLength(1);
+  },
+);

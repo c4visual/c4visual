@@ -518,6 +518,7 @@ describe("a MediaWiki over its interface", () => {
     expect((await run.nextRaw()).json).toEqual({
       addresses: [at("Hauptseite"), at("Bestellung")],
       pageIds: [1, 2],
+      kept: [],
     });
     // Stopped in the middle of the list, it begins the list again.
     await w.site("POST", "/pause");
@@ -633,6 +634,95 @@ describe("a MediaWiki over its interface", () => {
     expect((await w.state()).report).toMatchObject({ added: 0, changed: 1, same: 1, gone: 1 });
   });
 
+  describe("the licences of pictures that are there already (#822)", () => {
+    const file = (name: string) => at(`Datei:${name}`);
+    const shows = (hash: string, name: string, licence = "CC BY 4.0") =>
+      `![Maske](picture:${hash})\\\n[${licence}](${file(name).replaceAll("(", "%28").replaceAll(")", "%29")})`;
+
+    /** Two articles with pictures and one without are in use; an update is told the same list. */
+    const updateOf = async () => {
+      const w = await siteWorld();
+      const first = await begin(w);
+      const named: Named[] = [
+        ["Hauptseite", 1, 10],
+        ["Bestellung", 2, 20],
+        ["Rechnung", 3, 30],
+      ];
+      const articles = named.map((one) => listed(...one));
+      await first.batch({ ...NOTHING, articles, isListed: true });
+      const hashes: string[] = [];
+      for (const one of [files.png, files.pngPalette])
+        hashes.push((await first.picture(Buffer.from(one, "base64"))).hash);
+      const [red = "", blue = ""] = hashes;
+      const texts = [
+        "Text",
+        `${shows(red, "A_(1).png")}\n\n${shows(blue, "B.png")}`,
+        shows(red, "A_(1).png"),
+      ];
+      const page = (which: number, text = texts[which] as string) => {
+        const one = article(...(named[which] as Named));
+        return { ...one, page: { ...one.page, text } };
+      };
+      expect(await first.batch({ ...NOTHING, pages: [page(0), page(1), page(2)] })).toBe("stored");
+      await first.end();
+      expect((await w.use(w.id)).status).toBe(200);
+      // An update is another day: what it found unchanged is told by that.
+      w.later(60_000);
+      const update = await begin(w, true);
+      await update.batch({ ...NOTHING, articles });
+      await update.batch({ ...NOTHING, isListed: true });
+      return { w, update, page, red, blue };
+    };
+
+    test("an article with pictures does not stay before they were asked for, and the container hears under which licences they stand", async () => {
+      const { w, update } = await updateOf();
+      const { addresses, kept } = (await update.nextRaw()).json;
+      expect(addresses).toEqual([at("Bestellung"), at("Rechnung")]);
+      const a = { text: "CC BY 4.0", address: file("A_%281%29.png") };
+      expect(kept).toEqual([
+        { address: at("Bestellung"), credits: [a, { ...a, address: file("B.png") }] },
+        { address: at("Rechnung"), credits: [a] },
+      ]);
+      // One question is enough for both.
+      expect(await w.progress()).toMatchObject({ left: 2, questions: 1 });
+      // Only what was given out as unchanged can stay.
+      expect(await update.batch({ ...NOTHING, stays: [at("Hauptseite")] })).toBe("batch");
+      expect(await update.batch({ ...NOTHING, stays: addresses })).toBe("stored");
+      expect(await update.end()).toBe("ended");
+      expect((await w.state()).report).toMatchObject({ same: 3, changed: 0, picturesGone: 0 });
+    });
+
+    test("one that an Expert takes out for good meanwhile costs the others nothing", async () => {
+      const { w, update } = await updateOf();
+      const { addresses } = (await update.nextRaw()).json;
+      const key = await w.addressOf(w.id, at("Rechnung"));
+      expect((await w.call(w.expert, "DELETE", `${w.id}/pages/${key}`)).status).toBe(204);
+      expect(await update.batch({ ...NOTHING, stays: addresses })).toBe("stored");
+      expect(await update.end()).toBe("ended");
+      expect((await w.state()).report).toMatchObject({ same: 2, removed: 1 });
+    });
+
+    test("what its licence keeps out by now is counted with its page, for the update and once it is in use", async () => {
+      const { w, update, page, blue } = await updateOf();
+      const { page: one, listed: address } = page(1, shows(blue, "B.png"));
+      const lost = [{ code: "picture-not-free", count: 2 }];
+      // Of two that stay out only one was there before.
+      const barred = [file("A_(1).png"), file("Neu.png")];
+      expect(await update.picture(Buffer.from(files.pngPalette, "base64"))).toEqual({ hash: blue });
+      const pages = [{ listed: address, page: { ...one, lost }, barred }];
+      expect(await update.batch({ ...NOTHING, pages, stays: [at("Rechnung")] })).toBe("stored");
+      await update.end();
+      const original = { kind: "web", url: address };
+      const from = [{ key: pageKey(address), original, title: "Bestellung" }];
+      const gone = { picturesGone: 1, picturesGoneFrom: from };
+      expect((await w.state()).report).toMatchObject({ same: 2, changed: 1, ...gone });
+      const updates = async () => (await w.call(w.expert, "GET", `${w.id}/updates`)).json;
+      expect((await updates()).picturesGone).toBeNull();
+      await w.use(w.id);
+      expect((await updates()).picturesGone).toEqual(gone);
+    });
+  });
+
   test("a look that speaks for another host is refused", async () => {
     const w = await siteWorld();
     for (const change of [
@@ -693,6 +783,43 @@ describe("a MediaWiki over its interface", () => {
     expect(await w.state()).toMatchObject({ pages: 3, report: { unread: { unreadable: 1 } } });
     const [row] = await w.server.db.select().from(knowledgeSites);
     expect(row?.licence).toEqual({ name: null, address: "https://licence.example.com/x" });
+  });
+
+  test("page by page a link over a redirect leads to the article, whichever of the two came first (#836)", async () => {
+    const w = await siteWorld();
+    const mediaWiki = {
+      way: "pages" as const,
+      articles: WIKI.articles,
+      language: "de",
+      home: MAIN,
+    };
+    const look = await w.look({ ...LOOKED, mediaWiki }, MAIN);
+    expect((await w.site("POST", "/start", { look })).status).toBe(200);
+    const run = await w.take("wiki");
+    const named = ["Order", "Auftrag", "Bestellung", "Fehlt"];
+    const text = named.map((title) => `[dort](page:${pageKey(at(title))})`).join(" ");
+    const main = article("Hauptseite", 1, 10);
+    await run.batch({
+      ...NOTHING,
+      pages: [{ ...main, page: { ...main.page, text } }],
+      found: named.slice(0, 3).map(at),
+    });
+    // The first brings the article under its own address, the others lead to one that is there.
+    const order = article("Bestellung", 2, 20);
+    for (const title of named.slice(0, 3))
+      expect(await run.batch({ ...NOTHING, pages: [{ ...order, listed: at(title) }] })).toBe(
+        "stored",
+      );
+    expect(await run.end()).toBe("ended");
+    expect((await w.use(w.id)).status).toBe(200);
+    const { json } = await w.call(w.expert, "GET", `${w.id}/pages/${pageKey(MAIN)}`);
+    const links = json.links.map((one: { page: string; key: string }) => [one.page, one.key]);
+    expect(new Map(links)).toEqual(
+      new Map(named.slice(0, 3).map((title) => [pageKey(at(title)), pageKey(at("Bestellung"))])),
+    );
+    // Only the redirects are left of the list.
+    const left = await w.server.db.select().from(knowledgeSitePages);
+    expect(left.map(({ address }) => address).sort()).toEqual([at("Auftrag"), at("Order")]);
   });
 
   test("two articles with one title: the second keeps the address it was asked for under", async () => {

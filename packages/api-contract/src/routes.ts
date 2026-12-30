@@ -152,6 +152,8 @@ import {
   CreateKnowledgeSourceRequest,
   KnowledgeAiRequest,
   KnowledgeBasisRequest,
+  KnowledgeChangesQuery,
+  KnowledgeChangesResponse,
   KnowledgeFilePlace,
   KnowledgePage,
   KnowledgePageParams,
@@ -2992,6 +2994,17 @@ export const ROUTES = {
     response: KnowledgeStateResponse,
     errors: ["not_found"],
   },
+  /** Which pages of the prepared state are new or changed, and which of the state in use fall away. */
+  knowledgeChanges: {
+    method: "GET",
+    path: "/api/v1/knowledge/sources/:id/state/changes",
+    role: "expert",
+    tokenScope: "none",
+    status: 200,
+    request: { params: KnowledgeSourceParams, query: KnowledgeChangesQuery },
+    response: KnowledgeChangesResponse,
+    errors: ["not_found"],
+  },
   /** „Neuen Stand verwenden“: everything the source shows changes in one step. */
   useKnowledgeState: {
     method: "POST",
@@ -3190,7 +3203,10 @@ export const ROUTES = {
     response: KnowledgeFilePlace,
     errors: ["not_found", "knowledge_no_container", "knowledge_busy", "payload_too_large"],
   },
-  /** Corrects title and edition of a file, or leaves it out. `conflict`: a file is being read. */
+  /**
+   * Corrects title, version and day of the edition of a file, or leaves it out. `conflict`: a file is being read. One in use is corrected for everybody at
+   * once, by whoever maintains sources; `conflict` then: it does not say `was` any more, or should be left out.
+   */
   changeKnowledgeFile: {
     method: "PUT",
     path: "/api/v1/knowledge/sources/:id/files/:file",

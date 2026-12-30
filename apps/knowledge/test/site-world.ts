@@ -1,4 +1,5 @@
-import type { SiteBatch, SiteJobParameters } from "@c4visual/api-contract";
+import type { SiteBatch, SiteJobParameters, SiteNext } from "@c4visual/api-contract";
+import { creditsOf } from "@c4visual/markdown";
 import type { JobContext } from "../src/jobs/job";
 import { readSite, type SiteTools, siteLook } from "../src/jobs/site";
 import type { SitePage } from "../src/reading/html-page";
@@ -50,6 +51,8 @@ export async function world(
   const list = new Map<string, boolean>();
   /** Of a MediaWiki, the numbers of its articles. */
   const pageIds = new Map<string, number>();
+  /** The texts of articles that have not changed since the state in use, by their address. */
+  const inUse = new Map<string, string>();
   const pictures: Buffer[] = [];
   const told: number[] = [];
   let refuse: (batch: SiteBatch) => boolean = () => false;
@@ -57,17 +60,24 @@ export async function world(
     next: 1,
     signal: AbortSignal.timeout(20_000),
     input: () => Promise.reject(new Error("no file")),
-    nextStep: async () => {
+    nextStep: async (): Promise<SiteNext> => {
       const open = [...list].filter(([, isDone]) => !isDone).slice(0, 50);
       const addresses = open.map(([address]) => address);
-      return { addresses, pageIds: addresses.flatMap((address) => pageIds.get(address) ?? []) };
+      const kept = addresses.flatMap((address) => {
+        const credits = creditsOf(inUse.get(address) ?? "") ?? [];
+        return credits.length === 0 ? [] : [{ address, credits }];
+      });
+      return {
+        ...{ addresses, kept },
+        pageIds: addresses.flatMap((address) => pageIds.get(address) ?? []),
+      };
     },
     async picture(bytes) {
       told.push(clock);
       pictures.push(Buffer.from(bytes));
       return bytes.toString() === "kaputt"
         ? { lost: "broken" }
-        : { hash: String(pictures.length).repeat(64) };
+        : { hash: String(pictures.length).repeat(64).slice(0, 64) };
     },
     async batch(batch) {
       const one = batch as SiteBatch;
@@ -77,7 +87,7 @@ export async function world(
       // The answer of a look has no list.
       if (!Array.isArray(one.pages)) return;
       for (const { listed } of [...one.pages, ...one.unread]) list.set(listed, true);
-      for (const listed of one.skipped ?? []) list.set(listed, true);
+      for (const listed of [...(one.skipped ?? []), ...(one.stays ?? [])]) list.set(listed, true);
       for (const { address, pageId } of one.articles ?? []) {
         if (!list.has(address)) list.set(address, false);
         pageIds.set(address, pageId);
@@ -100,7 +110,7 @@ export async function world(
     ...tools,
   };
   return {
-    ...{ ...site, batches, list, pictures },
+    ...{ ...site, batches, list, pictures, inUse },
     /** The longest time in minutes in which the server heard nothing. */
     silence: () => {
       const at = [0, ...told, clock];

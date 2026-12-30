@@ -34,6 +34,8 @@ const status = (
   overrides: Partial<KnowledgeContainerResponse> = {},
 ): KnowledgeContainerResponse => ({
   state: "connected",
+  quiet: false,
+  meaning: "on",
   serverVersion: "0.6.3",
   version: "0.6.3",
   lastContactAt: AT,
@@ -42,7 +44,7 @@ const status = (
   selfTest: null,
   ...overrides,
 });
-const OFF = status({ state: "off", version: null, lastContactAt: null });
+const OFF = status({ state: "off", meaning: "no-container", version: null, lastContactAt: null });
 
 async function openPage(
   initial: KnowledgeContainerResponse,
@@ -60,12 +62,9 @@ async function openPage(
     ...(options.locale ? { locale: options.locale } : {}),
     routes: (request) => {
       if (request.url === INDEX)
-        return json(
-          200,
-          options.index?.() ?? { passages: 12340, complete: true, meaning: "on", vectors: 9000 },
-        );
+        return json(200, options.index?.() ?? { passages: 12340, complete: true, vectors: 9000 });
       if (request.url === `${INDEX}/rebuild`)
-        return json(200, { passages: 0, complete: false, meaning: "no-container", vectors: 0 });
+        return json(200, { passages: 0, complete: false, vectors: 0 });
       if (request.url !== STATUS && request.url !== SELF_TEST) return undefined;
       requests.push(request);
       if (request.url === STATUS) return json(200, initial);
@@ -104,7 +103,7 @@ describe("Administration · Wissens-Container", () => {
     "the index of the search, also without a container (%s)",
     async (locale, now, action, after) => {
       const { user } = await openPage(OFF, { locale });
-      expect(screen.getByText(/(?:9\.000 von 12\.340|9,000 of 12,340)/)).toBeTruthy();
+      expect(screen.getByText(now)).toBeTruthy();
       await user.click(await screen.findByRole("button", { name: action, description: "" }));
       expect(await screen.findByText(after)).toBeTruthy();
       expect(screen.queryByText(now)).toBeNull();
@@ -118,12 +117,12 @@ describe("Administration · Wissens-Container", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     onTestFinished(() => void vi.useRealTimers());
     const answers = [
-      { passages: 0, complete: true, meaning: "on", vectors: 0 },
-      { passages: 0, complete: false, meaning: "on", vectors: 0 },
-      { passages: 267, complete: true, meaning: "on", vectors: 12 },
-      { passages: 267, complete: true, meaning: "on", vectors: 267 },
+      { passages: 0, complete: true, vectors: 0 },
+      { passages: 0, complete: false, vectors: 0 },
+      { passages: 267, complete: true, vectors: 12 },
+      { passages: 267, complete: true, vectors: 267 },
     ];
-    await openPage(OFF, { index: () => (answers.length > 1 ? answers.shift() : answers[0]) });
+    await openPage(status(), { index: () => (answers.length > 1 ? answers.shift() : answers[0]) });
     for (const text of [
       "0 Abschnitte sind nach Wörtern durchsuchbar.",
       /^Der Index wird gerade erstellt: 0/,
@@ -176,6 +175,15 @@ describe("Administration · Wissens-Container", () => {
     expect(text).toContain("Server 0.6.3, Container 0.6.2.");
     expect(text).toContain("Aktualisieren Sie auch den anderen.");
     expect(within(fact("Zustand")).getByText("Verschiedene Versionen")).toBeTruthy();
+  });
+
+  test("not heard of for a while: not called connected, with the last contact beside it, and no alarm", async () => {
+    await openPage(status({ quiet: true, meaning: "no-container" }));
+    expect(within(fact("Zustand")).getByText("Gerade kein Kontakt")).toBeTruthy();
+    expect(screen.queryByText("Verbunden")).toBeNull();
+    expect(fact("Letzter Kontakt").textContent).toBe(formatDateTime("de", AT));
+    expect(screen.queryByRole("link", { name: "Anleitung" })).toBeNull();
+    expect(screen.getByText(/^Nach Sinn sucht sie nur mit dem Wissens-Container/)).toBeTruthy();
   });
 
   test("connected: no note, the jobs with their progress", async () => {
