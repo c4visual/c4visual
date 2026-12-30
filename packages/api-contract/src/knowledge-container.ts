@@ -78,8 +78,13 @@ export type KnowledgeJobStatus = z.infer<typeof KnowledgeJobStatus>;
 /** Answer of `knowledgeContainer` and `startKnowledgeSelfTest`. */
 export const KnowledgeContainerResponse = z.object({
   state: KnowledgeContainerState,
-  /** Of a connected one: it has not asked for longer than it ever waits. It may restart, or have gone. */
+  /** Of a connected one: it has not asked for longer than it ever waits, or not since the server started. It may restart, or have gone. */
   quiet: z.boolean(),
+  /**
+   * The server has just started, and the container may not have asked since: `state` and `quiet` are what is known from
+   * before, and nothing to act on yet.
+   */
+  awaited: z.boolean(),
   /** The search by meaning, which needs the container: `no-container` whenever that is not connected or `quiet`. */
   meaning: z.enum(KNOWLEDGE_MEANING_STATES),
   /** The server's own version. */

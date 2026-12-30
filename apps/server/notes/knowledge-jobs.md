@@ -73,7 +73,8 @@ state, so a page shows the state's reason, not the job's.
 - The hosts (`C4V_KNOWLEDGE_HOSTS`) are checked here only to say no early and in words. The container goes by its own list.
 
 **Presence** (`presence.ts`): the last contact in memory, and at most once a minute in `knowledge_container`, so that "not
-reachable since" survives a restart. The version must match exactly, commit included, for builds from a checkout.
+reachable since" survives a restart. What was only read from there says nothing of now: for `KNOWLEDGE_AWAITED_MS` after the start (`onListen`) the
+answer is `awaited`, until somebody asks, and `isHere` counts only what this process has heard (#937). `state` keeps its meaning, since what may start a job goes by it. The version must match exactly, commit included, for builds from a checkout.
 **While one of the two is updated** and the other not yet, the page says so without calling it a fault, no job is given out, and one
 whose lease runs out meanwhile waits again without counting a failure.
 Somebody who asks with a wrong credential, or while the server has none, is mentioned on the page for 10 minutes and only until

@@ -434,7 +434,7 @@ docker compose --profile knowledge rm --stop --force knowledge
 docker compose up -d
 ```
 
-Leave the credential in `.env` when it is only for a while: for up to 50 seconds the page still says „Connected“ („Verbunden“), then „No contact right now“ („Gerade kein Kontakt“), and after 90 seconds that the container is not reachable. Without the credential it says that
+Leave the credential in `.env` when it is only for a while: for up to 50 seconds the page still says „Connected“ („Verbunden“), then „No contact right now“ („Gerade kein Kontakt“), and after 90 seconds that the container is not reachable. After a restart of the server it says „Waiting for the container“ („Wartet auf den Container“) for up to half a minute first. Without the credential it says that
 it is not set up. What was brought in stays in both cases. The empty Docker networks `c4visual_knowledge` and `c4visual_knowledge-out` remain and do nothing.
 
 ## Upgrade both together

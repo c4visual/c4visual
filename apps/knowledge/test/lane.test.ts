@@ -9,9 +9,9 @@ import {
 } from "@c4visual/api-contract";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { selfTestPicture } from "../src/jobs/self-test";
-import { type LaneOptions, runLane } from "../src/lane";
+import { type LaneOptions, PAUSES as REAL_PAUSES, runLane } from "../src/lane";
 import { createLog } from "../src/log";
-import { ServerClient } from "../src/server-client";
+import { Refused, ServerClient, Unavailable } from "../src/server-client";
 import { type Answer, type Asked, fakeServer } from "./fake-server";
 
 const TOKEN = "container-test-credential-0123456789";
@@ -203,6 +203,38 @@ test.each([
   expect(signs.length).toBeGreaterThan(20);
   expect(Math.max(...gaps)).toBeLessThanOrEqual(KNOWLEDGE_TIMES.wait);
 });
+
+/** For so long after its start the server says that it waits for the container (`KNOWLEDGE_AWAITED_MS`): one that is there asks well before. */
+test.each([
+  ["away", new Unavailable("test")],
+  ["of another version", new Refused({ refused: "version" })],
+] as const)(
+  "while the server is %s it is asked at least every 20 seconds",
+  async (_what, answer) => {
+    vi.useFakeTimers();
+    const stop = new AbortController();
+    onTestFinished(() => {
+      stop.abort();
+      vi.useRealTimers();
+    });
+    const asked: number[] = [];
+    const wait = async () => {
+      asked.push(Date.now());
+      throw answer;
+    };
+    void runLane({
+      ...{ lane: "other", signal: stop.signal, alive: () => {}, pauses: REAL_PAUSES },
+      client: { wait } as unknown as LaneOptions["client"],
+      log: createLog(() => {}),
+      alone: () => new Promise<never>(() => {}),
+      site: {} as LaneOptions["site"],
+    });
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    const gaps = asked.slice(1).map((at, index) => at - (asked[index] as number));
+    expect(gaps.length).toBeGreaterThan(20);
+    expect(Math.max(...gaps)).toBeLessThanOrEqual(20_000);
+  },
+);
 
 test.each([
   ["a refused batch", refusal(422, "batch"), "refused"],
