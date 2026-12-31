@@ -10,6 +10,7 @@ import {
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ChangedNote, Changes, usePause } from "../../components/changed-note";
 import {
   DialogAnswer,
   DialogNote,
@@ -25,7 +26,6 @@ import { formatDate } from "../account/api-tokens";
 import { fieldClass, LABEL } from "../edit/fields";
 import { refreshWaiting } from "../waiting/queries";
 import { basisOf, isSameBasis } from "./as-seen";
-import { ChangedNote, Changes, usePause } from "./changed-since";
 import { KNOWLEDGE_KEY, type KnowledgeAnswers } from "./knowledge-data";
 import { NamedPages } from "./named-pages";
 import { BasisQuestion, givenAnswers, type TypedAnswers } from "./questions";

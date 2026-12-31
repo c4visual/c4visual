@@ -14,6 +14,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Fragment, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Changes } from "../../components/changed-note";
 import {
   DialogAnswer,
   DialogNote,
@@ -30,7 +31,7 @@ import { cn } from "../../lib/utils";
 import { formatDate } from "../account/api-tokens";
 import { LINK_LOOK } from "../documents/document-look";
 import { FieldError, fieldClass } from "../edit/fields";
-import { AnsweredNote, Changes, useSeenForm } from "./changed-since";
+import { AnsweredNote, useSeenForm } from "./changed-since";
 import type { Asked } from "./file-queue";
 import { isFormer, isMissing, isToBeReplaced, isUsable, willGo } from "./file-state";
 import {
