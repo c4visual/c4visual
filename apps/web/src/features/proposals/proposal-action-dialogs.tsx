@@ -5,8 +5,9 @@ import {
   ROUTES,
 } from "@c4visual/api-contract";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { type FormEvent, useId, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
+import { ChangedNote } from "../../components/changed-note";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
@@ -390,11 +391,6 @@ export function EditTextsDialog(props: DialogProps) {
     "edit",
   );
   const titleProblem = submitted && !validTitle(texts.title);
-  const note = useRef<HTMLDivElement>(null);
-  // Away from the field: a second Enter must not replace what has not been read.
-  useEffect(() => {
-    if (Object.keys(overtaken).length > 0) note.current?.focus();
-  }, [overtaken]);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setSubmitted(true);
@@ -403,7 +399,7 @@ export function EditTextsDialog(props: DialogProps) {
     if (body === undefined) return action.close();
     const others = overtakenTexts(body, seen, proposal);
     setOvertaken(others);
-    // Shown once, and replaced only then.
+    // Shown once, and replaced only then. The note takes the focus, so a second Enter replaces nothing.
     if (Object.keys(others).length > 0) return setSeen({ ...seen, ...others });
     void action.run(body);
   };
@@ -458,33 +454,26 @@ export function EditTextsDialog(props: DialogProps) {
                 className={TEXTAREA}
               />
             </div>
-            {Object.keys(overtaken).length > 0 && (
-              <div
-                ref={note}
-                role="alert"
-                tabIndex={-1}
-                className={cn(NOTE, "flex flex-col gap-1.5")}
-              >
-                {(["title", "description"] as const).map((field) => {
-                  const text = overtaken[field];
-                  return (
-                    text !== undefined && (
-                      <div key={field}>
-                        <p className="m-0 font-semibold">
-                          {t(`proposals.actions.edit.overtaken.${field}`)}
-                        </p>
-                        <p className="m-0 max-h-40 overflow-y-auto whitespace-pre-wrap break-words">
-                          {text === "" ? t("proposals.actions.edit.overtaken.empty") : text}
-                        </p>
-                      </div>
-                    )
-                  );
-                })}
-                <p className="m-0">{t("proposals.actions.edit.overtaken.then")}</p>
-              </div>
-            )}
             {action.problem !== null && <ProblemNote problem={action.problem} />}
           </div>
+          {Object.keys(overtaken).length > 0 && (
+            <ChangedNote title={t("proposals.actions.edit.overtaken.notYet")} refusal={overtaken}>
+              {(["title", "description"] as const).map((field) => {
+                const text = overtaken[field];
+                return (
+                  text !== undefined && (
+                    <div key={field}>
+                      <p className="m-0">{t(`proposals.actions.edit.overtaken.${field}`)}</p>
+                      <p className="m-0 whitespace-pre-wrap break-words font-semibold">
+                        {text === "" ? t("proposals.actions.edit.overtaken.empty") : text}
+                      </p>
+                    </div>
+                  )
+                );
+              })}
+              <p className="m-0">{t("proposals.actions.edit.overtaken.then")}</p>
+            </ChangedNote>
+          )}
           <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
             <Button onClick={action.close}>{t("proposals.actions.cancel")}</Button>
             <Button

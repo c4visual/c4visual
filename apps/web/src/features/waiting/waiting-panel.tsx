@@ -624,7 +624,7 @@ function RevisedRow({ entry, ...shared }: Shared & { readonly entry: Of<"revised
       }
       after={
         click.isError && (
-          <p role="alert" className="m-0 text-[13px] text-danger-text">
+          <p role="alert" className="m-0 text-[13px] text-error-text">
             {t(
               isOutcomeUnknown(click.error)
                 ? "shell.unknown.page"

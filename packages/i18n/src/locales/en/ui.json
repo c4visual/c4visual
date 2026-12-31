@@ -8418,6 +8418,7 @@
         "overtaken": {
           "description": "Somebody has saved this description meanwhile:",
           "empty": "(empty)",
+          "notYet": "Your change is not saved yet",
           "then": "“Save” now replaces this with your input.",
           "title": "Somebody has saved this title meanwhile:"
         },

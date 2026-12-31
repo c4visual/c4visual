@@ -278,19 +278,31 @@ export function ImportMergeBar(props: {
     });
   return (
     <>
-      <span ref={place} tabIndex={-1} className="flex flex-wrap items-center gap-3 outline-none">
-        {/* There from the start, or its text is not read out. */}
-        <span role="status" className={cn("text-[13px] text-text-2", !moved && "sr-only")}>
-          {moved}
-        </span>
-        {count === 0 ? (
-          <span className="text-[13px] text-text-3">{t("proposals.import.none")}</span>
-        ) : (
-          <Button variant="primary" onClick={() => setAsking(true)}>
-            {t("proposals.import.take", { count })}
-          </Button>
+      {/* There from the start, or its text is not read out. On a line of its own below the buttons. */}
+      <span
+        ref={moved ? place : undefined}
+        role="status"
+        tabIndex={-1}
+        className={cn(
+          "text-[13px] text-warning-text outline-none",
+          moved ? "order-last basis-full" : "sr-only",
         )}
+      >
+        {moved}
       </span>
+      {count === 0 ? (
+        <span
+          ref={moved ? undefined : place}
+          tabIndex={-1}
+          className="text-[13px] text-text-3 outline-none"
+        >
+          {t("proposals.import.none")}
+        </span>
+      ) : (
+        <Button variant="primary" onClick={() => setAsking(true)}>
+          {t("proposals.import.take", { count })}
+        </Button>
+      )}
       <Dialog open={asking && count > 0} onOpenChange={setAsking}>
         <DialogContent
           className="w-[520px]"
@@ -311,7 +323,7 @@ export function ImportMergeBar(props: {
             </DialogTitle>
             <DialogDescription className="mt-1">
               {t("proposals.import.dialogText")}
-              <span role="status" className={cn("block", moved && "mt-2")}>
+              <span role="status" className={cn("block text-warning-text", moved && "mt-2")}>
                 {moved}
               </span>
             </DialogDescription>

@@ -130,7 +130,8 @@ describe("somebody else saves while the dialog is open, and the page loads it (#
     await load(queryClient, { title: "Noch ein Titel" });
     await user.type(dialog.title, "{Enter}{Enter}");
     await waitFor(() => expect(note.textContent).toContain("Noch ein Titel"));
-    expect(document.activeElement).toBe(note);
+    expect(document.activeElement?.contains(note)).toBe(true);
+    expect(document.activeElement).not.toBe(document.body);
     await user.keyboard("{Enter}");
     expect(server.writes).toEqual([]);
     await user.click(dialog.save);

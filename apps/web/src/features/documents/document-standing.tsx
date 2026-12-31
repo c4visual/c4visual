@@ -211,6 +211,18 @@ export function StandingNote(props: {
       {page && !standing.comparable && (
         <p className="text-text-muted">{t("documents.standing.nothingToCompare")}</p>
       )}
+      {/* There from the start, or its text is not read out; before the button it speaks of. */}
+      {page && (
+        <p
+          role="status"
+          data-standing-newer=""
+          className={cn("font-semibold text-warning-text", !(offered && isOther) && "sr-only")}
+        >
+          {offered &&
+            isOther &&
+            t(told?.again ? "documents.standing.newerAgain" : "documents.standing.newer")}
+        </p>
+      )}
       {marked && (
         <div className="flex flex-col items-start gap-2.5 rounded-md border border-warning-card-border bg-warning-card px-3.5 py-3">
           <p className="flex items-start gap-1.5 font-semibold text-sm text-warning-text">
@@ -234,7 +246,7 @@ export function StandingNote(props: {
               </li>
             ))}
           </ul>
-          {offered && (
+          {offered && !isOther && (
             <p className="text-text-2">
               {t(
                 document.department === undefined
@@ -255,7 +267,7 @@ export function StandingNote(props: {
       )}
       {!marked && offered && (
         <div className="space-y-2">
-          <p className="text-text-2">{t("documents.standing.checkText")}</p>
+          {!isOther && <p className="text-text-2">{t("documents.standing.checkText")}</p>}
           <ConfirmButton
             click={click}
             confirm={confirm}
@@ -265,12 +277,9 @@ export function StandingNote(props: {
         </div>
       )}
       {/* Said also once the button is gone, since the text may not be confirmable any more. */}
-      <p
-        role="status"
-        className={cn("text-danger-text", !click.isError && !(offered && isOther) && "sr-only")}
-      >
-        {offered && isOther
-          ? t(told?.again ? "documents.standing.newerAgain" : "documents.standing.newer")
+      <p role="status" className={cn("text-error-text", (!click.isError || isOther) && "sr-only")}>
+        {isOther
+          ? ""
           : click.isError
             ? t(
                 isOutcomeUnknown(click.error)

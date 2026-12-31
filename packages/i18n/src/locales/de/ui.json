@@ -8418,6 +8418,7 @@
         "overtaken": {
           "description": "Jemand hat inzwischen diese Beschreibung gespeichert:",
           "empty": "(leer)",
+          "notYet": "Ihre Änderung ist noch nicht gespeichert",
           "then": "„Speichern“ ersetzt das jetzt durch Ihre Eingabe.",
           "title": "Jemand hat inzwischen diesen Titel gespeichert:"
         },

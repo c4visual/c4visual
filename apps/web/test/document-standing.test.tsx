@@ -297,7 +297,7 @@ test("„Gilt weiterhin“ sends what the page was given, clears the mark and na
   expect(clicked()).toEqual({ confirm: "seal" });
   expect(screen.queryByRole("button", { name: "Gilt weiterhin" })).toBeNull();
   expect(standing().dataset.documentStanding).toBe("holds");
-  expect(within(standing()).getByRole("status").textContent).toBe("Der Text ist bestätigt.");
+  expect(within(standing()).getByText("Der Text ist bestätigt.").role).toBe("status");
   expect(document.activeElement).toBe(standing());
 });
 
@@ -345,6 +345,8 @@ describe("the page is loaded again with another text (#1046)", () => {
     await load("other");
     expect((await screen.findByText(OTHER)).getAttribute("role")).toBe("status");
     expect(holds()).toBeNull();
+    // Nor is anybody told to confirm it yet.
+    expect(screen.queryByText(/Stimmt er noch, bestätigen Sie ihn/)).toBeNull();
     // „Zu erledigen“ is not told that it was seen.
     expect(seen()).toBe("seal");
     // And once more, before it was read.
