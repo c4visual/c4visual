@@ -242,6 +242,31 @@ describe("a layer that does not have a language completely", () => {
     expect(unused).toEqual([]);
   });
 
+  test("a number that German writes in its own way needs a text as well, one that reads the same everywhere does not", async () => {
+    const texts = ["≤ 1,5 %", "≥ 92 %", "≥ 35", "36000", "2027-09-30"];
+    const tags = texts.map((text) => `"${text}"`).join(", ");
+    const files = new Map([
+      ["c4visual.json", '{ "dslVersion": "0", "defaultLocale": "de" }\n'],
+      ["catalog/a.c4v", `system a "A" {\n  tags ${tags}\n}\n`],
+    ]);
+    const steps = [{ kind: "commit", ref: "main", message: "1", files }] as const;
+    const lists = {
+      ...{
+        language: "en" as const,
+        kept: new Set(["A"]),
+        documents: new Map(),
+        comments: new Map(),
+      },
+      texts: new Map([["≤ 1,5 %", { text: "≤ 1.5%", list: "a.json" }]]),
+    } as const;
+    const { steps: translated, missing, unused } = await translateDemo(steps, lists);
+    expect(missing.map(({ text }) => text)).toEqual(["≥ 92 %"]);
+    expect(unused).toEqual([]);
+    expect(commits(translated)[0]?.files.get("catalog/a.c4v")).toContain(
+      'tags "≤ 1.5%", "≥ 92 %", "≥ 35"',
+    );
+  });
+
   test("two lists with one text are a mistake", async () => {
     await write("b.json", { Laden: "Store" });
     await expect(readDemoTranslation(layer(), "en")).rejects.toThrow(
