@@ -158,7 +158,12 @@ export function SignInPage({ search }: { readonly search: SignInSearch }) {
             </a>
           </Button>
         )}
-        {plan.local && isUsed && <Progress>{t("shell.signIn.loading")}</Progress>}
+        {/* After a sign-out the page goes by itself. When it does not, since the provider's page never came, this is the way to the form: no timer, which could cut a slow one off. */}
+        {plan.local && isUsed && (
+          <Button onClick={() => void loadSignIn(drafts, router.state.location.href)}>
+            {t("shell.error.reload")}
+          </Button>
+        )}
         {plan.local &&
           !isUsed &&
           (plan.oidc === null ? (

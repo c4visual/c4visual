@@ -813,6 +813,23 @@ test("a server that says nothing more keeps nobody signed in at the company (#10
   await waitFor(() => expect(assign.mock.calls).toEqual([[endSessionUrl]]));
 });
 
+test("a sign-out that never gets to the company's page leaves a way to the form of the local accounts (#1063)", async () => {
+  const app = await renderApp({
+    methods: { ...OIDC_AND_LOCAL, localAccounts: true },
+    logout: () => json(200, { endSessionUrl: "https://login.example.com/logout" }),
+  });
+  const menu = await openAccountMenu(app);
+  await app.user.click(within(menu).getByRole("menuitem", { name: "Abmelden" }));
+  await waitFor(() => expect(assign).toHaveBeenCalled());
+  await queriesSettled(app.queryClient);
+  // Not by itself, which could cut off a slow company page.
+  expect(replace).not.toHaveBeenCalled();
+  expect(screen.queryByLabelText("Benutzername")).toBeNull();
+  expect(screen.queryByText("Anmeldung wird vorbereitet …")).toBeNull();
+  await app.user.click(screen.getByRole("button", { name: "Neu laden" }));
+  await waitFor(() => expect(replace.mock.calls).toEqual([["/login?signedOut=true"]]));
+});
+
 test("the admin's own way in stays through the load, also beside a company login", async () => {
   const app = await renderApp({ methods: OIDC_AND_LOCAL, routes: () => undefined });
   const href = "/login?method=local&returnTo=%2Fr%2Fmain%2Fcapabilities";

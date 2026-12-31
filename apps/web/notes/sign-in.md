@@ -49,6 +49,7 @@
   the browser brings back out of its memory („Zurück“) after that loads itself anew. The process editor, which holds an ended session (`held-session.ts`), does not go to `/login` by itself; the other pages do, as
   before, and rely on their drafts. What this does not see: somebody else who signs in in a second tab of the same browser, until the page reads the session again. jsdom does not navigate: tests look at
   `browserNavigation.replace` and render the next page themselves (`loadedPage`); `e2e/demo-case/two-people.spec.ts` has two people on one page of a real browser.
+  Where the form would stand after a sign-out there is a button that loads the page, for a browser that never got to the provider's page.
 - **Sign-out** (avatar menu, no-access page): a page with unsaved work (the editor's and the
   process editor's `SignOutGuard`, the interview answer's) asks first, before the session ends; staying changes nothing. Then
   `POST /api/v1/auth/logout`; after success the guard is released (no draft write or second
