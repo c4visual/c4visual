@@ -37,7 +37,7 @@ existing files.
 
 ## Unreleased
 
-## [0.6.7] - 2027-01-01
+## [0.6.7] - 2026-12-31
 
 ### Upgrade notes
 
@@ -121,7 +121,7 @@ Until now, a form that had been open for a while could take back what somebody e
 
 - The hints about changed numbers no longer make the page stand still when a text holds a very long row of numbers, fractions or signs (#1012).
 
-## [0.6.6] - 2026-12-31
+## [0.6.6] - 2026-12-30
 
 ### Upgrade notes
 
@@ -304,7 +304,7 @@ Repairs only, no new feature. What people may notice:
 - After the knowledge container has stopped, the administration says „No contact right now“ after 50 seconds, with the time it was last heard from. Until now it said „Connected“ for a minute and a half beside a line that said the opposite (#811).
 - The page „Knowledge container“ counts only passages that can be found, and its numbers go on by themselves while the index is being made (#810, #834).
 
-## [0.6.3] - 2026-12-30
+## [0.6.3] - 2026-12-29
 
 ### Upgrade notes
 
