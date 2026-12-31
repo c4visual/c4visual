@@ -654,7 +654,7 @@ git, interview), which ref, the commits before and after and the changed paths. 
 creations and revocations, role mappings and direct roles, sign-ins and failed local sign-ins
 (one count per minute, no attempted name or address), ended sessions, local accounts
 (created, password reset, disabled, enabled, deleted, password changed; never a password),
-interview invitations (also those waiting for a first sign-in, without their address), changes of the AI settings and of the interview's project briefing (the
+interview invitations (also those waiting for a first sign-in, without their address), changes of the AI settings (which switch was turned on or off, no other value) and of the interview's project briefing (the
 action and version, never its text), each „Check connection“ of the AI provider with its
 answer, each value stream review the AI made (the report, its value stream and version, never its
 text; a scheduled one without a person), each draft of a document or of test cases somebody asked the AI for (the document or the process and step,

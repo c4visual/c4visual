@@ -1,4 +1,12 @@
-import { AiSettings, type AiUseSwitch, type AiSettings as Settings } from "@c4visual/api-contract";
+import {
+  AI_SWITCHES,
+  AiSettings,
+  type AiSwitch,
+  type AiUseSwitch,
+  changedValues,
+  type AiSettings as Settings,
+  type UpdateAiSettingsRequest,
+} from "@c4visual/api-contract";
 
 export const EDITABLE_NUMBERS = [
   "interviewTokenLimit",
@@ -32,27 +40,87 @@ export function settingsDraft(settings: Settings): SettingsDraft {
     closedProposalTranscriptDays: String(settings.retention.closedProposalTranscriptDays),
   };
 }
-/**
- * The draft once the saved settings changed from `before` to `after` (a reload, another admin's
- * save): a field the admin left as it was loaded takes the new value, an edited one stays.
- */
-export function rebaseSettingsDraft(
-  draft: SettingsDraft,
-  before: Settings,
-  after: Settings,
-): SettingsDraft {
-  const old = settingsDraft(before);
-  const next = settingsDraft(after);
-  const keys = Object.keys(next) as (keyof SettingsDraft)[];
-  return Object.fromEntries(
-    keys.map((key) => [key, draft[key] === old[key] ? next[key] : draft[key]]),
-  ) as SettingsDraft;
+export type Touched = ReadonlySet<keyof SettingsDraft>;
+
+/** These settings, with the values of the form for what is named. */
+function withValues(settings: Settings, draft: SettingsDraft, names: Touched): Settings {
+  const values = { ...settings, retention: { ...settings.retention } };
+  for (const name of names) {
+    if (name === "model") values.model = draft.model;
+    else if (name === "invitationExpiryDays" || name === "closedProposalTranscriptDays")
+      values.retention[name] = Number(draft[name]);
+    else if (
+      name === "enabled" ||
+      name === "documentDraftsEnabled" ||
+      name === "processDraftsEnabled"
+    )
+      values[name] = draft[name];
+    else values[name] = Number(draft[name]);
+  }
+  return values;
 }
-/** Full replacement preserves server-owned policy fields absent from the approved form. */
+
+/** The form: what stands in it, what the admin has clicked or typed of it, and the settings they saw when they did (#1047). */
+export interface SettingsState {
+  readonly draft: SettingsDraft;
+  readonly touched: Touched;
+  readonly seen: Settings;
+}
+
+export const settingsForm = (settings: Settings): SettingsState => ({
+  ...{ draft: settingsDraft(settings), touched: new Set(), seen: settings },
+});
+
+/**
+ * The form once other settings are stored (a reload, another admin's save): what nobody touched shows them. What was touched stays, and with it what was seen of it then: so the server can
+ * tell that somebody else has changed the same.
+ */
+export function rebasedForm({ draft, touched, seen }: SettingsState, now: Settings): SettingsState {
+  const kept = Object.fromEntries([...touched].map((name) => [name, draft[name]]));
+  return {
+    draft: { ...settingsDraft(now), ...kept },
+    touched,
+    seen: withValues(now, settingsDraft(seen), touched),
+  };
+}
+
+/** The switches the admin has turned off here. */
+export const switchedOff = ({ draft, touched, seen }: SettingsState): AiSwitch[] =>
+  AI_SWITCHES.filter((name) => touched.has(name) && !draft[name] && seen[name]);
+
+/** Turns these off and leaves all the rest as it is stored: nothing in it can be refused. */
+export const offRequest = (
+  stored: Settings,
+  names: readonly AiSwitch[],
+): UpdateAiSettingsRequest => ({
+  ...stored,
+  ...Object.fromEntries(names.map((name) => [name, false])),
+  seen: stored,
+});
+
+/** One value by its name, the days as well. */
+export const flatSettings = ({ retention, ...values }: Settings) => ({ ...values, ...retention });
+export type SettingName = keyof ReturnType<typeof flatSettings>;
+
+/** What somebody else has changed since the admin saw it, but for what holds just as it stands in the form. */
+export function settingsChanged(
+  { draft, touched, seen }: SettingsState,
+  now: Settings,
+): SettingName[] {
+  const mine = flatSettings(withValues(now, draft, touched));
+  const holds = flatSettings(now);
+  return changedValues(flatSettings(seen), holds).filter(
+    (name) => !touched.has(name as keyof SettingsDraft) || mine[name] !== holds[name],
+  );
+}
+
+/** What the form says against what was seen; or its errors. What the form does not show stays as it is stored. */
 export function settingsRequest(
   base: Settings,
-  draft: SettingsDraft,
-): { settings: Settings; errors?: never } | { errors: FieldErrors; settings?: never } {
+  { draft, touched, seen }: SettingsState,
+):
+  | { settings: UpdateAiSettingsRequest; errors?: never }
+  | { errors: FieldErrors; settings?: never } {
   const errors: FieldErrors = {};
   const stored = settingsDraft(base);
   if (!AiSettings.shape.model.safeParse(draft.model).success) errors.model = "model";
@@ -71,23 +139,5 @@ export function settingsRequest(
       errors[key] = "output";
   }
   if (Object.keys(errors).length > 0) return { errors };
-  const settings = {
-    ...base,
-    enabled: draft.enabled,
-    documentDraftsEnabled: draft.documentDraftsEnabled,
-    processDraftsEnabled: draft.processDraftsEnabled,
-    model: draft.model,
-    interviewTokenLimit: Number(draft.interviewTokenLimit),
-    monthlyTokenLimit: Number(draft.monthlyTokenLimit),
-    reportTokenLimit: Number(draft.reportTokenLimit),
-    reportMonthlyTokenLimit: Number(draft.reportMonthlyTokenLimit),
-    draftTokenLimit: Number(draft.draftTokenLimit),
-    draftMonthlyTokenLimit: Number(draft.draftMonthlyTokenLimit),
-    retention: {
-      ...base.retention,
-      invitationExpiryDays: Number(draft.invitationExpiryDays),
-      closedProposalTranscriptDays: Number(draft.closedProposalTranscriptDays),
-    },
-  };
-  return { settings: AiSettings.parse(settings) };
+  return { settings: { ...AiSettings.parse(withValues(base, draft, touched)), seen } };
 }

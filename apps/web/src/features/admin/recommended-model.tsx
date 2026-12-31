@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { orUnknown } from "../../lib/api";
 import { isForbidden } from "../../lib/auth";
+import { ChangedMeanwhile } from "../../lib/changed-meanwhile";
 import { Panel } from "../views/ui/panel";
 import { useCheckAiConnection, useUpdateAiSettings } from "./ai-settings-query";
 
@@ -33,6 +34,17 @@ export function RecommendedModel({
   useEffect(() => {
     if (finished) done.current?.focus();
   }, [finished]);
+  // Another admin has chosen one meanwhile: nothing was written over it.
+  const chosen =
+    failed === "update" && update.error instanceof ChangedMeanwhile
+      ? data.settings.model
+      : undefined;
+  if (recommended === undefined && chosen !== undefined)
+    return (
+      <p role="alert" className="text-sm">
+        {t("admin.aiSettings.recommended.chosen", { model: chosen })}
+      </p>
+    );
   if (recommended === undefined)
     return !finished ? null : (
       <p ref={done} role="status" tabIndex={-1} className="text-sm text-text-2">
@@ -57,7 +69,9 @@ export function RecommendedModel({
         }
       }
       step = "update";
-      await update.mutateAsync({ ...data.settings, model });
+      await update.mutateAsync({
+        rest: () => ({ ...data.settings, model, seen: data.settings }),
+      });
       setSwitched(model);
     } catch (error) {
       if (isForbidden(error)) onForbidden();
@@ -99,7 +113,9 @@ export function RecommendedModel({
       {failed !== undefined && (
         <p role="alert" className="text-error-text">
           {/* The check before it saves nothing. */}
-          {t(orUnknown(failed === "update" ? update.error : null, "admin.aiSettings.saveError"))}
+          {chosen !== undefined
+            ? t("admin.aiSettings.recommended.chosen", { model: chosen })
+            : t(orUnknown(failed === "update" ? update.error : null, "admin.aiSettings.saveError"))}
         </p>
       )}
     </Panel>

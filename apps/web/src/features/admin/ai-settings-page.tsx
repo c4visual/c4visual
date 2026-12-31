@@ -3,7 +3,6 @@ import {
   AiSettings,
   type AiSettingsResponse,
   type AiUseSwitch,
-  type UpdateAiSettingsRequest,
 } from "@c4visual/api-contract";
 import type { Locale } from "@c4visual/i18n";
 import { useQuery } from "@tanstack/react-query";
@@ -15,6 +14,7 @@ import { useLocale } from "../../i18n/use-locale";
 import { orUnknown } from "../../lib/api";
 import { useAreas } from "../../lib/areas";
 import { isForbidden } from "../../lib/auth";
+import { ChangedMeanwhile } from "../../lib/changed-meanwhile";
 import { docsUrl } from "../../lib/help";
 import { DEFAULT_REF } from "../../lib/refs";
 import { formatDateTime } from "../account/api-tokens";
@@ -23,11 +23,17 @@ import { Chip, Panel } from "../views/ui/panel";
 import { AdminPage, useIsAdmin, useReloadSessionWhenForbidden } from "./admin-page";
 import {
   type FieldErrors,
-  rebaseSettingsDraft,
+  offRequest,
+  rebasedForm,
+  type SettingName,
   type SettingsDraft,
-  settingsDraft,
+  type SettingsState,
+  settingsChanged,
+  settingsForm,
   settingsRequest,
+  switchedOff,
 } from "./ai-settings";
+import { AiSettingsChanged } from "./ai-settings-changed";
 import { aiSettingsQuery, useCheckAiConnection, useUpdateAiSettings } from "./ai-settings-query";
 import { AiUseSwitches, OFFERED_AI_USES } from "./ai-uses";
 import { InterviewBriefingSection } from "./interview-briefing-section";
@@ -104,16 +110,26 @@ function SettingsForm({
   const { t, i18n } = useTranslation();
   // Their numbers stay as they are and are sent along; nobody has to look at them.
   const hasStreams = useAreas(DEFAULT_REF).isOn("valueStreams");
-  const [draft, setDraft] = useState(() => settingsDraft(data.settings));
-  // The saved settings the draft starts from. When they change (a reload, a retry after a failed
-  // one, another admin's save), untouched fields follow, so a save never writes old values back.
+  // What stands in the form, what of it was touched, and what was seen then: a save says so, and
+  // the server writes only what was changed here (#1047).
+  const [state, setState] = useState(() => settingsForm(data.settings));
+  // When the saved settings change (a reload, a retry after a failed one, another admin's save),
+  // untouched fields follow.
   const [loaded, setLoaded] = useState(data.settings);
   if (loaded !== data.settings) {
     setLoaded(data.settings);
-    setDraft((old) => rebaseSettingsDraft(old, loaded, data.settings));
+    setState((old) => rebasedForm(old, data.settings));
   }
+  const { draft } = state;
   const [errors, setErrors] = useState<FieldErrors>({});
-  const [saved, setSaved] = useState(false);
+  /** `off`: only what was turned off, and the rest not yet. */
+  const [saved, setSaved] = useState<"all" | "off">();
+  /** What another admin has changed since, after a save that was refused for it. */
+  const [since, setSince] = useState<{
+    readonly before: AiSettings;
+    readonly now: AiSettings;
+    readonly changed: readonly SettingName[];
+  }>();
   // „KI-Assistent deaktivieren?“ is open. It holds no copy of the request: confirming builds it
   // from the draft then, which a reload meanwhile may have brought up to date.
   const [confirming, setConfirming] = useState(false);
@@ -138,25 +154,80 @@ function SettingsForm({
   const form = useRef<HTMLFormElement>(null);
   const focusErrors = useRef(false);
   const number = new Intl.NumberFormat(i18n.resolvedLanguage);
+  // The question closes while the rest is still being saved, and a button that waits takes no focus.
+  const wasPending = useRef(false);
+  useEffect(() => {
+    if (wasPending.current && !mutation.isPending && document.activeElement === document.body)
+      saveButton.current?.focus();
+    wasPending.current = mutation.isPending;
+  }, [mutation.isPending]);
   useEffect(() => {
     if (!focusErrors.current || !Object.values(errors).some(Boolean)) return;
     focusErrors.current = false;
     form.current?.querySelector<HTMLInputElement>("[aria-invalid=true]")?.focus();
   }, [errors]);
   function change<K extends keyof SettingsDraft>(key: K, value: SettingsDraft[K]) {
-    setDraft((old) => ({ ...old, [key]: value }));
+    setState((old) => ({
+      ...old,
+      draft: { ...old.draft, [key]: value },
+      touched: new Set([...old.touched, key]),
+    }));
     setErrors((old) => ({ ...old, [key]: undefined }));
-    setSaved(false);
+    setSaved(undefined);
     mutation.reset();
   }
-  async function save(body: UpdateAiSettingsRequest) {
+  /**
+   * What was turned off goes first and alone, also when another field is wrong or the rest is refused; then the rest. The form is read here and not when the question was opened: a reload
+   * may have brought it up to date meanwhile.
+   */
+  async function save() {
+    const off = switchedOff(state);
+    const names = new Set([...state.touched].filter((name) => !off.some((one) => one === name)));
+    let form: SettingsState = { ...state, touched: names };
+    const checked = settingsRequest(data.settings, form);
+    const hasRest = off.length === 0 || names.size > 0;
+    if (checked.errors) {
+      focusErrors.current = true;
+      setErrors(checked.errors);
+      if (off.length === 0) return;
+    }
+    setSaved(undefined);
     try {
-      const result = await mutation.mutateAsync(body);
-      setDraft(settingsDraft(result.settings));
-      setSaved(true);
-      setConfirming(false);
+      const result = await mutation.mutateAsync({
+        ...(off.length === 0
+          ? {}
+          : {
+              off: {
+                body: offRequest(data.settings, off),
+                onSaved: (now: AiSettings) => {
+                  form = rebasedForm(form, now);
+                  setState(form);
+                  setSaved("off");
+                  setConfirming(false);
+                },
+              },
+            }),
+        rest: (stored) =>
+          hasRest && !checked.errors
+            ? settingsRequest(stored ?? data.settings, form).settings
+            : undefined,
+      });
+      if (checked.errors) {
+        // The question takes the focus back when it closes; the field that is wrong comes after it.
+        focusErrors.current = true;
+        setErrors({ ...checked.errors });
+        return;
+      }
+      if (result !== undefined) setState(settingsForm(result.settings));
+      setSince(undefined);
+      setSaved("all");
     } catch (error) {
       if (isForbidden(error)) onForbidden();
+      if (!(error instanceof ChangedMeanwhile)) return;
+      const { settings: now } = error.now as AiSettingsResponse;
+      setSince({ before: form.seen, now, changed: settingsChanged(form, now) });
+      // From here on they have seen it: saving again replaces it knowingly.
+      setState({ ...rebasedForm(form, now), seen: now });
     }
   }
   /** Checks the model in the form, saved or not, with the saved effort. */
@@ -179,26 +250,8 @@ function SettingsForm({
   function submit(event: FormEvent) {
     event.preventDefault();
     if (mutation.isPending || confirming) return;
-    const result = settingsRequest(data.settings, draft);
-    if (result.errors) {
-      focusErrors.current = true;
-      setErrors(result.errors);
-      setSaved(false);
-      return;
-    }
-    if (data.settings.enabled && !result.settings.enabled) setConfirming(true);
-    else void save(result.settings);
-  }
-  /** „Deaktivieren“: the request from the draft and the saved settings as they are now. */
-  function confirmDisable() {
-    const result = settingsRequest(data.settings, draft);
-    if (result.errors) {
-      setConfirming(false);
-      focusErrors.current = true;
-      setErrors(result.errors);
-      return;
-    }
-    void save(result.settings);
+    if (data.settings.enabled && switchedOff(state).includes("enabled")) setConfirming(true);
+    else void save();
   }
   function field(key: Exclude<keyof SettingsDraft, "enabled" | AiUseSwitch>) {
     const error = errors[key];
@@ -305,14 +358,16 @@ function SettingsForm({
                 {t(mutation.isPending ? "admin.aiSettings.saving" : "admin.aiSettings.save")}
               </Button>
               <span role="status" className="text-sm text-text-2">
-                {saved ? t("admin.aiSettings.saved") : ""}
+                {saved === "all" ? t("admin.aiSettings.saved") : ""}
+                {saved === "off" && !mutation.isPending ? t("admin.aiSettings.savedOff") : ""}
               </span>
             </div>
-            {mutation.isError && !confirming && (
+            {mutation.isError && !confirming && !(mutation.error instanceof ChangedMeanwhile) && (
               <p role="alert" className="text-sm text-error-text">
                 {t(orUnknown(mutation.error, "admin.aiSettings.saveError"))}
               </p>
             )}
+            {since !== undefined && <AiSettingsChanged {...since} />}
           </Panel>
           <Panel
             title={t("admin.aiSettings.key")}
@@ -538,7 +593,8 @@ function SettingsForm({
           className="w-[520px] p-[18px]"
           onCloseAutoFocus={(event) => {
             event.preventDefault();
-            saveButton.current?.focus();
+            // What came of the rest, a wrong field or the note, may have taken the focus already.
+            if (document.activeElement === document.body) saveButton.current?.focus();
           }}
           onEscapeKeyDown={(event) => {
             if (mutation.isPending) event.preventDefault();
@@ -560,7 +616,7 @@ function SettingsForm({
             <Button disabled={mutation.isPending} onClick={() => setConfirming(false)}>
               {t("admin.aiSettings.back")}
             </Button>
-            <Button variant="primary" disabled={mutation.isPending} onClick={confirmDisable}>
+            <Button variant="primary" disabled={mutation.isPending} onClick={() => void save()}>
               {t(mutation.isPending ? "admin.aiSettings.saving" : "admin.aiSettings.disable")}
             </Button>
           </div>

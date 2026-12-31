@@ -83,18 +83,17 @@ const FITS_LIMITS = { message: "Output allowance must fit both token limits" };
 /** All switches: what each lets go on leaves the install, so switching off never depends on another value. */
 export const AI_SWITCHES = ["enabled", ...AI_USE_SWITCHES] as const;
 export type AiSwitch = (typeof AI_SWITCHES)[number];
+const StoredAiSettings = z.strictObject({
+  ...AI_SETTINGS_FIELDS,
+  reportTokenLimit: tokenLimit.default(AI_REPORT_TOKEN_DEFAULTS.reportTokenLimit),
+  reportMonthlyTokenLimit: tokenLimit.default(AI_REPORT_TOKEN_DEFAULTS.reportMonthlyTokenLimit),
+  documentDraftsEnabled: z.boolean().default(false),
+  processDraftsEnabled: z.boolean().default(false),
+  draftTokenLimit: tokenLimit.default(AI_DRAFT_TOKEN_DEFAULTS.draftTokenLimit),
+  draftMonthlyTokenLimit: tokenLimit.default(AI_DRAFT_TOKEN_DEFAULTS.draftMonthlyTokenLimit),
+});
 /** The stored settings: a row saved before a field existed reads its default, a switch as off. */
-export const AiSettings = z
-  .strictObject({
-    ...AI_SETTINGS_FIELDS,
-    reportTokenLimit: tokenLimit.default(AI_REPORT_TOKEN_DEFAULTS.reportTokenLimit),
-    reportMonthlyTokenLimit: tokenLimit.default(AI_REPORT_TOKEN_DEFAULTS.reportMonthlyTokenLimit),
-    documentDraftsEnabled: z.boolean().default(false),
-    processDraftsEnabled: z.boolean().default(false),
-    draftTokenLimit: tokenLimit.default(AI_DRAFT_TOKEN_DEFAULTS.draftTokenLimit),
-    draftMonthlyTokenLimit: tokenLimit.default(AI_DRAFT_TOKEN_DEFAULTS.draftMonthlyTokenLimit),
-  })
-  .refine(fitsLimits, FITS_LIMITS);
+export const AiSettings = StoredAiSettings.refine(fitsLimits, FITS_LIMITS);
 export type AiSettings = z.infer<typeof AiSettings>;
 /**
  * All settings; a missing or unknown field is rejected, also one that a stored row may lack (#423:
@@ -103,7 +102,10 @@ export type AiSettings = z.infer<typeof AiSettings>;
  * what somebody else has switched off stays off. Without it all are replaced together.
  */
 export const UpdateAiSettingsRequest = z
-  .strictObject({ ...AI_SETTINGS_FIELDS, seen: AiSettings.optional() })
+  .strictObject({
+    ...AI_SETTINGS_FIELDS,
+    /** Its limits need not fit together: a page may have seen them at two moments. */ seen: StoredAiSettings.optional(),
+  })
   .refine(fitsLimits, FITS_LIMITS);
 export type UpdateAiSettingsRequest = z.infer<typeof UpdateAiSettingsRequest>;
 export const AI_AVAILABILITY_STATES = ["disabled", "missing_key", "available"] as const;

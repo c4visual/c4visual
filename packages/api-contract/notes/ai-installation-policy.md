@@ -3,7 +3,7 @@
 `ai-settings.ts` carries nonsecret strict `AiSettings`/`InterviewRetention`, `AiMonthlyUsage`,
 `AiDataNotice` and `AiSettingsResponse`. `aiSettings` (GET) and `updateAiSettings` (PUT) use
 `/api/v1/admin/ai`, admin/session-only; admin configuration remains reachable while disabled or
-missing a key. A PUT replaces every policy field and rejects unknown fields, zero/forever retention,
+missing a key. A PUT names every policy field, writes those that differ from `seen` (`mergeSeen` in `seen.ts`; without `seen` all of them) and rejects unknown fields, zero/forever retention,
 invalid model identifiers and an output allowance above either token cap. No key field exists.
 Responses expose `keyConfigured`, `availability` (`disabled`, then `missing_key`, otherwise
 `available`) and `aiAvailable`. `Session.aiAvailable` defaults false when decoding older servers;
@@ -24,7 +24,7 @@ in full, `process-context`, version 7) and actual configured
 retention; its `version` is `INTERVIEW_NOTICE_VERSION` ("7");
 consent/session deadline and deletion enforcement are. Absolute expiry fields for active
 and paused states both count from first start. AI policy writes add `ai-settings-change` to the audit log and
-`ai-settings` to its kind filter (actor/time, no setting values).
+`ai-settings` to its kind filter (actor/time and `AuditEntry.aiSwitches`: what was turned on or off, no other value).
 
 **Connection check and provider failures.** `AI_PROVIDER_FAILURES` / `AiProviderFailure`
 are the classes of a failed provider request, by what an admin can do: `key_refused` (401, 402,

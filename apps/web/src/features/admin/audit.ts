@@ -4,6 +4,7 @@
  * what, through which origin, at which commit). Pure functions; no React.
  */
 import {
+  type AiSwitch,
   type Area,
   type AuditEntry,
   AuditKind,
@@ -202,6 +203,12 @@ export type AuditWhat =
   | { readonly key: "invitationMailed"; readonly person: AuditPerson; readonly department: string }
   | { readonly key: "invitationMailedAddress"; readonly department: string }
   | { readonly key: "aiSettingsChanged" }
+  /** They turned a switch. `aiSwitchedUnseen`: the request did not say what its sender saw (#1047). */
+  | {
+      readonly key: "aiSwitched" | "aiSwitchedUnseen";
+      readonly on: readonly AiSwitch[];
+      readonly off: readonly AiSwitch[];
+    }
   /** An admin pressed "Verbindung prüfen": the check's outcome; the log has no key. */
   | {
       readonly key: "aiConnectionChecked";
@@ -446,7 +453,12 @@ export function auditWhat(entry: AuditEntry): AuditWhat {
           };
     }
     case "ai-settings-change":
-      return { key: "aiSettingsChanged" };
+      return entry.aiSwitches == null
+        ? { key: "aiSettingsChanged" }
+        : {
+            key: entry.aiSwitches.unseen ? "aiSwitchedUnseen" : "aiSwitched",
+            ...{ on: entry.aiSwitches.on, off: entry.aiSwitches.off },
+          };
     case "ai-connection-check":
       return entry.aiCheck == null
         ? { key: "unknown" }
