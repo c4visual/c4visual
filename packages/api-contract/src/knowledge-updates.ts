@@ -52,11 +52,16 @@ export const KnowledgeUpdates = z.object({
   haltedSince: IsoDateTime.nullable(),
   /** The id of the prepared state that was there then, so that nobody takes `held` for another one. Missing from a server before 0.6.7. */
   open: z.uuid().nullable().optional(),
-  /** That one is an update nobody has settled yet: it may go live by itself in a moment, and `held` is not the last word. */
+  /** `held` is not the last word: that one is still read from its site, or it is an update nobody has settled yet, which may go live by itself in a moment. */
   settling: z.boolean().optional(),
-  /** Why the prepared state did not go live by itself; `null`: there is no such state. */
+  /**
+   * What a person has to know before the prepared state is used: why an update did not go live by itself, and of every reading that the site names another licence. With `licence` in it the
+   * server wants the basis again (`useKnowledgeState`), else it refuses one. `null`: nothing.
+   */
   held: z
     .object({
+      /** `false`: a person has read the site again, and it would never have gone live by itself. */
+      isUpdate: z.boolean().default(true),
       for: z.array(z.enum(KNOWLEDGE_HOLDS)),
       licenceBefore: SiteLicence.nullable(),
       licenceNow: SiteLicence.nullable(),

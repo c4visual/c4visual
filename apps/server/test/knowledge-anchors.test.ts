@@ -1,11 +1,10 @@
 // What a knowledge source hangs on (ADR-0053 §8): it follows a rename made in the app, and one whose system is gone waits for the Experts.
-import { GitWorkspace } from "@c4visual/workspace";
 import { eq } from "drizzle-orm";
 import { describe, expect, test } from "vitest";
 import { knowledgeRemovedPages, knowledgeSources } from "../src/db/schema.ts";
 import { KnowledgeAnchors } from "../src/knowledge/anchors.ts";
 import { sessionFor, useTestDatabases, useTestServer } from "./helpers.ts";
-import { KNOWLEDGE_URL, knowledgeWorld } from "./knowledge-world.ts";
+import { besideTheServer, KNOWLEDGE_URL, knowledgeWorld } from "./knowledge-world.ts";
 
 const SYSTEMS = "catalog/systems.c4v";
 const system = (id: string, module = "pps") =>
@@ -157,7 +156,7 @@ describe("in the app", () => {
 
   async function appWorld() {
     const w = await knowledgeWorld(startServer);
-    const workspace = await GitWorkspace.open(w.server.repoPath);
+    const workspace = await besideTheServer(w.server);
     const ok = async (answer: ReturnType<typeof w.call>, status = 200) => {
       const { status: is, json } = await answer;
       expect(is, JSON.stringify(json)).toBe(status);

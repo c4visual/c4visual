@@ -22,6 +22,7 @@ import {
   json,
   renderApp,
   session,
+  withLostAnswers,
 } from "./helpers";
 import { queriesSettled, viewsSettled } from "./settle";
 
@@ -86,13 +87,13 @@ function writes(requests: readonly ApiRequest[]): ApiRequest[] {
 
 async function openAdmin(
   initial: ColourProfilesResponse,
-  options: { createStatus?: number; preferences?: UserPreferences } = {},
+  options: { createStatus?: number; preferences?: UserPreferences; losesAnswers?: boolean } = {},
 ) {
   const api = server(initial, options);
   const rendered = await renderApp({
     url: "/admin/colours",
     session: session({ role: "admin" }),
-    routes: api.routes,
+    routes: options.losesAnswers ? withLostAnswers(api.routes) : api.routes,
     preferences: options.preferences,
   });
   await screen.findByRole("heading", { level: 2, name: "Profile" });
@@ -307,6 +308,21 @@ describe("Administration · Farben", () => {
     });
     await waitFor(() => expect(bar().dataset.colourSaveBar).toBe("clean"));
     expect(radio("on_premises", "Grün").checked).toBe(true);
+  });
+
+  test("a save that came in although its answer got lost is no problem any more once it is seen (#1020)", async () => {
+    const { api } = await openAdmin(
+      { defaultProfile: "standard", profiles: [profile()] },
+      { losesAnswers: true },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Bearbeiten" }));
+    const bar = () => screen.getByRole("region", { name: "Farben speichern" });
+    fireEvent.click(radio("on_premises", "Grün"));
+    fireEvent.click(within(bar()).getByRole("button", { name: "Speichern" }));
+    await waitFor(() => expect(bar().dataset.colourSaveBar).toBe("clean"));
+    expect(within(bar()).queryByRole("alert")).toBeNull();
+    expect(radio("on_premises", "Grün").checked).toBe(true);
+    expect(writes(api.requests)).toHaveLength(1);
   });
 
   // The browser's own question on unload comes from the router's blocker, as in the process

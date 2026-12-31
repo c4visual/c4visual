@@ -57,6 +57,7 @@
       "scopesInvalid": "Ihre Rolle erlaubt nur: {{allowed}}.",
       "submit": "Token anlegen",
       "title": "API-Token anlegen",
+      "unknown": "Ob das Token angelegt wurde, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. Sehen Sie zuerst in der Liste nach. Steht es dort, widerrufen Sie es und legen Sie ein neues an, denn C4visual zeigt ein Token nur einmal.",
       "validity": "Gültig"
     },
     "created": {
@@ -134,9 +135,10 @@
       "submitting": "Passwort wird geändert …",
       "subtitle": "Das Passwort Ihres lokalen Kontos. Nach der Änderung sind Sie in allen anderen Browsern abgemeldet.",
       "title": "Passwort ändern",
-      "tooManyAttempts_one": "Zu viele Versuche. Versuchen Sie es in {{count}} Minute erneut.",
-      "tooManyAttempts_other": "Zu viele Versuche. Versuchen Sie es in {{count}} Minuten erneut.",
-      "wrongCurrent": "Das aktuelle Passwort ist falsch."
+      "tooManyAttempts_one": "Zu viele Versuche. Versuchen Sie es in {{count}} Minute erneut. Falls Sie das Passwort gerade geändert haben, gilt schon das neue.",
+      "tooManyAttempts_other": "Zu viele Versuche. Versuchen Sie es in {{count}} Minuten erneut. Falls Sie das Passwort gerade geändert haben, gilt schon das neue.",
+      "unknown": "Ob Ihr Passwort geändert wurde, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. Versuchen Sie es bei der nächsten Anmeldung zuerst mit dem neuen Passwort. Gilt es nicht, gilt noch das bisherige.",
+      "wrongCurrent": "Das aktuelle Passwort ist falsch. Falls Sie es gerade geändert haben, gilt schon das neue."
     },
     "revoke": {
       "cancel": "Abbrechen",
@@ -252,6 +254,7 @@
         "save": "Briefing speichern",
         "saveError": "Das Projektbriefing konnte nicht gespeichert werden. Ihre Eingaben bleiben erhalten.",
         "saveStale": "Ein anderer Admin hat das Projektbriefing inzwischen gespeichert. Seine Änderungen sind jetzt übernommen; prüfen Sie Ihre Eingaben und speichern Sie erneut.",
+        "saveStaleOwn": "Das Projektbriefing wurde inzwischen gespeichert, vielleicht von Ihnen selbst: Die Antwort auf Ihr letztes Speichern ging verloren. Was dort steht, ist jetzt übernommen; prüfen Sie Ihre Eingaben und speichern Sie erneut.",
         "saved": "Projektbriefing gespeichert.",
         "saving": "Wird gespeichert …",
         "size_one": "{{bytes}} Bytes, {{count}} Hinweis",
@@ -1018,7 +1021,8 @@
         "reset": {
           "confirm": "Passwort zurücksetzen",
           "description": "{{person}} bekommt ein neues Einmalpasswort und wird in jedem Browser abgemeldet. Die API-Tokens der Person bleiben gültig.",
-          "title": "Passwort zurücksetzen?"
+          "title": "Passwort zurücksetzen?",
+          "unknown": "Ob das Passwort zurückgesetzt wurde, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. Setzen Sie es noch einmal zurück, dann sehen Sie das Einmalpasswort, das gilt."
         }
       },
       "count_one": "{{count}} Konto",
@@ -1034,10 +1038,11 @@
         "passwordNote": "Das Einmalpasswort erzeugt C4visual und zeigt es nach dem Anlegen einmal an. Bei der ersten Anmeldung legt die Person ihr eigenes Passwort fest.",
         "submit": "Konto anlegen",
         "title": "Konto anlegen",
+        "unknown": "Ob das Konto angelegt wurde, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. Sehen Sie zuerst in der Liste nach. Steht es dort, setzen Sie sein Passwort zurück, dann sehen Sie ein neues Einmalpasswort.",
         "username": "Benutzername",
         "usernameHint": "Damit meldet sich die Person an: 2 bis 64 Zeichen aus Kleinbuchstaben, Ziffern und . _ - @",
         "usernameInvalid": "Bitte 2 bis 64 Zeichen aus Kleinbuchstaben, Ziffern und . _ - @ eingeben, am Anfang und am Ende einen Buchstaben oder eine Ziffer.",
-        "usernameTaken": "Diesen Benutzernamen gibt es schon."
+        "usernameTaken": "Diesen Benutzernamen gibt es schon. Falls Sie das Konto gerade angelegt haben, steht es in der Liste; mit „Passwort zurücksetzen“ sehen Sie ein neues Einmalpasswort."
       },
       "empty": "Noch kein lokales Konto. Mit „Konto anlegen“ legen Sie das erste an.",
       "loadError": "Die Konten konnten nicht geladen werden.",
@@ -6864,6 +6869,7 @@
       "accessLost": "Ihr Zugriff hat sich geändert. Die Inhalte werden nicht mehr angezeigt.",
       "actionFailed": "Die Aktion konnte nicht abgeschlossen werden. Prüfen Sie den aktuellen Interviewstand.",
       "actionUnavailable": "Der KI-Assistent oder die Speicherung ist derzeit nicht verfügbar. Prüfen Sie den aktuellen Interviewstand, bevor Sie fortsetzen.",
+      "actionUnknown": "Ob das angekommen ist, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. Prüfen Sie den aktuellen Interviewstand, bevor Sie es noch einmal versuchen.",
       "activeRetention": "Ein laufendes Interview läuft nach {{idle}} Tagen ohne Ihre Aktivität ab, spätestens {{absolute}} Tage nach dem Beginn.",
       "activity": "Letzte Aktivität",
       "assistant": "Assistent",
@@ -7047,7 +7053,8 @@
         "open": "Für dieses System liegt schon eine neue Liste vor. Bitte entscheiden Sie erst über diese.",
         "other": "Die Datei konnte nicht übertragen werden. Bitte versuchen Sie es noch einmal.",
         "proxy": "Die Datei ist größer, als der Weg zum Server erlaubt. Ein Admin kann das im vorgeschalteten Webserver ändern.",
-        "tooLarge": "Die Datei ist zu groß: Erlaubt sind {{size}} MB. Eine mit gzip gepackte CSV-Datei (.csv.gz) ist viel kleiner."
+        "tooLarge": "Die Datei ist zu groß: Erlaubt sind {{size}} MB. Eine mit gzip gepackte CSV-Datei (.csv.gz) ist viel kleiner.",
+        "unsure": "Ob die Datei angekommen ist, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. Gerade wird eine Datei gelesen, vielleicht ist es Ihre. Sehen Sie in ein paar Minuten nach, bevor Sie sie noch einmal senden."
       },
       "file": "Datei",
       "fileHelp": "CSV, auch gepackt als .csv.gz. Oder .xlsx und .xls mit höchstens 200.000 Spalten, .ods mit höchstens 50.000. Nötig sind die Überschriften für Tabelle und Spalte; Datenbank, Schema, Datentyp, Schlüssel und Beschreibung werden auch gelesen, alles andere nicht.",
@@ -8400,6 +8407,7 @@
         "targetChanged": "<b>{{target}} hat sich geändert.</b> Die Seite zeigt jetzt die Prüfung gegen den neuen Stand; bitte prüfen Sie erneut.",
         "targetGone": "<b>Das Ziel {{target}} gibt es nicht mehr.</b> Der Vorschlag lässt sich nicht übernehmen.",
         "unknown": "<b>Ob das angekommen ist, ist nicht bekannt.</b> Die Verbindung zum Server ist abgebrochen. Laden Sie die Seite neu und sehen Sie nach, wie der Vorschlag steht, bevor Sie es noch einmal versuchen.",
+        "unknownTexts": "<b>Ob das angekommen ist, ist nicht bekannt.</b> Die Verbindung zum Server ist abgebrochen. Versuchen Sie es noch einmal. Falls es schon angekommen ist, ändert das nichts.",
         "unrelatedHistories": "<b>Keine gemeinsame Geschichte mit {{target}}.</b> Der Vorschlag lässt sich nicht übernehmen, auch nicht nach einer Aktualisierung.",
         "unsafePath": "Der Pfad {{path}} ist nicht erlaubt: kein / am Anfang, kein \\, kein :, keine leeren, . oder .. Teile und kein .git. Außerdem muss sich jeder Name unter Windows auschecken lassen: kein Gerätename (con, prn, aux, nul, com1–9, lpt1–9), keines der Zeichen < > \" | ? *, kein Punkt oder Leerzeichen am Ende und kein Name, der sich von einem anderen nur in der Groß- und Kleinschreibung unterscheidet."
       },
@@ -9367,6 +9375,7 @@
       "outdated": "Diese Version hat sich geändert. Laden Sie die Seite neu und sehen Sie nach, ob es noch stimmt.",
       "placeFull": "Hier sind schon so viele Hinweise offen, dass keiner mehr dazukommen kann. Die Zuständigen wissen Bescheid.",
       "tooMany": "Sie haben in der letzten Stunde sehr viele Hinweise gesendet. Versuchen Sie es später noch einmal.",
+      "unknown": "Ob Ihr Hinweis angekommen ist, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. Ihr Text ist noch da. Senden Sie ihn im Zweifel noch einmal; kommt er doppelt an, schadet das nicht.",
       "write": "Das hat nicht geklappt. Vielleicht hat jemand anderes den Hinweis inzwischen geändert."
     },
     "read": "{{day}}, gelesen in {{version}}",
@@ -9850,6 +9859,7 @@
       "password": "Passwort ändern",
       "signOut": "Abmelden",
       "signOutFailed": "Abmelden fehlgeschlagen. Versuchen Sie es erneut.",
+      "signOutUnknown": "Ob Sie abgemeldet sind, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. Versuchen Sie es noch einmal.",
       "signedInAs": "Angemeldet als {{name}}",
       "signedOut": "Nicht angemeldet"
     },
@@ -10090,10 +10100,11 @@
       "newPassword": {
         "back": "Zurück zur Anmeldung",
         "description": "Ihr Passwort ist ein Einmalpasswort. Legen Sie jetzt Ihr eigenes fest; danach sind Sie angemeldet.",
-        "expired": "Das Einmalpasswort gilt nicht mehr. Melden Sie sich erneut an oder wenden Sie sich an Ihre Administration.",
+        "expired": "Das Einmalpasswort gilt nicht mehr. Falls Sie gerade ein neues Passwort festgelegt haben, melden Sie sich mit diesem an. Sonst wenden Sie sich an Ihre Administration.",
         "submit": "Passwort festlegen und anmelden",
         "submitting": "Passwort wird festgelegt …",
-        "title": "Neues Passwort festlegen"
+        "title": "Neues Passwort festlegen",
+        "unknown": "Ob Ihr neues Passwort gespeichert wurde, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. Gehen Sie zurück zur Anmeldung und versuchen Sie es zuerst mit dem neuen Passwort. Gilt es nicht, gilt noch das Einmalpasswort."
       },
       "noMethod": "Für diese Installation ist keine Anmeldung eingerichtet. Wenden Sie sich an Ihre IT.",
       "oidc": {
@@ -10113,6 +10124,7 @@
       "system": "Systemeinstellung"
     },
     "unknown": {
+      "again": "Ob das angekommen ist, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. Versuchen Sie es noch einmal. Falls es schon angekommen ist, ändert das nichts.",
       "comment": "Ob der Kommentar angekommen ist, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. Ihr Text bleibt stehen. Sehen Sie nach, ob er bei den Kommentaren steht, bevor Sie ihn noch einmal senden.",
       "list": "Ob das angekommen ist, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. Sehen Sie in der Liste nach, bevor Sie es noch einmal versuchen.",
       "page": "Ob das angekommen ist, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. Laden Sie die Seite neu und sehen Sie nach, bevor Sie es noch einmal versuchen.",

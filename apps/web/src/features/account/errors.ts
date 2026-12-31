@@ -6,7 +6,7 @@ import {
   type UserRole,
 } from "@c4visual/api-contract";
 import { z } from "zod";
-import { ApiRequestError } from "../../lib/api";
+import { ApiRequestError, isOutcomeUnknown } from "../../lib/api";
 
 /**
  * Why a token call failed, as the dialogs show it (docs/design/README.md, "States"): a 400 marks
@@ -27,6 +27,8 @@ export type TokenProblem =
       readonly scope: TokenScope;
       readonly allowed: readonly TokenScope[];
     }
+  /** The answer got lost: the token may be there, or be revoked. */
+  | { readonly kind: "unknown" }
   | { readonly kind: "failed" };
 
 const BadRequestDetails = z.object({
@@ -40,6 +42,7 @@ const FIELDS = { name: "name", expiresInDays: "days", scopes: "scopes" } as cons
 /** The problem of a failed `createApiToken`, `revokeApiToken` or `listApiTokens` call. */
 export function tokenProblem(error: unknown, role: UserRole | null | undefined): TokenProblem {
   if (!(error instanceof ApiRequestError)) return { kind: "failed" };
+  if (isOutcomeUnknown(error)) return { kind: "unknown" };
   const allowed = role === null || role === undefined ? [] : allowedTokenScopes(role);
   switch (error.code) {
     case "bad_request": {

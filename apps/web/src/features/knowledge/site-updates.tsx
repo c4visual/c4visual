@@ -147,24 +147,37 @@ export function SiteUpdates(props: {
   );
 }
 
-/** Why the prepared state did not go live by itself. */
+/** Why an update did not go live by itself, and of a reading that a person began, that the site names another licence. */
 export function HeldUpdate({ held }: { readonly held: KnowledgeUpdates["held"] | undefined }) {
   const { t } = useTranslation();
   if (held == null || held.for.length === 0) return null;
   const said = (licence: SiteLicence | null) =>
     [licence?.name, licence?.address].filter(Boolean).join(", ") ||
     t("knowledge.updates.noLicence");
+  const reasons = held.for.map((why) => ({
+    why,
+    text: t(`knowledge.updates.hold.${why}`, {
+      before: said(held.licenceBefore),
+      now: said(held.licenceNow),
+    }),
+  }));
+  // Nobody has expected it to be used by itself.
+  if (!held.isUpdate)
+    return (
+      <>
+        {reasons.map(({ why, text }) => (
+          <p key={why} className="m-0 mt-1 break-words">
+            {text}
+          </p>
+        ))}
+      </>
+    );
   return (
     <div>
       <p className="m-0 mt-1">{t("knowledge.updates.held")}</p>
       <ul className="m-0 mt-1 list-disc break-words pl-5">
-        {held.for.map((why) => (
-          <li key={why}>
-            {t(`knowledge.updates.hold.${why}`, {
-              before: said(held.licenceBefore),
-              now: said(held.licenceNow),
-            })}
-          </li>
+        {reasons.map(({ why, text }) => (
+          <li key={why}>{text}</li>
         ))}
       </ul>
     </div>

@@ -23,7 +23,7 @@ const state = (area: AreaState["area"], counts: AreaState["counts"]): AreaState 
 
 async function open(
   options: RenderAppOptions & {
-    readonly fails?: "before" | "after";
+    readonly fails?: "before" | "after" | "lost";
     readonly elsewhere?: Readonly<Record<string, unknown>>;
   } = {},
 ) {
@@ -53,6 +53,7 @@ async function open(
       const offSince = on ? null : "2026-12-29T08:00:00.000Z";
       states[at] = { ...(states[at] as AreaState), on, offSince };
       // The switch arrived, and its answer got lost on the way.
+      if (options.fails === "lost") return new Response("<h1>504</h1>", { status: 504 });
       if (options.fails === "after") return apiErrorResponse(503, "service_unavailable");
       return new Response(null, { status: 204 });
     },
@@ -138,6 +139,23 @@ test("a switch that arrived although its answer got lost is shown as it is", asy
         ?.getAttribute("aria-checked"),
     ).toBe("false"),
   );
+});
+
+test("nobody knows whether a switch came in: outside the question to switch it, the page says to look first (#1020)", async () => {
+  const { user, sent } = await open({ fails: "lost" });
+  await user.click(await screen.findByRole("switch", { name: "Wertströme" }));
+  await user.click(screen.getByRole("button", { name: "Ausschalten" }));
+  const dialog = within(screen.getByRole("dialog"));
+  // Here the same button does the same once more.
+  expect((await dialog.findByRole("alert")).textContent).toContain("Versuchen Sie es noch einmal.");
+  await user.click(dialog.getByRole("button", { name: "Abbrechen" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  // Here it would do the opposite.
+  await waitFor(() => expect(toggle("Wertströme").getAttribute("aria-checked")).toBe("false"));
+  expect(screen.getByRole("alert").textContent).toMatch(
+    /nicht bekannt.*Sehen Sie in der Liste nach/,
+  );
+  expect(sent).toHaveLength(1);
 });
 
 test("what has its switch elsewhere stands with its state and the way there, also when a state is not known", async () => {

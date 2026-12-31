@@ -14,7 +14,7 @@ import {
 } from "@c4visual/api-contract";
 import type { ProcessKey } from "@c4visual/model";
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
-import { callApi, isOutcomeUnknown } from "../../lib/api";
+import { callApi, isOutcomeUnknown, orUnknown } from "../../lib/api";
 
 /** The prefix of every comment query: a write invalidates it as a whole. */
 export const PROCESS_COMMENTS_KEY = ["process-comments"] as const;
@@ -127,6 +127,14 @@ export function isCommentBody(text: string): boolean {
 }
 
 export const COMMENT_BODY_MAX = 2000;
+
+/** The words for closing, opening again or deleting that failed. */
+export const commentWriteProblem = ({
+  setState,
+  remove,
+}: Pick<ReturnType<typeof useCommentWrites>, "setState" | "remove">) =>
+  // The list is loaded again: a button there may do the opposite by now.
+  orUnknown(remove.error ?? setState.error, "explore.comments.error", "page");
 
 /** The words for a comment or reply that failed. */
 export function commentProblem(error: unknown) {

@@ -20,7 +20,8 @@ export function useCreateApiToken() {
   return useMutation({
     gcTime: 0,
     mutationFn: (body: CreateApiTokenRequest) => callApi(ROUTES.createApiToken, { body }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: apiTokensQuery.queryKey }),
+    // Also after an error: it may be there although its answer got lost.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: apiTokensQuery.queryKey }),
   });
 }
 

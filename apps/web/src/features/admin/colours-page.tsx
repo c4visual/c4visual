@@ -21,6 +21,7 @@ import { useTranslation } from "react-i18next";
 import { LeaveDialog } from "../../components/leave-dialog";
 import { useLastRef } from "../../components/shell/last-ref";
 import { Button } from "../../components/ui/button";
+import { orUnknown } from "../../lib/api";
 import { useAreas } from "../../lib/areas";
 import { isForbidden } from "../../lib/auth";
 import { DEFAULT_REF } from "../../lib/refs";
@@ -150,7 +151,7 @@ export function ColoursPage() {
       </p>
       {setDefault.isError && !isForbidden(setDefault.error) && (
         <p role="alert" className="text-error-text text-sm">
-          {t("admin.errors.failed")}
+          {t(orUnknown(setDefault.error, "admin.errors.failed"))}
         </p>
       )}
       {query.isSuccess &&
@@ -469,14 +470,15 @@ function ProfileEditor(props: {
           ) : (
             <span className="text-[13px] text-text-3">{t("admin.colours.clean")}</span>
           )}
-          {problem !== undefined && (
+          {/* Nobody knew whether it came in, and what was loaded again says that it did. */}
+          {problem !== undefined && (changed || problem !== "unknown") && (
             <p role="alert" className="text-error-text text-sm">
               {t(
                 problem === "gone"
                   ? "admin.colours.gone"
                   : problem === "taken"
                     ? "admin.colours.nameTaken"
-                    : "admin.errors.failed",
+                    : orUnknown(update.error, "admin.errors.failed"),
               )}
             </p>
           )}

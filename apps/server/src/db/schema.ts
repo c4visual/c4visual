@@ -1063,7 +1063,7 @@ export const knowledgeSites = pgTable("knowledge_sites", {
   pause: integer("pause").notNull(),
   /** How a MediaWiki is read; empty: the site is none. */
   mediaWiki: jsonb("media_wiki").$type<MediaWikiRun>(),
-  /** What the site said about its rights in this reading; the one of the state in use is for the next one to compare. */
+  /** What the site said about its rights in this reading; the one of the state in use is for the next one to compare, so it may have its name from a reading before (`putInUse`, #1017). */
   licence: jsonb("licence").$type<SiteLicence>(),
   /** Of a MediaWiki: its list has come to its end. Before that a missing article means nothing. */
   isListed: boolean("is_listed").notNull().default(false),
