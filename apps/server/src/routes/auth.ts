@@ -274,7 +274,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRouteDependen
     deps.failedLoginAuditMs ?? LOGIN_FAILED_AUDIT_MS,
     deps.failedLoginAuditSchedule,
   );
-  deps.stopping.service("failed logins", () => failedLogins.flush());
+  deps.stopping.onStop("failed logins", () => failedLogins.flush());
 
   addContractRoute(app, API.authMethods, async () => ({
     local: localAdmin !== null,

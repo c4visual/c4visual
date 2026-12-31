@@ -14,10 +14,11 @@
 | 27 s | `afterClose`: the database | warning |
 
 - What is not needed is not waited for: a server with nothing to do stops at once, and a service gets the time that the saves did not take.
-- **A new service** is stopped with `stopping.service(name, stop)`, never with an `onClose` hook of its own. A new kind of open answer (a stream, a long poll) is ended with `stopping.first(end)`, which only aborts.
+- **A new service** is stopped with `stopping.onStop(name, stop)`, never with an `onClose` hook of its own. A new kind of open answer (a stream, a long poll) is ended with `stopping.first(end)`, which only aborts.
   `test/stopping.test.ts` refuses a `preClose` or `onClose` hook anywhere else, and compares the last number with the Compose files and the Kubernetes base (three seconds to spare). A new warning goes into `src/support/messages.ts`.
 - **Connections:** the server is closed only after the requests are answered. Node's `close` ends every connection it takes for idle, also one whose answer it has whole but has not sent out yet, so a
   large answer over a slow line would arrive cut off. And it waits without a limit for one that a browser opened ahead and never used: `Stopping` ends those. While it waits, a new request gets 503.
+  What the server cannot see: the end of a slow download that already lies in the buffers of the system is lost when the container ends, as before (tried in Docker: 1.5 of 3.9 MB arrived).
 - **A request that takes longer than 18 seconds** loses its connection: a clone, a push or a download. A save goes on until 26 seconds, but its answer reaches nobody any more.
 - **An older Compose file without `stop_grace_period`** gives the server 10 seconds. A normal stop needs far less; with a save that hangs it is killed there, as before.
 

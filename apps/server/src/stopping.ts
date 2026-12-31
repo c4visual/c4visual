@@ -99,7 +99,7 @@ export class Stopping {
   }
 
   /** Stops a service once no request is open any more, before every service registered earlier. */
-  service(name: string, stop: () => unknown): void {
+  onStop(name: string, stop: () => unknown): void {
     this.app.addHook("onClose", async () => {
       // Half of what is left: those after one that hangs get their time as well.
       if (await this.isOver(stop, this.left("services") / 2)) return;

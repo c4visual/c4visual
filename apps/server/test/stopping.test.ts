@@ -61,7 +61,7 @@ async function world(afterClose?: () => Promise<void>) {
 describe("a stop with nothing in its way", () => {
   test("takes no time: the services in reverse order, the database last", async () => {
     const { app, clock, told, done, stopping, listen } = await world();
-    for (const name of ["one", "two"]) stopping.service(name, () => done.push(name));
+    for (const name of ["one", "two"]) stopping.onStop(name, () => done.push(name));
     stopping.complete();
     await listen();
     await app.close();
@@ -174,7 +174,7 @@ describe("a save that began before the stop and hangs", () => {
 
   test("is waited for as long as there is time, with a line in the log each time", async () => {
     const { app, clock, told, done, saves, stopping } = await world();
-    stopping.service("mail", () => done.push("mail"));
+    stopping.onStop("mail", () => done.push("mail"));
     stopping.complete();
     await app.ready();
     saves.run(KEY, 200, never).catch(() => {});
@@ -193,7 +193,7 @@ describe("a save that began before the stop and hangs", () => {
 
 test("a request that hangs is cut, and one save that began late still has its time", async () => {
   const { app, clock, told, done, saves, stopping, takes, ask, listen } = await world();
-  stopping.service("mail", () => done.push("mail"));
+  stopping.onStop("mail", () => done.push("mail"));
   stopping.complete();
   await listen();
   const request = await ask();
@@ -214,11 +214,11 @@ test("a request that hangs is cut, and one save that began late still has its ti
 
 test("a service that hangs leaves time to those after it", async () => {
   const { app, clock, told, done, stopping, takes } = await world();
-  stopping.service("mirror", async () => {
+  stopping.onStop("mirror", async () => {
     await takes(3000);
     done.push("mirror");
   });
-  stopping.service("mail", never);
+  stopping.onStop("mail", never);
   stopping.complete();
   await app.ready();
   await clock.until(app.close());
@@ -230,8 +230,8 @@ test("a service that hangs leaves time to those after it", async () => {
 
 test("a service whose stop fails keeps nobody else from stopping, and the stop says so at its end", async () => {
   const { app, done, stopping } = await world();
-  stopping.service("mail", () => done.push("mail"));
-  stopping.service("mirror", async () => {
+  stopping.onStop("mail", () => done.push("mail"));
+  stopping.onStop("mirror", async () => {
     throw new Error("no mirror");
   });
   stopping.complete();
@@ -244,7 +244,7 @@ test("everything hangs, with many services: the server is through at its last nu
   const { app, clock, told, saves, stopping, ask, listen } = await world(never);
   const begun: number[] = [];
   for (let service = 0; service < 40; service++) {
-    stopping.service(`service ${service}`, () => {
+    stopping.onStop(`service ${service}`, () => {
       begun.push(service);
       return never();
     });
