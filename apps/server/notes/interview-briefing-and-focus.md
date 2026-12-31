@@ -255,7 +255,7 @@ The briefing, the inviter's focus, the plain notice and the explicit consent are
 - **Concurrent saves (#428):** `updateInterviewBriefing` takes an optional `baseVersion`; inside
   the locked transaction a save that changes texts and was edited from another version than the
   current one is refused (409 `conflict`, reason `briefing_changed`), so a stale page never drops
-  another admin's notes. A site a department names twice is sent and counted once.
+  another admin's notes. Restoring and resetting name the version they replace in the same way (`?replaces=`, #1047). A site a department names twice is sent and counted once.
 
 ## Linked processes (#523)
 

@@ -1,6 +1,11 @@
 // Reports of readers (ADR-0052, #572) in the app: who gets the button and where, what is sent and that nothing else is asked for, the line
 // everyone sees, the cards of those who answer, and a text about a system written from a report that then closes it.
-import type { ReaderReport } from "@c4visual/api-contract";
+import {
+  mergeSeen,
+  type ReaderReport,
+  type ReaderReportHelp,
+  type SetReaderReportHelpRequest,
+} from "@c4visual/api-contract";
 import { applyOperations, type CompileResult, compile } from "@c4visual/engine";
 import { diff, documentFileOf } from "@c4visual/model";
 import { act, screen, waitFor, within } from "@testing-library/react";
@@ -857,7 +862,9 @@ describe("the help of the dialog in Administration", () => {
     const routes = async (request: ApiRequest) => {
       if (request.url !== "/api/v1/admin/reader-report-help") return s.routes(request);
       if (request.method === "PUT") saved.push(request.body);
-      return json(200, request.method === "PUT" ? request.body : { text: null, link: null });
+      if (request.method !== "PUT") return json(200, { text: null, link: null });
+      const { seen: _, ...said } = request.body as SetReaderReportHelpRequest;
+      return json(200, said);
     };
     const { user } = await open("/admin/reader-reports", { routes }, { role: "admin" });
     await pasteInto(user, await screen.findByRole("textbox", { name: "Text" }), "Hotline 4711");
@@ -870,6 +877,220 @@ describe("the help of the dialog in Administration", () => {
     await pasteInto(user, link, "mailto:hilfe@example.com");
     await user.click(save);
     expect(await screen.findByText("Gespeichert.")).toBeTruthy();
-    expect(saved).toEqual([{ text: "Hotline 4711", link: "mailto:hilfe@example.com" }]);
+    expect(saved).toEqual([
+      {
+        ...{ text: "Hotline 4711", link: "mailto:hilfe@example.com" },
+        seen: { text: null, link: null },
+      },
+    ]);
   });
+
+  /** The page of A, and `other`: what B saves meanwhile. */
+  async function twoAdmins() {
+    const s = server();
+    let now: ReaderReportHelp = { text: "Hotline 4711", link: null };
+    let loses = false;
+    let fails = false;
+    /** How many times the page asks in vain. */
+    let isCut = 0;
+    const routes = async (request: ApiRequest) => {
+      if (request.url !== "/api/v1/admin/reader-report-help") return s.routes(request);
+      if (request.method === "PUT") {
+        if (fails) return apiErrorResponse(500, "internal_error");
+        const { seen, ...said } = request.body as SetReaderReportHelpRequest;
+        const { stored, clashes } = mergeSeen(now, seen, said, [["text", "link"]]);
+        if (clashes.length > 0) return apiErrorResponse(409, "changed_meanwhile");
+        now = stored;
+        if (loses) {
+          loses = false;
+          throw new TypeError("Failed to fetch");
+        }
+      } else if (isCut > 0) {
+        isCut -= 1;
+        return apiErrorResponse(503, "internal_error");
+      }
+      return json(200, now);
+    };
+    const rendered = await open("/admin/reader-reports", { routes }, { role: "admin" });
+    const text = await screen.findByRole<HTMLInputElement>("textbox", { name: "Text" });
+    return {
+      ...{ ...rendered, text },
+      other: async (next: ReaderReportHelp, isLoaded = true) => {
+        now = next;
+        if (isLoaded)
+          await rendered.queryClient.refetchQueries({ queryKey: ["admin", "reader-report-help"] });
+      },
+      save: screen.getByRole<HTMLButtonElement>("button", { name: "Speichern" }),
+      stored: () => now,
+      failNext: () => {
+        fails = true;
+      },
+      loseNext: (cannotAsk = false) => {
+        loses = true;
+        isCut = cannotAsk ? 2 : 0;
+      },
+    };
+  }
+
+  test("a form nobody touched follows what another admin saves, and has nothing to save (#1047)", async () => {
+    const { text, other, save } = await twoAdmins();
+    await other({ text: "Hotline 4712", link: null });
+    await waitFor(() => expect(text.value).toBe("Hotline 4712"));
+    expect(save.disabled).toBe(true);
+  });
+
+  test("the first save came in and its answer got lost: the old text typed again is saved, since the last word counts (#1047)", async () => {
+    const { user, text, save, stored, loseNext } = await twoAdmins();
+    loseNext();
+    await user.type(text, " falsch");
+    await user.click(save);
+    // The page has asked, and says that it came in.
+    await screen.findByText("Gespeichert.");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(stored().text).toBe("Hotline 4711 falsch");
+    await user.clear(text);
+    await pasteInto(user, text, "Hotline 4711");
+    await waitFor(() => expect(save.disabled).toBe(false));
+    await user.click(save);
+    await screen.findByText("Gespeichert.");
+    expect(stored().text).toBe("Hotline 4711");
+  });
+
+  test("a lost answer, and the page cannot ask: the next words are saved, and nobody else is named (#1047)", async () => {
+    const { user, text, save, stored, loseNext } = await twoAdmins();
+    loseNext(true);
+    await user.type(text, " neu");
+    await user.click(save);
+    await screen.findByText(/^Ob das angekommen ist/);
+    await user.type(text, "er");
+    await user.click(save);
+    await screen.findByText("Gespeichert.");
+    expect(screen.queryByText(/Inzwischen geändert/)).toBeNull();
+    expect(stored().text).toBe("Hotline 4711 neuer");
+  });
+
+  test("a lost answer, and the page cannot ask: the old text typed again can be saved, and is (#1047)", async () => {
+    const { user, text, save, stored, loseNext } = await twoAdmins();
+    loseNext(true);
+    await user.type(text, " falsch");
+    await user.click(save);
+    await screen.findByText(/^Ob das angekommen ist/);
+    await user.clear(text);
+    await pasteInto(user, text, "Hotline 4711");
+    expect(save.disabled).toBe(false);
+    await user.click(save);
+    await screen.findByText("Gespeichert.");
+    expect(stored().text).toBe("Hotline 4711");
+  });
+
+  test("saved with Enter and refused: the note takes the keyboard, and the next Enter replaces nothing (#1047)", async () => {
+    const { user, text, other, stored } = await twoAdmins();
+    await user.type(text, "!");
+    await other({ text: "Von B", link: null }, false);
+    await user.keyboard("{Enter}");
+    const note = await screen.findByText(/Inzwischen geändert/);
+    await waitFor(() => expect(document.activeElement?.contains(note)).toBe(true));
+    // Also when the moment is over: the cursor is not in the form any more.
+    await new Promise((resolve) => setTimeout(resolve, 1100));
+    await user.keyboard("{Enter}");
+    expect(stored().text).toBe("Von B");
+  });
+
+  test("a save that fails after an earlier one was found to have come in says so (#1047)", async () => {
+    const { user, text, save, loseNext, failNext, queryClient } = await twoAdmins();
+    loseNext(true);
+    await user.type(text, " neu");
+    await user.click(save);
+    await screen.findByText(/^Ob das angekommen ist/);
+    await user.type(text, "er");
+    await queryClient.refetchQueries({ queryKey: ["admin", "reader-report-help"] });
+    await queriesSettled(queryClient);
+    failNext();
+    await user.click(save);
+    expect((await screen.findByRole("alert")).textContent).not.toBe("");
+    expect(screen.queryByText("Gespeichert.")).toBeNull();
+  });
+
+  test("an older answer that arrives after the save does not bring back what was stored before (#1047)", async () => {
+    const { user, text, save, stored, queryClient, fetchMock } = await twoAdmins();
+    const url = "/api/v1/admin/reader-report-help";
+    // Asked before the save, answered after it.
+    const old = json(200, stored());
+    const answer = fetchMock.getMockImplementation() as typeof fetch;
+    let arrive = () => {};
+    const arrived = new Promise<void>((resolve) => {
+      arrive = resolve;
+    });
+    let asked = false;
+    fetchMock.mockImplementation(async (input, init) => {
+      if (String(input) !== url || (init?.method ?? "GET") !== "GET" || asked)
+        return answer(input, init);
+      asked = true;
+      await arrived;
+      return old;
+    });
+    void queryClient.refetchQueries({ queryKey: ["admin", "reader-report-help"] });
+    await waitFor(() => expect(asked).toBe(true));
+    await user.type(text, " neu");
+    await user.click(save);
+    await screen.findByText("Gespeichert.");
+    arrive();
+    await queriesSettled(queryClient);
+    expect(text.value).toBe("Hotline 4711 neu");
+  });
+
+  test("typing on after the note keeps the focus, also over what is stored (#1047)", async () => {
+    const { user, text, other, save } = await twoAdmins();
+    await user.type(text, "!");
+    await other({ text: null, link: null }, false);
+    await user.click(save);
+    await screen.findByText(/Inzwischen geändert/);
+    await user.clear(text);
+    expect(screen.queryByText(/Inzwischen geändert/)).toBeNull();
+    await user.type(text, "Hotline 99");
+    expect(text.value).toBe("Hotline 99");
+    expect(document.activeElement).toBe(text);
+  });
+
+  test("after a save the form is as untouched as before: it follows, and the next words are no change of somebody else", async () => {
+    const { user, text, other, save, stored } = await twoAdmins();
+    await user.type(text, "!");
+    await user.click(save);
+    await screen.findByText("Gespeichert.");
+    await other({ text: "Von B", link: null });
+    await waitFor(() => expect(text.value).toBe("Von B"));
+    expect(save.disabled).toBe(true);
+    await user.type(text, " und A");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(text.value).toBe("Von B und A");
+    await user.click(save);
+    await waitFor(() => expect(stored().text).toBe("Von B und A"));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  test.each([true, false])(
+    "both changed it: the box says from what to what, and saving again replaces it (loaded again meanwhile: %s)",
+    async (isLoaded) => {
+      const { user, text, other, save, stored } = await twoAdmins();
+      await user.clear(text);
+      await pasteInto(user, text, "Frau Muster fragen");
+      await other({ text: "Hotline 4711", link: "https://hr.example/" }, isLoaded);
+      await user.click(save);
+      const note = await screen.findByRole("alert");
+      expect(note.textContent).toContain(
+        "Inzwischen geändert: Link, vorher keine Angabe, jetzt https://hr.example/.",
+      );
+      expect(stored().link).toBe("https://hr.example/");
+      expect(text.value).toBe("Frau Muster fragen");
+      // The second half of a double click replaces nothing, nor does Enter.
+      expect(save.disabled).toBe(true);
+      await user.type(text, "{Enter}");
+      expect(stored().link).toBe("https://hr.example/");
+      await waitFor(() => expect(save.disabled).toBe(false), { timeout: 3000 });
+      await user.click(save);
+      await screen.findByText("Gespeichert.");
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(stored()).toEqual({ text: "Frau Muster fragen", link: null });
+    },
+  );
 });

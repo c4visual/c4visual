@@ -1,6 +1,7 @@
 import type {
   AiConnectionOutcome,
   Area,
+  AuditAiSwitches,
   AuditPendingInvitationAction,
   ColourProfileAction,
   ColourProfileId,
@@ -177,6 +178,8 @@ export interface ProposalEditEvent {
 export interface AiSettingsChangeEvent {
   readonly type: "ai-settings-change";
   readonly actor: AuditActor;
+  /** What was turned on or off by it, and nothing else of the settings; without a switch it is left out. */
+  readonly switches?: AuditAiSwitches;
 }
 
 /**

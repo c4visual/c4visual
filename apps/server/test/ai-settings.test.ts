@@ -1,6 +1,6 @@
-import { AiSettingsResponse, ROUTES } from "@c4visual/api-contract";
-import { eq } from "drizzle-orm";
-import { describe, expect, test } from "vitest";
+import { AI_SWITCHES, type AiSettings, AiSettingsResponse, ROUTES } from "@c4visual/api-contract";
+import { eq, sql } from "drizzle-orm";
+import { describe, expect, onTestFinished, test } from "vitest";
 import { defaultAiSettings } from "../src/ai/defaults.ts";
 import { describeAiSettings, readAiSettings } from "../src/ai/settings.ts";
 import { createApiToken } from "../src/auth/api-tokens.ts";
@@ -295,5 +295,151 @@ describe("session-only AI settings", () => {
         .set({ consumedTokens: -1 })
         .where(eq(aiMonthlyUsage.month, "2026-11")),
     ).rejects.toThrow();
+  });
+});
+
+describe("a save says what the person saw, and only what they changed is written (#1047)", () => {
+  const limits = { monthlyTokenLimit: 4_000_000 };
+  /** What A and B both loaded; `save` sends what somebody says against what they saw. */
+  const twoAdmins = async (loaded: Partial<AiSettings> = {}) => {
+    const server = await startServer();
+    const cookie = await login(server.app);
+    const seen: AiSettings = { ...defaultAiSettings(), ...loaded };
+    const put = async (payload: object) => {
+      const answer = await server.app.inject({ method: "PUT", url, headers: { cookie }, payload });
+      return { status: answer.statusCode, code: answer.json().code, now: answer.json().settings };
+    };
+    expect((await put(seen)).status).toBe(200);
+    const audit = async () =>
+      (
+        await server.app.inject({
+          method: "GET",
+          url: "/api/v1/admin/audit?kind=ai-settings",
+          headers: { cookie },
+        })
+      ).json().events[0];
+    return {
+      ...{ server, seen, audit, put },
+      save: (change: Partial<AiSettings>, saw: AiSettings = seen) =>
+        put({ ...saw, ...change, seen: saw }),
+      stored: () => readAiSettings(server.db),
+    };
+  };
+  const on = { enabled: true, documentDraftsEnabled: true, processDraftsEnabled: true };
+
+  test.each(AI_SWITCHES)(
+    "%s stays off when an old window saves a limit, and off is never refused",
+    async (name) => {
+      const { save, stored, seen } = await twoAdmins(on);
+      expect(await save({ [name]: false })).toMatchObject({ status: 200 });
+      expect(await save(limits)).toMatchObject({ status: 200 });
+      expect(await stored()).toEqual({ ...seen, ...limits, [name]: false });
+      // Off once more, by a window that has not heard of it.
+      expect(await save({ [name]: false })).toMatchObject({ status: 200 });
+    },
+  );
+
+  test("each value is one for itself, the days too, and a save tried again is none that clashes", async () => {
+    const { save, stored, seen } = await twoAdmins();
+    const retention = { ...seen.retention, closedProposalTranscriptDays: 7 };
+    await save({ retention });
+    for (const _ of [1, 2])
+      expect(await save({ model: "claude-other" })).toMatchObject({ status: 200 });
+    expect(await save({ retention: { ...seen.retention, invitationExpiryDays: 3 } })).toMatchObject(
+      { status: 200 },
+    );
+    expect(await stored()).toEqual({
+      ...{ ...seen, model: "claude-other" },
+      retention: { ...retention, invitationExpiryDays: 3 },
+    });
+  });
+
+  test("two different numbers for the same: nothing is written, and against what holds now it is", async () => {
+    const { save, stored, seen } = await twoAdmins();
+    await save({ monthlyTokenLimit: 9_000_000 });
+    expect(await save({ ...limits, model: "claude-other" })).toMatchObject({
+      ...{ status: 409, code: "changed_meanwhile" },
+    });
+    const now = await stored();
+    expect(now).toEqual({ ...seen, monthlyTokenLimit: 9_000_000 });
+    expect(await save(limits, now)).toMatchObject({ status: 200, now: { ...now, ...limits } });
+  });
+
+  test("two changes that do not fit together write nothing: the output allowance is above a limit", async () => {
+    const { save, stored } = await twoAdmins();
+    await save({ maxOutputTokens: 50_000 });
+    expect(await save({ interviewTokenLimit: 40_000 })).toMatchObject({
+      code: "changed_meanwhile",
+    });
+    expect(await stored()).toMatchObject({ maxOutputTokens: 50_000 });
+  });
+
+  test("off and then the rest are two entries in this order, and the switch stands in the details an earlier version does not read", async () => {
+    const { server, save, stored } = await twoAdmins(on);
+    await save({ enabled: false });
+    await save(limits, await stored());
+    const rows = await server.db.select().from(auditEvents).orderBy(auditEvents.id);
+    expect(rows.slice(-2).map(({ type, details }) => ({ type, details }))).toEqual([
+      { type: "ai-settings-change", details: { on: [], off: ["enabled"], unseen: false } },
+      { type: "ai-settings-change", details: {} },
+    ]);
+  });
+
+  test("an off that finds it off already, and a save that changes nothing, make no entry", async () => {
+    const { server, save } = await twoAdmins(on);
+    await save({ enabled: false });
+    const count = async () => (await server.db.select().from(auditEvents)).length;
+    const before = await count();
+    expect(await save({ enabled: false })).toMatchObject({ status: 200 });
+    expect(await save({})).toMatchObject({ status: 200 });
+    expect(await count()).toBe(before);
+  });
+
+  test("the entry is written with the settings, in one transaction, and one that fails does not hold back an off", async () => {
+    const withTransaction: boolean[] = [];
+    const server = await startServer({
+      deps: {
+        recordAudit: async (event, tx) => {
+          if (event.type !== "ai-settings-change") return;
+          withTransaction.push(tx !== undefined);
+          throw new Error("audit down");
+        },
+      },
+    });
+    const cookie = await login(server.app);
+    const seen = { ...defaultAiSettings(), enabled: true };
+    for (const enabled of [true, false]) {
+      const payload = { ...seen, enabled, seen: { ...seen, enabled: !enabled } };
+      const answer = await server.app.inject({ method: "PUT", url, headers: { cookie }, payload });
+      expect(answer.statusCode, answer.body).toBe(200);
+      expect((await readAiSettings(server.db)).enabled).toBe(enabled);
+    }
+    expect(withTransaction).toEqual([true, true]);
+  });
+
+  test("an entry the database refuses does not take the off with it", async () => {
+    const { server, save, stored } = await twoAdmins(on);
+    await server.db.execute(
+      sql`alter table audit_events add constraint test_full check (false) not valid`,
+    );
+    onTestFinished(
+      () =>
+        void server.db.execute(sql`alter table audit_events drop constraint if exists test_full`),
+    );
+    expect(await save({ enabled: false })).toMatchObject({ status: 200 });
+    expect((await stored()).enabled).toBe(false);
+    await server.db.execute(sql`alter table audit_events drop constraint test_full`);
+  });
+
+  test("a page from before says nothing of what it saw: it is saved as before, and the audit log names the switch", async () => {
+    const { save, put, seen, stored, audit } = await twoAdmins(on);
+    await save({ enabled: false });
+    expect((await audit()).aiSwitches).toEqual({ on: [], off: ["enabled"], unseen: false });
+    await save({ model: "claude-other" });
+    expect(await audit()).not.toHaveProperty("aiSwitches");
+    // Whatever somebody else has saved meanwhile, it is never refused.
+    expect(await put({ ...seen, ...limits })).toMatchObject({ status: 200 });
+    expect(await stored()).toEqual({ ...seen, ...limits });
+    expect((await audit()).aiSwitches).toEqual({ on: ["enabled"], off: [], unseen: true });
   });
 });

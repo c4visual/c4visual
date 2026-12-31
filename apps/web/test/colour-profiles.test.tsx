@@ -4,16 +4,22 @@
 // the profile's colours, and the choice stored as the user's preference. The save bar and the
 // leave guard of a draft, and the company default entry that pins nothing.
 
-import type {
-  ColourProfile,
-  ColourProfilesResponse,
-  SaveColourProfileRequest,
-  UserPreferences,
+import {
+  type ColourProfile,
+  type ColourProfilesResponse,
+  coloursByName,
+  flatColours,
+  mergeSeen,
+  type PaletteColour,
+  type SaveColourProfileRequest,
+  type UpdateColourProfileRequest,
+  type UserPreferences,
 } from "@c4visual/api-contract";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test } from "vitest";
 import { colourProperties } from "../src/features/admin/colours";
+import { colourProfilesQuery } from "../src/preferences/colour-profile";
 import { compiledExample, EXAMPLE_COMMIT, EXAMPLE_FILES } from "./example";
 import {
   type ApiRequest,
@@ -24,6 +30,7 @@ import {
   session,
   withLostAnswers,
 } from "./helpers";
+import { holdRequest } from "./hold-request";
 import { queriesSettled, viewsSettled } from "./settle";
 
 const LIST = "/api/v1/colour-profiles";
@@ -40,6 +47,19 @@ function profile(overrides: Partial<ColourProfile> = {}): ColourProfile {
     updatedAt: "2026-11-16T10:00:00.000Z",
     ...overrides,
   };
+}
+
+/** What the server stores of a change; `undefined`: somebody else has changed the same. */
+function savedOf(now: ColourProfile, { seen, ...said }: UpdateColourProfileRequest) {
+  if (seen === undefined) return said;
+  const flat = ({ name, colours }: SaveColourProfileRequest): Record<string, string> => ({
+    ...{ name, ...flatColours(colours) },
+  });
+  const { stored, clashes } = mergeSeen(flat(now), flat(seen), flat(said));
+  const { name = "", ...colours } = stored;
+  return clashes.length > 0
+    ? undefined
+    : { name, colours: coloursByName(colours as Record<string, PaletteColour>) };
 }
 
 /** A small colour-profile server: the list, and the admin writes as the server answers them. */
@@ -61,7 +81,13 @@ function server(initial: ColourProfilesResponse, options: { readonly createStatu
     }
     if (request.method === "PUT" && request.url.startsWith(`${ADMIN}/`)) {
       const id = request.url.slice(ADMIN.length + 1);
-      const saved = profile({ id, ...body });
+      const now = list.profiles.find((one) => one.id === id) ?? profile();
+      const { name } = request.body as UpdateColourProfileRequest;
+      if (list.profiles.some((one) => one.id !== id && one.name === name))
+        return apiErrorResponse(409, "conflict");
+      const kept = savedOf(now, request.body as UpdateColourProfileRequest);
+      if (kept === undefined) return apiErrorResponse(409, "changed_meanwhile");
+      const saved = profile({ id, ...kept });
       list = { ...list, profiles: list.profiles.map((p) => (p.id === id ? saved : p)) };
       return json(200, saved);
     }
@@ -217,6 +243,7 @@ describe("Administration · Farben", () => {
       expect(writes(api.requests).at(-1)?.body).toEqual({
         name: "Cloud-Strategie",
         colours: { criticality: { high: "violet" } },
+        seen: { name: "Cloud-Strategie", colours },
       }),
     );
     await queriesSettled(queryClient);
@@ -224,7 +251,10 @@ describe("Administration · Farben", () => {
     expect(radio("high", "Standard").checked).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Speichern" }));
     await waitFor(() =>
-      expect(writes(api.requests).at(-1)?.body).toEqual({ name: "Cloud-Strategie", colours: {} }),
+      expect(writes(api.requests).at(-1)?.body).toEqual({
+        ...{ name: "Cloud-Strategie", colours: {} },
+        seen: { name: "Cloud-Strategie", colours: { criticality: { high: "violet" } } },
+      }),
     );
   });
 
@@ -305,6 +335,7 @@ describe("Administration · Farben", () => {
     expect(writes(api.requests).at(-1)?.body).toEqual({
       name: "Cloud-Strategie",
       colours: { hosting: { saas: "red", on_premises: "green" } },
+      seen: { name: "Cloud-Strategie", colours: { hosting: { saas: "red" } } },
     });
     await waitFor(() => expect(bar().dataset.colourSaveBar).toBe("clean"));
     expect(radio("on_premises", "Grün").checked).toBe(true);
@@ -622,5 +653,363 @@ describe("the capability map in a colour profile", () => {
     await screen.findByRole("region", { name: "Abdeckung" });
     expect(screen.queryByRole("combobox", { name: "Farbprofil" })).toBeNull();
     expect(document.querySelector("[data-palette]")).toBeNull();
+  });
+});
+
+describe("two admins at one profile: only what somebody changed is written (#1047)", () => {
+  const COLOURS = { hosting: { saas: "red", on_premises: "green" } } as const;
+  /** The profile as A has it open, and `other`: what B saves meanwhile. */
+  async function open() {
+    const rendered = await openAdmin({
+      ...{ defaultProfile: "standard", profiles: [profile({ colours: COLOURS })] },
+    });
+    const { api } = rendered;
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Bearbeiten" }));
+    return {
+      ...{ ...rendered, user },
+      other: (change: Partial<ColourProfile>) =>
+        api.replace({
+          ...{ defaultProfile: "standard", profiles: [profile({ colours: COLOURS, ...change })] },
+        }),
+      stored: async () => {
+        const answer = await api.routes({ method: "GET", url: LIST } as ApiRequest)?.json();
+        const [{ name, colours }] = answer.profiles;
+        return { name, colours };
+      },
+      /** After a refusal the button waits a moment. */
+      save: async () => {
+        const button = screen.getByRole<HTMLButtonElement>("button", { name: "Speichern" });
+        await waitFor(() => expect(button.disabled).toBe(false), { timeout: 3000 });
+        await user.click(button);
+      },
+    };
+  }
+
+  test("another colour of B stays, and A sees it", async () => {
+    const { user, other, save, stored } = await open();
+    other({ name: "Ihrer", colours: { hosting: { saas: "red", on_premises: "pink" } } });
+    await user.click(radio("saas", "Blau"));
+    await save();
+    await screen.findByText("„Ihrer“ ist gespeichert.");
+    expect(await stored()).toEqual({
+      ...{ name: "Ihrer", colours: { hosting: { saas: "blue", on_premises: "pink" } } },
+    });
+    expect(radio("on_premises", "Pink").checked).toBe(true);
+  });
+
+  test("the same colour changed by both: the box says from what to what, and saving again replaces it", async () => {
+    const { user, other, save, stored, queryClient } = await open();
+    await user.click(radio("saas", "Blau"));
+    other({ colours: { hosting: { saas: "amber" } } });
+    // A list that is loaded again meanwhile hides nothing.
+    await queryClient.refetchQueries({ queryKey: colourProfilesQuery.queryKey });
+    await save();
+    const note = await screen.findByRole("alert");
+    expect(note.textContent).toContain(
+      "Inzwischen geändert: Hosting, SaaS (vom Hersteller betrieben), vorher Rot, jetzt Bernstein.",
+    );
+    expect(note.textContent).not.toContain("jetzt Standard");
+    expect((await stored()).colours).toEqual({ hosting: { saas: "amber" } });
+    expect(radio("saas", "Blau").checked).toBe(true);
+    await save();
+    await screen.findByText("„Cloud-Strategie“ ist gespeichert.");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect((await stored()).colours).toEqual({ hosting: { saas: "blue" } });
+  });
+
+  test("while the save runs no colour takes a click, and afterwards the next one is a change of its own", async () => {
+    const { user, save, stored, fetchMock } = await open();
+    await user.click(radio("saas", "Blau"));
+    const held = holdRequest(fetchMock, `${ADMIN}/${CLOUD_ID}`, "PUT");
+    await save();
+    await waitFor(() => expect(radio("saas", "Rot").disabled).toBe(true));
+    held.release();
+    await screen.findByText("„Cloud-Strategie“ ist gespeichert.");
+    await user.click(radio("saas", "Bernstein"));
+    await save();
+    await waitFor(async () =>
+      expect((await stored()).colours).toEqual({
+        hosting: { saas: "amber", on_premises: "green" },
+      }),
+    );
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  test("a colour clicked back to what it was shows what holds, and is no change", async () => {
+    const { user, other, queryClient } = await open();
+    await user.click(radio("saas", "Blau"));
+    other({ colours: { hosting: { saas: "amber", on_premises: "green" } } });
+    await queryClient.refetchQueries({ queryKey: colourProfilesQuery.queryKey });
+    await user.click(radio("saas", "Rot"));
+    expect(radio("saas", "Bernstein").checked).toBe(true);
+    screen.getByText("Keine ungespeicherten Änderungen");
+  });
+
+  test("after the note the focus stays with whoever chooses on, also over what is stored", async () => {
+    const { user, other, save } = await open();
+    await user.click(radio("saas", "Blau"));
+    other({ colours: { hosting: { saas: "amber", on_premises: "green" } } });
+    await save();
+    await screen.findByText(/Inzwischen geändert/);
+    await user.click(radio("saas", "Bernstein"));
+    expect(screen.queryByText(/Inzwischen geändert/)).toBeNull();
+    await user.click(radio("saas", "Pink"));
+    expect(document.activeElement).toBe(radio("saas", "Pink"));
+  });
+
+  test("a new name takes back no colour; two new names are named, and the second click means it", async () => {
+    const { user, other, stored } = await open();
+    await user.click(screen.getByRole("button", { name: "Umbenennen" }));
+    other({ name: "Ihrer", colours: { hosting: { saas: "amber" } } });
+    const name = within(await screen.findByRole("dialog")).getByRole("textbox", { name: "Name" });
+    await user.clear(name);
+    await user.type(name, "Meiner{Enter}");
+    const note = await screen.findByRole("alert");
+    expect(note.textContent).toContain(
+      "Inzwischen geändert: Name, vorher Cloud-Strategie, jetzt Ihrer.",
+    );
+    expect(document.activeElement?.contains(note)).toBe(true);
+    expect(await stored()).toEqual({ name: "Ihrer", colours: { hosting: { saas: "amber" } } });
+    const again = within(screen.getByRole("dialog")).getByRole<HTMLButtonElement>("button", {
+      name: "Umbenennen",
+    });
+    // The second half of a double click replaces nothing, nor does Enter.
+    expect(again.disabled).toBe(true);
+    await user.type(within(screen.getByRole("dialog")).getByRole("textbox"), "{Enter}");
+    expect((await stored()).name).toBe("Ihrer");
+    await waitFor(() => expect(again.disabled).toBe(false), { timeout: 3000 });
+    await user.click(again);
+    await screen.findByText("Das Profil heißt jetzt „Meiner“.");
+    expect(await stored()).toEqual({ name: "Meiner", colours: { hosting: { saas: "amber" } } });
+  });
+
+  test("the name typed back while another admin has given a new one: the page does not call it renamed", async () => {
+    const { user, other, stored } = await open();
+    await user.click(screen.getByRole("button", { name: "Umbenennen" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    other({ name: "Ihrer" });
+    await user.click(dialog.getByRole("button", { name: "Umbenennen" }));
+    expect((await dialog.findByRole("alert")).textContent).toContain("jetzt Ihrer.");
+    expect((await stored()).name).toBe("Ihrer");
+  });
+
+  describe("a save that came in although its answer got lost: the last word counts", () => {
+    const openLosing = async () => {
+      const page = await openAdmin(
+        { defaultProfile: "standard", profiles: [profile({ colours: COLOURS })] },
+        { losesAnswers: true },
+      );
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole("button", { name: "Bearbeiten" }));
+      const stored = () => {
+        const answer = page.api.routes({ method: "GET", url: LIST } as ApiRequest);
+        return answer?.json().then(({ profiles: [one] }) => one as ColourProfile);
+      };
+      return { user, stored };
+    };
+
+    /** The first save comes in, its answer is lost, and the page cannot ask either until `heal`. */
+    const openCut = async (more: ColourProfile[] = []) => {
+      let list: ColourProfilesResponse = {
+        ...{ defaultProfile: "standard", profiles: [profile({ colours: COLOURS }), ...more] },
+      };
+      const api = server(list);
+      let state: "whole" | "loses" | "cut" = "whole";
+      const rendered = await renderApp({
+        ...{ url: "/admin/colours", session: session({ role: "admin" }) },
+        routes: (request) => {
+          if (state === "cut" && request.url === LIST) throw new TypeError("Failed to fetch");
+          const answer = api.routes(request);
+          if (state !== "loses" || request.method !== "PUT") return answer;
+          state = "cut";
+          throw new TypeError("Failed to fetch");
+        },
+      });
+      const user = userEvent.setup();
+      await screen.findByRole("heading", { level: 2, name: "Profile" });
+      const [first] = await screen.findAllByRole("button", { name: "Bearbeiten" });
+      await user.click(first as HTMLElement);
+      state = "loses";
+      const stored = async () => {
+        const answer = await api.routes({ method: "GET", url: LIST } as ApiRequest)?.json();
+        const [{ name, colours }] = answer.profiles;
+        return { name, colours } as Pick<ColourProfile, "name" | "colours">;
+      };
+      return {
+        ...{ ...rendered, user, stored },
+        heal: () => {
+          state = "whole";
+        },
+        /** Another admin changes one half of what is stored. */
+        other: async (change: Partial<ColourProfile>) => {
+          list = { ...list, profiles: [profile({ ...(await stored()), ...change })] };
+          api.replace(list);
+        },
+      };
+    };
+
+    test("a new name after a lost one does not take back the colour of another admin", async () => {
+      const w = await openCut();
+      await w.user.click(screen.getByRole("button", { name: "Umbenennen" }));
+      const dialog = within(await screen.findByRole("dialog"));
+      const rename = async (name: string) => {
+        await w.user.clear(dialog.getByRole("textbox"));
+        await w.user.type(dialog.getByRole("textbox"), name);
+        await w.user.click(dialog.getByRole("button", { name: "Umbenennen" }));
+      };
+      await rename("Falsch");
+      await dialog.findByRole("alert");
+      await w.other({ colours: { hosting: { saas: "pink", on_premises: "green" } } });
+      w.heal();
+      await rename("Richtig");
+      await waitFor(async () =>
+        expect(await w.stored()).toEqual({
+          ...{ name: "Richtig", colours: { hosting: { saas: "pink", on_premises: "green" } } },
+        }),
+      );
+      expect(screen.queryByText(/Inzwischen geändert/)).toBeNull();
+    });
+
+    test("a colour typed back before the page could ask is still to be saved, and does not take back another admin's name", async () => {
+      const w = await openCut();
+      const save = () => w.user.click(screen.getByRole("button", { name: "Speichern" }));
+      await w.user.click(radio("saas", "Blau"));
+      await save();
+      await waitFor(async () => expect((await w.stored()).colours.hosting?.saas).toBe("blue"));
+      if (document.querySelector('[data-colour-value="saas"]') === null) {
+        w.heal();
+        await w.user.click(await screen.findByRole("button", { name: "Erneut versuchen" }));
+        await screen.findByRole("heading", { level: 2, name: "Profile" });
+      }
+      await w.other({ name: "Ihrer" });
+      w.heal();
+      await w.user.click(radio("saas", "Rot"));
+      expect(screen.queryByText("Keine ungespeicherten Änderungen")).toBeNull();
+      await save();
+      await waitFor(async () =>
+        expect(await w.stored()).toEqual({ name: "Ihrer", colours: COLOURS }),
+      );
+    });
+
+    /** The first save comes in and its answer is lost. The question after it fails, and the list comes only with `arrive`. */
+    const openGap = async (more: ColourProfile[] = []) => {
+      const api = server({
+        ...{ defaultProfile: "standard", profiles: [profile({ colours: COLOURS }), ...more] },
+      });
+      let arrive = () => {};
+      const arrived = new Promise<void>((resolve) => {
+        arrive = resolve;
+      });
+      let asked = -1;
+      const rendered = await renderApp({
+        ...{ url: "/admin/colours", session: session({ role: "admin" }) },
+        routes: async (request) => {
+          const answer = api.routes(request);
+          if (request.method === "PUT" && asked < 0) {
+            asked = 0;
+            throw new TypeError("Failed to fetch");
+          }
+          if (request.url !== LIST || asked < 0) return answer;
+          asked += 1;
+          if (asked === 1) throw new TypeError("Failed to fetch");
+          await arrived;
+          return answer;
+        },
+      });
+      const user = userEvent.setup();
+      await screen.findByRole("heading", { level: 2, name: "Profile" });
+      const [first] = await screen.findAllByRole("button", { name: "Bearbeiten" });
+      await user.click(first as HTMLElement);
+      const stored = async () => {
+        const answer = await api.routes({ method: "GET", url: LIST } as ApiRequest)?.json();
+        return (answer as ColourProfilesResponse).profiles[0]?.colours;
+      };
+      const save = () => user.click(screen.getByRole("button", { name: "Speichern" }));
+      return { ...rendered, user, stored, save, arrive, asked: () => asked };
+    };
+
+    test("a colour clicked back before the list came in stays the last word when it does", async () => {
+      const w = await openGap();
+      await w.user.click(radio("saas", "Blau"));
+      await w.save();
+      await screen.findByRole("alert");
+      await w.user.click(radio("saas", "Rot"));
+      w.arrive();
+      await queriesSettled(w.queryClient);
+      expect(await w.stored()).toEqual({ hosting: { saas: "blue", on_premises: "green" } });
+      expect(radio("saas", "Rot").checked).toBe(true);
+      await w.save();
+      await waitFor(async () => expect(await w.stored()).toEqual(COLOURS));
+    });
+
+    test("a save that ends unknown after another profile was opened leaves what was clicked there", async () => {
+      const w = await openGap([profile({ id: PHASE_ID, name: "Zweites", colours: {} })]);
+      const put = holdRequest(w.fetchMock, `${ADMIN}/${CLOUD_ID}`, "PUT");
+      await w.user.click(radio("saas", "Blau"));
+      await w.save();
+      await put.requested;
+      const second = document.querySelector<HTMLElement>('[data-profile="Zweites"]') as HTMLElement;
+      await w.user.click(within(second).getByRole("button", { name: "Bearbeiten" }));
+      await w.user.click(
+        within(await screen.findByRole("dialog")).getByRole("button", { name: "Verwerfen" }),
+      );
+      await screen.findByRole("heading", { name: "Farben von „Zweites“" });
+      await w.user.click(radio("saas", "Pink"));
+      put.release();
+      // The question has failed, and the list is asked for.
+      await waitFor(() => expect(w.asked()).toBe(2));
+      w.arrive();
+      await queriesSettled(w.queryClient);
+      expect(radio("saas", "Pink").checked).toBe(true);
+      expect(screen.queryByText("Keine ungespeicherten Änderungen")).toBeNull();
+    });
+
+    test("a name that came in unknown, then one that is taken, then a good one: nobody else is named", async () => {
+      const w = await openCut([profile({ id: PHASE_ID, name: "Vergeben", colours: {} })]);
+      const [open] = screen.getAllByRole("button", { name: "Umbenennen" });
+      await w.user.click(open as HTMLElement);
+      const dialog = within(await screen.findByRole("dialog"));
+      const rename = async (name: string) => {
+        await w.user.clear(dialog.getByRole("textbox"));
+        await w.user.type(dialog.getByRole("textbox"), name);
+        await w.user.click(dialog.getByRole("button", { name: "Umbenennen" }));
+      };
+      await rename("Falsch");
+      await dialog.findByRole("alert");
+      w.heal();
+      await rename("Vergeben");
+      await dialog.findByText("Ein Profil mit diesem Namen gibt es schon.");
+      await rename("Richtig");
+      await screen.findByText("Das Profil heißt jetzt „Richtig“.");
+    });
+
+    test("a colour clicked back is saved as such", async () => {
+      const { user, stored } = await openLosing();
+      const save = () => user.click(screen.getByRole("button", { name: "Speichern" }));
+      await user.click(radio("saas", "Blau"));
+      await save();
+      await screen.findByText("Keine ungespeicherten Änderungen");
+      await user.click(radio("saas", "Rot"));
+      expect(radio("saas", "Rot").checked).toBe(true);
+      await save();
+      await waitFor(async () => expect((await stored())?.colours).toEqual(COLOURS));
+    });
+
+    test("a name typed back is saved as such", async () => {
+      const { user, stored } = await openLosing();
+      const rename = async (name: string) => {
+        await user.click(screen.getByRole("button", { name: "Umbenennen" }));
+        const dialog = within(await screen.findByRole("dialog"));
+        await user.clear(dialog.getByRole("textbox"));
+        await user.type(dialog.getByRole("textbox"), name);
+        await user.click(dialog.getByRole("button", { name: "Umbenennen" }));
+      };
+      await rename("Falsch");
+      // The page has asked what is stored: it came in.
+      await screen.findByText("Das Profil heißt jetzt „Falsch“.");
+      await rename("Cloud-Strategie");
+      await waitFor(async () => expect((await stored())?.name).toBe("Cloud-Strategie"));
+    });
   });
 });

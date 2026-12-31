@@ -27,8 +27,13 @@ export function interviewBriefingVersionQuery(version: number) {
 
 export type BriefingWrite =
   | { readonly kind: "save"; readonly body: UpdateInterviewBriefingRequest }
-  | { readonly kind: "restore"; readonly version: number }
-  | { readonly kind: "reset" };
+  /** `replaces`: the version the question named as the one that goes. */
+  | { readonly kind: "restore"; readonly version: number; readonly replaces: number | undefined }
+  | { readonly kind: "reset"; readonly replaces: number | undefined };
+
+const replacing = ({ replaces }: { readonly replaces: number | undefined }) => ({
+  query: replaces === undefined ? {} : { replaces: String(replaces) },
+});
 
 /**
  * Saves, restores or resets the briefing. Every write answers the whole state, which replaces the
@@ -43,9 +48,12 @@ export function useWriteInterviewBriefing() {
         : write.kind === "restore"
           ? callApi(ROUTES.restoreInterviewBriefing, {
               params: { version: String(write.version) },
+              ...replacing(write),
             })
-          : callApi(ROUTES.resetInterviewBriefing, {}),
+          : callApi(ROUTES.resetInterviewBriefing, replacing(write)),
     onSuccess: (data) => {
+      // An answer from before the save must not arrive after it.
+      void client.cancelQueries({ queryKey: interviewBriefingQuery.queryKey, exact: true });
       client.setQueryData(interviewBriefingQuery.queryKey, data);
       void client.invalidateQueries({ queryKey: AUDIT_QUERY_KEY });
     },

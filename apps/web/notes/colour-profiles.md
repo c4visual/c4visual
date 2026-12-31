@@ -21,8 +21,8 @@ the default it falls back to („Standard (Petrol)“, `useStandardColour`), and
 default (`data-palette` the shown colour, `data-own-colour` the profile's). A system's default
 is its kind's colour (`standardColours(DATA_MODEL_COLOR_PROPERTY, property.values)`: the values of
 `dataModelColorValues` carry each system's `category`). „Zurücksetzen“ empties a property, „Alles auf
-Standard zurücksetzen“ the draft, „Speichern“ replaces the profile's name and colours as a whole.
-The page holds the draft (`{ id, colours }`, dropped when another profile opens) so it can guard
+Standard zurücksetzen“ the draft, „Speichern“ writes what was changed, against what was seen (#1047).
+The page holds the draft (`{ id, changes }`: each value that was clicked with what it had then; all the rest shows what is stored, also what another admin has just saved; dropped when another profile opens) so it can guard
 it: the save bar below the panel (the process editor's save bar look: „● Nicht
 gespeichert“ or "Keine ungespeicherten Änderungen", „Verwerfen“, „Speichern“; a sibling of the
 panel, whose `overflow-hidden` would stop `sticky`) sticks to the bottom of the window while the

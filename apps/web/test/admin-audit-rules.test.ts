@@ -53,6 +53,20 @@ test("AI configuration changes and mirror syncs have a specific audit sentence w
   expect(
     auditWhat(entry({ type: "ai-settings-change", origin: null, ref: null, old: null, new: null })),
   ).toEqual({ key: "aiSettingsChanged" });
+  const switches = { on: ["enabled" as const], off: [], unseen: false };
+  const change = {
+    type: "ai-settings-change",
+    origin: null,
+    ref: null,
+    old: null,
+    new: null,
+  } as const;
+  expect(auditWhat(entry({ ...change, aiSwitches: switches }))).toEqual({
+    ...{ key: "aiSwitched", on: ["enabled"], off: [] },
+  });
+  expect(auditWhat(entry({ ...change, aiSwitches: { ...switches, unseen: true } }))).toMatchObject({
+    key: "aiSwitchedUnseen",
+  });
   expect(
     auditWhat(entry({ type: "mirror-sync", origin: null, ref: null, old: null, new: null })),
   ).toEqual({ key: "mirrorSynced" });

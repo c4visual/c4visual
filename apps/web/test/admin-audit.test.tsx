@@ -253,6 +253,33 @@ describe("audit log page", () => {
     },
   );
   test.each([
+    [
+      "de",
+      false,
+      "hat die KI-Einstellungen geändert: „KI-Assistent“ eingeschaltet, „Dokumente mit KI entwerfen“ ausgeschaltet",
+    ],
+    [
+      "en",
+      true,
+      "changed the AI settings: “AI assistant” switched on, “Draft documents with AI” switched off. Sent by a page opened before an update, or by a program",
+    ],
+  ] as const)(
+    "the AI switches somebody turned are named in %s, and a sender that did not say what it saw: %s (#1047)",
+    async (locale, unseen, sentence) => {
+      await openPage({
+        locale,
+        server: auditServer([
+          entry(1, {
+            ...{ type: "ai-settings-change", origin: null, ref: null, old: null, new: null },
+            aiSwitches: { on: ["enabled"], off: ["documentDraftsEnabled"], unseen },
+          }),
+        ]),
+      });
+      await screen.findByRole("table");
+      expect(screen.getByText(sentence)).toBeTruthy();
+    },
+  );
+  test.each([
     ["de", "hat eine KI-Bewertung des Wertstroms o2c erstellt (Stand 0123456)"],
     ["en", "created an AI review of the value stream o2c (commit 0123456)"],
   ] as const)(

@@ -1,4 +1,4 @@
-import { ROUTES as API } from "@c4visual/api-contract";
+import { ROUTES as API, type ReplaceInterviewBriefingQuery } from "@c4visual/api-contract";
 import type { FastifyInstance } from "fastify";
 import {
   readInterviewBriefing,
@@ -39,19 +39,25 @@ export function registerInterviewBriefingRoutes(
     });
     return readInterviewBriefing(db);
   });
-  addContractRoute(app, API.restoreInterviewBriefing, async ({ params }, request) => {
+  /** The version the question named as the one that is replaced; a page from before names none. */
+  const baseOf = ({ replaces }: ReplaceInterviewBriefingQuery) =>
+    replaces === undefined ? {} : { baseVersion: Number(replaces) };
+  addContractRoute(app, API.restoreInterviewBriefing, async ({ params, query }, request) => {
     const kept = await found(params.version);
     await writeInterviewBriefing(db, recordAudit, actorOf(request), {
       action: "restore",
-      content: { briefing: kept.briefing, departmentNotes: kept.departmentNotes },
+      content: {
+        ...{ briefing: kept.briefing, departmentNotes: kept.departmentNotes },
+        ...baseOf(query),
+      },
       restoredFrom: kept.version,
     });
     return readInterviewBriefing(db);
   });
-  addContractRoute(app, API.resetInterviewBriefing, async (_input, request) => {
+  addContractRoute(app, API.resetInterviewBriefing, async ({ query }, request) => {
     await writeInterviewBriefing(db, recordAudit, actorOf(request), {
       action: "reset",
-      content: { briefing: "", departmentNotes: [] },
+      content: { briefing: "", departmentNotes: [], ...baseOf(query) },
     });
     return readInterviewBriefing(db);
   });

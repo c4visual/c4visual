@@ -38,6 +38,8 @@ version is not the draft, the draft keeps its version, the page says that there 
   and „Ansehen“ (`aria-label` „Version n ansehen“). The dialog „Projektbriefing · Version n“ loads
   the version (`interviewBriefingVersion`), shows its text pre-wrapped and its notes by element
   name and kind (an element `main` lacks: its id, „nicht mehr im Hauptstand“), read-only, and offers „Diese Version wiederherstellen“ for every version but the current.
+- **Both questions name the version they replace** (`interview-briefing-replaced.tsx`, #1047), by whom and since when, and that what is typed and not saved is lost with it. That version goes along (`replaces`), as it stood when
+  the question was opened: a reload meanwhile does not move it. Is another one current by then, the server writes nothing, the question names that one, and the button waits a second (`usePause`). Nothing is merged: the versions stay in the list.
 - Every write answers the whole state: it replaces the query's data, resets the draft to the new
   current version and reloads the audit log, which reads `interview-briefing-change` as
   „hat das Projektbriefing gespeichert (Version n)“, „… aus Version m wiederhergestellt

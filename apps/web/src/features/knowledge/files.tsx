@@ -2,19 +2,20 @@
  * The files of one upload into a source (#661): choosing them with both answers, what became of each, and what a person can do about it before the new
  * state is used.
  */
-import type {
-  KnowledgeConfirmation,
-  KnowledgeFile,
-  KnowledgeFileReason,
-  KnowledgeFilesResponse,
-  KnowledgeSource,
-  KnowledgeStateResponse,
+import {
+  changedValues,
+  type KnowledgeConfirmation,
+  type KnowledgeFile,
+  type KnowledgeFileReason,
+  type KnowledgeFilesResponse,
+  type KnowledgeSource,
+  type KnowledgeStateResponse,
 } from "@c4visual/api-contract";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Fragment, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Changes } from "../../components/changed-note";
+import { Changes, usePause } from "../../components/changed-note";
 import {
   DialogAnswer,
   DialogNote,
@@ -27,6 +28,7 @@ import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
 import { ApiRequestError, isOutcomeUnknown, orUnknown } from "../../lib/api";
+import { ChangedMeanwhile, type LostSave } from "../../lib/changed-meanwhile";
 import { cn } from "../../lib/utils";
 import { formatDate } from "../account/api-tokens";
 import { LINK_LOOK } from "../documents/document-look";
@@ -37,10 +39,13 @@ import type { Asked } from "./file-queue";
 import { isFormer, isMissing, isToBeReplaced, isUsable, willGo } from "./file-state";
 import {
   AnsweredSince,
+  type FileWords,
+  fileIn,
   knowledgeFilesQuery,
   saysOtherAnswers,
   useFileQueue,
   useKnowledgeFileWrites,
+  wordsOfFile,
 } from "./knowledge-data";
 import { Field, givenAnswers, KnowledgeQuestions } from "./questions";
 
@@ -696,6 +701,8 @@ function FileRow(props: {
               change.mutate({
                 ...{ file: file.id, name, title: file.title, leftOut: true },
                 ...{ version: file.version, edition: file.edition },
+                // Its words stay as they are stored.
+                was: { title: file.title, version: file.version, edition: file.edition },
               })
             }
           >
@@ -767,28 +774,62 @@ function CorrectDialog(props: {
   const { change } = useKnowledgeFileWrites(props.source);
   /** The file and its words when the dialog was opened: another edition may take its place meanwhile. */
   const [opened] = useState(file);
-  const [title, setTitle] = useState(file.title);
-  const [version, setVersion] = useState(file.version ?? "");
-  const [edition, setEdition] = useState(file.edition ?? "");
+  /** Its words as this person has seen them. */
+  const [base, setBase] = useState(() => wordsOfFile(file));
+  /** What was typed, also when it is the same as before (#1040); the rest shows what is stored, as far as the dialog has said so. */
+  const [typed, setTyped] = useState<Partial<Record<keyof FileWords, string>>>({});
+  const type = (name: keyof FileWords, value: string) =>
+    setTyped((was) => ({ ...was, [name]: value }));
+  /** The save before, when nobody knows yet whether it came in. */
+  const [lost, setLost] = useState<LostSave<Partial<FileWords>>>();
+  /** What is stored instead of a word that was typed back to what it was. */
+  const [passedOver, setPassedOver] = useState<FileWords>();
   const busy = change.isPending;
-  const missing = title.trim() === "" ? t("knowledge.dialog.required") : undefined;
   const code = change.error instanceof ApiRequestError ? change.error.code : undefined;
   const isReplaced = isInUse && (file.id !== opened.id || code === "not_found");
-  const isChanged = isInUse && !isReplaced && code === "conflict";
-  const wordsOf = (one: typeof file) => ({
-    ...{ title: one.title, version: one.version, edition: one.edition },
-  });
+  // Of a prepared one `conflict` says that a file is being read.
+  const isChanged =
+    !isReplaced &&
+    (passedOver !== undefined || code === (isInUse ? "conflict" : "changed_meanwhile"));
+  /** What the dialog names as stored now. */
+  const held = passedOver ?? wordsOfFile(file);
+  const was = isChanged ? held : base;
+  const title = typed.title ?? was.title;
+  const version = typed.version ?? was.version ?? "";
+  const edition = typed.edition ?? was.edition ?? "";
+  const missing = title.trim() === "" ? t("knowledge.dialog.required") : undefined;
+  const isPaused = usePause(isChanged ? (passedOver ?? change.error) : undefined);
   const submit = () => {
-    if (missing !== undefined || isReplaced) return;
+    if (missing !== undefined || isReplaced || isPaused) return;
+    const said = {
+      ...{ title: title.trim(), version: version.trim() || null, edition: edition || null },
+    };
     change.mutate(
       {
-        ...{ file: file.id, name: file.name, title: title.trim() },
-        version: version.trim() || null,
-        ...{ edition: edition || null, leftOut: false },
+        ...{ file: file.id, name: file.name, ...said, leftOut: false },
         // Once the words of somebody else stand in the dialog, saving again replaces those.
-        ...(isInUse ? { was: wordsOf(isChanged ? file : opened) } : {}),
+        ...{ was, lost, onLost: setLost },
+        onKnown: (known) => {
+          setLost(undefined);
+          setBase(known);
+        },
       },
-      { onSuccess: onClose },
+      {
+        onSuccess: (answer) => {
+          const now = fileIn(answer, file.id);
+          const isKept =
+            now && changedValues(wordsOfFile(now), said).some((name) => typed[name] !== undefined);
+          if (isKept) setPassedOver(wordsOfFile(now));
+          else onClose();
+        },
+        onError: (error) => {
+          const now =
+            error instanceof ChangedMeanwhile
+              ? fileIn(error.now as KnowledgeFilesResponse, file.id)
+              : undefined;
+          setPassedOver(now && wordsOfFile(now));
+        },
+      },
     );
   };
   return (
@@ -808,7 +849,7 @@ function CorrectDialog(props: {
               disabled={busy}
               aria-invalid={missing !== undefined}
               aria-describedby={missing === undefined ? undefined : `${id}-title-error`}
-              onChange={(event) => setTitle(event.currentTarget.value)}
+              onChange={(event) => type("title", event.currentTarget.value)}
               className={fieldClass(missing, "min-h-10 px-2.5")}
             />
             <FieldError id={`${id}-title-error`} text={missing} />
@@ -819,7 +860,7 @@ function CorrectDialog(props: {
               value={version}
               maxLength={LABEL_MAX}
               disabled={busy}
-              onChange={(event) => setVersion(event.currentTarget.value)}
+              onChange={(event) => type("version", event.currentTarget.value)}
               className={fieldClass(undefined, "min-h-10 px-2.5")}
             />
           </Field>
@@ -834,7 +875,7 @@ function CorrectDialog(props: {
               value={edition}
               disabled={busy}
               aria-describedby={`${id}-edition-help`}
-              onChange={(event) => setEdition(event.currentTarget.value)}
+              onChange={(event) => type("edition", event.currentTarget.value)}
               className={fieldClass(undefined, "min-h-10 px-2.5")}
             />
           </Field>
@@ -848,8 +889,8 @@ function CorrectDialog(props: {
               <DialogNote role="alert">
                 <p className="m-0">{t("knowledge.files.error.changed")}</p>
                 <p className="m-0 my-1 break-words">
-                  {t("knowledge.files.named", { title: file.title })}
-                  <Named file={file} />
+                  {t("knowledge.files.named", { title: held.title })}
+                  <Named file={held} />
                 </p>
                 <p className="m-0">{t("knowledge.files.error.replaces")}</p>
               </DialogNote>
@@ -873,7 +914,7 @@ function CorrectDialog(props: {
           <Button onClick={onClose} disabled={busy}>
             {t("knowledge.cancel")}
           </Button>
-          <Button variant="primary" onClick={submit} disabled={busy || isReplaced}>
+          <Button variant="primary" onClick={submit} disabled={busy || isReplaced || isPaused}>
             {t("knowledge.save")}
           </Button>
         </div>

@@ -275,3 +275,108 @@ describe("colour profile routes", () => {
     );
   });
 });
+
+describe("a change says what was seen, and only what was changed is written (#1047)", () => {
+  type Said = { name: string; colours: Record<string, Record<string, string>> };
+  const SEEN: Said = { name: "Cloud", colours: { hosting: { saas: "red", on_premises: "green" } } };
+  async function profile(saved: Said = SEEN) {
+    const { server, cookie } = await asAdmin();
+    const { id } = (await call(server, cookie, "POST", ADMIN_URL, saved)).json();
+    const put = async (payload: object) => {
+      const answer = await call(server, cookie, "PUT", `${ADMIN_URL}/${id}`, payload);
+      return { status: answer.statusCode, code: answer.json().code };
+    };
+    return {
+      ...{ server, cookie, put },
+      save: (change: Partial<Said>, seen: Said = saved) => put({ ...seen, ...change, seen }),
+      stored: async () => {
+        const [row] = await server.db.select().from(colourProfiles);
+        return { name: row?.name, colours: row?.colours };
+      },
+    };
+  }
+
+  test("two admins at two colours, one of them new and one reset, and a new name: all of it stays", async () => {
+    const { save, stored } = await profile();
+    await save({ colours: { hosting: { saas: "blue", on_premises: "green" } } });
+    await save({ colours: { hosting: { saas: "red" }, criticality: { critical: "violet" } } });
+    expect(await save({ name: "Cloud zuerst" })).toMatchObject({ status: 200 });
+    expect(await stored()).toEqual({
+      ...{ name: "Cloud zuerst" },
+      colours: { hosting: { saas: "blue" }, criticality: { critical: "violet" } },
+    });
+    // The colours of an open window do not bring the old name back.
+    await save(
+      { colours: { hosting: { saas: "red", on_premises: "pink" } } },
+      {
+        ...SEEN,
+        colours: { hosting: { saas: "red" } },
+      },
+    );
+    expect((await stored()).name).toBe("Cloud zuerst");
+  });
+
+  test.each<[string, Partial<Said>, Partial<Said>]>([
+    [
+      "the same colour",
+      { colours: { hosting: { saas: "blue" } } },
+      { colours: { hosting: { saas: "pink", on_premises: "green" } } },
+    ],
+    [
+      "a colour one of them resets",
+      { colours: { hosting: { saas: "blue", on_premises: "green" } } },
+      { colours: { hosting: { on_premises: "green" } } },
+    ],
+    ["the name", { name: "Ihrer" }, { name: "Meiner" }],
+  ])("%s changed by both to different things: nothing is written", async (_, theirs, mine) => {
+    const { save, stored } = await profile();
+    expect(await save(theirs)).toMatchObject({ status: 200 });
+    const now = await stored();
+    expect(await save(mine)).toEqual({ status: 409, code: "changed_meanwhile" });
+    expect(await stored()).toEqual(now);
+    expect(await save(mine, now as Said)).toMatchObject({ status: 200 });
+    expect(await stored()).toMatchObject(mine);
+  });
+
+  test("a page from before says nothing of what it saw, is never refused and replaces it as before", async () => {
+    const { save, put, stored } = await profile();
+    await save({ name: "Ihrer", colours: { hosting: { saas: "blue" } } });
+    expect(await put(SEEN)).toMatchObject({ status: 200 });
+    expect(await stored()).toEqual(SEEN);
+  });
+
+  test("a new name that another profile has is still „taken“, also one that both wanted", async () => {
+    const { server, cookie, save } = await profile();
+    await call(server, cookie, "POST", ADMIN_URL, { name: "Vergeben", colours: {} });
+    expect(await save({ name: "vergeben" })).toEqual({ status: 409, code: "conflict" });
+  });
+
+  test("the largest profile that could be saved still can, and two halves that are too much together are refused", async () => {
+    // A hundred properties with a hundred values, some 900 KB.
+    const names = (count: number, by: string) =>
+      Array.from({ length: count }, (_, n) => `${by}${n}`);
+    const long = "wert_".padEnd(75, "x");
+    const colours = Object.fromEntries(
+      names(100, "eigenschaft_").map((property) => [
+        property,
+        Object.fromEntries(names(100, long).map((value) => [value, "orange"])),
+      ]),
+    );
+    const { save, stored } = await profile({ name: "Alles", colours });
+    expect(JSON.stringify(colours).length).toBeGreaterThan(850_000);
+    const [first] = Object.keys(colours) as [string];
+    const changed = { ...colours, [first]: { ...colours[first], [`${long}0`]: "blue" } };
+    expect(await save({ colours: changed })).toMatchObject({ status: 200 });
+    expect((await stored()).colours).toEqual(changed);
+    // One more property of each: each alone fits, both do not.
+    const { [first]: _, ...fewer } = colours;
+    await save({ colours: fewer }, { name: "Alles", colours: changed });
+    const seen = { name: "Alles", colours: fewer };
+    expect(await save({ colours: { ...fewer, a: { b: "red" } } }, seen)).toMatchObject({
+      status: 200,
+    });
+    expect(await save({ colours: { ...fewer, c: { d: "red" } } }, seen)).toMatchObject({
+      code: "changed_meanwhile",
+    });
+  });
+});

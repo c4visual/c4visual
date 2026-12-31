@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AI_CONNECTION_OUTCOMES } from "./ai-settings";
+import { AI_CONNECTION_OUTCOMES, AI_SWITCHES } from "./ai-settings";
 import { Area } from "./areas";
 import { Origin } from "./changes";
 import { ColourProfileAction, ColourProfileId } from "./colour-profiles";
@@ -520,6 +520,18 @@ export const AuditDocumentDraft = z.object({
 
 export type AuditDocumentDraft = z.infer<typeof AuditDocumentDraft>;
 
+/**
+ * The switches an `ai-settings-change` event turned on or off; left out when it turned none. `unseen`: the request did not say what its sender saw, so it came from a page of a version
+ * before 0.6.7 or from a program, and may have turned on again what somebody else had just turned off (#1047).
+ */
+export const AuditAiSwitches = z.object({
+  on: z.array(z.enum(AI_SWITCHES)),
+  off: z.array(z.enum(AI_SWITCHES)),
+  unseen: z.boolean(),
+});
+
+export type AuditAiSwitches = z.infer<typeof AuditAiSwitches>;
+
 /** The report of a reader a `reader-report-delete` event deleted (ADR-0052): never its text. */
 export const AuditReaderReport = z.object({
   id: ReaderReportId,
@@ -539,7 +551,7 @@ export type AuditReaderReport = z.infer<typeof AuditReaderReport>;
  * events `roleMapping`, role-assignment events `roleAssignment`, a `proposal-redact` event
  * `proposal` and `redaction`, a `sessions-end` event `sessions`, a `comment-delete` event
  * `proposal` and `comment`, a `proposal-edit` event `proposal` and `edit`, an
- * `ai-connection-check` event `aiCheck`, `login` and `login-failed` events `login`,
+ * `ai-connection-check` event `aiCheck`, an `ai-settings-change` event that turned a switch `aiSwitches`, `login` and `login-failed` events `login`,
  * `mail-queue` events `proposal` and `mail`, `local-account` events `account`,
  * `colour-profile` events `colourProfile`, `interview-briefing-change` events `briefing` and
  * `interview-pending` events `pendingInvitation`, `interview-mail` events `invitationMail` and
@@ -580,6 +592,8 @@ export const AuditEntry = z.object({
   edit: AuditProposalEdit.nullable().optional(),
   /** Set on an `ai-connection-check` event only; left out on every other event. */
   aiCheck: AuditAiCheck.nullable().optional(),
+  /** Set on an `ai-settings-change` event that turned a switch only; left out on every other event. */
+  aiSwitches: AuditAiSwitches.nullable().optional(),
   /** Set on a `login` or `login-failed` event only; left out on every other event. */
   login: AuditLogin.nullable().optional(),
   /** Set on a `mail-queue` event only (ADR-0036); left out on every other event. */

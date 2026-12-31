@@ -188,7 +188,10 @@ const FileWords = z.strictObject({
 /** Body of `changeKnowledgeFile`. A file that was left out comes back only by being sent again; one in use cannot be left out. */
 export const ChangeKnowledgeFileRequest = FileWords.extend({
   leftOut: z.boolean(),
-  /** What the person saw before the change. Required for a file in use, which several people may correct: nobody writes over the words of another unseen. */
+  /**
+   * What the person saw before the change. Required for a file in use, which several people may correct: nobody writes over the words of another unseen. A prepared one without it (a page
+   * of an earlier version) takes all three.
+   */
   was: FileWords.optional(),
 });
 

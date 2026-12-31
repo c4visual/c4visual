@@ -3,7 +3,6 @@ import {
   INTERVIEW_DEPARTMENT_NOTE_MAX_BYTES,
   INTERVIEW_DEPARTMENT_NOTES_MAX,
   INTERVIEW_ORG_NOTES_MAX_BYTES,
-  type InterviewBriefingAuthor,
   type InterviewBriefingResponse,
   type InterviewBriefingVersionSummary,
   utf8Bytes,
@@ -11,6 +10,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { type ChangeEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { usePause } from "../../components/changed-note";
 import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
@@ -43,6 +43,7 @@ import {
   interviewBriefingVersionQuery,
   useWriteInterviewBriefing,
 } from "./interview-briefing-query";
+import { ReplacedNote, type ReplacedVersion, useAuthorText } from "./interview-briefing-replaced";
 import { filterOrgTree, type OrgTreeNode, orgKeyMatches, orgNodes } from "./org-tree";
 import { useMainOrgTree, useMainOrgTreeState } from "./role-mappings-page";
 
@@ -145,6 +146,13 @@ function BriefingForm(props: {
   const [fileError, setFileError] = useState<BriefingFileError>();
   const [confirmReset, setConfirmReset] = useState(false);
   const [viewing, setViewing] = useState<number>();
+  /** The version that restoring or resetting replaces, as the open question names it (#1047): a newer one is never replaced before it was named. */
+  const [replaced, setReplaced] = useState<ReplacedVersion>({ of: data.current });
+  const isPaused = usePause(replaced.since);
+  const ask = (open: () => void) => {
+    setReplaced({ of: data.current });
+    open();
+  };
   const [filter, setFilter] = useState("");
   /** The control that takes the focus after a note is added or removed. */
   const [focusAfter, setFocusAfter] = useState<{ key: string; on: "note" | "add" | "invalid" }>();
@@ -237,9 +245,21 @@ function BriefingForm(props: {
     } catch (error) {
       if (isForbidden(error)) props.onForbidden();
       if (isOutcomeUnknown(error)) setForm(briefingLost);
-      if (isStale(error)) await settle(form.isLost ? "own" : "other");
+      if (isStale(error)) {
+        if (input.kind === "save") await settle(form.isLost ? "own" : "other");
+        else await nameNewer();
+      }
       return false;
     }
+  }
+  /** Restoring or resetting would have replaced a version the question did not name: it names that one now. */
+  async function nameNewer() {
+    setIsSettling(true);
+    const now = await props.onReload();
+    setIsSettling(false);
+    setReplaced(({ of }) =>
+      now === undefined ? { of, since: "unread" } : { of: now.current, since: now },
+    );
   }
   /** Another admin saved meanwhile: what is there now comes into the untouched texts, and it is told with it, also when somebody has typed on. */
   async function settle(by: "own" | "other") {
@@ -484,7 +504,7 @@ function BriefingForm(props: {
             onClick={() => {
               // An earlier failed reset is not this one's; a failed save stays shown.
               if (failed("reset")) write.reset();
-              setConfirmReset(true);
+              ask(() => setConfirmReset(true));
             }}
           >
             {t("admin.aiSettings.briefing.reset")}
@@ -536,7 +556,7 @@ function BriefingForm(props: {
           <VersionTable
             versions={data.versions}
             current={data.current?.version}
-            onView={setViewing}
+            onView={(version) => ask(() => setViewing(version))}
           />
         )}
       </Panel>
@@ -569,22 +589,27 @@ function BriefingForm(props: {
               {t("admin.aiSettings.briefing.resetDescription")}
             </DialogDescription>
           </div>
-          {failed("reset") && (
+          {failed("reset") && !isStale(write.error) && (
             <div className="px-[18px] py-4">
               <DialogNote role="alert">
                 {t(orUnknown(write.error, "admin.aiSettings.briefing.saveError"))}
               </DialogNote>
             </div>
           )}
+          <div className="flex flex-col gap-3 px-[18px] pt-4 pb-4 text-sm">
+            <ReplacedNote {...replaced} title="notReset" hasUnsaved={!unchanged} />
+          </div>
           <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
             <Button disabled={pending} onClick={() => setConfirmReset(false)}>
               {t("admin.aiSettings.back")}
             </Button>
             <Button
               variant="primary"
-              disabled={pending}
+              disabled={pending || isPaused}
               onClick={() =>
-                void run({ kind: "reset" }, "reset").then((ok) => ok && setConfirmReset(false))
+                void run({ kind: "reset", replaces: replaced.of?.version }, "reset").then(
+                  (ok) => ok && setConfirmReset(false),
+                )
               }
             >
               {t(
@@ -601,7 +626,9 @@ function BriefingForm(props: {
         summary={data.versions.find((version) => version.version === viewing)}
         current={data.current?.version === viewing}
         pending={pending}
-        failed={failed("restore") ? write.error : null}
+        isPaused={isPaused}
+        failed={failed("restore") && !isStale(write.error) ? write.error : null}
+        replaced={<ReplacedNote {...replaced} title="notRestored" hasUnsaved={!unchanged} />}
         onClose={() => {
           if (!pending) {
             if (failed("restore")) write.reset();
@@ -609,9 +636,10 @@ function BriefingForm(props: {
           }
         }}
         onRestore={(version) =>
-          void run({ kind: "restore", version }, { restored: version }).then(
-            (ok) => ok && setViewing(undefined),
-          )
+          void run(
+            { kind: "restore", version, replaces: replaced.of?.version },
+            { restored: version },
+          ).then((ok) => ok && setViewing(undefined))
         }
       />
     </>
@@ -755,14 +783,6 @@ function ByteCount(props: { readonly id: string; readonly used: number; readonly
   );
 }
 
-function useAuthorText() {
-  const { t } = useTranslation();
-  return (author: InterviewBriefingAuthor) =>
-    author.deleted
-      ? t("admin.audit.deletedUser")
-      : (author.displayName ?? author.id ?? t("admin.aiSettings.briefing.unknownAuthor"));
-}
-
 function useActionText() {
   const { t } = useTranslation();
   return (version: InterviewBriefingVersionSummary) =>
@@ -852,7 +872,11 @@ function VersionDialog(props: {
   readonly summary: InterviewBriefingVersionSummary | undefined;
   readonly current: boolean;
   readonly pending: boolean;
+  /** The question names another version since a moment. */
+  readonly isPaused: boolean;
   readonly failed: Error | null;
+  /** What restoring replaces. */
+  readonly replaced: ReactNode;
   readonly onClose: () => void;
   readonly onRestore: (version: number) => void;
 }) {
@@ -879,6 +903,8 @@ function VersionDialog(props: {
             current={props.current}
             pending={props.pending}
             failed={props.failed}
+            isPaused={props.isPaused}
+            replaced={props.replaced}
             onClose={props.onClose}
             onRestore={props.onRestore}
           />
@@ -893,7 +919,11 @@ function VersionBody(props: {
   readonly summary: InterviewBriefingVersionSummary | undefined;
   readonly current: boolean;
   readonly pending: boolean;
+  /** The question names another version since a moment. */
+  readonly isPaused: boolean;
   readonly failed: Error | null;
+  /** What restoring replaces. */
+  readonly replaced: ReactNode;
   readonly onClose: () => void;
   readonly onRestore: (version: number) => void;
 }) {
@@ -968,6 +998,9 @@ function VersionBody(props: {
       </div>
       <div className="flex flex-col gap-4 px-[18px] py-4">
         {body}
+        {!props.current && version !== undefined && (
+          <div className="flex flex-col gap-3 text-sm">{props.replaced}</div>
+        )}
         {props.failed !== null && (
           <DialogNote role="alert">
             {t(orUnknown(props.failed, "admin.aiSettings.briefing.restoreError"))}
@@ -981,7 +1014,7 @@ function VersionBody(props: {
         {!props.current && version !== undefined && (
           <Button
             variant="primary"
-            disabled={props.pending}
+            disabled={props.pending || props.isPaused}
             onClick={() => props.onRestore(props.version)}
           >
             {t(
