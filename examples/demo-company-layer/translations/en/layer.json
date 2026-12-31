@@ -1,0 +1,6 @@
+{
+  "Ist-Stand Q3 2026: Muster Antriebstechnik, Versandaufträge noch von Hand im Speditionsportal": "As-is state Q3 2026: Muster Antriebstechnik, shipping orders still entered by hand in the carrier portal",
+  "Ist-Stand Q3 2026, vor der Anbindung des Speditionsportals an die Lagerverwaltung": "As-is state Q3 2026, before the carrier portal was connected to the warehouse management",
+  "Lagerverwaltung übergibt Versandaufträge automatisch an das Speditionsportal": "Warehouse management hands shipping orders over to the carrier portal by itself",
+  "Soll 2027 „ERP-Konsolidierung Montagewerk“ und „Eigenes DWH“: das Montagewerk plant und meldet im zentralen ERP, der Prüfstand meldet über die Prüfstandsoftware, Werksbericht und Managementberichte auf dem eigenen DWH": "Target 2027 “ERP consolidation of the assembly plant” and “Own DWH”: the assembly plant plans and confirms in the central ERP, the test bench reports through the test bench software, plant report and management reports on the company's own DWH"
+}

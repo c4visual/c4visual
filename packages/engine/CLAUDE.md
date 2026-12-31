@@ -74,6 +74,7 @@ src/
   step-sequences.ts              BPMN order and lanes per process (internal)
   layout-findings.ts             C4V-FILE-006, C4V-PR-008 (internal)
   apply-operations.ts            applyOperations and its result types; composeRenames
+  exchange-texts.ts              exchangeTexts: a workspace with other words (#1027)
   operation-summary.ts           summarizeOperation
   plan-hash.ts                   planHashOf, sha256Hex
   process-draft.ts               planProcessDraft, planProcessDiagram, validateProcessDraftResult

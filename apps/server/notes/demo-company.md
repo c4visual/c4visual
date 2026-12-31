@@ -22,6 +22,11 @@ from the demo layer `examples/demo-company-layer` on `examples/demo-company` ([i
   layer's own test (the engine test cannot import the server); `test/demo-patch-reader.test.ts`
   cross-checks the two on the layer's patches and broken variants of them (hunks, files
   and error messages), so change both readers together.
+- **Another language (#1027):** `readDemoLayer(dir, "en")` plays the German steps, patches included, and then exchanges the texts of the finished files (`demo/demo-texts.ts`, the engine's `exchangeTexts`): `.c4v` texts by their place in
+  the syntax tree, names in drawings by their attribute, whole documents, messages and the snapshot's note, comments that are listed, and `defaultLocale`. A text is addressed by its German words, so nothing has to say that it has changed.
+  **A text without a translation refuses the whole language, before anything is written:** half a company in each of two languages would look like a mistake of the model. So a layer of somebody's own (`C4V_DEMO_DIR`) without
+  `translations/en`, or with an old list, loads in German as before and not in English. German never touches this code, and the parser is loaded only for another language. While `translations/en/todo.json` names a piece, nothing offers English yet.
+  Pinned in `test/demo-texts.test.ts`: the same elements, links and findings in all three states, the same figures, no German left.
 - **The pictures** the documents name are files beside the layer (`pictures/*.png`, since git holds none).
   `demo/demo-pictures.ts` cleans them like an upload and stores them after the check and before the first commit
   (`PictureService.addCleaned`, all or none), for `loadDemoRefs` too: a full store refuses with

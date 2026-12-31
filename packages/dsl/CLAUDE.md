@@ -81,6 +81,7 @@ src/
   names.ts, path-segments.ts, scope-*.ts, reference-positions.ts   keys, dot paths, scoping (spec §4, §16)
   linking-checks.ts, value-checks.ts, property-values.ts, statement-checks.ts   REF/ID/FILE/VAL/SYN-002
   syntax-errors.ts, lexer.ts, expected-tokens.ts, recovered-names.ts   syntax diagnostics, hostile-file guards
+  text-places.ts                         which strings are texts for people (OTHER_STRINGS: the rest)
   model-builder.ts, value-converter.ts   AST → PartialModel[] (spec §14 step 3), literal conversion
   source-files.ts, suggestions.ts, diagnostic.ts, monarch.ts   entry points and helpers
   edit/                text-edit core, primitives, reference text, rename, planOperation; ops/ = planners

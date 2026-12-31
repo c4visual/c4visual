@@ -24,6 +24,7 @@ companies, places, vendors and URLs are fictional.
 | `pictures/` | The pictures the company's documents name, see [below](#the-pictures) |
 | `knowledge/` | The knowledge sources of the company's ERP, MES and CRM, see [below](#the-knowledge-sources) |
 | `approvals.json` | The texts that come approved, see [below](#the-approvals) |
+| `translations/en/` | The English texts of the demo company, see [below](#the-other-language) |
 | `import/` | Excel/CSV samples for the import: `systeminventar.xlsx` (three sheets) and `systeme.csv` (`;`, Windows-1252), saved by Excel; [its README](import/README.md) lists what each row does |
 
 ## The manifest
@@ -39,7 +40,8 @@ which a loader runs in order on an empty repository:
 
 The steps: the predecessor onto `main` → `snapshot/ist-2026-q3` → the demo company onto `main`
 → `scenario/soll-2027` from `main` → the scenario overlay onto `scenario/soll-2027`. Names are
-ref slugs (`RefSlug`); messages and the note are German, like a real customer's history.
+ref slugs (`RefSlug`); messages and the note are German, like a real customer's history
+(in the English demo company they are English).
 
 ## The patches
 
@@ -120,6 +122,27 @@ cp -r <repo>/examples/demo-company base && rm base/README.md && cp -r base soll
 # edit soll/…
 git -c core.autocrlf=false diff --no-index base soll | sed -e 's#a/base/#a/#g' -e 's#a/soll/#a/#g' -e 's#b/soll/#b/#g' -e '/^index /d'   > <repo>/examples/demo-company-layer/scenario.patch
 ```
+
+## The other language
+
+The demo company exists in English, too (#1027). The German one is the source: files, ids, links, dates and figures are made once, there. `translations/en/` holds only words, and the server exchanges them
+when it reads the layer, after the patches. So neither the patches nor the files exist twice.
+
+| File | Content |
+|---|---|
+| `names.json` | The word list: departments, roles, systems, sites, vendors, and whatever stands in several pieces. An established word is decided here and used in all other lists |
+| `catalog.json`, `departments.json`, `drawings.json`, `layer.json` | The other texts of `catalog/`, of `departments/`, the names in the `.bpmn` files, and the messages of `demo.json` |
+| `kept.json` | What stays as it is, because it is no word of a language: `active`, `ERP`, a company's name |
+| `documents/…`, `documents.json` | The documents as whole files, below the paths of the German ones, and the hash of the German file each was made from |
+| `comments.json` | Comments of the `.c4v` files that are German, line by line |
+| `todo.json` | The pieces that are not translated yet. While there is one, nothing offers English |
+
+- **An entry is `"German text": "English text"`**, the whole text between the quotes. A description of several lines is one line here. The same German text is the same English one everywhere. Where a file needs another word, the entry says so:
+  `"Wareneingang @departments/logistik/logistik.c4v"` is the role „Goods Receiving“, while the record is a „Goods receipt“.
+- **Whoever changes a German text** runs `node scripts/demo-texts.mjs`: it names the text that has no English one and the entry nobody needs any more. For a document it says that the German one has changed; after the English one
+  is up to date, `--seen <path>` notes that. `--list catalog` prints what a piece still lacks, and `--out <folder>` writes the English demo company for an editor.
+- **Names of tables and columns stay German** (`RECHNUNGSKOPF`, `KUNDEN_NR`): they are the physical names of the company's database, and the data dictionary has the same ones.
+- **What the translation must keep** (`apps/server/test/demo-texts.test.ts`): the figures of each text, the elements, links and findings of all three states. No German word is left. Nothing is invented: no new company, product or person.
 
 ## The pictures
 

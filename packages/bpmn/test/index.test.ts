@@ -10,6 +10,7 @@ test("the package exports exactly the documented runtime API", () => {
     "bpmnUnlistedChanges",
     "checkBpmnLinks",
     "diffBpmn",
+    "exchangeNames",
     "flowGraph",
     "generateBpmn",
     "parseBpmn",

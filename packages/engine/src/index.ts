@@ -29,6 +29,7 @@ export {
   type CompilerOptions,
   createCompiler,
 } from "./compiler";
+export { exchangeTexts } from "./exchange-texts";
 export { summarizeOperation } from "./operation-summary";
 export { planHashOf } from "./plan-hash";
 export {

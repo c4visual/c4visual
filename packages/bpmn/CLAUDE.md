@@ -57,6 +57,7 @@ src/
   types.ts           BpmnDocument and the parse result
   parse.ts           parseBpmn, parseBpmnFiles, bpmnFilePaths, DOCTYPE guard
   order.ts           stepOrder
+  exchange-names.ts  exchangeNames: other words for the names of a drawing (#1027)
   flow.ts            flowGraph (successors, pools, unreached; ADR-0030)
   link-events.ts     connectLinks: throwing → catching link events of one name and process level
   branches.ts        processBranches: the ways a process can take, and the nodes only one leads to (#578)

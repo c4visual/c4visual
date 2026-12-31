@@ -150,6 +150,8 @@ Everything is exported from `src/index.ts`; `test/index.test.ts` pins the runtim
   alone goes on stands on that way. A stray node with no way in is no start where the drawing has a start event. For `testCaseCoverage` in `model`.
   Not told apart, because the parser does not read it: a condition on a flow without a label; a compensation event, whose handler hangs on an
   association, so the event is a branch without a step and the handler stands on none; an error end event, which leads on out of its sub-process as in `flowGraph`.
+- **`exchangeNames(xml, exchange)`**: the document with other words for each `name`, note (`text`) and description (`documentation`), told by element and attribute and never by searching; everything else
+  stays byte for byte. For the demo company in another language (#1027), through the engine's `exchangeTexts`.
 - **`checkBpmnLinks(model, files) → { diagnostics, coverage }`**: runs `bpmnLinkRules` (one module
   per code in `src/rules/`, `{ code, severity, check(context) }` like the model rules) over every
   process with a `bpmnFile`, and `unknownDescribedSteps` (C4V-DOC-004, `src/rules/doc-004.ts`) over every
