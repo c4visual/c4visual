@@ -35,6 +35,8 @@ src/
   lexer.ts              the lexer's guards against hostile files: an unclosed block comment
                         is one token, the tokens end at a block nested deeper than 32
   expected-tokens.ts    FIRST sets from the grammar for the `expected` param; soft keywords as ID
+  text-places.ts        exchangeTexts: other words for the texts people read, by their place; OTHER_STRINGS: the
+                        strings that are none (a new STRING of the grammar joins one of the two, tested)
   value-converter.ts    STRING escapes, """text block""" indentation
   diagnostic.ts         Diagnostic = the model's Diagnostic with a required source
   monarch.ts            @c4visual/dsl/monarch: the generated Monarch grammar, no Langium

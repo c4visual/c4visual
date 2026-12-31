@@ -56,6 +56,12 @@ export {
   type SyntaxServices,
   syntaxDiagnostics,
 } from "./syntax-errors.js";
+export {
+  exchangeTexts,
+  OTHER_STRINGS,
+  type StringPlace,
+  type TextPlace,
+} from "./text-places.js";
 export { closestAllowedValue } from "./value-checks.js";
 export { C4visualValueConverter, convertString, convertTextBlock } from "./value-converter.js";
 export {

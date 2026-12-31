@@ -10,6 +10,7 @@ import {
   planProcessDiagram,
   planProcessDraft,
 } from "@c4visual/engine";
+import { translateDemo } from "../demo/demo-exchange.ts";
 import { compareDiagramPairs } from "./compare-diagram-pairs.ts";
 import { serveCompiles } from "./compile-pool.ts";
 import { diagramBranches, diagramNodes } from "./diagram-nodes.ts";
@@ -26,4 +27,5 @@ serveCompiles(
   compareDiagramPairs,
   diagramNodes,
   diagramBranches,
+  translateDemo,
 );
