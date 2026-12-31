@@ -49,17 +49,10 @@ describe("the memory of saves", () => {
   test("a refusal is told again, and a failure without its reason", async () => {
     const memory = new RequestMemory();
     const refused = () => Promise.reject(new ApiProblem("ref_changed", "moved", { preview: 1 }));
-    for (let time = 0; time < 2; time++) {
-      await expect(memory.run(keyOf(1), 200, refused)).rejects.toMatchObject({
-        code: "ref_changed",
-        details: { preview: 1 },
-      });
-    }
-    expect(await memory.outcome(keyOf(1))).toEqual({
-      state: "ended",
-      status: 409,
-      body: { code: "ref_changed", message: "moved", details: { preview: 1 } },
-    });
+    const body = { code: "ref_changed", message: "moved", details: { preview: 1 } };
+    await expect(memory.run(keyOf(1), 200, refused)).rejects.toMatchObject(body);
+    await expect(memory.run(keyOf(1), 200, refused)).rejects.toMatchObject({ status: 409, body });
+    expect(await memory.outcome(keyOf(1))).toEqual({ state: "ended", status: 409, body });
     const broken = () => Promise.reject(new Error("disk full at /srv/repo"));
     await expect(memory.run(keyOf(2), 200, broken)).rejects.toThrow("disk full");
     const outcome = await memory.outcome(keyOf(2));
@@ -73,10 +66,9 @@ describe("the memory of saves", () => {
     const refused = (): Promise<string> => {
       throw new ApiProblem("invalid_changes", "nothing to do");
     };
-    for (let time = 0; time < 2; time++)
-      await expect(memory.run(keyOf(1), 200, refused)).rejects.toMatchObject({
-        code: "invalid_changes",
-      });
+    const code = "invalid_changes";
+    await expect(memory.run(keyOf(1), 200, refused)).rejects.toMatchObject({ code });
+    await expect(memory.run(keyOf(1), 200, refused)).rejects.toMatchObject({ body: { code } });
     expect(await memory.outcome(keyOf(1), 0)).toMatchObject({ state: "ended", status: 422 });
     now = REPEAT_LIMITS.keptMs;
     expect(await memory.outcome(keyOf(1), 0)).toBeUndefined();

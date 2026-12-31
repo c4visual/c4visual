@@ -28,6 +28,9 @@ import type { KnowledgeSites, OnSiteRest, SiteReading } from "./sites.ts";
 /** How often it looks for what is due, and for finished updates nobody has settled. */
 export const KNOWLEDGE_UPDATES_INTERVAL_MS = 60_000;
 
+/** For so long after its end an update may still be settled: `run` looks every minute. */
+const SETTLING_MS = 5 * KNOWLEDGE_UPDATES_INTERVAL_MS;
+
 const WEEK_MS = 7 * 24 * 60 * 60_000;
 
 type Rhythm = (typeof KNOWLEDGE_RHYTHMS)[number];
@@ -70,7 +73,7 @@ export class SiteUpdates {
       dueAt: updateDueAt?.toISOString() ?? null,
       waitsFor: isDue && last !== null ? ((await this.waitsFor(id, last)) ?? "look") : null,
       haltedSince: source.updateHaltedAt?.toISOString() ?? null,
-      held: await this.heldOf(id, last),
+      ...(await this.heldOf(source, last)),
       picturesGone: await this.goneOf(source),
     };
   }
@@ -300,18 +303,31 @@ export class SiteUpdates {
     });
   }
 
-  private async heldOf(id: string, last: SiteReading | null): Promise<KnowledgeUpdates["held"]> {
+  /** The prepared state, and why it did not go live by itself. */
+  private async heldOf(
+    { id, liveState }: SourceRow,
+    last: SiteReading | null,
+  ): Promise<Pick<KnowledgeUpdates, "open" | "settling" | "held">> {
     const open = await openState(this.db, id);
-    if (open === undefined) return null;
+    if (open === undefined) return { open: null, held: null };
     const [site] = await this.db
       .select()
       .from(knowledgeSites)
       .where(eq(knowledgeSites.state, open.id));
-    if (site?.heldFor == null) return null;
+    if (site?.heldFor == null) {
+      // What cannot be settled for whatever reason does not bar a person for ever.
+      const isRecent = (open.endedAt?.getTime() ?? Infinity) > this.now().getTime() - SETTLING_MS;
+      const settling = site?.isUpdate === true && liveState !== null && isRecent;
+      return { open: open.id, settling, held: null };
+    }
     return {
-      for: site.heldFor,
-      licenceBefore: last?.licence ?? null,
-      licenceNow: site.licence,
+      open: open.id,
+      settling: false,
+      held: {
+        for: site.heldFor,
+        licenceBefore: last?.licence ?? null,
+        licenceNow: site.licence,
+      },
     };
   }
 

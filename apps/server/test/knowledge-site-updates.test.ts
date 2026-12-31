@@ -1,5 +1,5 @@
 // Reading a site again, by a click or by a schedule (#663): when it begins, what it waits for, and when it goes live by itself.
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { describe, expect, test } from "vitest";
 import { knowledgeSites, knowledgeSources, knowledgeStates } from "../src/db/schema.ts";
 import { sessionFor, useTestServer } from "./helpers.ts";
@@ -91,6 +91,7 @@ describe("the schedule", () => {
       dueAt: null,
       waitsFor: null,
       haltedSince: null,
+      open: null,
       held: null,
       picturesGone: null,
     };
@@ -334,7 +335,10 @@ describe("a finished update", () => {
     await w.click();
     const before = await w.live();
     await w.readAll(await w.take("wiki"), [""]);
-    expect((await w.about()).held).toMatchObject({ for: ["fewer-pages"] });
+    // It names the state it is about, so that nobody takes it for the reason of another one (#998).
+    expect(await w.about()).toMatchObject({
+      ...{ open: (await w.state()).id, settling: false, held: { for: ["fewer-pages"] } },
+    });
     expect(await w.live()).toEqual(before);
     expect(await w.waiting()).toEqual(["decide"]);
     // Looked at once: the next look leaves it alone, and an Expert may use it all the same.
@@ -459,6 +463,12 @@ describe("a finished update", () => {
     await w.entrance.end(id, "complete");
     expect(await w.states()).toEqual(["live person", "complete person"]);
     expect(await w.waiting()).toEqual([]);
+    // Nobody is asked about it before that, or the reasons to look twice would be missing (#998).
+    expect(await w.about()).toMatchObject({ settling: true, held: null });
+    // But not for ever, should it never succeed.
+    await w.server.db.execute(sql`
+      update knowledge_states set ended_at = ended_at - interval '10 minutes' where status = 'complete'`);
+    expect(await w.about()).toMatchObject({ settling: false, held: null });
     await w.updates.run();
     expect(await w.states()).toEqual(["gone person", "live person"]);
 

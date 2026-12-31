@@ -6996,6 +6996,7 @@
     },
     "cancel": "Abbrechen",
     "choose": "Bitte wählen",
+    "close": "Schließen",
     "date": {
       "edition": "Ausgabe {{day}}, eingelesen am {{read}}",
       "editionUnknown": "Ausgabe unbekannt, eingelesen am {{read}}",
@@ -7678,6 +7679,7 @@
     "state": {
       "answerChanged": "Inzwischen geändert: {{what}}, vorher <b>{{before}}</b>, jetzt <b>{{now}}</b>.",
       "answersBack": "Jemand hatte inzwischen eine Antwort geändert. Jetzt gilt wieder, was Sie gesehen haben. Es wurde noch nichts verwendet.",
+      "apart": "Der vorbereitete Stand hat sich geändert, und diese Seite hat noch nicht alles davon. Verwenden lässt er sich erst, wenn sie alles hat.",
       "changes": {
         "added": "Neue Seiten",
         "below": "unter „<foreign>{{title}}</foreign>“",
@@ -7698,6 +7700,7 @@
       "complete": "Neuer Stand, vorbereitet {{by}} am {{date}}",
       "filling": "Ein neuer Stand wird gerade vorbereitet, {{by}} seit {{date}}",
       "hidden": "Öffnen kann ihn nur diese Person; Bilder daraus sehen auch Admins. Verwerfen können Sie ihn trotzdem.",
+      "loadAgain": "Noch einmal laden",
       "loadError": "Was sich ändert, konnte nicht geladen werden. Bitte laden Sie die Seite neu.",
       "look": "Vorbereitete Seiten ansehen",
       "lookTables": "Vorbereitete Tabellen ansehen",
@@ -7717,6 +7720,7 @@
       "schedule": "vom Zeitplan",
       "seen": "Hinweis schließen",
       "seenNamed": "Hinweis schließen: {{name}}",
+      "settling": "Der Stand wird gerade noch geprüft und geht vielleicht gleich von selbst in Verwendung.",
       "soFar_one": "Bisher {{pages}} Seite: {{added}} neu, {{changed}} geändert.",
       "soFar_other": "Bisher {{pages}} Seiten: {{added}} neu, {{changed}} geändert.",
       "someone": "von jemandem, dessen Konto es nicht mehr gibt",

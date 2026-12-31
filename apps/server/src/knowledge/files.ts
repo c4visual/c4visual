@@ -544,8 +544,6 @@ export class KnowledgeFiles {
         await counted(tx);
       },
       "stays-open",
-      undefined,
-      row.before.old?.textBytes,
     );
     if ("stored" in answer) return "stored";
     const reason = LIMITS[answer.refused.code];

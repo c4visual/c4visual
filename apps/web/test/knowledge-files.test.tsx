@@ -8,7 +8,8 @@ import type {
 } from "@c4visual/api-contract";
 import { type CompileResult, compile } from "@c4visual/engine";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
-import { beforeAll, expect, test } from "vitest";
+import { beforeAll, expect, test, vi } from "vitest";
+import { APART_PAUSES } from "../src/features/knowledge/knowledge-data";
 import { type ApiRequest, apiErrorResponse, json, REFS, renderApp, session } from "./helpers";
 import { queriesSettled } from "./settle";
 
@@ -62,6 +63,12 @@ async function open(
     readonly inUse?: KnowledgeFilesResponse["inUse"];
     readonly version?: string;
     readonly counts?: NonNullable<KnowledgeFilesResponse["open"]>["counts"];
+    /** The state each answer is about; without it all of them agree. */
+    readonly of?: (
+      answer: "card" | "files" | "state",
+    ) => Partial<Pick<KnowledgeOpenState, "id" | "changedAt">>;
+    /** Somebody else has uploaded the files. */
+    readonly isTheirs?: boolean;
     /** Somebody has used or refused the state in another window. */
     readonly isDecided?: () => boolean;
     readonly answer?: (
@@ -79,6 +86,7 @@ async function open(
     ...{ id: STATE, status: "filling", reason: null, preparedBy: "Eva Beispiel" },
     ...{ preparedKind: "person", since: AT, changedAt: AT, visible: true },
   };
+  const about = (answer: "files" | "state") => ({ ...prepared, ...options.of?.(answer) });
   const source = (): KnowledgeSource => ({
     ...{ id, element: "element:erp", name: "Handbücher", ai: false },
     details: {
@@ -92,17 +100,21 @@ async function open(
       maintenance: {
         basis: { basis: "licence", text: "CC BY 4.0", by: "Eva Beispiel", at: AT },
         aiAnswer: { by: "Eva Beispiel", at: AT },
-        open: there === null ? null : prepared,
+        open:
+          there === null
+            ? null
+            : { ...prepared, visible: options.isTheirs !== true, ...options.of?.("card") },
         failed: null,
       },
     },
   });
   const listed = (): KnowledgeFilesResponse => ({
     open:
-      there === null
+      there === null || options.isTheirs
         ? null
         : {
-            ...{ state: STATE, changedAt: AT, live: null, answers, files: there },
+            ...{ state: about("files").id, changedAt: about("files").changedAt },
+            ...{ live: null, answers, files: there },
             fallingAway: options.fallingAway ?? [],
             counts:
               options.counts === undefined
@@ -135,7 +147,7 @@ async function open(
         return json(200, { sources: [source()], container: options.container ?? true });
       if (request.url === `${list}/state`)
         return json(200, {
-          ...{ ...prepared, pages: 241, live: null, dictionary: null, answers },
+          ...{ ...about("state"), pages: 241, live: null, dictionary: null, answers },
           report: {
             ...{ added: 241, changed: 0, same: 0, gone: 0, removed: 0, samePlace: 0 },
             ...{
@@ -1181,4 +1193,206 @@ test("files are not prepared with the basis of an old window: it shows the new o
   expect(world.asked[1]?.body).toMatchObject({
     ...{ basis: "consent", text: "Mail vom 1. März", ai: false, rightsHolder: "Beispiel AG" },
   });
+});
+
+const LATER = "2026-11-03T08:01:00.000Z";
+const USE = { name: "Neuen Stand verwenden" };
+
+test.each([
+  ["the files of another moment", "files", { changedAt: LATER }],
+  ["the files of an older moment", "files", { changedAt: "2026-11-03T07:59:00.000Z" }],
+  ["the files of another state", "files", { id: PLACE }],
+  ["the details of a later moment", "state", { changedAt: LATER }],
+  ["the details of another state", "state", { id: PLACE, changedAt: LATER }],
+] as const)(
+  "a state cannot be used while the page has %s; what is behind is loaded again, and then it can",
+  async (_, which, other) => {
+    let isApart = true;
+    const { region, queryClient } = await open([file("a.pdf")], {
+      of: (answer) => (isApart && answer === which ? other : {}),
+    });
+    await queriesSettled(queryClient);
+    within(region).getByText("a.pdf");
+    expect(within(region).queryByRole("button", USE)).toBeNull();
+    // The other window is through, and this one hears of it.
+    isApart = false;
+    await queryClient.invalidateQueries();
+    await within(region).findByRole("button", USE);
+  },
+);
+
+test("an answer that is behind is asked for again by itself", async () => {
+  let asks = 0;
+  const { region } = await open([file("a.pdf")], {
+    // The first answer was on its way when the state changed.
+    of: (answer) => (answer === "state" && ++asks === 1 ? {} : { changedAt: LATER }),
+  });
+  await within(region).findByRole("button", USE);
+  expect(asks).toBe(2);
+});
+
+test("a question that is open says that the state has changed, and sends nothing any more", async () => {
+  let changedAt = AT;
+  const { user, region, asked, queryClient } = await open([file("a.pdf")], {
+    // The second window has left files out: first only the details know it.
+    of: (answer) => ({ changedAt: answer === "state" ? changedAt : AT }),
+  });
+  await user.click(await within(region).findByRole("button", USE));
+  expect((await screen.findByRole("dialog", USE)).textContent).toContain("für 1 Datei");
+  changedAt = LATER;
+  await queryClient.invalidateQueries();
+  await waitFor(() =>
+    expect(screen.getByRole("dialog", USE).textContent).toContain(
+      "ist nicht mehr der, den Sie gesehen haben",
+    ),
+  );
+  const dialog = screen.getByRole("dialog", USE);
+  // Whoever hears the page is in the dialog, which is described by that sentence.
+  expect(dialog.contains(document.activeElement)).toBe(true);
+  const { textContent } = document.getElementById(
+    dialog.getAttribute("aria-describedby") ?? "",
+  ) as HTMLElement;
+  expect(textContent).toContain("ist nicht mehr der, den Sie gesehen haben");
+  expect(dialog.textContent).not.toContain("für 1 Datei");
+  expect(within(dialog).queryByRole("button", USE)).toBeNull();
+  await user.click(within(dialog).getByRole("button", { name: "Schließen" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(asked).toEqual([]);
+});
+
+test("a question that is open when somebody else decides goes, and the card says why", async () => {
+  let isDecided = false;
+  const { user, region, asked, queryClient } = await open([file("a.pdf")], {
+    isDecided: () => isDecided,
+  });
+  await user.click(await within(region).findByRole("button", USE));
+  await screen.findByRole("dialog", USE);
+  isDecided = true;
+  await queryClient.invalidateQueries();
+  expect((await within(region).findByRole("alert")).textContent).toContain(
+    "jemand anderes hat schon entschieden",
+  );
+  expect([screen.queryByRole("dialog"), asked]).toEqual([null, []]);
+});
+
+test("a window that only asks for its files hears that somebody else has decided", async () => {
+  let isDecided = false;
+  const { region, queryClient } = await open([file("a.pdf")], { isDecided: () => isDecided });
+  await within(region).findByRole("button", USE);
+  isDecided = true;
+  // As every few seconds while a file is missing.
+  await queryClient.invalidateQueries({ predicate: ({ queryKey }) => queryKey.includes("files") });
+  await waitFor(() => expect(region.querySelector("[data-knowledge-state]")).toBeNull());
+});
+
+test("of files somebody else has uploaded the page only says that there are some", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+  try {
+    const { region, queryClient } = await open([file("a.pdf")], { isTheirs: true });
+    for (let second = 0; second < 5; second++) {
+      await vi.advanceTimersByTimeAsync(1000);
+      await queriesSettled(queryClient);
+    }
+    expect(within(region).queryByRole("alert")).toBeNull();
+    expect(region.textContent).toContain("Eva Beispiel");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("without its files a state is not used, and the page says that they did not come", async () => {
+  const { region } = await open([file("a.pdf")], {
+    answer: ({ url }) =>
+      url.endsWith("/files") ? json(403, { code: "forbidden", message: "" }) : undefined,
+  });
+  await waitFor(() => expect(region.textContent).toContain("Bitte laden Sie die Seite neu."));
+  expect(within(region).queryByRole("button", USE)).toBeNull();
+});
+
+test("while a file is read the page does not run after its own answers", async () => {
+  let moment = Date.parse(AT);
+  let asks = 0;
+  const { queryClient } = await open(
+    [file("a.pdf", { ...waiting, status: "reading" }), file("bb.pdf")],
+    {
+      counts: null,
+      // Every answer is newer than the one before.
+      of: () => ({ changedAt: new Date(++moment).toISOString() }),
+      answer: () => {
+        asks++;
+        return undefined;
+      },
+    },
+  );
+  await queriesSettled(queryClient);
+  const before = asks;
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  expect(asks - before).toBeLessThan(4);
+});
+
+test("a state that still grows is refused as a whole, whatever has come in since the question", async () => {
+  let changedAt = AT;
+  const { user, region, asked, queryClient } = await open([file("a.pdf")], {
+    of: () => ({ changedAt }),
+  });
+  await user.click(await within(region).findByRole("button", { name: "Neuen Stand verwerfen" }));
+  const dialog = await screen.findByRole("dialog");
+  changedAt = LATER;
+  await queryClient.invalidateQueries();
+  await queriesSettled(queryClient);
+  await user.click(within(dialog).getByRole("button", { name: "Neuen Stand verwerfen" }));
+  await waitFor(() => expect(asked[0]?.body).toEqual({ state: STATE }));
+});
+
+test.each(["state", "files"] as const)(
+  "after the clock was set back the newer answer looks older, and the card is loaded again all the same: %s",
+  async (which) => {
+    let isMoved = false;
+    const { region, queryClient } = await open([file("a.pdf")], {
+      // Ten o'clock on the card, and what changed after it says one minute to ten.
+      of: () => ({ changedAt: isMoved ? "2026-11-03T07:59:00.000Z" : AT }),
+    });
+    await within(region).findByRole("button", USE);
+    isMoved = true;
+    await queryClient.invalidateQueries({ predicate: ({ queryKey }) => queryKey.includes(which) });
+    await waitFor(() => expect(within(region).queryByRole("button", USE)).toBeNull());
+    await within(region).findByRole("button", USE, { timeout: 3000 });
+  },
+);
+
+test("answers that never come together are asked for a few times, then the page says so and a person asks", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+  try {
+    let isApart = true;
+    let asks = 0;
+    const { user, region, queryClient } = await open([file("a.pdf")], {
+      of: (answer) =>
+        isApart && answer === "files" ? { changedAt: "2026-11-03T07:00:00.000Z" } : {},
+      answer: ({ url }) => {
+        if (url.endsWith("/files")) asks++;
+        return undefined;
+      },
+    });
+    // As long as it takes: on a full machine an answer needs longer than a pause of the page.
+    while (within(region).queryByRole("alert") === null) {
+      await vi.advanceTimersByTimeAsync(1000);
+      await queriesSettled(queryClient);
+    }
+    const { length } = APART_PAUSES;
+    expect([asks > 1, asks <= 1 + length]).toEqual([true, true]);
+    // And then no more.
+    const before = asks;
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(asks).toBe(before);
+    // Not a button that is missing without a word.
+    expect(within(region).queryByRole("button", USE)).toBeNull();
+    const says = await within(region).findByRole("alert");
+    expect(says.textContent).toContain("diese Seite hat noch nicht alles davon");
+    isApart = false;
+    await user.click(within(says).getByRole("button", { name: "Noch einmal laden" }));
+    await within(region).findByRole("button", USE);
+    expect(within(region).queryByRole("alert")).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
 });

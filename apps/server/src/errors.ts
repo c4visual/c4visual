@@ -37,6 +37,19 @@ export class ApiProblem extends Error {
   }
 }
 
+/** How a save has failed, told a second time from the memory of saves (`routes/request-memory.ts`): nothing new to log. */
+export class KeptAnswer extends Error {
+  override readonly name = "KeptAnswer";
+  readonly status: number;
+  readonly body: ApiError;
+
+  constructor(status: number, body: ApiError) {
+    super(body.message);
+    this.status = status;
+    this.body = body;
+  }
+}
+
 /** `details` of a 500 `internal_error` whose cause is one workspace file the server cannot read. */
 export interface UnreadableFileDetails {
   /** `unsupported-name` (the file's name) or `invalid-encoding` (its content is not UTF-8). */
