@@ -23,13 +23,18 @@ import { UPLOAD_TIMEOUT } from "./model-fixtures.ts";
 vi.setConfig({ testTimeout: UPLOAD_TIMEOUT });
 
 const { start, startServer } = useApprovals();
-const TEXTS = 25;
+/**
+ * More texts than one request looks up. Each costs a walk through git of about a tenth of a second, so the tests have few and a small limit; the server's own is held by
+ * the last test.
+ */
+const TEXTS = 6;
+const LOOKED_UP = 3;
 const FILE = "departments/lager/lager.c4v";
-const numbers = Array.from({ length: TEXTS }, (_, at) => at);
+const numbersTo = (count: number) => Array.from({ length: count }, (_, at) => at);
 
-const lager = (system: string) => `department lager "Lager" {
+const lager = (system: string, count: number) => `department lager "Lager" {
   role r "Rolle"
-${numbers
+${numbersTo(count)
   .map(
     (at) => `  process p${at} "Prozess ${at}" { step s "Schritt" { role r  system ${system} } }
   document a${at} "Anleitung ${at}" { kind ${at % 2 === 0 ? "test_case" : "work_instruction"}  file "a${at}.md"  describes p${at} step "s" }`,
@@ -37,20 +42,25 @@ ${numbers
   .join("\n")}
 }
 `;
-const texts = (what: string) =>
-  Object.fromEntries(numbers.map((at) => [`departments/lager/a${at}.md`, `${what} ${at}.\n`]));
+const texts = (what: string, count = TEXTS) =>
+  Object.fromEntries(
+    numbersTo(count).map((at) => [`departments/lager/a${at}.md`, `${what} ${at}.\n`]),
+  );
 
-/** 25 texts came in with somebody else's git, and then the system of each step changed. */
-async function adopted() {
-  const s = await start();
+/** Texts came in with somebody else's git, and then the system of each step changed. */
+async function adopted(
+  count = TEXTS,
+  options: Parameters<typeof start>[0] = { unrecordedMax: LOOKED_UP },
+) {
+  const s = await start(options);
   const [base = ""] = await writeCommits(s.repoPath, [
     {
       ref: "main",
       parent: s.main,
-      files: { [FILE]: lager("erp"), ...texts("Text") },
+      files: { [FILE]: lager("erp", count), ...texts("Text", count) },
       author: ADOPTER,
     },
-    { ref: "main", parent: 0, files: { [FILE]: lager("neu") }, author: ADOPTER },
+    { ref: "main", parent: 0, files: { [FILE]: lager("neu", count) }, author: ADOPTER },
   ]);
   return { s, base };
 }
@@ -98,8 +108,7 @@ test("the list never contradicts the page of a document: it is right, or says th
   expect(first).toHaveLength(TEXTS);
   const unsure = first.filter((one) => one.unsure);
   // One request looks up some at once; the rest waits for the sweep.
-  expect(unsure.length).toBeGreaterThan(0);
-  expect(unsure.length).toBeLessThan(TEXTS);
+  expect(unsure).toHaveLength(TEXTS - LOOKED_UP);
   for (const { document, state, changed, unsure: guess } of first)
     if (guess !== true) expect(await pageOf(s, "main", document)).toEqual({ state, changed });
 
@@ -140,7 +149,7 @@ test("the search over everything says of the same documents that it does not kno
   const then = await search();
   // The system of each step has changed since: known now, and said.
   expect(then.map(({ state, changed }) => [state, changed])).toEqual(
-    numbers.map(() => ["taken-over", true]),
+    numbersTo(TEXTS).map(() => ["taken-over", true]),
   );
   expect(then.some((one) => "unsure" in one)).toBe(false);
 });
@@ -349,4 +358,11 @@ test("after a restart an install that has its records shows no guess, not even i
   expect(mine).toHaveLength(TEXTS);
   expect(mine.every(({ changed, unsure }) => changed && unsure === undefined)).toBe(true);
   expect(sweep).not.toHaveBeenCalled();
+});
+
+test("without a setting of its own the server looks up twenty at once and says of the others that it does not know yet", async () => {
+  const { s } = await adopted(25, {});
+  const looks = vi.spyOn(insideOf(s).inside, "recordsWith").mockResolvedValue(NO_RECORDS);
+  await statesOf(s, "main");
+  expect(looks).toHaveBeenCalledTimes(20);
 });

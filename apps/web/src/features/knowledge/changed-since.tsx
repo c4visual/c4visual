@@ -4,6 +4,7 @@ import type { CompanyModel } from "@c4visual/model";
 import { type ReactNode, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ChangedNote, Changes, usePause } from "../../components/changed-note";
+import { DialogAnswer, DialogNote } from "../../components/dialog-parts";
 import { useLocale } from "../../i18n/use-locale";
 import { findElement } from "../views/text";
 import {
@@ -17,7 +18,7 @@ import {
   type SeenField,
   type SeenForm,
 } from "./as-seen";
-import { AnsweredSince } from "./knowledge-data";
+import { AnsweredSince, type SaidNo } from "./knowledge-data";
 import { languageName } from "./language-name";
 import { answersOf } from "./questions";
 
@@ -39,6 +40,7 @@ export function useSeenForm(source: KnowledgeSource | undefined) {
     touched: new Set(),
   }));
   const [since, setSince] = useState<Since>();
+  const [isNoSaid, setIsNoSaid] = useState(false);
   /** Not drawn, and a save that runs moves it on: always the latest. */
   const seen = useRef<AsSeen | undefined>(source && asSeen(source));
   return {
@@ -68,7 +70,23 @@ export function useSeenForm(source: KnowledgeSource | undefined) {
       setSince({ before, now, changed });
       return true;
     },
-    forget: () => setSince(undefined),
+    forget: () => {
+      setSince(undefined);
+      setIsNoSaid(false);
+    },
+    /** The „Nein“ the person has clicked, for a window that prepares something with it: it goes first and by itself (#1045). `undefined`: there is none. */
+    no: (): SaidNo | undefined =>
+      form.answers.ai || !form.touched.has("ai")
+        ? undefined
+        : {
+            seen: seen.current?.ai ?? null,
+            onSaid: () => {
+              if (seen.current !== undefined) seen.current = { ...seen.current, ai: false };
+              setIsNoSaid(true);
+            },
+          },
+    /** It is saved, whatever became of the rest. */
+    isNoSaid,
   };
 }
 
@@ -114,5 +132,18 @@ export function AnsweredNote(props: {
         {props.children}
       </Changes>
     </ChangedNote>
+  );
+}
+
+/** For a window that stays open after a „Nein“: that alone is saved. `isUnsure`: nobody knows about the rest. */
+export function NoIsSaid({ isUnsure }: { readonly isUnsure: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <DialogAnswer>
+      <DialogNote role="status">
+        {t("knowledge.since.noSaid")}
+        {!isUnsure && ` ${t("knowledge.since.nothingRead")}`}
+      </DialogNote>
+    </DialogAnswer>
   );
 }

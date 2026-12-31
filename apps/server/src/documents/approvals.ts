@@ -67,6 +67,8 @@ export interface DocumentApprovalsDeps {
   readonly settleMs?: number;
   /** When a record that failed is tried again: {@link RETRY_AFTER_MS}. */
   readonly retryAfterMs?: readonly number[];
+  /** How many texts without a record one request looks up: {@link UNRECORDED_MAX}. */
+  readonly unrecordedMax?: number;
 }
 
 /** What `documentText` tells beside the text. */
@@ -171,6 +173,7 @@ export class DocumentApprovals {
   private readonly recording = new Set<string>();
   private readonly states = new LruCache<string, Promise<ToldStates>>(STATES);
   private readonly retryAfterMs: readonly number[];
+  private readonly unrecordedMax: number;
   /** Records that failed and wait for their next try, each with what starts it at once. */
   private readonly waiting = new Map<Promise<void>, () => void>();
   private stopped = false;
@@ -182,6 +185,7 @@ export class DocumentApprovals {
     this.log = log;
     this.now = deps.now ?? (() => new Date());
     this.retryAfterMs = deps.retryAfterMs ?? RETRY_AFTER_MS;
+    this.unrecordedMax = deps.unrecordedMax ?? UNRECORDED_MAX;
     this.records = new TextRecordStore(db);
     this.histories = new Histories(() => ({ models: models(), db }));
     this.commits = new CommitRecords(db, models);
@@ -512,7 +516,7 @@ export class DocumentApprovals {
     const first = await settled();
     // Texts nothing is recorded for, in an old or an adopted version: as the page tells them, for a few, where they were let in.
     const lacking = first.filter(({ known, standing }) => known !== null && standing === undefined);
-    for (const { document, known } of lacking.slice(0, UNRECORDED_MAX)) {
+    for (const { document, known } of lacking.slice(0, this.unrecordedMax)) {
       if (known === null) continue;
       const { letIn } = known;
       looked.set(document.key, await this.recordsWith(letIn.ref, letIn.history, letIn.document));

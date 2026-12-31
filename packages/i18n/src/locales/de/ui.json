@@ -7623,10 +7623,12 @@
     },
     "since": {
       "back": "Jemand hatte inzwischen etwas geändert. Jetzt steht dem nichts mehr entgegen.",
+      "noSaid": "Ihr Nein bei der KI ist gespeichert und gilt schon.",
       "notLoaded": "Jemand anderes hat inzwischen etwas geändert. Was jetzt gilt, konnte nicht geladen werden. Bitte versuchen Sie es noch einmal.",
       "notRead": "Noch nichts eingelesen",
       "notSaved": "Noch nicht alles gespeichert",
       "notUsed": "Noch nicht verwendet",
+      "nothingRead": "Neu eingelesen ist noch nichts.",
       "replaces": "Was Sie hier als Grundlage angeben, ersetzt die jetzige.",
       "saveAgain": "Ihre eigenen Änderungen stehen noch hier. Wenn sie gelten sollen, speichern Sie noch einmal.",
       "uploadAgain": "Prüfen Sie die Antworten hier, bevor Sie noch einmal auf „Einlesen“ klicken."

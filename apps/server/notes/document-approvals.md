@@ -108,7 +108,7 @@ recorded that it gave them up and only for a step that is gone. Rows of `documen
 gone it does not describe. `asPresent` leaves one name of several: the likeliest the version has.
 
 **`statesAt` says what the page says** (`test/document-standing-cases.test.ts` compares them). It reads no older version but where
-`settle` asks for the one two branches left from, and for at most `UNRECORDED_MAX` texts without a record. The states are kept in
+`settle` asks for the one two branches left from, and for at most `UNRECORDED_MAX` texts (`unrecordedMax` in tests) without a record. The states are kept in
 memory by head, target and `revision`: every ref update and every stored record raises it (`TextRecordStore.changed`).
 
 **What the list does not know yet it says** (`unsure`, #823). Right after a repository was adopted hundreds of texts have no record, and the list looks up `UNRECORDED_MAX` of them only. The others carry `unsure` until the sweep was there:

@@ -181,6 +181,29 @@ async function againstSeen<T>(id: string, work: () => Promise<T>): Promise<T> {
   }
 }
 
+/** A „Nein“ on AI somebody has clicked, and what the window saw. */
+export interface SaidNo {
+  readonly seen: boolean | null;
+  readonly onSaid: () => void;
+}
+
+/**
+ * Prepares something with answers (`work`), after a „Nein“ that was clicked: that is a request of its own, so it is saved whatever becomes of the files (#1045). `work` is `undefined` when
+ * there is nothing to send yet, since a file is too large or a field is empty.
+ */
+async function afterNo<T>(
+  id: string,
+  no: SaidNo | undefined,
+  work: (() => Promise<T>) | undefined,
+): Promise<T | undefined> {
+  if (no !== undefined) {
+    const body = { ai: false, seen: no.seen };
+    await callApi(ROUTES.setKnowledgeAi, { params: { id }, body });
+    no.onSaid();
+  }
+  return work && againstSeen(id, work);
+}
+
 export interface SaveSource {
   readonly ref: string;
   readonly element: ElementKey;
@@ -462,8 +485,17 @@ export function useKnowledgeFileWrites(source: string) {
   const params = { id: source };
   const onSettled = () => client.invalidateQueries({ queryKey: KNOWLEDGE_KEY });
   const open = useMutation({
-    mutationFn: (body: OpenKnowledgeFilesRequest) =>
-      againstSeen(source, () => callApi(ROUTES.openKnowledgeFiles, { params, body })),
+    mutationFn: (input: {
+      readonly no: SaidNo | undefined;
+      readonly body: OpenKnowledgeFilesRequest | undefined;
+    }) => {
+      const { body } = input;
+      return afterNo(
+        source,
+        input.no,
+        body && (() => callApi(ROUTES.openKnowledgeFiles, { params, body })),
+      );
+    },
     onSettled,
   });
   const change = useMutation({
@@ -481,8 +513,18 @@ export function useKnowledgeFileWrites(source: string) {
 export function useDictionaryUpload() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (input: Parameters<typeof sendDictionary>[0]) =>
-      againstSeen(input.source, () => sendDictionary(input)),
+    mutationFn: (input: {
+      readonly source: string;
+      readonly no: SaidNo | undefined;
+      readonly list: Omit<Parameters<typeof sendDictionary>[0], "source"> | undefined;
+    }) => {
+      const { source, list } = input;
+      return afterNo(
+        source,
+        input.no,
+        list && (() => sendDictionary({ source, ...list }).then(() => "sent" as const)),
+      );
+    },
     onSettled: () => client.invalidateQueries({ queryKey: KNOWLEDGE_KEY }),
   });
 }
