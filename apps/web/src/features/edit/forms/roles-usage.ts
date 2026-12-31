@@ -16,7 +16,6 @@ import {
   type RoleKey,
   type SourceLocation,
 } from "@c4visual/model";
-import { sameKeys } from "../../process-edit/link-options";
 import type { ChipsGroup } from "../../process-edit/step-link-form";
 import type { Translate } from "../../views/names";
 import { dslPath, findElement, qualifiedName } from "../../views/names";
@@ -84,15 +83,14 @@ const isMine = (draft: RoleDraft, old: RoleDraft, field: "name" | "count"): bool
     ? draft.name.trim() !== old.name
     : parseCount(draft.count) !== parseCount(old.count));
 
-/** A field of a role that somebody else has changed since the form was opened, and what the form does to it. */
+/** A name or a number that somebody else has changed since the form was opened, and the form as well, to something else. */
 export interface RoleSince {
-  readonly by: "replaced" | "deleted";
   readonly old: RoleDraft;
   readonly now: RoleDraft;
-  readonly field: RoleField;
+  readonly field: "name" | "count";
 }
 
-/** What the drafts take back of `now`: a name or a number both have changed, and all that changed of a role that is removed. Systems are added and taken away one by one, so none of them is. */
+/** What the drafts replace of `now`. Systems are added and taken away one by one, so none of them is; what goes with a removed role is `elementsSince`. */
 export function rolesSince(
   initial: readonly RoleDraft[],
   drafts: readonly RoleDraft[],
@@ -100,26 +98,19 @@ export function rolesSince(
 ): RoleSince[] {
   const present = new Map(now.map((draft) => [draft.id, draft]));
   const before = new Map(initial.map((draft) => [draft.id, draft]));
+  const same = (field: "name" | "count", a: RoleDraft, b: RoleDraft) =>
+    field === "name"
+      ? a.name.trim() === b.name.trim()
+      : parseCount(a.count) === parseCount(b.count);
   return drafts.flatMap((draft): RoleSince[] => {
     const [old, there] = [before.get(draft.id), present.get(draft.id)];
-    if (old === undefined || there === undefined) return [];
-    const changed = {
-      name: old.name !== there.name,
-      count: parseCount(old.count) !== parseCount(there.count),
-      systems: !sameKeys(old.uses, there.uses),
-    };
-    const isTold = (field: RoleField) => {
-      if (!changed[field]) return false;
-      if (draft.removed) return true;
-      if (field === "systems" || !isMine(draft, old, field)) return false;
-      return field === "name"
-        ? draft.name.trim() !== there.name
-        : parseCount(draft.count) !== parseCount(there.count);
-    };
-    const by = draft.removed ? "deleted" : "replaced";
-    return (["name", "count", "systems"] as const)
-      .filter(isTold)
-      .map((field) => ({ by, old, now: there, field }));
+    if (old === undefined || there === undefined || draft.removed) return [];
+    return (["name", "count"] as const)
+      .filter(
+        (field) =>
+          isMine(draft, old, field) && !same(field, old, there) && !same(field, draft, there),
+      )
+      .map((field) => ({ old, now: there, field }));
   });
 }
 

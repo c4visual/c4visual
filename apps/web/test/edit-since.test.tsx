@@ -342,12 +342,15 @@ describe("„Wer nutzt was“", () => {
     const world = await twoPeople(FILES);
     const { user } = await opened(world);
     const box = await screen.findByRole("group", { name: "Rolle Leitung" });
-    await world.colleague("count 1 uses erp", "count 2 uses erp, dms");
+    await world.colleague(
+      "count 1 uses erp",
+      'count 2 uses erp, dms description "Entscheidet allein" properties { kostenstelle "4711" }',
+    );
     await user.click(within(box).getByRole("button", { name: /Rolle entfernen/ }));
     await previewSettled();
     await shown(() => screen.queryByText(/Beim Löschen geht auch das verloren/));
-    expect(note()).toContain("geändert: Leitung, Personen, vorher 1, jetzt 2.");
-    expect(note()).toContain("geändert: Leitung, Systeme, vorher ERP, jetzt ERP, DMS.");
+    for (const said of [/Personen.*1.*2/, /DMS/, /Entscheidet allein/, /kostenstelle.*4711/])
+      expect(note()).toMatch(said);
     await save(user);
     await holds(() => world.sent.length === 1);
     expect(world.text()).not.toContain("role leitung");

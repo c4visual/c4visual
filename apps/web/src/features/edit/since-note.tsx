@@ -7,16 +7,14 @@ import type { Newest } from "./newest";
 export interface Since {
   /** Both have changed it, to something else. */
   readonly replaced: readonly Change[];
-  /** It is part of what the form deletes. */
-  readonly deleted: readonly Change[];
-  /** The same for a whole element (`useDeletedSince`). */
+  /** What has changed of the elements the form deletes (`deleted-since.tsx`). */
   readonly element?: ReactNode;
 }
 
-export const NOTHING_SINCE: Since = { replaced: [], deleted: [] };
+export const NOTHING_SINCE: Since = { replaced: [] };
 
-const hasSince = ({ replaced, deleted, element }: Since): boolean =>
-  replaced.length + deleted.length > 0 || element !== undefined;
+const hasSince = ({ replaced, element }: Since): boolean =>
+  replaced.length > 0 || element !== undefined;
 
 /** `true` for a moment after a save was refused and the note came instead. */
 export const useSincePause = (newest: Newest, since: Since): boolean =>
@@ -29,7 +27,7 @@ export function SinceNote(props: {
   readonly isInPage?: boolean;
 }) {
   const { t } = useTranslation();
-  const { replaced, deleted, element } = props.since;
+  const { replaced, element } = props.since;
   if (!hasSince(props.since)) return null;
   return (
     <ChangedNote
@@ -44,7 +42,6 @@ export function SinceNote(props: {
           <p className="m-0">{t("edit.since.deleted")}</p>
         </>
       )}
-      {deleted.length > 0 && <Changes all={deleted}>{t("edit.since.deleted")}</Changes>}
     </ChangedNote>
   );
 }

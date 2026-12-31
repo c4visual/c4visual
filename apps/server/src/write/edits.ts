@@ -279,7 +279,10 @@ function namedPaths(changes: FileChanges): string[] {
 
 /**
  * What a direct commit is compared by (#1047): the plan's `planHash` and what the files it overwrites held before. The first alone says only what they become: whoever sets a value that a colleague
- * has set in between gets the very same file, and would take their change back unasked. Interviews and drafts store the engine's `planHash` and plan it again later, so that one stays as it is.
+ * has set in between gets the very same file, and would take their change back unasked. What a deleted file or a replaced text held is in the `planHash` already.
+ *
+ * Never make the two one, and never change what the engine's covers: interviews and drafts from a report's idea store it and plan again later on their old base. With another hash an interview
+ * that was submitted half before an upgrade could never be finished (`replayBound`).
  */
 export function commitHashOf({ files, changes, applied }: EditPlan): string {
   const was = changes.upsert.flatMap(({ path }) => {

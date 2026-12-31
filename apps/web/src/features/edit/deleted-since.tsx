@@ -1,5 +1,5 @@
 /** What has changed of an element that a dialog deletes, since the dialog was opened (#1047): its fields from what to what, its text and its diagram. */
-import { diff, type ElementKey, elementsOfKind, type ProcessKey } from "@c4visual/model";
+import { diff, type ElementKey, elementsOfKind, type ModelDiff } from "@c4visual/model";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useMemo } from "react";
 import { useTranslation } from "react-i18next";
@@ -18,6 +18,52 @@ const stepNames = ({ model }: EditBase, key: ElementKey) =>
       .flatMap(({ steps }) => steps.map(({ id, name }) => [id, name ?? id])),
   );
 
+export interface ElementsSince {
+  /** The elements with their changed fields. */
+  readonly changes: ModelDiff;
+  /** The text of one of them is another one. */
+  readonly isText: boolean;
+}
+
+/** What has changed of `elements` since the form was opened: every field the model has. `undefined`: nothing. */
+export function elementsSince(
+  { opened, now }: Pick<Newest, "opened" | "now">,
+  elements: readonly ElementKey[],
+): ElementsSince | undefined {
+  if (elements.length === 0 || opened.commit === now.commit) return undefined;
+  const all = diff(opened.model, now.model);
+  const mine = all.changed.filter(({ key }) => elements.includes(key));
+  if (mine.length === 0) return undefined;
+  // The model knows a text by its id, which says nothing to anybody.
+  const changed = mine
+    .map((one) => ({ ...one, fields: one.fields.filter(({ path }) => path[0] !== "content") }))
+    .filter(({ fields }) => fields.length > 0);
+  return {
+    changes: { ...all, added: [], removed: [], propertyScales: [], workspaceSettings: [], changed },
+    isText: mine.some(({ fields }) => fields.some(({ path }) => path[0] === "content")),
+  };
+}
+
+/** Each changed field from what to what, as „Mein Bereich“ draws the changes of a preview. */
+export function ChangedFields(props: { readonly newest: Newest; readonly changes: ModelDiff }) {
+  const { audience } = useAudience();
+  const { opened, now } = props.newest;
+  return (
+    <ElementChangeList
+      changes={changeKeys(props.changes)}
+      diff={props.changes}
+      steps={Object.fromEntries(
+        props.changes.changed.map(({ key }) => [
+          key,
+          { ...stepNames(opened, key), ...stepNames(now, key) },
+        ]),
+      )}
+      labels={diagnosticLabels(now.model, audience)}
+      narrow
+    />
+  );
+}
+
 export interface DeletedSince {
   /** For `Since.element`; `undefined`: nothing has changed. */
   readonly note: ReactNode | undefined;
@@ -34,23 +80,12 @@ export function useDeletedSince(
   also: readonly string[] = [],
 ): DeletedSince {
   const { t } = useTranslation();
-  const { audience } = useAudience();
   const { opened, now } = newest;
   const isOther = element !== undefined && opened.commit !== now.commit;
-  const { changes, isText } = useMemo(() => {
-    if (!isOther) return { changes: undefined, isText: false };
-    const all = diff(opened.model, now.model);
-    const [one] = all.changed.filter(({ key }) => key === element);
-    // The model knows a text by its id, which says nothing to anybody.
-    const fields = (one?.fields ?? []).filter(({ path }) => path[0] !== "content");
-    return {
-      isText: one !== undefined && fields.length < one.fields.length,
-      changes: {
-        ...{ ...all, added: [], removed: [], propertyScales: [], workspaceSettings: [] },
-        changed: one === undefined || fields.length === 0 ? [] : [{ ...one, fields }],
-      },
-    };
-  }, [isOther, opened, now, element]);
+  const since = useMemo(
+    () => (element === undefined ? undefined : elementsSince({ opened, now }, [element])),
+    [opened, now, element],
+  );
   const drawingIn = ({ model }: EditBase) => {
     const one = element === undefined ? undefined : findElement(model, element);
     return one?.kind === "process" ? one.bpmnFile : undefined;
@@ -66,29 +101,16 @@ export function useDeletedSince(
   const failed = [before, there].find((query) => query.isError);
   const isRead = before.data !== undefined && there.data !== undefined;
   const lines = [
-    ...(isText ? [t("edit.since.text")] : []),
+    ...(since?.isText ? [t("edit.since.text")] : []),
     ...(isDrawn && isRead && before.data !== there.data ? [t("edit.since.diagram")] : []),
     ...(isOther && also.length > 0 ? [t("edit.since.references", { names: also.join(", ") })] : []),
   ];
-  const hasFields = changes !== undefined && changes.changed.length > 0;
+  const hasFields = since !== undefined && since.changes.changed.length > 0;
   return {
     note:
       !hasFields && lines.length === 0 ? undefined : (
         <div className="flex flex-col gap-1.5" data-deleted-since="">
-          {hasFields && element !== undefined && (
-            <ElementChangeList
-              changes={changeKeys(changes)}
-              diff={changes}
-              steps={{
-                [element as ProcessKey]: {
-                  ...stepNames(opened, element),
-                  ...stepNames(now, element),
-                },
-              }}
-              labels={diagnosticLabels(now.model, audience)}
-              narrow
-            />
-          )}
+          {hasFields && <ChangedFields newest={newest} changes={since.changes} />}
           {lines.map((line) => (
             <p key={line} className="m-0">
               {line}

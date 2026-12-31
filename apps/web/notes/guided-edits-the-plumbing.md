@@ -33,7 +33,7 @@ has no UI of its own; the forms render its state.
   what the form wanted to take away. The form goes on showing what it was opened with. Known: a proposal is planned once more when it is
   sent, so what somebody changes between its preview and the click is told to nobody but its reviewer. Another form gets this by handing
   `newest` to `useSectionEdit`, or a function as `operation` to `OperationDialog`. A dialog that deletes an element names it in `deletes`: `useDeletedSince` says
-  its fields with old and new, that its text or its diagram is another one, and what names it by now. The model holds a text by its id; only a diagram is read, at both commits,
+  its fields with old and new, that its text or its diagram is another one, and what names it by now. A form that removes several shows them with `elementsSince` and `ChangedFields` („Wer nutzt was“). A comment in the `.c4v` text is in no model, so nobody is told of one. The model holds a text by its id; only a diagram is read, at both commits,
   and nothing is deleted before that. Known: a detail of a document that was typed and put back is told only when something else of the details is saved with it; with the text alone it is not sent, and the colleague's stays.
   Tests: `test/edit-since.test.tsx` and `test/edit-since-documents.test.tsx`, on a server that plans with the engine (`test/two-people.ts`).
 - **Preview.** `useEditPreview({ ref, operations, context, enabled?, delay? })` waits until the
