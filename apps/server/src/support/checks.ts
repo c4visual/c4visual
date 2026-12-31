@@ -30,23 +30,34 @@ const failure = (error: unknown): readonly Shown[] => {
   return [Shown.code(code) ?? Shown.errorClass(type)];
 };
 
-/** What `work` says, or that it did not answer or failed. Never throws, whatever becomes of `work`. */
-export async function rowsOf(
-  label: SupportWord,
-  work: () => Promise<readonly Row[]>,
-  waitMs = SUPPORT_WAIT_MS,
-): Promise<readonly Row[]> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<readonly Row[]>((resolve) => {
-    timer = setTimeout(() => resolve([row(label, [word("no answer in time")])]), waitMs);
-  });
-  const said = (async () => work())().catch((error: unknown) => [
-    row(label, [word("failed")], failure(error)),
-  ]);
-  try {
-    return await Promise.race([said, late]);
-  } finally {
-    clearTimeout(timer);
+/** Asks the parts, each on its own. One whose last question still runs is not asked once more: a click waits for that one again. */
+export class Parts {
+  readonly #open = new Map<SupportWord, Promise<readonly Row[]>>();
+
+  /** What `work` says, or that it did not answer or failed. Never throws, whatever becomes of `work`. */
+  async rowsOf(
+    label: SupportWord,
+    work: () => Promise<readonly Row[]>,
+    waitMs = SUPPORT_WAIT_MS,
+  ): Promise<readonly Row[]> {
+    const said = this.#open.get(label) ?? this.#ask(label, work);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<readonly Row[]>((resolve) => {
+      timer = setTimeout(() => resolve([row(label, [word("no answer in time")])]), waitMs);
+    });
+    try {
+      return await Promise.race([said, late]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  #ask(label: SupportWord, work: () => Promise<readonly Row[]>): Promise<readonly Row[]> {
+    const said = (async () => work())()
+      .catch((error: unknown) => [row(label, [word("failed")], failure(error))])
+      .finally(() => this.#open.delete(label));
+    this.#open.set(label, said);
+    return said;
   }
 }
 
@@ -80,6 +91,7 @@ export function memoryRow(): Row {
 }
 
 export const databaseSection = async (
+  parts: Parts,
   db: Database | null,
   waitMs = SUPPORT_WAIT_MS,
 ): Promise<Section> => ({
@@ -87,7 +99,7 @@ export const databaseSection = async (
   rows:
     db === null
       ? [row("answers", [word("not known here")])]
-      : await rowsOf(
+      : await parts.rowsOf(
           "answers",
           async () => {
             const started = performance.now();
@@ -133,22 +145,22 @@ export const databaseSection = async (
 });
 
 /** Looks at the folder itself and makes nothing in it, also when there is no repository yet. */
-export async function repositorySection(path: string | null): Promise<Section> {
+export async function repositorySection(parts: Parts, path: string | null): Promise<Section> {
   const label = "can be read" as const;
   if (path === null) return { title: "REPOSITORY", rows: [row(label, [word("not known here")])] };
-  const parts = [path, join(path, "objects"), join(path, "refs")];
+  const folders = [path, join(path, "objects"), join(path, "refs")];
   const rows = await Promise.all([
-    rowsOf(label, async () => {
+    parts.rowsOf(label, async () => {
       await readFile(join(path, "HEAD"));
       return [row(label, [word("yes")])];
     }),
-    rowsOf("can be written", async () => {
+    parts.rowsOf("can be written", async () => {
       await Promise.all(
-        parts.map((part) => access(part, constants.R_OK | constants.W_OK | constants.X_OK)),
+        folders.map((folder) => access(folder, constants.R_OK | constants.W_OK | constants.X_OK)),
       );
       return [row("can be written", [word("yes")])];
     }),
-    rowsOf("git", async () => {
+    parts.rowsOf("git", async () => {
       const { stdout } = await promisify(execFile)("git", ["version"], {
         timeout: SUPPORT_WAIT_MS,
         windowsHide: true,
@@ -156,7 +168,7 @@ export async function repositorySection(path: string | null): Promise<Section> {
       const { major, minor, patch } = parseGitVersion(stdout);
       return [row("git", [Shown.numbers([major, minor, patch])])];
     }),
-    rowsOf("free disk space", async () => {
+    parts.rowsOf("free disk space", async () => {
       const { bavail, blocks, bsize } = await statfs(path);
       return [
         row("free disk space", [
@@ -234,6 +246,7 @@ const AREA_WORDS = {
 } as const satisfies Record<Area, SupportWord>;
 
 export const areasSection = async (
+  parts: Parts,
   db: Database | null,
   waitMs = SUPPORT_WAIT_MS,
 ): Promise<Section> => ({
@@ -241,7 +254,7 @@ export const areasSection = async (
   rows:
     db === null
       ? [row("on", [word("not known here")])]
-      : await rowsOf(
+      : await parts.rowsOf(
           "on",
           async () => {
             const off = await readAreasOff(db);

@@ -21,10 +21,10 @@ import {
   areasSection,
   databaseSection,
   memoryRow,
+  Parts,
   programRow,
   repositorySection,
   row,
-  rowsOf,
   setUpSection,
 } from "./checks.ts";
 import { type Row, type Section, supportFileName, supportText } from "./file.ts";
@@ -111,6 +111,7 @@ const at = (
 export class SupportFile {
   readonly #deps: SupportFileDeps;
   readonly #started: Date;
+  readonly #asked = new Parts();
   #running: Promise<{ readonly name: string; readonly text: string }> | undefined;
 
   constructor(deps: SupportFileDeps) {
@@ -130,9 +131,9 @@ export class SupportFile {
     const { db, config, env, log, now } = this.#deps;
     const made = now();
     const found = await Promise.all([
-      databaseSection(db),
-      repositorySection(config.repoPath),
-      areasSection(db),
+      databaseSection(this.#asked, db),
+      repositorySection(this.#asked, config.repoPath),
+      areasSection(this.#asked, db),
       this.#parts(),
     ]);
     const [database, repository, areas, parts] = found;
@@ -168,7 +169,7 @@ export class SupportFile {
   async #parts(): Promise<Section> {
     const { db, config, presence, jobs, meaning, mail, mirror, aiStatus } = this.#deps;
     const rows = await Promise.all([
-      rowsOf("knowledge container", async () => {
+      this.#asked.rowsOf("knowledge container", async () => {
         const { state, quiet, awaited, contact } = await presence.state();
         const is = awaited
           ? "waiting for the container"
@@ -185,7 +186,7 @@ export class SupportFile {
           row("search by meaning", [word(MEANING[meaning.state])]),
         ];
       }),
-      rowsOf("reading jobs", async () => {
+      this.#asked.rowsOf("reading jobs", async () => {
         const { jobs: open, selfTest } = await jobs.list();
         const running = open.filter(({ status }) => status === "running").length;
         return [
@@ -201,7 +202,7 @@ export class SupportFile {
           ),
         ];
       }),
-      rowsOf("email", async () => {
+      this.#asked.rowsOf("email", async () => {
         const { state, queued, lastError, lastSuccessAt } = await mail.status();
         return [
           row(
@@ -213,18 +214,19 @@ export class SupportFile {
           ),
         ];
       }),
-      rowsOf("mirror", async () => {
+      this.#asked.rowsOf("mirror", async () => {
         const { state, lastError, lastSuccessAt } = mirror.status();
         return [
           row(
             "mirror",
-            [word(MIRROR[state])],
+            // It tries again and again: that it does so right now is no news, that it has failed since is.
+            [word(lastError === null ? MIRROR[state] : "failing")],
             at("since", lastError?.since ?? null),
             at("last success", lastSuccessAt),
           ),
         ];
       }),
-      rowsOf("AI assistant", async () => {
+      this.#asked.rowsOf("AI assistant", async () => {
         const { availability } = await describeAiSettings(
           db,
           config.ai.apiKey !== null,

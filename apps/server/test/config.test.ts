@@ -1,11 +1,17 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, onTestFinished, test } from "vitest";
 import packageJson from "../../../package.json" with { type: "json" };
 import { hashPassword } from "../src/auth/password.ts";
-import { ConfigError, configErrorReport, loadConfig, UPLOAD_MAX_MB_LIMIT } from "../src/config.ts";
+import {
+  CONFIG_VARIABLES,
+  ConfigError,
+  configErrorReport,
+  loadConfig,
+  UPLOAD_MAX_MB_LIMIT,
+} from "../src/config.ts";
 import { defaultCompileWorkers } from "../src/model/compile-pool.ts";
 import { BODY_OVERHEAD } from "../src/routes/descriptors.ts";
 import { FAST_SCRYPT } from "./helpers.ts";
@@ -855,5 +861,55 @@ describe("the knowledge container's credential", () => {
     expect(() =>
       loadConfig({ ...REQUIRED, C4V_PUBLIC_DEMO: "true", C4V_KNOWLEDGE_TOKEN: TOKEN }),
     ).toThrow("C4V_KNOWLEDGE_TOKEN: the knowledge container cannot run in a public demo");
+  });
+});
+
+describe("every problem begins with the name of one variable, which the support file shows (ADR-0056)", () => {
+  const nameOf = (issue: string) => /^([A-Z][A-Z0-9_]*): ./.exec(issue)?.[1];
+
+  test("whatever a variable is set to, alone or beside every other one", () => {
+    const refused = new Set<string>();
+    const problems = (env: Record<string, string>) => {
+      try {
+        loadConfig(env);
+      } catch (error) {
+        if (!(error instanceof ConfigError)) throw error;
+        for (const issue of error.issues) {
+          const name = nameOf(issue);
+          expect(CONFIG_VARIABLES, issue).toContain(name);
+          refused.add(name as string);
+        }
+      }
+    };
+    const values = ["\u0001 no value at all", "true", "-1", "https://a.example"];
+    for (const value of values) {
+      const all = Object.fromEntries(CONFIG_VARIABLES.map((name) => [name, value]));
+      problems(all);
+      problems({ ...all, ...REQUIRED });
+      for (const name of CONFIG_VARIABLES) {
+        problems({ ...REQUIRED, [name]: value });
+        // Beside the one of a pair: `…` and `…_FILE`.
+        problems({ ...REQUIRED, [name]: value, [`${name}_FILE`]: value });
+      }
+    }
+    problems({});
+    expect(refused).toContain("ANTHROPIC_API_KEY_FILE");
+    expect(refused.size).toBeGreaterThan(40);
+  });
+
+  test("also those that depend on a file or on two settings", () => {
+    const source = readFileSync(new URL("../src/config.ts", import.meta.url), "utf8");
+    const made = [...source.matchAll(/new ConfigError\(\s*\[\s*(["`])(.*?)\1/gs)].map(
+      ([, , text]) => text,
+    );
+    expect(made.length).toBeGreaterThan(12);
+    for (const issue of made) expect(CONFIG_VARIABLES, issue).toContain(nameOf(issue as string));
+    // The others hand on what was collected: by the settings, the image's stamps and the branding.
+    const all = source.split("new ConfigError(").length - 1;
+    expect(all - made.length).toBe(3);
+    const collected = [...source.matchAll(/issues\.push\(\s*(["`])(.*?)\1/gs)];
+    expect(collected.length).toBeGreaterThan(2);
+    for (const [, , issue] of collected)
+      expect(CONFIG_VARIABLES, issue).toContain(nameOf(issue as string));
   });
 });

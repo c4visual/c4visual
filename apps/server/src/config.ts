@@ -412,6 +412,7 @@ export interface CompileCacheConfig {
 
 /** Thrown by {@link loadConfig}. The message names the variables, never their values. */
 export class ConfigError extends Error {
+  /** Each begins with the name of one variable and a colon: the support file shows that name (ADR-0056). */
   readonly issues: readonly string[];
 
   constructor(issues: readonly string[]) {
@@ -1317,7 +1318,9 @@ function anthropicKey(env: Readonly<Record<string, string | undefined>>): string
   const direct = env.ANTHROPIC_API_KEY?.trim() || undefined;
   const file = env.ANTHROPIC_API_KEY_FILE?.trim() || undefined;
   if (direct !== undefined && file !== undefined) {
-    throw new ConfigError(["ANTHROPIC_API_KEY and ANTHROPIC_API_KEY_FILE: configure only one"]);
+    throw new ConfigError([
+      "ANTHROPIC_API_KEY_FILE: configure only one of ANTHROPIC_API_KEY and ANTHROPIC_API_KEY_FILE",
+    ]);
   }
   let key = direct;
   if (file !== undefined) {
