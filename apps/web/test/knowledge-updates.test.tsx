@@ -422,7 +422,7 @@ describe("somebody else gives a basis while one is being typed for another licen
     await waitFor(() =>
       expect(lines()).toEqual([
         "Noch nicht verwendet",
-        `Jemand hatte inzwischen etwas geändert. Jetzt gilt wieder, was Sie gesehen haben. ${REPLACES}`,
+        `Jemand hatte inzwischen etwas geändert. Jetzt steht dem nichts mehr entgegen. ${REPLACES}`,
       ]),
     );
     await waitFor(() => expect(use.disabled).toBe(false), { timeout: 2000 });
@@ -430,4 +430,69 @@ describe("somebody else gives a basis while one is being typed for another licen
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(api.asked[1]?.body).toMatchObject({ seenBasis: SEEN });
   });
+});
+
+test("a typed basis stays when the use failed", async () => {
+  const api = server({ prepared: true, updates: { open: STATE, held: LICENCE_HOLD } });
+  const routes = (request: ApiRequest) =>
+    request.url.endsWith("/state/use")
+      ? apiErrorResponse(503, "service_unavailable")
+      : api.routes(request);
+  const { user, region } = await open({ ...api, routes });
+  await user.click(await within(region).findByRole("button", { name: "Neuen Stand verwenden" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  await user.selectOptions(dialog.getAllByRole("combobox")[0] as HTMLElement, "consent");
+  await user.click(dialog.getByRole("textbox"));
+  await user.paste("Mail vom 1. März");
+  await user.click(dialog.getByRole("button", { name: "Neuen Stand verwenden" }));
+  const alert = await dialog.findByRole("alert");
+  expect(alert.textContent).toBe("Das hat nicht geklappt. Bitte versuchen Sie es noch einmal.");
+  expect(screen.queryByDisplayValue("Mail vom 1. März")).not.toBeNull();
+  // Nobody has decided, so the card does not say so, also after the window is closed.
+  await user.click(dialog.getByRole("button", { name: "Abbrechen" }));
+  expect(within(region).queryByRole("alert")).toBeNull();
+});
+
+test("a use whose answer got lost can be sent again, and the card does not call it somebody else's decision", async () => {
+  let sent = 0;
+  let isUsed = false;
+  const api = server({ prepared: true, updates: { open: STATE, held: LICENCE_HOLD } });
+  const used = server({});
+  const routes = (request: ApiRequest) => {
+    if (!request.url.endsWith("/state/use")) return (isUsed ? used : api).routes(request);
+    sent++;
+    if (sent === 1) return new Response("<h1>504</h1>", { status: 504 });
+    // The first one came in late.
+    isUsed = true;
+    return apiErrorResponse(409, "knowledge_state_changed");
+  };
+  const { user, region } = await open({ ...api, routes });
+  await user.click(await within(region).findByRole("button", { name: "Neuen Stand verwenden" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  await user.selectOptions(dialog.getByRole("combobox"), "consent");
+  await user.click(dialog.getByRole("textbox"));
+  await user.paste("Mail vom 1. März");
+  const use = dialog.getByRole("button", { name: "Neuen Stand verwenden" });
+  await user.click(use);
+  expect((await dialog.findByRole("alert")).textContent).toContain("ist nicht bekannt");
+  expect(dialog.getByRole<HTMLTextAreaElement>("textbox").value).toBe("Mail vom 1. März");
+  await user.click(use);
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  const says = (await within(region).findByRole("alert")).textContent;
+  expect(says).toContain("ist nicht bekannt");
+  expect(says).not.toContain("jemand anderes");
+});
+
+test("a refusal of the state that failed stays open, too, and says so", async () => {
+  const api = server({ prepared: true });
+  const routes = (request: ApiRequest) =>
+    request.url.endsWith("/state/refuse")
+      ? apiErrorResponse(503, "service_unavailable")
+      : api.routes(request);
+  const { user, region } = await open({ ...api, routes });
+  await user.click(await within(region).findByRole("button", { name: "Neuen Stand verwerfen" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  await user.click(dialog.getAllByRole("button").at(-1) as HTMLElement);
+  expect((await dialog.findByRole("alert")).textContent).toContain("Das hat nicht geklappt");
+  expect(within(region).queryByRole("alert")).toBeNull();
 });

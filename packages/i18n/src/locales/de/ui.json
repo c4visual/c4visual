@@ -7600,7 +7600,8 @@
       "today": "Die Wissensquellen sind die von heute, nicht die von der Zeit dieser Version."
     },
     "since": {
-      "back": "Jemand hatte inzwischen etwas geändert. Jetzt gilt wieder, was Sie gesehen haben.",
+      "back": "Jemand hatte inzwischen etwas geändert. Jetzt steht dem nichts mehr entgegen.",
+      "notLoaded": "Jemand anderes hat inzwischen etwas geändert. Was jetzt gilt, konnte nicht geladen werden. Bitte versuchen Sie es noch einmal.",
       "notRead": "Noch nichts eingelesen",
       "notSaved": "Noch nicht alles gespeichert",
       "notUsed": "Noch nicht verwendet",

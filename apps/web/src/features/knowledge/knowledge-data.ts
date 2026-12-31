@@ -25,7 +25,7 @@ import { ApiRequestError, callApi, isOutcomeUnknown, useSession } from "../../li
 import { showsEditEntries } from "../../preferences/audience";
 import { useAudience } from "../../preferences/audience-provider";
 import { refreshWaiting } from "../waiting/queries";
-import { type AsSeen, factsOf } from "./as-seen";
+import { type AsSeen, asSeen, holds, type SeenField } from "./as-seen";
 import { FileQueue, type FileQueueApi, NO_QUEUE } from "./file-queue";
 
 export const KNOWLEDGE_KEY = ["knowledge-sources"] as const;
@@ -166,14 +166,18 @@ export class AnsweredSince extends Error {
   }
 }
 
-/** Does `work` for a source, and says what holds by now when that is what it was refused for: the window is busy until it can show it. */
+/** Whether somebody else has answered since. */
+export const saysOtherAnswers = (error: unknown): boolean =>
+  error instanceof ApiRequestError && error.code === "knowledge_answers_changed";
+
+/** Does `work` for a source, and says what holds by now when that is what it was refused for: the window is busy until it can show it. Without an answer to that the refusal stays what it is. */
 async function againstSeen<T>(id: string, work: () => Promise<T>): Promise<T> {
   try {
     return await work();
   } catch (error) {
-    if (!(error instanceof ApiRequestError && error.code === "knowledge_answers_changed"))
-      throw error;
-    throw new AnsweredSince(await callApi(ROUTES.knowledgeSource, { params: { id } }));
+    if (!saysOtherAnswers(error)) throw error;
+    const now = await callApi(ROUTES.knowledgeSource, { params: { id } }).catch(() => undefined);
+    throw now === undefined ? error : new AnsweredSince(now);
   }
 }
 
@@ -184,15 +188,20 @@ export interface SaveSource {
   readonly source: { readonly id: string; readonly seen: AsSeen } | undefined;
   readonly facts: KnowledgeSourceFacts;
   readonly answers: KnowledgeAnswers;
+  /** What the person has answered or typed, also when it is the same as before. */
+  readonly touched: ReadonlySet<SeenField>;
 }
 
 /**
  * Saves only what the person has changed against what they saw, step by step, and says so with each: the server refuses what somebody else has changed since. `onStep` gets the source and
  * what counts as seen after each step: **for that step only**, or an answer somebody else has given meanwhile would look like one this person wants to change (#1015). When a later step
  * fails, trying again goes on from there and does not name the source a second time.
+ *
+ * **A „Nein“ the person has given goes first and by itself**, also when it stood there before: it takes something away, so it must not wait for a step that may be refused or fail
+ * (#1040). A „Ja“ comes last. The preselected „Nein“ of a question nobody has touched is saved last, too: it takes nothing away, since nobody had answered.
  */
 export async function saveSource(
-  { ref, element, source, facts, answers }: SaveSource,
+  { ref, element, source, facts, answers, touched }: SaveSource,
   onStep: (source: NonNullable<SaveSource["source"]>) => void,
 ): Promise<void> {
   let at = source;
@@ -211,23 +220,43 @@ export async function saveSource(
   const params = { id };
   await againstSeen(id, async () => {
     let { seen } = at as NonNullable<SaveSource["source"]>;
+    let stored: KnowledgeSource | undefined;
+    const { ai } = answers;
+    const sayAi = async () => {
+      stored = await callApi(ROUTES.setKnowledgeAi, { params, body: { ai, seen: seen.ai } });
+      seen = step({ id, seen: { ...seen, ai } }).seen;
+    };
+    const isNo = !ai && touched.has("ai");
+    if (isNo) await sayAi();
     if (JSON.stringify(seen.facts) !== JSON.stringify(facts)) {
-      const stored = await callApi(ROUTES.updateKnowledgeSource, {
+      stored = await callApi(ROUTES.updateKnowledgeSource, {
         params,
         body: { ...facts, seen: seen.facts },
       });
-      seen = step({ id, seen: { ...seen, facts: factsOf(stored) ?? facts } }).seen;
+      const now = asSeen(stored);
+      // Of what the person has put back to what it was, the server says what somebody else has made of it: that is not seen yet, and told below.
+      const other = Object.entries(seen.facts).filter(
+        ([field]) =>
+          touched.has(field as SeenField) && !holds(field as SeenField, { facts, answers }, now),
+      );
+      seen = step({
+        id,
+        seen: { ...seen, facts: { ...now.facts, ...Object.fromEntries(other) } },
+      }).seen;
     }
     const basis = { basis: answers.basis, text: answers.text };
     if (seen.basis?.basis !== basis.basis || seen.basis.text !== basis.text) {
-      await callApi(ROUTES.setKnowledgeBasis, { params, body: { ...basis, seen: seen.basis } });
+      stored = await callApi(ROUTES.setKnowledgeBasis, {
+        params,
+        body: { ...basis, seen: seen.basis },
+      });
       seen = step({ id, seen: { ...seen, basis } }).seen;
     }
-    if (seen.ai !== answers.ai) {
-      const { ai } = answers;
-      await callApi(ROUTES.setKnowledgeAi, { params, body: { ai, seen: seen.ai } });
-      step({ id, seen: { ...seen, ai } });
-    }
+    if (!isNo && seen.ai !== ai) await sayAi();
+    // Nothing the person has touched is lost without a word, also what was not sent because it stood there before.
+    const now = stored && asSeen(stored);
+    if (stored && now && [...touched].some((field) => !holds(field, { facts, answers }, now)))
+      throw new AnsweredSince(stored);
   });
 }
 

@@ -36,6 +36,7 @@ import { isFormer, isMissing, isToBeReplaced, isUsable, willGo } from "./file-st
 import {
   AnsweredSince,
   knowledgeFilesQuery,
+  saysOtherAnswers,
   useFileQueue,
   useKnowledgeFileWrites,
 } from "./knowledge-data";
@@ -282,7 +283,9 @@ export function FilesDialog(props: {
               {t(
                 open.error instanceof ApiRequestError && open.error.code === "knowledge_state_open"
                   ? "knowledge.files.error.open"
-                  : orUnknown(open.error, "knowledge.files.error.other", "page"),
+                  : saysOtherAnswers(open.error)
+                    ? "knowledge.since.notLoaded"
+                    : orUnknown(open.error, "knowledge.files.error.other", "page"),
               )}
             </DialogNote>
           </DialogAnswer>

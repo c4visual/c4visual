@@ -10,7 +10,12 @@ import {
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { DialogNote, LONG_DIALOG, LONG_DIALOG_BODY } from "../../components/dialog-parts";
+import {
+  DialogAnswer,
+  DialogNote,
+  LONG_DIALOG,
+  LONG_DIALOG_BODY,
+} from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
@@ -196,6 +201,8 @@ export function UseWithBasis(props: {
   readonly busy: boolean;
   /** It was refused: somebody has given another basis since. */
   readonly isAskedAgain: boolean;
+  /** Why it did not work otherwise. What was typed stays. */
+  readonly problem: string | undefined;
   readonly children: ReactNode;
   readonly onUse: (
     basis: Pick<KnowledgeAnswers, "basis" | "text">,
@@ -253,6 +260,11 @@ export function UseWithBasis(props: {
               {t("knowledge.since.replaces")}
             </Changes>
           </ChangedNote>
+        )}
+        {props.problem !== undefined && (
+          <DialogAnswer>
+            <DialogNote role="alert">{props.problem}</DialogNote>
+          </DialogAnswer>
         )}
         <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
           <Button onClick={onClose} disabled={busy}>

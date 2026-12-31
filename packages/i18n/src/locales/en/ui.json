@@ -7600,7 +7600,8 @@
       "today": "The knowledge sources are those of today, not of the time of this version."
     },
     "since": {
-      "back": "Somebody had changed something in the meantime. What you saw holds again now.",
+      "back": "Somebody had changed something in the meantime. Nothing stands against it any more.",
+      "notLoaded": "Somebody else has changed something in the meantime. What holds now could not be loaded. Please try again.",
       "notRead": "Nothing has been read yet",
       "notSaved": "Not everything is saved yet",
       "notUsed": "Not used yet",

@@ -1415,3 +1415,52 @@ test("answers that never come together are asked for a few times, then the page 
     vi.useRealTimers();
   }
 });
+
+test.each([
+  ["one's own „Nein“ is not told as somebody else's change", true],
+  ["a refusal stays a refusal when the source cannot be read after it", false],
+])("%s", async (_, answers) => {
+  let source: KnowledgeSource | undefined;
+  const now = ({ details, ...one }: KnowledgeSource) => ({
+    ...one,
+    ai: false,
+    details: {
+      ...details,
+      maintenance: {
+        ...details?.maintenance,
+        basis: { basis: "consent", text: "Mail vom 1. März", by: "Max Muster", at: AT },
+      },
+    },
+  });
+  const world = await open(null, {
+    answer: ({ method, url }) => {
+      if (method === "GET" && source !== undefined && url.endsWith(source.id))
+        return answers ? json(200, now(source)) : new Response("<h1>504</h1>", { status: 504 });
+      return method === "POST" && url.endsWith("/files")
+        ? apiErrorResponse(409, "knowledge_answers_changed")
+        : undefined;
+    },
+  });
+  const key = { queryKey: ["knowledge-sources", "list"] };
+  type Sources = { sources: KnowledgeSource[] };
+  world.queryClient.setQueriesData<Sources>(
+    key,
+    (data) => data && { ...data, sources: data.sources.map((one) => ({ ...one, ai: true })) },
+  );
+  source = world.queryClient.getQueriesData<Sources>(key)[0]?.[1]?.sources[0];
+  await world.user.click(
+    await within(world.region).findByRole("button", { name: "Dateien einbringen" }),
+  );
+  const dialog = within(await screen.findByRole("dialog"));
+  await world.user.upload(
+    document.querySelector("[role=dialog] input[type=file]") as HTMLInputElement,
+    [new File(["12345"], "a.pdf")],
+  );
+  await world.user.type(dialog.getByLabelText(/Wer hat die Rechte/), "Beispiel AG");
+  await world.user.click(dialog.getByRole("radio", { name: "Nein" }));
+  await world.user.click(dialog.getByRole("button", { name: "Einlesen" }));
+  const said = (await dialog.findByRole("alert")).textContent;
+  expect(said).not.toMatch(
+    answers ? /Auszüge an eine KI, vorher Ja, jetzt Nein/ : /ist nicht bekannt/,
+  );
+});

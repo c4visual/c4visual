@@ -269,6 +269,35 @@ test("a new list confirms the last answers and is sent again when it broke off",
   expect(world.asked[2]?.body).toEqual(world.asked[0]?.body);
 });
 
+test.each([
+  ["the own „Nein“ is saved and no news, the new basis is", true, "Grundlage der Kopie"],
+  [
+    "without an answer to what holds now it is a refusal all the same",
+    false,
+    "konnte nicht geladen",
+  ],
+])("a list that is refused: %s (#1040)", async (_, isRead, says) => {
+  const one = dictionary();
+  const basis = { basis: "own-database", text: "Auszug vom August", by: "Max Muster", at: AT };
+  const world = await open([one], {
+    answer: ({ method, url }) => {
+      if (method === "POST") return apiErrorResponse(409, "knowledge_answers_changed");
+      if (method !== "GET" || url !== LIST) return undefined;
+      const maintenance = { ...one.details?.maintenance, basis };
+      return isRead
+        ? json(200, { ...one, ai: false, details: { ...one.details, maintenance } })
+        : new Response("<h1>504</h1>", { status: 504 });
+    },
+  });
+  const { dialog } = await choose(world);
+  await world.user.click(dialog.getByRole("radio", { name: "Nein" }));
+  await world.user.click(dialog.getByRole("button", { name: "Einlesen" }));
+  const note = (await dialog.findByRole("alert")).textContent;
+  expect(note).toContain(says);
+  expect(note).not.toMatch(/Auszüge an eine KI|ist nicht bekannt/);
+  expect(dialog.getByRole<HTMLInputElement>("radio", { name: "Nein" }).checked).toBe(true);
+});
+
 test("a „Nein“ of somebody else stops the list: it is not sent again by itself, and the window shows it (#1016)", async () => {
   const one = dictionary();
   let isNo = false;

@@ -12,6 +12,7 @@ import {
   asSeen,
   changedSince,
   factsOf,
+  holds,
   NEW_FACTS,
   rebased,
   type SeenField,
@@ -68,6 +69,8 @@ export function usePause(since: unknown): boolean {
 interface Since {
   readonly before: AsSeen;
   readonly now: AsSeen;
+  /** What is another by now, but for what holds just as this person has said it: their own „Nein“ is saved although all else was refused, and is no news to them. */
+  readonly changed: readonly SeenField[];
 }
 
 /**
@@ -78,6 +81,7 @@ export function useSeenForm(source: KnowledgeSource | undefined) {
   const [form, setForm] = useState<SeenForm>(() => ({
     facts: (source && factsOf(source)) ?? NEW_FACTS,
     answers: answersOf(source),
+    touched: new Set(),
   }));
   const [since, setSince] = useState<Since>();
   /** Not drawn, and a save that runs moves it on: always the latest. */
@@ -85,14 +89,17 @@ export function useSeenForm(source: KnowledgeSource | undefined) {
   return {
     ...form,
     setFacts: (next: Partial<SeenForm["facts"]>) =>
-      setForm((was) => ({ ...was, facts: { ...was.facts, ...next } })),
-    setAnswers: (answers: SeenForm["answers"]) => setForm((was) => ({ ...was, answers })),
+      setForm(({ facts, answers, touched }) => ({
+        ...{ facts: { ...facts, ...next }, answers },
+        touched: new Set([...touched, ...(Object.keys(next) as SeenField[])]),
+      })),
+    setAnswers: (answers: SeenForm["answers"], what: SeenField) =>
+      setForm(({ facts, touched }) => ({ facts, answers, touched: new Set([...touched, what]) })),
     seen: () => seen.current,
     saw: (now: AsSeen) => {
-      const before = seen.current;
       seen.current = now;
       // What nobody touched shows what is stored now, also when a later step fails.
-      if (before !== undefined) setForm((was) => rebased(was, before, now));
+      setForm((was) => rebased(was, now));
     },
     since,
     isPaused: usePause(since),
@@ -101,8 +108,9 @@ export function useSeenForm(source: KnowledgeSource | undefined) {
       const before = seen.current;
       if (now === undefined || before === undefined) return false;
       seen.current = now;
-      setForm((was) => rebased(was, before, now));
-      setSince({ before, now });
+      setForm((was) => rebased(was, now));
+      const changed = changedSince(before, now).filter((field) => !holds(field, form, now));
+      setSince({ before, now, changed });
       return true;
     },
     forget: () => setSince(undefined),
@@ -170,7 +178,7 @@ export function AnsweredNote(props: {
       return (model && findElement(model, value)?.name) ?? t("knowledge.notHere");
     return value;
   };
-  const all = changedSince(since.before, since.now)
+  const all = since.changed
     .filter((field) => of === undefined || of.includes(field))
     .map((field) => ({
       what: t(`knowledge.field.${field === "outdatedMonths" ? "outdated" : field}`),

@@ -79,8 +79,8 @@ const forReaders = (one: KnowledgeSource): KnowledgeSource => ({
 function isOther(one: KnowledgeSource, path: string, seen: unknown, said: object): boolean {
   const text = (value: unknown) => JSON.stringify(value);
   const { basis } = one.details?.maintenance ?? {};
-  if (path.endsWith("/ai"))
-    return text(one.ai) !== text(seen) && one.ai !== (said as { ai: boolean }).ai;
+  // A „Nein“ is never refused.
+  if (path.endsWith("/ai")) return (said as { ai: boolean }).ai && !one.ai && one.ai !== seen;
   if (path.endsWith("/basis")) {
     const now = basis == null ? null : { basis: basis.basis, text: basis.text };
     return text(now) !== text(seen) && text(now) !== text(said);
@@ -482,6 +482,127 @@ describe("two people correct one source (#1015)", () => {
         ...{ basis: "licence", text: "Vertrag 4711" },
         seen: { basis: "consent", text: "Mail <1> & Anlage" },
       },
+    });
+  });
+
+  test("a „Nein“ of this person is saved although the basis is asked again", async () => {
+    const api = server([{ ...source(), ai: true }]);
+    const { user } = await open(api);
+    const form = await edit(user);
+    await other(api, "/basis", { basis: "consent", text: "Mail" });
+    api.asked.length = 0;
+    await user.click(form.getByRole("radio", { name: "Nein" }));
+    await user.clear(form.getByLabelText("Welche genau?"));
+    await user.type(form.getByLabelText("Welche genau?"), "Vertrag 4711");
+    await user.click(form.getByRole("button", { name: "Speichern" }));
+    await form.findByRole("alert");
+    expect(api.asked).toContainEqual(expect.objectContaining({ url: `/${ID}/ai` }));
+  });
+
+  test("a „Nein“ somebody has given is not turned into „Ja“ in their own form", async () => {
+    const api = server([source({ basis: null, aiAnswer: null })]);
+    const { user } = await open(api);
+    const form = await edit(user);
+    await other(api, "/basis", { basis: "consent", text: "Mail" });
+    await other(api, "/ai", { ai: true });
+    api.asked.length = 0;
+    await user.selectOptions(form.getAllByRole("combobox").at(-1) as HTMLElement, "contract");
+    await user.type(form.getByLabelText("Welche genau?"), "Vertrag 4711");
+    await user.click(form.getByRole("radio", { name: "Ja" }));
+    await user.click(form.getByRole("radio", { name: "Nein" }));
+    const save = form.getByRole<HTMLButtonElement>("button", { name: "Speichern" });
+    await user.click(save);
+    await form.findByRole("alert");
+    await waitFor(() => expect(save.disabled).toBe(false), { timeout: 2000 });
+    await user.click(save);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(api.asked).toContainEqual(
+      expect.objectContaining({ url: `/${ID}/ai`, body: expect.objectContaining({ ai: false }) }),
+    );
+  });
+
+  test("a source that was loaded before the person became an Expert is not named a second time", async () => {
+    const api = server([forReaders(source())]);
+    const { user } = await open(api);
+    const form = await edit(user);
+    await user.selectOptions(form.getAllByRole("combobox").at(-1) as HTMLElement, "contract");
+    await user.type(form.getByLabelText("Welche genau?"), "Vertrag 4711");
+    await user.click(form.getByRole("button", { name: "Speichern" }));
+    await waitFor(() => expect(api.asked.length).toBeGreaterThan(0));
+    expect(api.asked[0]?.method).toBe("PUT"); // now: POST
+  });
+
+  test("a „Ja“ that stood there for a reader, too, is not said again in this person's name", async () => {
+    const api = server([{ ...forReaders(source()), ai: true }]);
+    const { user } = await open(api);
+    const form = await edit(user);
+    await user.selectOptions(form.getByLabelText("Grundlage der Kopie"), "contract");
+    await type(user, form.getByLabelText("Welche genau?"), "Vertrag 4711");
+    await user.click(form.getByRole("button", { name: "Speichern" }));
+    await waitFor(() => expect(api.asked.length).toBeGreaterThan(0));
+    expect(api.asked.map(({ url }) => url)).toEqual([`/${ID}/basis`]);
+  });
+
+  test("an untouched „Nein“ takes over the „Ja“ of somebody else, and it is said", async () => {
+    const api = server([source({ basis: null, aiAnswer: null })]);
+    const { user } = await open(api);
+    const form = await edit(user);
+    await other(api, "/basis", { basis: "consent", text: "Mail" });
+    await other(api, "/ai", { ai: true });
+    api.asked.length = 0;
+    await user.selectOptions(form.getByLabelText("Grundlage der Kopie"), "contract");
+    await type(user, form.getByLabelText("Welche genau?"), "Vertrag 4711");
+    await user.click(form.getByRole("button", { name: "Speichern" }));
+    expect((await form.findByRole("alert")).textContent).toContain("jetzt Ja.");
+    expect(form.getByRole<HTMLInputElement>("radio", { name: "Ja" }).checked).toBe(true);
+    expect(api.asked.map(({ url }) => url)).toEqual([`/${ID}/basis`]);
+  });
+
+  test("a click on the „Nein“ that is chosen already is an answer: it goes first, by itself, and stays", async () => {
+    const api = server([source({ basis: null, aiAnswer: null })], { failing: "/basis" });
+    const { user } = await open(api);
+    const form = await edit(user);
+    await user.selectOptions(form.getByLabelText("Grundlage der Kopie"), "contract");
+    await type(user, form.getByLabelText("Welche genau?"), "Vertrag 4711");
+    await type(user, form.getByLabelText("Beschriebene Version"), "25");
+    await user.click(form.getByRole("radio", { name: "Nein" }));
+    await other(api, "/ai", { ai: true });
+    api.asked.length = 0;
+    await user.click(form.getByRole("button", { name: "Speichern" }));
+    await form.findByRole("alert");
+    expect(api.asked.map(({ url }) => url)).toEqual([`/${ID}/ai`, `/${ID}`, `/${ID}/basis`]);
+    expect(api.asked[0]?.body).toEqual({ ai: false, seen: null });
+    expect(form.getByRole<HTMLInputElement>("radio", { name: "Nein" }).checked).toBe(true);
+  });
+
+  test("what a person put back to what it was is theirs, too: another value is told and not taken in silence", async () => {
+    const api = server([source()]);
+    const { user } = await open(api);
+    const form = await edit(user);
+    const box = form.getByRole<HTMLInputElement>("checkbox", { name: /gibt es nicht mehr/ });
+    const holder = form.getByLabelText<HTMLInputElement>("Rechteinhaber");
+    // Ticked and unticked, typed and typed back: both as they were.
+    await user.click(box);
+    await user.click(box);
+    const was = holder.value;
+    await type(user, holder, "X");
+    await type(user, holder, was);
+    await type(user, form.getByLabelText("Beschriebene Version"), "25");
+    await other(api, "", { ended: true, rightsHolder: "Neue AG" });
+    api.asked.length = 0;
+    const save = form.getByRole<HTMLButtonElement>("button", { name: "Speichern" });
+    await user.click(save);
+    const note = await form.findByRole("alert");
+    expect(note.textContent).toContain(`Rechteinhaber, vorher ${was}, jetzt Neue AG.`);
+    expect(note.textContent).not.toContain("Version");
+    expect([box.checked, holder.value]).toEqual([false, was]);
+    await waitFor(() => expect(save.disabled).toBe(false), { timeout: 2000 });
+    await user.click(save);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(api.asked.at(-1)?.body).toMatchObject({
+      ended: false,
+      rightsHolder: was,
+      version: "25",
     });
   });
 });
