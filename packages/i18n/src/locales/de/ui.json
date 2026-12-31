@@ -224,6 +224,7 @@
         },
         "loadError": "Das Projektbriefing konnte nicht geladen werden.",
         "loading": "Projektbriefing wird geladen …",
+        "newer": "Inzwischen wurde Version {{newer}} gespeichert, und Ihre Eingaben beruhen noch auf dem Stand davor. Wenn Sie speichern, bringt die Seite zuerst beide zusammen, und Sie prüfen sie noch einmal.",
         "noteGone": "Hinweis für {{department}} (nicht mehr im Hauptstand)",
         "noteLabel": "Hinweis für {{department}}",
         "notesHint": "Optional ein kurzer Hinweis je Eintrag, bis {{max}} Bytes, zum Beispiel „Interesse an Lieferantenbewertung und Excel-Listen“. Das Interview einer Abteilung erhält die Hinweise ihrer übergeordneten Abteilungen, ihrer Standorte und deren Gesellschaften, des Unternehmens und ihren eigenen, zusammen bis {{total}} Bytes; darüber entfallen zuerst die entferntesten übergeordneten Abteilungen.",
@@ -255,6 +256,7 @@
         "saveError": "Das Projektbriefing konnte nicht gespeichert werden. Ihre Eingaben bleiben erhalten.",
         "saveStale": "Ein anderer Admin hat das Projektbriefing inzwischen gespeichert. Seine Änderungen sind jetzt übernommen; prüfen Sie Ihre Eingaben und speichern Sie erneut.",
         "saveStaleOwn": "Das Projektbriefing wurde inzwischen gespeichert, vielleicht von Ihnen selbst: Die Antwort auf Ihr letztes Speichern ging verloren. Was dort steht, ist jetzt übernommen; prüfen Sie Ihre Eingaben und speichern Sie erneut.",
+        "saveStaleUnread": "Nicht gespeichert: Inzwischen gibt es eine neuere Version des Projektbriefings, und sie ließ sich nicht laden. Ihre Eingaben bleiben stehen. Speichern Sie noch einmal, sobald die Verbindung wieder steht, dann kommen beide zusammen.",
         "saved": "Projektbriefing gespeichert.",
         "saving": "Wird gespeichert …",
         "size_one": "{{bytes}} Bytes, {{count}} Hinweis",
@@ -2334,6 +2336,7 @@
         "picture_broken": "{{name}} lässt sich nicht lesen. Speichern Sie das Bild neu, zum Beispiel als PNG.",
         "picture_dimensions": "{{name}} ist zu groß. Schneiden Sie den Ausschnitt zu, um den es geht.",
         "session": "Ihre Sitzung ist beendet. Melden Sie sich in einem neuen Tab wieder an und versuchen Sie es dann noch einmal.",
+        "startUnknown": "Ob der Entwurf begonnen wurde, ist nicht bekannt: Die Verbindung zum Server ist abgebrochen. Versuchen Sie es noch einmal. Ist er schon begonnen, sehen Sie ihn dann; was Sie seitdem geändert haben, fehlt darin.",
         "tooLarge": "{{name}} ist zu groß. Erlaubt sind {{max}} MB.",
         "type": "{{name}}: Das ist keine Word-, PDF-, PNG-, JPEG- oder WebP-Datei.",
         "word": "{{name}}: {{why}}"

@@ -224,6 +224,7 @@
         },
         "loadError": "The project briefing could not be loaded.",
         "loading": "Loading the project briefing …",
+        "newer": "Version {{newer}} has been saved meanwhile, and your input is still based on what was there before. When you save, the page first brings the two together, and you check them once more.",
         "noteGone": "Note for {{department}} (no longer in the main state)",
         "noteLabel": "Note for {{department}}",
         "notesHint": "Optionally a short note per entry, up to {{max}} bytes, for example “interested in supplier ratings and Excel lists”. A department's interview receives the notes of its parent departments, its sites and their legal entities, the company and its own, up to {{total}} bytes together; beyond that the farthest parent departments are left out first.",
@@ -255,6 +256,7 @@
         "saveError": "The project briefing could not be saved. Your input is kept.",
         "saveStale": "Another admin saved the project briefing meanwhile. Their changes are now included; check your input and save again.",
         "saveStaleOwn": "The project briefing was saved meanwhile, maybe by yourself: the answer to your last save got lost. What is there is now included; check your input and save again.",
+        "saveStaleUnread": "Not saved: there is a newer version of the project briefing by now, and it could not be loaded. Your input stays. Save again once the connection is back; then the two come together.",
         "saved": "Project briefing saved.",
         "saving": "Saving …",
         "size_one": "{{bytes}} bytes, {{count}} note",
@@ -2334,6 +2336,7 @@
         "picture_broken": "{{name}} cannot be read. Save the picture again, for example as PNG.",
         "picture_dimensions": "{{name}} is too large. Cut out the part that matters.",
         "session": "Your session has ended. Sign in again in a new tab, then try again.",
+        "startUnknown": "It is not known whether the draft was started: the connection to the server broke off. Try again. If it was started already, you will see it then; what you have changed since is missing in it.",
         "tooLarge": "{{name}} is too large. Up to {{max}} MB are allowed.",
         "type": "{{name}}: this is no Word, PDF, PNG, JPEG or WebP file.",
         "word": "{{name}}: {{why}}"

@@ -5,7 +5,7 @@ import type {
   InterviewBriefingVersionSummary,
   UpdateInterviewBriefingRequest,
 } from "@c4visual/api-contract";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 import { compiledExample, EXAMPLE_COMMIT, EXAMPLE_FILES } from "./example";
 import {
@@ -205,7 +205,17 @@ async function openPage(
   const keepAnswers = () => {
     losesAnswers = false;
   };
-  return { ...app, server: { ...server, keepAnswers } };
+  const loseAnswers = () => {
+    losesAnswers = true;
+  };
+  return { ...app, server: { ...server, keepAnswers, loseAnswers } };
+}
+
+/** The network goes and comes back: the queries load again by themselves. */
+async function reconnect() {
+  const { onlineManager } = await import("@tanstack/react-query");
+  act(() => onlineManager.setOnline(false));
+  act(() => onlineManager.setOnline(true));
 }
 
 function briefingField(name = "Briefing (Markdown oder Text)") {
@@ -263,6 +273,173 @@ describe("the project briefing on Administration · KI-Assistent", () => {
       await save();
       expect(await screen.findByText("Projektbriefing gespeichert.")).toBeTruthy();
       expect(bases()).toEqual([3, 3, 4]);
+    });
+
+    test("the network that comes back does not move what the next save starts from (#1041)", async () => {
+      const { save, reads, bases, server } = await open();
+      await save();
+      expect(await screen.findByText(UNKNOWN)).toBeTruthy();
+      server.keepAnswers();
+      server.saveElsewhere("Von der Kollegin.", []);
+      await reconnect();
+      await waitFor(() => expect(reads()).toBe(2));
+      await save();
+      expect(await screen.findByText(STALE)).toBeTruthy();
+      expect(bases()).toEqual([3, 3]);
+    });
+
+    test("nor when a colleague has taken one's own save back meanwhile (#1041)", async () => {
+      const { save, reads, bases, server } = await open();
+      await save();
+      expect(await screen.findByText(UNKNOWN)).toBeTruthy();
+      server.keepAnswers();
+      // Version 4 came in; version 5 is the text of version 3 again.
+      server.saveElsewhere(V3.briefing, V3.departmentNotes);
+      await reconnect();
+      await waitFor(() => expect(reads()).toBe(2));
+      await save();
+      expect(await screen.findByText(STALE)).toBeTruthy();
+      expect(bases()).toEqual([3, 3]);
+    });
+
+    test("a refusal whose reload failed does not count for a version that comes later (#1041)", async () => {
+      const { user, server } = await openPage();
+      const save = () => user.click(screen.getByRole("button", { name: "Briefing speichern" }));
+      await user.type(briefingField(), " Eins.");
+      server.saveElsewhere("Von der Kollegin.", []);
+      server.failing.read = true;
+      await save();
+      expect(await screen.findByText(/^Nicht gespeichert: .* ließ sich nicht laden/)).toBeTruthy();
+      server.loseAnswers();
+      await save();
+      expect(await screen.findByText(UNKNOWN)).toBeTruthy();
+      server.keepAnswers();
+      server.saveElsewhere("Noch einmal von der Kollegin.", []);
+      server.failing.read = false;
+      await reconnect();
+      expect(await screen.findByText(/^Inzwischen wurde Version 5 gespeichert/)).toBeTruthy();
+      await save();
+      expect(await screen.findByText(STALE)).toBeTruthy();
+      const bases = server
+        .writes()
+        .map(({ body }) => (body as UpdateInterviewBriefingRequest).baseVersion);
+      expect(bases).toEqual([3, 3, 3]);
+    });
+
+    test("a save that did not come in is not called saved, also with the old text there (#1041)", async () => {
+      const { user, server } = await openPage();
+      await user.type(briefingField(), " E");
+      server.saveElsewhere("Von der Kollegin.", []);
+      await reconnect();
+      expect(await screen.findByText(/^Inzwischen wurde Version 4/)).toBeTruthy();
+      await user.type(briefingField(), "{Backspace}{Backspace}");
+      server.loseAnswers();
+      await user.click(screen.getByRole("button", { name: "Briefing speichern" }));
+      expect(await screen.findByText(UNKNOWN)).toBeTruthy();
+      expect(screen.queryByText("Projektbriefing gespeichert.")).toBeNull();
+      expect(screen.getByText(/^Inzwischen wurde Version 4/)).toBeTruthy();
+    });
+
+    test("once it is loaded that it came in, the page says so, and a later refusal is another admin's (#1041)", async () => {
+      const { user, save, server } = await open();
+      await save();
+      expect(await screen.findByText(UNKNOWN)).toBeTruthy();
+      server.keepAnswers();
+      await reconnect();
+      expect(await screen.findByText("Projektbriefing gespeichert.")).toBeTruthy();
+      expect(screen.queryByText(UNKNOWN)).toBeNull();
+      server.saveElsewhere("Erst so.", []);
+      await reconnect();
+      await waitFor(() => expect(briefingField().value).toBe("Erst so."));
+      // The question was answered, and stays so.
+      expect(screen.queryByText(UNKNOWN)).toBeNull();
+      server.saveElsewhere("Von der Kollegin.", []);
+      await user.type(briefingField(), " Zwei.");
+      await save();
+      expect(await screen.findByText(/^Ein anderer Admin hat/)).toBeTruthy();
+    });
+  });
+
+  describe("a newer version that is loaded by itself (#1041)", () => {
+    const save = (user: Awaited<ReturnType<typeof openPage>>["user"]) =>
+      user.click(screen.getByRole("button", { name: "Briefing speichern" }));
+
+    test("an edited draft keeps the version it was made of, and hears of the other one before it replaces it", async () => {
+      const { user, server } = await openPage();
+      await user.type(briefingField(), " Eins.");
+      server.saveElsewhere("Von der Kollegin.", []);
+      await reconnect();
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Version 4 ansehen" })).toBeTruthy(),
+      );
+      expect(briefingField().value).toBe(`${V3.briefing} Eins.`);
+      await save(user);
+      expect(await screen.findByText(/^Ein anderer Admin hat das Projektbriefing/)).toBeTruthy();
+      await save(user);
+      expect(await screen.findByText("Projektbriefing gespeichert.")).toBeTruthy();
+      const bases = server
+        .writes()
+        .map(({ body }) => (body as UpdateInterviewBriefingRequest).baseVersion);
+      expect(bases).toEqual([3, 4]);
+    });
+
+    test("it is said, and no text changes under the cursor; saving brings the two together", async () => {
+      const { user, server } = await openPage();
+      await user.type(briefingField(), " E");
+      server.saveElsewhere("Von der Kollegin.", []);
+      await reconnect();
+      expect(
+        await screen.findByText(/^Inzwischen wurde Version 4 gespeichert, und Ihre Eingaben/),
+      ).toBeTruthy();
+      await user.type(briefingField(), "{Backspace}{Backspace}");
+      expect(briefingField().value).toBe(V3.briefing);
+      await user.type(briefingField(), " Neu.");
+      expect(briefingField().value).toBe(`${V3.briefing} Neu.`);
+      // Also with the old text there again the newer one can be had.
+      await user.type(briefingField(), "{Backspace}".repeat(5));
+      await save(user);
+      expect(await screen.findByText(/^Ein anderer Admin hat/)).toBeTruthy();
+      expect(briefingField().value).toBe("Von der Kollegin.");
+    });
+
+    test("what another admin wrote elsewhere comes along, and nothing is refused", async () => {
+      const { user, server } = await openPage();
+      await user.type(briefingField(), " Eins.");
+      server.saveElsewhere(V3.briefing, [{ department: "org:einkauf", note: "Neue Notiz" }]);
+      await reconnect();
+      expect(await screen.findByDisplayValue("Neue Notiz")).toBeTruthy();
+      await save(user);
+      expect(await screen.findByText("Projektbriefing gespeichert.")).toBeTruthy();
+      expect(server.writes().at(-1)?.body).toEqual({
+        baseVersion: 4,
+        briefing: `${V3.briefing} Eins.`,
+        departmentNotes: [{ department: "org:einkauf", note: "Neue Notiz" }],
+      });
+    });
+
+    test("a draft nobody has edited follows", async () => {
+      const { server } = await openPage();
+      server.saveElsewhere("Von der Kollegin.", []);
+      await reconnect();
+      await waitFor(() => expect(briefingField().value).toBe("Von der Kollegin."));
+    });
+
+    test("whoever goes on typing after the refusal, before the newer one is there, is refused once more", async () => {
+      const { user, server } = await openPage();
+      await user.type(briefingField(), " Eins.");
+      server.saveElsewhere("Von der Kollegin.", []);
+      server.failing.read = true;
+      await save(user);
+      expect(await screen.findByText(/^Nicht gespeichert: .* ließ sich nicht laden/)).toBeTruthy();
+      await user.type(briefingField(), " Zwei.");
+      server.failing.read = false;
+      await reconnect();
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Version 4 ansehen" })).toBeTruthy(),
+      );
+      await save(user);
+      expect(await screen.findByText(/^Ein anderer Admin hat/)).toBeTruthy();
+      expect(server.writes()).toHaveLength(2);
     });
   });
 

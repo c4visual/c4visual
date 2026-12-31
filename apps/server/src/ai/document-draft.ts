@@ -62,6 +62,7 @@ import {
   type DraftRow,
   type DraftRuns,
   draftFull,
+  draftReady,
   draftRunning,
 } from "./draft-runs.ts";
 import { aiUses, readAiSettings } from "./settings.ts";
@@ -387,6 +388,7 @@ export class DocumentDraftService {
   ): Promise<DocumentDraft> {
     const row = await this.find(person, id);
     this.requireStill(row);
+    if (row.state === "ready") throw draftReady();
     const settings = await this.requireAvailable();
     const ref = row.ref;
     const compiled = await this.compiled(ref);
