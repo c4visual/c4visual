@@ -1,7 +1,9 @@
-import type {
-  KnowledgeFileAnswers,
-  KnowledgeSeenAnswers,
-  KnowledgeSourceFacts,
+import {
+  isSameValue as isSame,
+  type KnowledgeFileAnswers,
+  type KnowledgeSeenAnswers,
+  type KnowledgeSourceFacts,
+  mergeSeen,
 } from "@c4visual/api-contract";
 import { ApiProblem } from "../errors.ts";
 import type { SourceRow } from "./rows.ts";
@@ -16,13 +18,6 @@ const changed = () =>
     "knowledge_answers_changed",
     "Somebody else has changed an answer or a fact of the source since it was looked at",
   );
-
-/** One form for what two sides may write differently: a space at the end, an empty text for none. */
-const plain = (value: unknown): unknown => {
-  const text = typeof value === "string" ? value.trim() : value;
-  return text === "" || text === undefined ? null : text;
-};
-const isSame = (a: unknown, b: unknown) => plain(a) === plain(b);
 
 type Basis = KnowledgeSeenAnswers["basis"];
 const isSameBasis = (a: Basis, b: Basis) => isSame(a?.basis, b?.basis) && isSame(a?.text, b?.text);
@@ -63,18 +58,8 @@ export function requireSeen(
   if (isOther) throw changed();
 }
 
-/** Facts that are said together: whose it is and under which licence are one statement, and half of one and half of another would be nobody's. */
-const TOGETHER: readonly (readonly (keyof KnowledgeSourceFacts)[])[] = [
-  ["name"],
-  ["kind"],
-  ["publisher"],
-  ["version"],
-  ["language"],
-  ["licence", "rightsHolder"],
-  ["responsible"],
-  ["ended"],
-  ["outdatedMonths"],
-];
+/** Whose it is and under which licence are one statement; every other fact stands for itself. */
+const TOGETHER = [["licence", "rightsHolder"]] as const;
 
 /**
  * The facts to store: what the person has changed against what they saw, and for all the rest what is stored by now.
@@ -86,13 +71,11 @@ export function factsToStore(
   seen: KnowledgeSourceFacts | undefined,
   said: KnowledgeSourceFacts,
 ): KnowledgeSourceFacts {
-  if (seen === undefined) return said;
-  const kept = TOGETHER.flatMap((fields) => {
-    const areSame = (a: typeof now, b: typeof now) =>
-      fields.every((field) => isSame(a[field], b[field]));
-    if (areSame(said, seen)) return fields;
-    if (!areSame(now, seen) && !areSame(now, said)) throw changed();
-    return [];
-  });
-  return { ...said, ...Object.fromEntries(kept.map((field) => [field, now[field]])) };
+  // Of the row only its facts: what else it holds nobody has said here.
+  const facts = Object.fromEntries(
+    Object.keys(said).map((name) => [name, now[name as keyof KnowledgeSourceFacts]]),
+  ) as KnowledgeSourceFacts;
+  const { stored, clashes } = mergeSeen(facts, seen, said, TOGETHER);
+  if (clashes.length > 0) throw changed();
+  return stored;
 }

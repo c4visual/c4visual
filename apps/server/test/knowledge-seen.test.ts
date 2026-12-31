@@ -89,6 +89,18 @@ describe("the facts of a source", () => {
     }
   });
 
+  test("a page of 0.6.6 does not say what it saw: what it says is taken as it is", () => {
+    const other = { ...FACTS, version: "25", licence: "Eigene" };
+    expect(factsToStore(other, undefined, FACTS)).toBe(FACTS);
+  });
+
+  test("of the row of a source nothing comes along but its facts (#1047)", () => {
+    const row = { ...FACTS, version: "25", ai: true, element: "element:erp" };
+    expect(factsToStore(row, FACTS, { ...FACTS, name: "Neu" })).toEqual({
+      ...{ ...FACTS, name: "Neu", version: "25" },
+    });
+  });
+
   test("whose it is and under which licence go together; a space or an empty text is no change", () => {
     const holder = { ...FACTS, rightsHolder: "Neue AG" };
     const licence = { ...FACTS, licence: "Eigene" };
