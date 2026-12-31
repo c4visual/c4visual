@@ -415,7 +415,7 @@ export type KnowledgeBasisRequest = z.infer<typeof KnowledgeBasisRequest>;
 
 /**
  * What held for a source when the person answered (#1015); `null` for a question nobody had answered. An answer is refused with `knowledge_answers_changed` when something holds
- * by now that is neither what they saw nor what they say; a "no" on AI never is. Left out by a page of 0.6.6: then nothing is compared.
+ * by now that is neither what they saw nor what they say; a "no" on AI that comes by itself (`setKnowledgeAi`) never is. Left out by a page of 0.6.6: then nothing is compared.
  */
 export const KnowledgeSeenAnswers = z.strictObject({
   basis: KnowledgeBasisRequest.nullable(),
