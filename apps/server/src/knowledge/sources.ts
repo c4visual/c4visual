@@ -11,15 +11,14 @@ import {
   KNOWLEDGE_LOST_OF_FILES,
   KNOWLEDGE_SOURCES_MAX,
   type KnowledgeAction,
-  type KnowledgeBasisRequest,
   type KnowledgeChangesQuery,
   type KnowledgeChangesResponse,
   type KnowledgeMaintenance,
   type KnowledgePage,
   type KnowledgePageGoneDetails,
   type KnowledgePageInUse,
+  type KnowledgeSeenAnswers,
   type KnowledgeSource,
-  type KnowledgeSourceFacts,
   type KnowledgeSourcesQuery,
   type KnowledgeStateResponse,
   type KnowledgeTreeQuery,
@@ -27,6 +26,8 @@ import {
   knowledgePictureUrl,
   type MoveKnowledgeSourceRequest,
   refKind,
+  type SetKnowledgeBasisRequest,
+  type UpdateKnowledgeSourceRequest,
 } from "@c4visual/api-contract";
 import {
   type CompanyModel,
@@ -78,6 +79,7 @@ import {
   type SourceRow,
   type StateRow,
 } from "./rows.ts";
+import { answersNow, factsToStore, requireSeen, type SaidAnswers } from "./seen.ts";
 
 // Knowledge sources (ADR-0053): who may read what of them, and what a person says about them. Their content comes in through
 // `entrance.ts` alone.
@@ -168,15 +170,17 @@ export class KnowledgeSourceService {
     principal: Principal,
     transport: Transport,
     id: string,
-    facts: KnowledgeSourceFacts,
+    { seen, ...said }: UpdateKnowledgeSourceRequest,
   ): Promise<KnowledgeSource> {
     return this.change(principal, transport, id, "change", async (tx) => {
       const source = await lockSource(tx, id);
+      if (source === undefined) throw notFound();
+      const facts = factsToStore(source, seen, said);
       // What comes into a dictionary is stored in another way, so neither ever becomes the other.
-      if (source !== undefined && (source.kind === "dictionary") !== (facts.kind === "dictionary"))
+      if ((source.kind === "dictionary") !== (facts.kind === "dictionary"))
         throw new ApiProblem("conflict", "A dictionary stays one, and no other source becomes one");
       // How pages are named and compared hangs on the kind: with content of one kind it cannot become the other.
-      if (source !== undefined && source.kind !== facts.kind) {
+      if (source.kind !== facts.kind) {
         const states = and(
           eq(knowledgeStates.source, id),
           inArray(knowledgeStates.status, [...KNOWLEDGE_OPEN_STATUSES, "live"]),
@@ -185,7 +189,7 @@ export class KnowledgeSourceService {
           throw new ApiProblem("conflict", "A source with content keeps its kind");
       }
       const { rightsHolder } = facts;
-      if (source !== undefined && rightsHolder !== null && rightsHolder !== source.rightsHolder)
+      if (rightsHolder !== null && rightsHolder !== source.rightsHolder)
         await this.nameHolder(tx, id, rightsHolder);
       return facts;
     });
@@ -209,10 +213,10 @@ export class KnowledgeSourceService {
     principal: Principal,
     transport: Transport,
     id: string,
-    { basis, text }: KnowledgeBasisRequest,
+    { basis, text, seen }: SetKnowledgeBasisRequest,
   ): Promise<KnowledgeSource> {
     return this.change(principal, transport, id, "basis", async (tx) => ({
-      basisAt: await this.answeredAt(tx, id),
+      basisAt: await this.answeredAt(tx, id, { basis: seen }, { basis, text }),
       ...{ basis, basisText: text },
       basisBy: principal.userId,
       basisByName: await nameOf(tx, principal.userId),
@@ -224,10 +228,28 @@ export class KnowledgeSourceService {
     transport: Transport,
     id: string,
     ai: boolean,
+    seen?: boolean | null,
   ): Promise<KnowledgeSource> {
     return this.change(principal, transport, id, ai ? "ai-yes" : "ai-no", (tx) =>
-      this.answerOnAi(tx, principal, id, ai),
+      this.answerOnAi(tx, principal, id, ai, seen),
     );
+  }
+
+  /**
+   * What holds for a source, once it is known that these answers are given against it.
+   *
+   * @throws ApiProblem `not_found`; `knowledge_answers_changed`
+   */
+  async heldFor(
+    id: string,
+    seen: KnowledgeSeenAnswers | undefined,
+    said: SaidAnswers,
+  ): Promise<Required<KnowledgeSeenAnswers>> {
+    const [source] = await this.db.select().from(knowledgeSources).where(present(id));
+    if (source === undefined) throw notFound();
+    const now = answersNow(source);
+    requireSeen(now, seen, said);
+    return now;
   }
 
   /** „Nein“ on AI within the transaction that prepares something with this answer: both are saved, with the entry in the audit log, or neither is (#999). */
@@ -237,18 +259,31 @@ export class KnowledgeSourceService {
     );
   }
 
-  private async answerOnAi(tx: Database, principal: Principal, id: string, ai: boolean) {
+  private async answerOnAi(
+    tx: Database,
+    principal: Principal,
+    id: string,
+    ai: boolean,
+    seen?: boolean | null,
+  ) {
     return {
-      aiAt: await this.answeredAt(tx, id),
+      aiAt: await this.answeredAt(tx, id, { ai: seen }, { ai }),
       ai,
       aiBy: principal.userId,
       aiByName: await nameOf(tx, principal.userId),
     };
   }
 
-  /** Waits for whoever changes the source or opens a state for it, and only then looks at the clock. */
-  private async answeredAt(tx: Database, id: string): Promise<Date> {
-    if ((await lockSource(tx, id)) === undefined) throw notFound();
+  /** Waits for whoever changes the source or opens a state for it, and only then looks at what holds and at the clock. */
+  private async answeredAt(
+    tx: Database,
+    id: string,
+    seen: Partial<KnowledgeSeenAnswers>,
+    said: SaidAnswers,
+  ): Promise<Date> {
+    const source = await lockSource(tx, id);
+    if (source === undefined) throw notFound();
+    requireSeen(answersNow(source), seen, said);
     return timeOfAnswer(this.now(), await openState(tx, id));
   }
 

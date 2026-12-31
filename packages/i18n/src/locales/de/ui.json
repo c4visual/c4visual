@@ -7564,6 +7564,11 @@
       "title": "Wissen",
       "today": "Die Wissensquellen sind die von heute, nicht die von der Zeit dieser Version."
     },
+    "since": {
+      "back": "Jemand hatte inzwischen etwas geändert. Jetzt gilt wieder, was Sie gesehen haben.",
+      "saveAgain": "Was Sie selbst geändert haben, steht noch hier. Speichern Sie noch einmal, wenn es gelten soll.",
+      "uploadAgain": "Es wurde noch nichts eingelesen. Prüfen Sie die Antworten hier, bevor Sie noch einmal auf „Einlesen“ klicken."
+    },
     "site": {
       "address": "Adresse, unter der gelesen wird",
       "addressHelp": "Gelesen wird diese Seite und alles, was in ihrem Ordner liegt, bei einem MediaWiki alle Artikel. Vom Admin erlaubt: {{hosts}}.",

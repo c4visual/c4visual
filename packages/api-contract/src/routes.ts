@@ -151,7 +151,6 @@ import {
 import {
   CreateKnowledgeSourceRequest,
   KnowledgeAiRequest,
-  KnowledgeBasisRequest,
   KnowledgeChangesQuery,
   KnowledgeChangesResponse,
   KnowledgeFilePlace,
@@ -160,7 +159,6 @@ import {
   KnowledgePageParams,
   KnowledgePictureParams,
   KnowledgeSource,
-  KnowledgeSourceFacts,
   KnowledgeSourceParams,
   KnowledgeSourcesQuery,
   KnowledgeSourcesResponse,
@@ -173,6 +171,8 @@ import {
   MoveKnowledgeSourceRequest,
   PlaceDictionaryFileRequest,
   RefuseKnowledgeStateRequest,
+  SetKnowledgeBasisRequest,
+  UpdateKnowledgeSourceRequest,
   UseKnowledgeStateRequest,
 } from "./knowledge";
 import { KnowledgeContainerResponse } from "./knowledge-container";
@@ -2887,9 +2887,9 @@ export const ROUTES = {
     role: "expert",
     tokenScope: "none",
     status: 200,
-    request: { params: KnowledgeSourceParams, body: KnowledgeSourceFacts },
+    request: { params: KnowledgeSourceParams, body: UpdateKnowledgeSourceRequest },
     response: KnowledgeSource,
-    errors: ["not_found", "conflict"],
+    errors: ["not_found", "conflict", "knowledge_answers_changed"],
   },
   /** Deletes a source with everything in it: nobody reads it from then on. */
   deleteKnowledgeSource: {
@@ -2908,9 +2908,9 @@ export const ROUTES = {
     role: "expert",
     tokenScope: "none",
     status: 200,
-    request: { params: KnowledgeSourceParams, body: KnowledgeBasisRequest },
+    request: { params: KnowledgeSourceParams, body: SetKnowledgeBasisRequest },
     response: KnowledgeSource,
-    errors: ["not_found"],
+    errors: ["not_found", "knowledge_answers_changed"],
   },
   setKnowledgeAi: {
     method: "PUT",
@@ -2920,7 +2920,7 @@ export const ROUTES = {
     status: 200,
     request: { params: KnowledgeSourceParams, body: KnowledgeAiRequest },
     response: KnowledgeSource,
-    errors: ["not_found"],
+    errors: ["not_found", "knowledge_answers_changed"],
   },
   /** One level of a source's tree. */
   knowledgeTree: {
@@ -3231,6 +3231,7 @@ export const ROUTES = {
     errors: [
       "not_found",
       "knowledge_state_open",
+      "knowledge_answers_changed",
       "knowledge_no_container",
       "knowledge_busy",
       "payload_too_large",
@@ -3259,7 +3260,13 @@ export const ROUTES = {
     status: 201,
     request: { params: KnowledgeSourceParams, body: OpenKnowledgeFilesRequest },
     response: KnowledgeFilesResponse,
-    errors: ["not_found", "conflict", "knowledge_state_open", "payload_too_large"],
+    errors: [
+      "not_found",
+      "conflict",
+      "knowledge_state_open",
+      "knowledge_answers_changed",
+      "payload_too_large",
+    ],
   },
   /**
    * A place for one of these files, as `placeDictionaryFile`. Sent again, what was read of it before goes. `conflict`: the file was left out, and the page
@@ -3308,7 +3315,13 @@ export const ROUTES = {
     status: 200,
     request: { params: KnowledgeUploadParams },
     response: KnowledgeUploadResponse,
-    errors: ["not_found", "conflict", "knowledge_state_open", "knowledge_answers_missing"],
+    errors: [
+      "not_found",
+      "conflict",
+      "knowledge_state_open",
+      "knowledge_answers_missing",
+      "knowledge_answers_changed",
+    ],
   },
   // The pictures of documents (ADR-0049 §6), stored outside git once per content.
   /**

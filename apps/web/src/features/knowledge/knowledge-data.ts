@@ -3,6 +3,7 @@ import {
   type ChangeKnowledgeFileRequest,
   type KnowledgeChange,
   type KnowledgeMaintenance,
+  type KnowledgeSeenAnswers,
   type KnowledgeSource,
   type KnowledgeSourceFacts,
   type KnowledgeStateResponse,
@@ -23,6 +24,7 @@ import { ApiRequestError, callApi, useSession } from "../../lib/api";
 import { showsEditEntries } from "../../preferences/audience";
 import { useAudience } from "../../preferences/audience-provider";
 import { refreshWaiting } from "../waiting/queries";
+import { type AsSeen, factsOf } from "./as-seen";
 import { FileQueue, type FileQueueApi, NO_QUEUE } from "./file-queue";
 
 export const KNOWLEDGE_KEY = ["knowledge-sources"] as const;
@@ -154,50 +156,78 @@ export interface KnowledgeAnswers {
   readonly ai: boolean;
 }
 
+/** Somebody else has answered since the window was opened, so nothing was written: with the source as it is now. */
+export class AnsweredSince extends Error {
+  readonly now: KnowledgeSource;
+  constructor(now: KnowledgeSource) {
+    super("knowledge_answers_changed");
+    this.now = now;
+  }
+}
+
+/** Does `work` for a source, and says what holds by now when that is what it was refused for: the window is busy until it can show it. */
+async function againstSeen<T>(id: string, work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    if (!(error instanceof ApiRequestError && error.code === "knowledge_answers_changed"))
+      throw error;
+    throw new AnsweredSince(await callApi(ROUTES.knowledgeSource, { params: { id } }));
+  }
+}
+
 export interface SaveSource {
   readonly ref: string;
   readonly element: ElementKey;
-  /** The stored source; without one it is named now. */
-  readonly source: KnowledgeSource | undefined;
+  /** The stored source and what the window saw of it; without one it is named now. */
+  readonly source: { readonly id: string; readonly seen: AsSeen } | undefined;
   readonly facts: KnowledgeSourceFacts;
   readonly answers: KnowledgeAnswers;
 }
 
-/** `facts` of a stored source, as the form holds them. */
-export function factsOf({ name, details }: KnowledgeSource): KnowledgeSourceFacts | undefined {
-  if (details === null) return undefined;
-  const { live: _live, maintenance: _maintenance, ...facts } = details;
-  return { name, ...facts };
-}
-
 /**
- * Saves only what is new, step by step. `onStep` gets the source as it is stored after each: when a later step fails, trying again goes on from
- * there and does not name the source a second time. An answer that did not change is not sent, or it would carry today's day and another name.
+ * Saves only what the person has changed against what they saw, step by step, and says so with each: the server refuses what somebody else has changed since. `onStep` gets the source and
+ * what counts as seen after each step: **for that step only**, or an answer somebody else has given meanwhile would look like one this person wants to change (#1015). When a later step
+ * fails, trying again goes on from there and does not name the source a second time.
  */
 export async function saveSource(
   { ref, element, source, facts, answers }: SaveSource,
-  onStep: (stored: KnowledgeSource) => void,
+  onStep: (source: NonNullable<SaveSource["source"]>) => void,
 ): Promise<void> {
-  let stored = source;
-  if (stored === undefined) {
-    stored = await callApi(ROUTES.createKnowledgeSource, { body: { ...facts, ref, element } });
-    onStep(stored);
+  let at = source;
+  const step = (next: NonNullable<SaveSource["source"]>) => {
+    at = next;
+    onStep(next);
+    return next;
+  };
+  if (at === undefined) {
+    const { id } = await callApi(ROUTES.createKnowledgeSource, {
+      body: { ...facts, ref, element },
+    });
+    at = step({ id, seen: { facts, basis: null, ai: null } });
   }
-  const params = { id: stored.id };
-  if (JSON.stringify(factsOf(stored)) !== JSON.stringify(facts)) {
-    stored = await callApi(ROUTES.updateKnowledgeSource, { params, body: facts });
-    onStep(stored);
-  }
-  const { basis, aiAnswer } = stored.details?.maintenance ?? {};
-  if (basis?.basis !== answers.basis || basis.text !== answers.text) {
-    const body = { basis: answers.basis, text: answers.text };
-    stored = await callApi(ROUTES.setKnowledgeBasis, { params, body });
-    onStep(stored);
-  }
-  if (aiAnswer == null || stored.ai !== answers.ai) {
-    stored = await callApi(ROUTES.setKnowledgeAi, { params, body: { ai: answers.ai } });
-    onStep(stored);
-  }
+  const { id } = at;
+  const params = { id };
+  await againstSeen(id, async () => {
+    let { seen } = at as NonNullable<SaveSource["source"]>;
+    if (JSON.stringify(seen.facts) !== JSON.stringify(facts)) {
+      const stored = await callApi(ROUTES.updateKnowledgeSource, {
+        params,
+        body: { ...facts, seen: seen.facts },
+      });
+      seen = step({ id, seen: { ...seen, facts: factsOf(stored) ?? facts } }).seen;
+    }
+    const basis = { basis: answers.basis, text: answers.text };
+    if (seen.basis?.basis !== basis.basis || seen.basis.text !== basis.text) {
+      await callApi(ROUTES.setKnowledgeBasis, { params, body: { ...basis, seen: seen.basis } });
+      seen = step({ id, seen: { ...seen, basis } }).seen;
+    }
+    if (seen.ai !== answers.ai) {
+      const { ai } = answers;
+      await callApi(ROUTES.setKnowledgeAi, { params, body: { ai, seen: seen.ai } });
+      step({ id, seen: { ...seen, ai } });
+    }
+  });
 }
 
 /** The file broke off on its way, and so did every new try. */
@@ -223,14 +253,20 @@ async function isLost(place: string, file: Blob, pauseMs: number): Promise<boole
  * still is.
  */
 export async function sendDictionary(
-  input: { readonly source: string; readonly file: Blob; readonly answers: KnowledgeAnswers },
+  input: {
+    readonly source: string;
+    readonly file: Blob;
+    readonly answers: KnowledgeAnswers;
+    /** What the window saw: the same for each new try, since somebody may answer between two of them. */
+    readonly seen: KnowledgeSeenAnswers | undefined;
+  },
   pauseMs = BROKEN_MS,
 ): Promise<void> {
-  const { source, file, answers } = input;
+  const { source, file, answers, seen } = input;
   for (let tried = 0; tried < TRIES; tried++) {
     const { place } = await callApi(ROUTES.placeDictionaryFile, {
       params: { id: source },
-      body: { ...answers, bytes: file.size },
+      body: { ...answers, bytes: file.size, ...(seen === undefined ? {} : { seen }) },
     });
     if (!(await isLost(place, file, pauseMs))) return;
   }
@@ -315,7 +351,7 @@ export function useKnowledgeFileWrites(source: string) {
   const onSettled = () => client.invalidateQueries({ queryKey: KNOWLEDGE_KEY });
   const open = useMutation({
     mutationFn: (body: OpenKnowledgeFilesRequest) =>
-      callApi(ROUTES.openKnowledgeFiles, { params, body }),
+      againstSeen(source, () => callApi(ROUTES.openKnowledgeFiles, { params, body })),
     onSettled,
   });
   const change = useMutation({
@@ -333,7 +369,8 @@ export function useKnowledgeFileWrites(source: string) {
 export function useDictionaryUpload() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (input: Parameters<typeof sendDictionary>[0]) => sendDictionary(input),
+    mutationFn: (input: Parameters<typeof sendDictionary>[0]) =>
+      againstSeen(input.source, () => sendDictionary(input)),
     onSettled: () => client.invalidateQueries({ queryKey: KNOWLEDGE_KEY }),
   });
 }
@@ -377,7 +414,7 @@ export function useKnowledgeWrites() {
   /** For what „Zu erledigen“ lists: a source without a system, or one to update or decide on. Busy until its row is gone. */
   const onWaitingSettled = () => Promise.all([onSettled(), refreshWaiting(client)]);
   const save = useMutation({
-    mutationFn: (input: SaveSource & { readonly onStep: (stored: KnowledgeSource) => void }) =>
+    mutationFn: (input: SaveSource & { readonly onStep: Parameters<typeof saveSource>[1] }) =>
       saveSource(input, input.onStep),
     onSettled: onWaitingSettled,
   });

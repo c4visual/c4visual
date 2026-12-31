@@ -467,10 +467,15 @@ test("„vorher“ is what the person confirmed last, and an answer that is back
     },
   });
   await user.click(await within(region).findByRole("button", { name: "Neuen Stand verwenden" }));
-  const use = async () =>
-    user.click(
-      within(screen.getByRole("dialog")).getByRole("button", { name: "Neuen Stand verwenden" }),
-    );
+  const use = async () => {
+    const name = "Neuen Stand verwenden";
+    const button = within(screen.getByRole("dialog")).getByRole<HTMLButtonElement>("button", {
+      name,
+    });
+    // For a moment after a refusal: the second half of a double click would confirm the new answer.
+    await waitFor(() => expect(button.disabled).toBe(false), { timeout: 2000 });
+    await user.click(button);
+  };
   await use();
   await waitFor(() => expect(changes()[0]).toContain("vorher Nein, jetzt Ja."));
   await use();
@@ -1126,4 +1131,54 @@ test("whether a PDF may be copied is asked anew for another file of its name", a
   expect(tick.checked).toBe(false);
   const places = asked.filter(({ method }) => method === "POST").map(({ body }) => body);
   expect(places).toMatchObject([{ copyConfirmed: true }, { bytes: 6, copyConfirmed: false }]);
+});
+
+test("files are not prepared with the basis of an old window: it shows the new one, and keeps the files (#1015)", async () => {
+  let source: KnowledgeSource | undefined;
+  const now = ({ details, ...one }: KnowledgeSource) => ({
+    ...one,
+    details: {
+      ...details,
+      maintenance: {
+        ...details?.maintenance,
+        basis: { basis: "consent", text: "Mail vom 1. März", by: "Max Muster", at: AT },
+      },
+    },
+  });
+  const world = await open(null, {
+    answer: ({ method, url, body }) => {
+      if (method === "GET" && source !== undefined && url.endsWith(source.id))
+        return json(200, now(source));
+      if (method !== "POST" || !url.endsWith("/files")) return undefined;
+      const { seen } = body as { seen: { basis: { basis: string } } };
+      return seen.basis.basis === "consent"
+        ? undefined
+        : apiErrorResponse(409, "knowledge_answers_changed");
+    },
+  });
+  const listed = world.queryClient.getQueriesData<{ sources: KnowledgeSource[] }>({
+    queryKey: ["knowledge-sources", "list"],
+  });
+  source = listed[0]?.[1]?.sources[0];
+  await world.user.click(
+    await within(world.region).findByRole("button", { name: "Dateien einbringen" }),
+  );
+  const dialog = within(await screen.findByRole("dialog"));
+  const picked = () =>
+    document.querySelector<HTMLInputElement>("[role=dialog] input[type=file]") as HTMLInputElement;
+  await world.user.upload(picked(), [new File(["12345"], "a.pdf")]);
+  await world.user.type(dialog.getByLabelText(/Wer hat die Rechte/), "Beispiel AG");
+  const send = dialog.getByRole<HTMLButtonElement>("button", { name: "Einlesen" });
+  await world.user.click(send);
+  expect((await dialog.findByRole("alert")).textContent).toContain(
+    "Inzwischen geändert: Grundlage der Kopie, vorher Lizenz (CC BY 4.0), jetzt Schriftliche Zustimmung (Mail vom 1. März).",
+  );
+  expect(picked().files).toHaveLength(1);
+  expect(dialog.getByLabelText<HTMLInputElement>(/Wer hat die Rechte/).value).toBe("Beispiel AG");
+  await waitFor(() => expect(send.disabled).toBe(false), { timeout: 2000 });
+  await world.user.click(send);
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(world.asked[1]?.body).toMatchObject({
+    ...{ basis: "consent", text: "Mail vom 1. März", ai: false, rightsHolder: "Beispiel AG" },
+  });
 });

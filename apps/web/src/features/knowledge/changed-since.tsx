@@ -1,0 +1,160 @@
+/** What somebody else has changed since a person saw it, from what to what, and how a window goes on after such a refusal (#943, #1015). */
+import type { KnowledgeSource } from "@c4visual/api-contract";
+import type { CompanyModel } from "@c4visual/model";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
+import { DialogAnswer, DialogNote } from "../../components/dialog-parts";
+import { useLocale } from "../../i18n/use-locale";
+import { findElement } from "../views/text";
+import {
+  type AsSeen,
+  asSeen,
+  changedSince,
+  factsOf,
+  NEW_FACTS,
+  rebased,
+  type SeenField,
+  type SeenForm,
+} from "./as-seen";
+import { AnsweredSince } from "./knowledge-data";
+import { languageName } from "./language-name";
+import { answersOf } from "./questions";
+
+export interface Change {
+  readonly what: string;
+  readonly before: string;
+  readonly now: string;
+}
+
+/** One line for each, since „Nein“ and „Ja“ stand in the same place and are read over; `children` says how it goes on. */
+export function Changes(props: { readonly all: readonly Change[]; readonly children: ReactNode }) {
+  return (
+    <div data-knowledge-answers-changed="">
+      {props.all.map((change) => (
+        <p key={change.what} className="m-0 break-words">
+          <Trans
+            i18nKey="knowledge.state.answerChanged"
+            values={change}
+            components={{ b: <strong /> }}
+            // What somebody typed may have a „<“ in it.
+            tOptions={{ interpolation: { escapeValue: true } }}
+            shouldUnescape
+          />
+        </p>
+      ))}
+      <p className="m-0">{props.children}</p>
+    </div>
+  );
+}
+
+/** Long enough for the second half of a double click, short enough for whoever has read the note. */
+const PAUSE_MS = 1000;
+
+/** `true` for a moment after `since` came: a second click that was meant for the first one must not confirm what stands there now. */
+export function usePause(since: unknown): boolean {
+  const [over, setOver] = useState<unknown>();
+  useEffect(() => {
+    if (!since) {
+      setOver(undefined);
+      return;
+    }
+    const timer = setTimeout(() => setOver(() => since), PAUSE_MS);
+    return () => clearTimeout(timer);
+  }, [since]);
+  return Boolean(since) && over !== since;
+}
+
+interface Since {
+  readonly before: AsSeen;
+  readonly now: AsSeen;
+}
+
+/**
+ * The form of a window that answers for a source, against what it saw. `refused` takes over what holds now after such a refusal and is `false` for every other error; `saw` moves on what
+ * was seen, for a step that has been saved.
+ */
+export function useSeenForm(source: KnowledgeSource | undefined) {
+  const [form, setForm] = useState<SeenForm>(() => ({
+    facts: (source && factsOf(source)) ?? NEW_FACTS,
+    answers: answersOf(source),
+  }));
+  const [since, setSince] = useState<Since>();
+  /** Not drawn, and a save that runs moves it on: always the latest. */
+  const seen = useRef<AsSeen | undefined>(source && asSeen(source));
+  return {
+    ...form,
+    setFacts: (next: Partial<SeenForm["facts"]>) =>
+      setForm((was) => ({ ...was, facts: { ...was.facts, ...next } })),
+    setAnswers: (answers: SeenForm["answers"]) => setForm((was) => ({ ...was, answers })),
+    seen: () => seen.current,
+    saw: (now: AsSeen) => {
+      const before = seen.current;
+      seen.current = now;
+      // What nobody touched shows what is stored now, also when a later step fails.
+      if (before !== undefined) setForm((was) => rebased(was, before, now));
+    },
+    since,
+    isPaused: usePause(since),
+    refused: (error: unknown): boolean => {
+      const now = error instanceof AnsweredSince ? asSeen(error.now) : undefined;
+      const before = seen.current;
+      if (now === undefined || before === undefined) return false;
+      seen.current = now;
+      setForm((was) => rebased(was, before, now));
+      setSince({ before, now });
+      return true;
+    },
+    forget: () => setSince(undefined),
+  };
+}
+
+/** The note after a refusal. It gets the focus: the button that was pressed does something else from now on. `of`: the fields this window asks for. */
+export function AnsweredNote(props: {
+  readonly since: Since;
+  readonly of: readonly SeenField[] | undefined;
+  readonly model: CompanyModel | undefined;
+  readonly children: ReactNode;
+}) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  const { since, of, model } = props;
+  const note = useRef<HTMLDivElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each refusal is a new one, though the note stays
+  useEffect(() => note.current?.focus(), [since]);
+  const said = (field: SeenField, { facts, basis, ai }: AsSeen): string => {
+    const yes = (is: boolean) => t(is ? "knowledge.ai.yes" : "knowledge.ai.no");
+    if (field === "ai") return ai === null ? t("knowledge.unanswered") : yes(ai);
+    if (field === "basis")
+      return basis === null
+        ? t("knowledge.unanswered")
+        : `${t(`knowledge.basis.${basis.basis}`)} (${basis.text})`;
+    if (field === "kind") return t(`knowledge.kind.${facts.kind}`);
+    if (field === "publisher") return t(`knowledge.publisher.${facts.publisher}`);
+    if (field === "ended") return yes(facts.ended);
+    if (field === "outdatedMonths") return t("knowledge.months", { count: facts.outdatedMonths });
+    const value = facts[field];
+    if (value === null) return t("knowledge.page.difference.none");
+    if (field === "language") return languageName(value, locale);
+    if (field === "responsible")
+      return (model && findElement(model, value)?.name) ?? t("knowledge.notHere");
+    return value;
+  };
+  const all = changedSince(since.before, since.now)
+    .filter((field) => of === undefined || of.includes(field))
+    .map((field) => ({
+      what: t(`knowledge.field.${field === "outdatedMonths" ? "outdated" : field}`),
+      ...{ before: said(field, since.before), now: said(field, since.now) },
+    }));
+  return (
+    <DialogAnswer>
+      <div ref={note} tabIndex={-1} className="outline-none">
+        <DialogNote role="alert">
+          <Changes all={all}>
+            {all.length === 0 && `${t("knowledge.since.back")} `}
+            {props.children}
+          </Changes>
+        </DialogNote>
+      </div>
+    </DialogAnswer>
+  );
+}

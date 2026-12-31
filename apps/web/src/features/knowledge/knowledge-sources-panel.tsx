@@ -52,12 +52,13 @@ import {
   useKnowledgeWrites,
   useSameAge,
 } from "./knowledge-data";
+import { languageName } from "./language-name";
 import { NamedPages } from "./named-pages";
 import { OriginMark } from "./origin";
 import { siteQuery } from "./site-data";
 import { ReadSite, SiteButton, SiteProgress } from "./site-reading";
 import { HeldUpdate, SiteUpdates, UseWithBasis, updatesQuery } from "./site-updates";
-import { languageName, SourceDialog } from "./source-dialog";
+import { SourceDialog } from "./source-dialog";
 
 /** Sources of one element (`KNOWLEDGE_SOURCES_MAX` of the server). */
 const MAX = 20;
@@ -694,6 +695,7 @@ function PreparedState(props: {
             .filter((text) => text !== undefined)
             .join(" ")}
           action={t("knowledge.state.use")}
+          asksAnew
           error={
             askedWith !== null &&
             holding !== null &&

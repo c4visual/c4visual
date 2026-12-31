@@ -13,7 +13,7 @@ import type {
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Fragment, useEffect, useId, useState } from "react";
-import { Trans, useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
 import {
   DialogAnswer,
   DialogNote,
@@ -30,10 +30,16 @@ import { cn } from "../../lib/utils";
 import { formatDate } from "../account/api-tokens";
 import { LINK_LOOK } from "../documents/document-look";
 import { FieldError, fieldClass } from "../edit/fields";
+import { AnsweredNote, Changes, useSeenForm } from "./changed-since";
 import type { Asked } from "./file-queue";
 import { isFormer, isMissing, isToBeReplaced, isUsable, willGo } from "./file-state";
-import { knowledgeFilesQuery, useFileQueue, useKnowledgeFileWrites } from "./knowledge-data";
-import { answersOf, Field, givenAnswers, KnowledgeQuestions } from "./questions";
+import {
+  AnsweredSince,
+  knowledgeFilesQuery,
+  useFileQueue,
+  useKnowledgeFileWrites,
+} from "./knowledge-data";
+import { Field, givenAnswers, KnowledgeQuestions } from "./questions";
 
 const ACCEPT = ".pdf,.pptx,.docx,.zip";
 /** More files than these in use are folded into one line, or the questions stand below a hundred ticks. */
@@ -78,8 +84,9 @@ export function FilesDialog(props: {
   const [files, setFiles] = useState<readonly File[]>([]);
   const [dropped, setDropped] = useState<ReadonlySet<string>>(new Set());
   const [pictures, setPictures] = useState(true);
-  const [answers, setAnswers] = useState(() => answersOf(source));
-  const [holder, setHolder] = useState(source.details?.rightsHolder ?? "");
+  const form = useSeenForm(source);
+  const { answers } = form;
+  const holder = form.facts.rightsHolder ?? "";
   const [tries, setTries] = useState(0);
   const tried = tries > 0;
   const body = useFirstMissing(tries);
@@ -117,9 +124,14 @@ export function FilesDialog(props: {
     const rightsHolder = holder.trim();
     const isNothing = files.length === 0 && (stay.length === 0 || stay.length === inUse.length);
     if (isNothing || problem !== undefined || given === undefined || rightsHolder === "") return;
+    form.forget();
+    const { basis, ai, facts } = form.seen() ?? {};
     open.mutate(
       {
         ...{ ...given, rightsHolder, stay },
+        ...(basis === undefined || ai === undefined
+          ? {}
+          : { seen: { basis, ai, rightsHolder: facts?.rightsHolder ?? null } }),
         files: files.map(({ name, size }) => ({
           ...{ name, bytes: size, title: withoutEnding(name).slice(0, TITLE_MAX) },
           ...{ version: null, edition: null, pictures },
@@ -131,6 +143,7 @@ export function FilesDialog(props: {
           if (opened !== null) queue.add(files, opened.state);
           props.onClose();
         },
+        onError: form.refused,
       },
     );
   };
@@ -239,7 +252,7 @@ export function FilesDialog(props: {
               disabled={busy}
               aria-invalid={noHolder !== undefined}
               aria-describedby={noHolder === undefined ? undefined : `${id}-holder-error`}
-              onChange={(event) => setHolder(event.currentTarget.value)}
+              onChange={(event) => form.setFacts({ rightsHolder: event.currentTarget.value })}
               className={fieldClass(noHolder, "min-h-10 px-2.5")}
             />
             <FieldError id={`${id}-holder-error`} text={noHolder} />
@@ -249,11 +262,16 @@ export function FilesDialog(props: {
             answers={answers}
             tried={tried}
             busy={busy}
-            onChange={setAnswers}
+            onChange={form.setAnswers}
           />
           <DialogNote>{t("knowledge.files.look")}</DialogNote>
         </div>
-        {open.isError && (
+        {form.since !== undefined && (
+          <AnsweredNote since={form.since} of={["ai", "basis", "rightsHolder"]} model={undefined}>
+            {t("knowledge.since.uploadAgain")}
+          </AnsweredNote>
+        )}
+        {open.isError && !(open.error instanceof AnsweredSince) && (
           <DialogAnswer>
             <DialogNote role="alert">
               {t(
@@ -268,7 +286,7 @@ export function FilesDialog(props: {
           <Button onClick={props.onClose} disabled={busy}>
             {t("knowledge.cancel")}
           </Button>
-          <Button variant="primary" onClick={submit} disabled={busy}>
+          <Button variant="primary" onClick={submit} disabled={busy || form.isPaused}>
             {t("knowledge.files.send")}
           </Button>
         </div>
@@ -980,26 +998,14 @@ export function ChangedAnswers(props: { readonly before: Holding; readonly now: 
         ? `${t(`knowledge.basis.${of.basis}`)} (${of.text})`
         : (of.rightsHolder ?? "");
   return (
-    <div data-knowledge-answers-changed="">
-      {changed.map((what) => (
-        <p key={what} className="m-0 break-words">
-          <Trans
-            i18nKey="knowledge.state.answerChanged"
-            values={{
-              what: t(`knowledge.field.${what}`),
-              ...{ before: said(what, before), now: said(what, now) },
-            }}
-            components={{ b: <strong /> }}
-            // What somebody typed may have a „<“ in it.
-            tOptions={{ interpolation: { escapeValue: true } }}
-            shouldUnescape
-          />
-        </p>
-      ))}
-      <p className="m-0">
-        {t(changed.length === 0 ? "knowledge.state.answersBack" : "knowledge.state.notUsedYet")}
-      </p>
-    </div>
+    <Changes
+      all={changed.map((what) => ({
+        what: t(`knowledge.field.${what}`),
+        ...{ before: said(what, before), now: said(what, now) },
+      }))}
+    >
+      {t(changed.length === 0 ? "knowledge.state.answersBack" : "knowledge.state.notUsedYet")}
+    </Changes>
   );
 }
 
