@@ -42,12 +42,14 @@ import type { Database } from "../db/client.ts";
 import { users } from "../db/schema.ts";
 import { ApiProblem } from "../errors.ts";
 import { isLoopbackHost } from "../loopback.ts";
+import type { Stopping } from "../stopping.ts";
 import { buildInfo } from "../version.ts";
 import { type RecordAudit, recordAuditSafely } from "../write/audit.ts";
 import { addContractRoute } from "./descriptors.ts";
 import { invalidPassword } from "./local-accounts.ts";
 
 export interface AuthRouteDependencies {
+  readonly stopping: Stopping;
   readonly db: Database;
   readonly cookie: SessionCookie;
   readonly localAdmin: LocalAdmin | null;
@@ -272,7 +274,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRouteDependen
     deps.failedLoginAuditMs ?? LOGIN_FAILED_AUDIT_MS,
     deps.failedLoginAuditSchedule,
   );
-  app.addHook("onClose", () => failedLogins.flush());
+  deps.stopping.service("failed logins", () => failedLogins.flush());
 
   addContractRoute(app, API.authMethods, async () => ({
     local: localAdmin !== null,

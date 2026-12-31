@@ -110,6 +110,7 @@ beforeAll(async () => {
   await app.register(cookiePlugin, { secret: "fictional-pg-lock-test-secret-0123456789" });
   registerAccessControl(app, { db: db(0), cookie: sessionCookie(false), now: () => NOW });
   registerAiSettingsRoutes(app, {
+    stopping: { first: () => {} },
     db: db(0),
     recordAudit: async () => {},
     keyConfigured: false,

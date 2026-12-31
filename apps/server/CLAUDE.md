@@ -125,10 +125,10 @@ src/write/           the write path: gate, renamed keys, trailers, audit port, c
 src/proposals/       ProposalService (its parts: core, recovery, interview-submission), store,
                      comments, review, refresh
 src/comments/, reader-reports/, pictures/, knowledge/, knowledge-jobs/, documents/, search/, waiting/, word-imports/
-                     one feature each, with its note below
+                     a feature each, with a note below
 src/routes/          one file per route group; descriptors.ts (addContractRoute, addRoute)
 src/upload/          extract, staged uploads, commit/propose
-src/git/             smart-HTTP pushes: receive, hook channel, push policy, messages, git-hook.mjs
+src/git/             smart-HTTP pushes: receive, hook channel, push policy, git-hook.mjs
 src/mcp/             McpContext of a request
 src/ai/              interview assistant and its eval; value stream reports (ADR-0045); document drafts
 src/audit/           audit_events store and prune
@@ -136,11 +136,11 @@ src/mirror/          push mirror service
 src/mail/            email notifications
 src/branding/        logo type check
 src/demo/            demo company layer and loader, public demo content
-src/web/             SPA serving, security headers, curated help
+src/web/             SPA, security headers, help
 src/db/              schema, client (pool, timeouts), migrate (+ downgrade guard), wait, errors
 src/cli/             hash-password, support
 src/support/         the support file
-src/quickstart/      the quick start's logins
+src/quickstart/      quick-start logins
 git-hooks/           pre-receive, post-receive sh wrappers (LF, mode 755)
 drizzle/             generated migrations (commit them)
 vite.config.ts       the bundles (pnpm build → dist/)
@@ -165,7 +165,7 @@ Read the note before changing what its line names.
 - [Error log privacy](notes/error-log-privacy.md): `logging.ts` or database error codes and startup hints.
 - [Tests](notes/tests.md): before changing server tests, fixtures or test databases.
 - [Edits (ADR-0022)](notes/edits.md): `write/edits.ts`, its routes.
-- [Spreadsheet import](notes/spreadsheet-import.md), [lost answers](notes/lost-answers.md).
+- [Spreadsheet import](notes/spreadsheet-import.md), [lost answers](notes/lost-answers.md), [stopping](notes/stopping.md).
 - [Word files](notes/word-imports.md).
 - [Proposals (ADR-0023)](notes/proposals.md): `proposals/` or the proposal routes.
 - [Process comments (ADR-0044)](notes/process-comments.md): `comments/`, its routes or the rename listeners.

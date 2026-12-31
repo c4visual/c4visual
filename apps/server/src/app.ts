@@ -177,7 +177,7 @@ import { registerPreferenceRoutes } from "./routes/preferences.ts";
 import { registerProcessCommentRoutes } from "./routes/process-comments.ts";
 import { registerProposalRoutes } from "./routes/proposals.ts";
 import { registerReaderReportRoutes } from "./routes/reader-reports.ts";
-import { REPEAT_LIMITS, RequestMemory } from "./routes/request-memory.ts";
+import { RequestMemory } from "./routes/request-memory.ts";
 import { registerRequestOutcomeRoute } from "./routes/request-outcome.ts";
 import { registerRoleAssignmentRoutes } from "./routes/role-assignments.ts";
 import { registerRoleMappingRoutes } from "./routes/role-mappings.ts";
@@ -193,6 +193,7 @@ import { schedule } from "./schedule.ts";
 import { KnowledgeSearch } from "./search/knowledge-search.ts";
 import { Meaning } from "./search/meaning.ts";
 import { PassageIndex } from "./search/passage-index.ts";
+import { type StopClock, Stopping } from "./stopping.ts";
 import { SupportLog } from "./support/log.ts";
 import { SupportFile } from "./support/support-file.ts";
 import { StagedUploads } from "./upload/staged-uploads.ts";
@@ -279,6 +280,8 @@ export interface AppDependencies {
    * mail round, the submission recovery, the prunes) still reach the database.
    */
   readonly afterClose?: () => Promise<void>;
+  /** The time while the server stops; default: the real one. */
+  readonly stopClock?: StopClock;
   /**
    * Logs every answer slower than 1 s (`SLOW_REQUEST_MS`) with what it waited for; main.ts
    * passes the one that watches the database pool. Default: none.
@@ -580,17 +583,10 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   });
   // The saves of the last minutes, each by the id its request names (`routes/request-memory.ts`).
   const requestMemory = new RequestMemory(() => (deps.now?.() ?? new Date()).getTime());
-  const endSaves = async () => {
-    const running = await requestMemory.settled(REPEAT_LIMITS.stopMs);
-    if (running > 0) app.log.warn({ running }, "stopping although saves still run");
-  };
-  // Close hooks run in reverse order of registration: registered first, this one runs last. The database closes in it, so whatever has begun until here ends
-  // before, and nothing begins any more (#1022).
-  const { afterClose } = deps;
-  app.addHook("onClose", async () => {
-    await endSaves();
-    requestMemory.close();
-    await afterClose?.();
+  // Every wait of a stop goes through it (#1060).
+  const stopping = new Stopping(app, requestMemory, {
+    clock: deps.stopClock,
+    afterClose: deps.afterClose,
   });
   const { db } = deps;
   const secure = new URL(config.publicUrl).protocol === "https:";
@@ -644,11 +640,11 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   }
   const interviewPool = deps.interviewPool ?? compilePool ?? new CompilePool(poolOptions);
   if (deps.interviewPool === undefined && interviewPool !== compilePool)
-    app.addHook("onClose", () => interviewPool.close());
+    stopping.service("interview pool", () => interviewPool.close());
   if (compilePool !== undefined) {
     const pool = compilePool;
     // After the server stopped answering; workers start only when a compile needs one.
-    app.addHook("onClose", () => pool.close());
+    stopping.service("compile pool", () => pool.close());
   }
   const compileCache = new CompileCache({
     db,
@@ -674,7 +670,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   });
   app.decorate("mirror", mirror);
   // Before the pool and the other services close: kills a running push, ends the sweep.
-  app.addHook("onClose", () => mirror.stop());
+  stopping.service("mirror", () => mirror.stop());
   // Every channel's ref updates reach the mirror through the audit port (mirroredAudit).
   // So do the approvals of documents (approvedAudit, ADR-0049 §7), which read the models made below.
   const approvals = new DocumentApprovals({
@@ -706,18 +702,18 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     intervalMs: deps.auditPruneIntervalMs ?? AUDIT_PRUNE_INTERVAL_MS,
     log: app.log,
   });
-  app.addHook("onClose", () => auditPrune.stop());
+  stopping.service("audit prune", () => auditPrune.stop());
   const tokenPrune = scheduleTokenPrune({
     prune: () => pruneExpiredApiTokens(db, deps.now?.()),
     intervalMs: deps.tokenPruneIntervalMs ?? TOKEN_PRUNE_INTERVAL_MS,
     log: app.log,
   });
-  app.addHook("onClose", () => tokenPrune.stop());
+  stopping.service("token prune", () => tokenPrune.stop());
   const budgetExpiry = scheduleBudgetExpiry({
     expire: () => expireBudgetReservations(db, deps.now?.()),
     log: app.log,
   });
-  app.addHook("onClose", () => budgetExpiry.stop());
+  stopping.service("budget expiry", () => budgetExpiry.stop());
   const recordAppCommit = deps.recordAppCommit ?? databaseAppCommits(db);
   const directCommits = new DirectCommitIntents(db, recordAppCommit, app.log);
   const models = new ModelService({
@@ -741,7 +737,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     intervalMs: deps.compileCachePruneIntervalMs ?? COMPILE_CACHE_PRUNE_INTERVAL_MS,
     log: app.log,
   });
-  app.addHook("onClose", () => cachePrune.stop());
+  stopping.service("compile cache prune", () => cachePrune.stop());
   // `git gc --auto` on a timer: no push, no pack otherwise. Stopped before the app's
   // repository goes away: `stop` waits for a running gc.
   const repositoryMaintenance = scheduleRepositoryMaintenance({
@@ -754,7 +750,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
       : { intervalMs: deps.repositoryMaintenance.intervalMs }),
     log: app.log,
   });
-  app.addHook("onClose", () => repositoryMaintenance.stop());
+  stopping.service("repository maintenance", () => repositoryMaintenance.stop());
   const refUpdateRecorded =
     deps.refUpdateRecorded ??
     (deps.recordAudit === undefined
@@ -772,7 +768,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     ...(deps.now ? { now: deps.now } : {}),
   });
   app.decorate("proposals", proposals);
-  app.addHook("onClose", () => proposals.stop());
+  stopping.service("proposals", () => proposals.stop());
   // Comments on processes and steps (ADR-0044): app data that follows a rename onto `main`.
   const processComments = new ProcessCommentService({
     db,
@@ -802,11 +798,11 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     intervalMs: READER_REPORT_UPKEEP_INTERVAL_MS,
     onError: (error) => app.log.error({ err: error }, "reader reports: upkeep failed"),
   });
-  app.addHook("onClose", () => readerReportUpkeep.stop());
+  stopping.service("reader reports", () => readerReportUpkeep.stop());
   // Texts without an approval get one from their commit: at startup (onReady), then every hour.
   const approvalSweep = approvals.schedule(deps.documentApprovals?.sweepIntervalMs);
   app.decorate("documentApprovals", approvals);
-  app.addHook("onClose", async () => {
+  stopping.service("document approvals", async () => {
     await Promise.all([approvals.stop(), approvalSweep.stop()]);
   });
   // „Gilt weiterhin“, and since when a document's step is another one (#571).
@@ -828,7 +824,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   });
   const searchSweep = search.schedule();
   app.decorate("documentSearch", search);
-  app.addHook("onClose", () => searchSweep.stop());
+  stopping.service("document search", () => searchSweep.stop());
   // The pictures of documents (ADR-0049 §6).
   const pictures = new PictureService({
     db,
@@ -895,7 +891,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     onError: (error) =>
       app.log.error({ err: error }, "pictures and knowledge texts: counting failed"),
   });
-  app.addHook("onClose", async () => {
+  stopping.service("knowledge upkeep", async () => {
     knowledgeTidy.stop();
     await Promise.all([knowledgeUpkeep.stop(), pictureRecount.stop(), pageChecker.close()]);
   });
@@ -924,7 +920,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   });
   app.decorate("knowledgeSearch", knowledgeSearch);
   app.decorate("knowledgeMeaning", meaning);
-  app.addHook("onClose", async () => {
+  stopping.service("knowledge search", async () => {
     await passageSweep.stop();
     await meaning.close();
   });
@@ -946,7 +942,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     log: app.log,
   });
   app.decorate("waiting", waiting);
-  app.addHook("onClose", () => texts.stop());
+  stopping.service("texts of versions", () => texts.stop());
   // Email notifications (ADR-0036): reads the proposals' timeline, so no write path calls it.
   const mail = new MailService({
     config: config.mail,
@@ -965,7 +961,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     ...(deps.now ? { now: deps.now } : {}),
   });
   app.decorate("mail", mail);
-  app.addHook("onClose", () => mail.stop());
+  stopping.service("mail", () => mail.stop());
   const staged = new StagedUploads({
     ttlMs: deps.uploads?.ttlMs ?? DEFAULT_UPLOAD_TTL_MS,
     capacity: deps.uploads?.capacity ?? DEFAULT_STAGED_UPLOADS,
@@ -1032,7 +1028,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     intervalMs: KNOWLEDGE_UPDATES_INTERVAL_MS,
     onError: (error) => app.log.error({ err: error }, "knowledge: looking for updates failed"),
   });
-  app.addHook("onClose", () => knowledgeUpdateLook.stop());
+  stopping.service("knowledge updates", () => knowledgeUpdateLook.stop());
   // Files on their way into the container.
   const knowledgeFiles = new FilePassages({
     jobs: knowledgeJobs,
@@ -1053,14 +1049,12 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     },
   });
   // Before the server waits for its open requests: those of the container end at once.
-  app.addHook("preClose", async () => {
+  stopping.first(() => {
     knowledgeClosing.abort();
     knowledgeJobs.close();
   });
-  app.addHook("onClose", () => knowledgeWatch.stop());
+  stopping.service("knowledge watch", () => knowledgeWatch.stop());
   app.decorate("requestMemory", requestMemory);
-  // A save whose connection was torn has no open request the server would wait for.
-  app.addHook("preClose", () => requestMemory.settled());
   registerAccessControl(app, {
     db,
     cookie,
@@ -1136,6 +1130,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
       : (deps.interviewAnthropic ?? new InterviewAnthropic({ apiKey: ai.apiKey }));
   const aiProviderStatus = new AiProviderStatus();
   registerAiSettingsRoutes(app, {
+    stopping,
     db,
     disabled: (turnIds) => interviewAgent?.cancelTurns(turnIds),
     draftsDisabled: () => app.draftRuns.switchedOff(),
@@ -1154,7 +1149,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
         deps.interviewAnthropic ??
         new InterviewAnthropic({ apiKey: ai.apiKey, timeoutMs: VALUE_STREAM_REPORT_TIMEOUT_MS }));
   const reportsClosing = new AbortController();
-  app.addHook("preClose", async () => reportsClosing.abort());
+  stopping.first(() => reportsClosing.abort());
   const valueStreamReports = new ValueStreamReportService({
     db,
     compiledMain: () => models.getCompiled("main"),
@@ -1202,7 +1197,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
       ? {}
       : { intervalMs: deps.valueStreamReportScheduleIntervalMs }),
   });
-  app.addHook("onClose", () => valueStreamReportSchedule.stop());
+  stopping.service("value stream reports", () => valueStreamReportSchedule.stop());
   models.onKeysRenamedOnMain((renamed) => followValueStreamRenames(db, renamed, app.log));
   registerValueStreamReportRoutes(app, {
     reports: valueStreamReports,
@@ -1261,7 +1256,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     },
     log: app.log,
   });
-  app.addHook("onClose", () => interviewMaintenance.stop());
+  stopping.service("interview maintenance", () => interviewMaintenance.stop());
   const interviewDrafts = new InterviewDraftService({
     models,
     sessions: interviewSessions,
@@ -1286,7 +1281,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     ...(deps.now ? { now: deps.now } : {}),
   });
   app.decorate("interviewAgent", interviewAgent);
-  app.addHook("onClose", () => interviewAgent?.cancelAll());
+  stopping.service("interview agent", () => interviewAgent?.cancelAll());
   const liveInterviewPrincipal = (request: import("fastify").FastifyRequest) =>
     livePrincipalOf(request, db, grantSource, deps.now);
   const interviewSubmissionRecovery = new InterviewSubmissionRecovery({
@@ -1336,16 +1331,17 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
       });
     return submissionRecoveryRunning;
   }
-  app.addHook("preClose", async () => {
+  stopping.first(() => {
     clearInterval(submissionRecoveryTimer);
     submissionRecoveryController.abort();
   });
-  app.addHook("onClose", async () => {
+  stopping.service("interview submission recovery", async () => {
     clearInterval(submissionRecoveryTimer);
     await submissionRecoveryRunning;
   });
   registerInterviewDraftRoutes(app, { drafts: interviewDrafts, principal: liveInterviewPrincipal });
   registerInterviewStreamRoutes(app, {
+    stopping,
     agent: interviewAgent,
     sessions: interviewSessions,
     drafts: interviewDrafts,
@@ -1375,6 +1371,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     ...(deps.now ? { now: deps.now } : {}),
   });
   registerAuthRoutes(app, {
+    stopping,
     db,
     cookie,
     localAdmin,
@@ -1521,7 +1518,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   // Import from a spreadsheet (ADR-0032): Experts and admins, onto main or a scenario.
   // A worker starts with each file and ends with it. One reader for both kinds, so one file at a time.
   const importReader = new ImportReader();
-  app.addHook("onClose", () => importReader.close());
+  stopping.service("import reader", () => importReader.close());
   registerImportRoutes(app, {
     db,
     models,
@@ -1553,7 +1550,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   });
   // Drafts of documents by the AI (#577): their own client for a longer call, their files through the same reader.
   const draftsClosing = new AbortController();
-  app.addHook("preClose", async () => draftsClosing.abort());
+  stopping.first(() => draftsClosing.abort());
   const draftRuns = new DraftRuns({
     db,
     anthropic:
@@ -1609,7 +1606,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     intervalMs: DOCUMENT_DRAFT_PRUNE_INTERVAL_MS,
     onError: (error) => app.log.error({ err: error }, "document drafts: prune failed"),
   });
-  app.addHook("onClose", async () => {
+  stopping.service("document drafts", async () => {
     documentDraftPrune.stop();
     await draftRuns.settled();
   });
@@ -1621,7 +1618,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     intervalMs: WORD_IMPORT_PRUNE_INTERVAL_MS,
     onError: (error) => app.log.error({ err: error }, "word imports: prune failed"),
   });
-  app.addHook("onClose", () => wordImportPrune.stop());
+  stopping.service("word import prune", () => wordImportPrune.stop());
   registerInterviewProposalRoutes(app, {
     db,
     proposals,
@@ -1843,8 +1840,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     );
   });
 
-  // Registered last, so it runs first, when no request is open any more: a save whose request was still on its way in when the server began to stop, and whose
-  // connection broke then, ends before anything it needs is closed (#1022).
-  app.addHook("onClose", endSaves);
+  // After every service.
+  stopping.complete();
   return app;
 }

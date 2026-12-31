@@ -9,6 +9,7 @@ import { requireAuth } from "../auth/access.ts";
 import { authorizeChange, type Principal } from "../auth/permissions.ts";
 import { hashToken } from "../auth/sessions.ts";
 import { ApiProblem } from "../errors.ts";
+import type { Stopping } from "../stopping.ts";
 import { addContractRoute, RESPONSE_STARTED } from "./descriptors.ts";
 
 /** Only explicit protocol codes, never an upstream message/details object or stack. */
@@ -32,6 +33,7 @@ function failureReason(error: unknown): Extract<InterviewStreamEvent, { type: "e
 export function registerInterviewStreamRoutes(
   app: FastifyInstance,
   deps: {
+    readonly stopping: Pick<Stopping, "first">;
     readonly agent: InterviewAgent;
     readonly sessions: InterviewSessionStore;
     readonly drafts: InterviewDraftService;
@@ -41,7 +43,7 @@ export function registerInterviewStreamRoutes(
 ): void {
   let closing = false;
   const active = new Set<AbortController>();
-  app.addHook("preClose", async () => {
+  deps.stopping.first(() => {
     closing = true;
     for (const controller of active) controller.abort();
   });
@@ -49,7 +51,7 @@ export function registerInterviewStreamRoutes(
     app,
     API.interviewTurn,
     async ({ params, body }, request, reply) => {
-      // Auth may have awaited SQL before preClose. Never enter a new turn after its abort sweep.
+      // Auth may have awaited SQL before the stop. Never enter a new turn after its abort sweep.
       if (closing) throw new ApiProblem("service_unavailable", "Interview streaming is closing");
       const auth = requireAuth(request);
       if (auth.via !== "session" || auth.sessionHash === undefined)

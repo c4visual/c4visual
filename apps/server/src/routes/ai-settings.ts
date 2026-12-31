@@ -9,12 +9,14 @@ import { describeAiSettings, readAiSettings } from "../ai/settings.ts";
 import { requireAuth, transportOf } from "../auth/access.ts";
 import type { Database } from "../db/client.ts";
 import { aiSettings, interviewSessions, interviewTurns } from "../db/schema.ts";
+import type { Stopping } from "../stopping.ts";
 import { type RecordAudit, recordAuditSafely } from "../write/audit.ts";
 import { addContractRoute } from "./descriptors.ts";
 
 export function registerAiSettingsRoutes(
   app: FastifyInstance,
   deps: {
+    readonly stopping: Pick<Stopping, "first">;
     readonly db: Database;
     readonly recordAudit: RecordAudit;
     readonly keyConfigured: boolean;
@@ -43,10 +45,9 @@ export function registerAiSettingsRoutes(
       ...(recommendedModel === undefined ? {} : { recommendedModel }),
     };
   };
-  // A check in flight ends when the server starts to close (its own deadline is 15 s):
-  // `preClose` runs before Fastify waits for the requests in flight.
+  // A check in flight ends when the server starts to close (its own deadline is 15 s), before it waits for the requests in flight.
   const closing = new AbortController();
-  app.addHook("preClose", async () => closing.abort());
+  deps.stopping.first(() => closing.abort());
   // "Verbindung prüfen": one token count with the configured key and the form's model.
   // No output tokens, no interview budget, no retry. The answer and the audit row carry the
   // outcome only: never the key, a provider message or a provider body, and nothing is logged.
