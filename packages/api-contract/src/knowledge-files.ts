@@ -5,6 +5,7 @@ import {
   KnowledgeLost,
   KnowledgePageInput,
   KnowledgePageKey,
+  KnowledgeSeenAnswers,
   line,
 } from "./knowledge";
 import { KNOWLEDGE_FILE_PROBLEMS } from "./knowledge-jobs";
@@ -142,6 +143,7 @@ export type KnowledgeFilesResponse = z.infer<typeof KnowledgeFilesResponse>;
 
 /** Body of `openKnowledgeFiles`: what the person chose, before a byte is sent, with the answers for these very files and those that stay. */
 export const OpenKnowledgeFilesRequest = KnowledgeFilesAnswers.extend({
+  seen: KnowledgeSeenAnswers.optional(),
   /** Names of files in use that stay as they are. */
   stay: z.array(fileName).max(KNOWLEDGE_FILES_MAX).default([]),
   files: z

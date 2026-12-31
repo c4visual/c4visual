@@ -17,6 +17,7 @@ import {
   type KnowledgeOpenState,
   type KnowledgePageInput,
   type KnowledgeReport,
+  type KnowledgeSeenAnswers,
   type KnowledgeStay,
   type KnowledgeUnread,
   type SiteLicence,
@@ -72,6 +73,7 @@ import {
   type SourceRow,
   type StateRow,
 } from "./rows.ts";
+import { answersNow, requireSeen } from "./seen.ts";
 import { reparent, settle } from "./tree.ts";
 import { articlesOf, wikiOf } from "./wikis.ts";
 
@@ -339,6 +341,8 @@ export class KnowledgeEntrance {
       readonly uploaded: boolean;
       /** Both questions of ADR-0053 §6, answered for these very files. Without them those of the source hold. */
       readonly answers?: KnowledgeFileAnswers | KnowledgeFilesAnswers;
+      /** What held for the source when somebody gave these answers. */
+      readonly seen?: KnowledgeSeenAnswers | undefined;
     },
     within?: (tx: Database, state: string) => Promise<void>,
   ): Promise<string> {
@@ -353,6 +357,8 @@ export class KnowledgeEntrance {
           "The source has a prepared state nobody has decided on",
           openStateOf(open, { userId: by.kind === "person" ? by.userId : "" }),
         );
+      if (options.answers !== undefined)
+        requireSeen(answersNow(source), options.seen, options.answers);
       // A failed attempt is told about until the next one.
       await tx
         .update(knowledgeStates)

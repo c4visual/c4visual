@@ -312,7 +312,10 @@ export const API_ERROR_STATUS = {
   knowledge_state_open: 409,
   /** The prepared state or the one in use is not the one the person looked at: nothing was used. */
   knowledge_state_changed: 409,
-  /** Other answers would hold for the prepared state than the person saw, or they did not say which they saw: nothing was used. */
+  /**
+   * Of a prepared state: other answers would hold than the person saw, or they did not say which they saw; nothing was used. Of a source: somebody else has changed an answer or a
+   * fact since the person saw it, and to something else than they say; it was not written, and nothing was prepared.
+   */
   knowledge_answers_changed: 409,
   /** One of the two questions is not answered (on what basis a copy is kept, whether excerpts may go to an AI): nothing comes in. */
   knowledge_answers_missing: 422,

@@ -26,9 +26,9 @@ import { useLocale } from "../../i18n/use-locale";
 import { ApiRequestError, isOutcomeUnknown } from "../../lib/api";
 import { cn } from "../../lib/utils";
 import { FieldError, fieldClass, LABEL } from "../edit/fields";
+import { languageName } from "./language-name";
 import { articlesOf, type ByInterface, MediaWikiChoices, usualChoice } from "./media-wiki-choice";
 import { siteLookQuery, useSiteWrites } from "./site-data";
-import { languageName } from "./source-dialog";
 
 export function SiteDialog(props: {
   readonly source: KnowledgeSource;

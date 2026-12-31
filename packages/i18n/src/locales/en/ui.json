@@ -1397,6 +1397,32 @@
       "subtitle": "Which group from your identity provider gets which role. Changes apply from the next request, with the groups of the last sign-in.",
       "title": "Role mapping"
     },
+    "supportFile": {
+      "again": "Put together again",
+      "content": {
+        "empty": "Nothing has been put together yet. You see the whole content before you download it.",
+        "hint": "exactly what is downloaded",
+        "title": "Content of the file"
+      },
+      "download": "Download",
+      "error": "The file could not be put together. Please try again.",
+      "guide": "Guide",
+      "made": "The file has been put together.",
+      "make": "Put the file together",
+      "making": "Being put together …",
+      "notIn": {
+        "architecture": "Elements, scenarios, files, documents and their texts",
+        "errors": "The wording of errors that are not C4visual's own",
+        "names": "Names, email addresses, users and addresses of servers",
+        "secrets": "Passwords, keys and the values of the settings",
+        "title": "What is not in it"
+      },
+      "note": "<b>The file is sent nowhere.</b> Read it, download it, and pass it on if you want to.",
+      "restart": "The warnings and errors go back to the last start of the server. When it does not start, a <guide>command on the server</guide> helps.",
+      "saysToo": "The file does say which functions you use, how large the disk and the memory are, how many emails and reading jobs for knowledge sources wait, and when something failed.",
+      "subtitle": "What somebody needs who helps you with a problem: versions, states and the last warnings and errors",
+      "title": "Support file"
+    },
     "tabs": {
       "aiSettings": "AI assistant",
       "apiTokens": "API tokens",
@@ -1413,6 +1439,7 @@
       "readerReports": "Reports",
       "roleAssignments": "Direct roles",
       "roleMappings": "Role mapping",
+      "supportFile": "Support file",
       "workInstructions": "Work instructions"
     },
     "unassign": {
@@ -7580,6 +7607,13 @@
       "title": "Knowledge",
       "today": "The knowledge sources are those of today, not of the time of this version."
     },
+    "since": {
+      "back": "Somebody had changed something in the meantime. What you saw holds again now.",
+      "notRead": "Nothing has been read yet",
+      "notSaved": "Not everything is saved yet",
+      "saveAgain": "Your own changes are still here. If they are to hold, save again.",
+      "uploadAgain": "Check the answers here before you try again."
+    },
     "site": {
       "address": "Address to read from",
       "addressHelp": "This page is read, and everything in its folder; of a MediaWiki all articles. Allowed by an admin: {{hosts}}.",
@@ -10041,6 +10075,7 @@
       "roleMappings": "Role mapping",
       "roleMappingsHint": "Map IdP groups to roles and departments",
       "search": "Search",
+      "supportFileHint": "Versions, states and the last errors for whoever helps",
       "title": "Command palette",
       "viewHints": {
         "architecture": "Catalog: every element with its details",
@@ -10868,6 +10903,7 @@
     },
     "unread": {
       "here": "Not everything in this version can be read just now. There may be more to do than is shown here. It is tried again in a few minutes. If it stays like this, an admin finds the reason in the server log.",
+      "support": "What the server reported about it is also in the <file>support file</file>.",
       "there": "Not everything in {{refs}} can be read just now. More may wait there than is shown here. It is tried again in a few minutes."
     },
     "update": {

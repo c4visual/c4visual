@@ -1,8 +1,9 @@
-import { ROUTES as API } from "@c4visual/api-contract";
+import { ROUTES as API, type KnowledgeSeenAnswers } from "@c4visual/api-contract";
 import type { FastifyBaseLogger, FastifyInstance } from "fastify";
 import { principalOf, requireAuth, transportOf } from "../auth/access.ts";
 import { clientKey } from "../auth/client-key.ts";
 import { hasRole } from "../auth/roles.ts";
+import { ApiProblem } from "../errors.ts";
 import type { KnowledgeEntrance } from "../knowledge/entrance.ts";
 import type { KnowledgeFiles } from "../knowledge/files.ts";
 import type { KnowledgeSourceService } from "../knowledge/sources.ts";
@@ -120,7 +121,7 @@ export function registerKnowledgeRoutes(
   );
 
   addContractRoute(app, API.setKnowledgeAi, ({ params, body }, request) =>
-    sources.setAi(principalOf(request), transportOf(request), params.id, body.ai),
+    sources.setAi(principalOf(request), transportOf(request), params.id, body.ai, body.seen),
   );
 
   addContractRoute(app, API.knowledgeTree, ({ params, query }, request) =>
@@ -139,18 +140,23 @@ export function registerKnowledgeRoutes(
 
   addContractRoute(app, API.placeDictionaryFile, async ({ params: { id }, body }, request) => {
     const principal = principalOf(request);
-    const { bytes, ...answers } = body;
+    const { bytes, seen, ...answers } = body;
+    let held: KnowledgeSeenAnswers | undefined;
     await sources.requireRoomForList(principal, id);
     const { userId } = principal;
     const place = await requirePlace(deps.files, {
       parameters: { bytes, reader: "dictionary" },
       maxBytes: deps.dictionaryBytes,
       by: userId,
-      subject: () => entrance.open(id, { kind: "person", userId }, { uploaded: true, answers }),
-      // The answers are for this file and hold once it is in use. Only a "no" holds at once, also for the list there is, and it does not wait for a file that may never come (#999).
-      ...(answers.ai
-        ? {}
-        : { before: () => sources.setAi(principal, transportOf(request), id, false) }),
+      // Before a byte is read: what held when the place was given out has to hold still, or somebody has answered since, and the list is not prepared (#1016).
+      subject: () =>
+        entrance.open(id, { kind: "person", userId }, { uploaded: true, answers, seen: held }),
+      // The answers are for this file and hold once it is in use. Only a "no" holds at once, also for the list there is, and it does not wait for a file that may never come (#999),
+      // nor for what else is asked again.
+      before: async () => {
+        if (!answers.ai) await sources.setAi(principal, transportOf(request), id, false);
+        held = await sources.heldFor(id, seen, answers);
+      },
     });
     return { place };
   });
@@ -162,9 +168,16 @@ export function registerKnowledgeRoutes(
   addContractRoute(app, API.openKnowledgeFiles, async ({ params: { id }, body }, request) => {
     const principal = principalOf(request);
     // As for a dictionary the answers hold once the files are in use, only a "no" holds at once. Here nothing has to come first: it is saved with the state.
-    await uploaded.open(principal, id, body, async (tx) => {
-      if (!body.ai) await sources.sayNo(tx, principal, transportOf(request), id);
-    });
+    try {
+      await uploaded.open(principal, id, body, async (tx) => {
+        if (!body.ai) await sources.sayNo(tx, principal, transportOf(request), id);
+      });
+    } catch (error) {
+      // Nothing is prepared, since somebody has changed another answer. The "no" does not wait until the person has looked at that: it is never refused.
+      if (!body.ai && error instanceof ApiProblem && error.code === "knowledge_answers_changed")
+        await sources.setAi(principal, transportOf(request), id, false);
+      throw error;
+    }
     return uploaded.list(principal, id);
   });
 

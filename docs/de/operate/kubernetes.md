@@ -266,6 +266,9 @@ Sicherung und Wiederherstellung unten, OIDC und der Push-Spiegel auf Kubernetes.
   selbst neu (der Name der ConfigMap ändert sich mit ihrem Inhalt).
 - **Ein Passwort hashen oder einen Befehl ausführen** im laufenden Server:
   `kubectl --namespace c4visual exec -it deployment/c4visual -- node hash-password.mjs`.
+- **[Support-Datei](running.md#support-datei)** für jemanden, der bei einem Fehler hilft, solange der Pod läuft:
+  `kubectl --namespace c4visual logs deployment/c4visual | kubectl --namespace c4visual exec -i deployment/c4visual -- node support.mjs --log > support.txt`.
+  Startet er nicht, nennt `kubectl --namespace c4visual logs --previous deployment/c4visual` den Grund.
 - **Sicherung:** dasselbe zusammengehörige Paar wie unter
   [Sichern und wiederherstellen](backup.md): Mit dem Server auf null skaliert schreibt ein
   einmaliger Pod des C4visual-Images, der `c4visual-repo` schreibgeschützt unter `/data`

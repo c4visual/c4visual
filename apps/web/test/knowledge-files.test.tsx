@@ -132,6 +132,8 @@ async function open(
     workspace: { result, files: FILES, commit: "2".repeat(40) },
     routes: (request) => {
       if (!request.url.startsWith("/api/v1/knowledge")) return undefined;
+      // The queue of an earlier test may still ask for its files: that is no request of this one.
+      if (/\/sources\/[^/?]/.test(request.url) && !request.url.startsWith(list)) return undefined;
       if (request.method !== "GET") asked.push(request);
       if (options.isDecided?.()) there = null;
       const answer = options.answer?.(request, there ?? []);
@@ -479,10 +481,15 @@ test("„vorher“ is what the person confirmed last, and an answer that is back
     },
   });
   await user.click(await within(region).findByRole("button", { name: "Neuen Stand verwenden" }));
-  const use = async () =>
-    user.click(
-      within(screen.getByRole("dialog")).getByRole("button", { name: "Neuen Stand verwenden" }),
-    );
+  const use = async () => {
+    const name = "Neuen Stand verwenden";
+    const button = within(screen.getByRole("dialog")).getByRole<HTMLButtonElement>("button", {
+      name,
+    });
+    // For a moment after a refusal: the second half of a double click would confirm the new answer.
+    await waitFor(() => expect(button.disabled).toBe(false), { timeout: 2000 });
+    await user.click(button);
+  };
   await use();
   await waitFor(() => expect(changes()[0]).toContain("vorher Nein, jetzt Ja."));
   await use();
@@ -1140,6 +1147,56 @@ test("whether a PDF may be copied is asked anew for another file of its name", a
   expect(places).toMatchObject([{ copyConfirmed: true }, { bytes: 6, copyConfirmed: false }]);
 });
 
+test("files are not prepared with the basis of an old window: it shows the new one, and keeps the files (#1015)", async () => {
+  let source: KnowledgeSource | undefined;
+  const now = ({ details, ...one }: KnowledgeSource) => ({
+    ...one,
+    details: {
+      ...details,
+      maintenance: {
+        ...details?.maintenance,
+        basis: { basis: "consent", text: "Mail vom 1. März", by: "Max Muster", at: AT },
+      },
+    },
+  });
+  const world = await open(null, {
+    answer: ({ method, url, body }) => {
+      if (method === "GET" && source !== undefined && url.endsWith(source.id))
+        return json(200, now(source));
+      if (method !== "POST" || !url.endsWith("/files")) return undefined;
+      const { seen } = body as { seen: { basis: { basis: string } } };
+      return seen.basis.basis === "consent"
+        ? undefined
+        : apiErrorResponse(409, "knowledge_answers_changed");
+    },
+  });
+  const listed = world.queryClient.getQueriesData<{ sources: KnowledgeSource[] }>({
+    queryKey: ["knowledge-sources", "list"],
+  });
+  source = listed[0]?.[1]?.sources[0];
+  await world.user.click(
+    await within(world.region).findByRole("button", { name: "Dateien einbringen" }),
+  );
+  const dialog = within(await screen.findByRole("dialog"));
+  const picked = () =>
+    document.querySelector<HTMLInputElement>("[role=dialog] input[type=file]") as HTMLInputElement;
+  await world.user.upload(picked(), [new File(["12345"], "a.pdf")]);
+  await world.user.type(dialog.getByLabelText(/Wer hat die Rechte/), "Beispiel AG");
+  const send = dialog.getByRole<HTMLButtonElement>("button", { name: "Einlesen" });
+  await world.user.click(send);
+  expect((await dialog.findByRole("alert")).textContent).toContain(
+    "Inzwischen geändert: Grundlage der Kopie, vorher Lizenz (CC BY 4.0), jetzt Schriftliche Zustimmung (Mail vom 1. März).",
+  );
+  expect(picked().files).toHaveLength(1);
+  expect(dialog.getByLabelText<HTMLInputElement>(/Wer hat die Rechte/).value).toBe("Beispiel AG");
+  await waitFor(() => expect(send.disabled).toBe(false), { timeout: 2000 });
+  await world.user.click(send);
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(world.asked[1]?.body).toMatchObject({
+    ...{ basis: "consent", text: "Mail vom 1. März", ai: false, rightsHolder: "Beispiel AG" },
+  });
+});
+
 const LATER = "2026-11-03T08:01:00.000Z";
 const USE = { name: "Neuen Stand verwenden" };
 
@@ -1304,6 +1361,23 @@ test.each(["state", "files"] as const)(
     await within(region).findByRole("button", USE, { timeout: 3000 });
   },
 );
+
+test("answers that keep passing each other are not asked for one after the other without a pause", async () => {
+  let moment = Date.parse(AT);
+  let asks = 0;
+  const { queryClient } = await open([file("a.pdf")], {
+    // Another window changes the state between any two answers.
+    of: () => ({ changedAt: new Date(++moment).toISOString() }),
+    answer: () => {
+      asks++;
+      return undefined;
+    },
+  });
+  await queriesSettled(queryClient);
+  const before = asks;
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  expect(asks - before).toBeLessThan(8);
+});
 
 test("answers that never come together are asked for a few times, then the page says so and a person asks", async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });

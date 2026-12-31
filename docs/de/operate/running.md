@@ -77,6 +77,31 @@ bestehende Container neu an, nachdem Sie die Logging-Einstellungen geändert hab
 Budgets für Speicher und PIDs je Dienst sind neben [Dimensionierung](install.md#dimensionierung)
 beschrieben; sie müssen zu Ihrem Modell und Ihren Workern passen.
 
+### Support-Datei
+
+Wer Ihnen von außen bei einem Fehler hilft, braucht die Version, was geht und was nicht, und die letzten Fehler. Das Log ist dafür nicht gemacht: Es enthält Benutzer-IDs, Adressen und was jemand
+geöffnet hat. Die **Support-Datei** enthält nichts davon. Sie besteht aus Zahlen, Zeiten und festen Wörtern: Versionen, der Zustand von Datenbank und Repository, was eingerichtet ist (die Namen der
+Variablen, nie ein Wert), der Zustand der Teile und jede Warnung und jeder Fehler einmal, mit Anzahl und Zeit.
+
+**Was nicht darin steht:** Namen, Adressen, Texte und Dateien des Unternehmens, Passwörter und Schlüssel, Elemente und Szenarien und der Wortlaut von Fehlern, die nicht von C4visual selbst
+stammen. **Was sie verrät:** welche Teile von C4visual Sie nutzen, wie groß Festplatte und Speicher sind, wie viele E-Mails und Lesevorgänge für Wissensquellen warten und wann etwas fehlgeschlagen ist. Lesen Sie sie, bevor Sie sie weitergeben. Von selbst wird sie nirgendwohin gesendet.
+
+**In der App:** „Administration“ · „Support-Datei“ stellt sie zusammen, zeigt sie ganz und lässt Sie sie herunterladen oder kopieren. Die Seite sehen nur Admins. Die Warnungen und Fehler reichen bis zum letzten Start des Servers zurück.
+Eine Zeile im Log des Servers sagt, wer eine zusammengestellt hat, außer `C4V_LOG_LEVEL` lässt die Stufe `info` weg.
+
+**Auf dem Server**, auch wenn C4visual nicht startet: Dieser Befehl schreibt sie und ändert nichts. Ohne seine Datenbank kann sich niemand anmelden, dann hilft also nur der Befehl.
+
+```sh
+docker compose logs --no-log-prefix --no-color c4visual | docker compose run --rm --no-deps -T c4visual node support.mjs --log > support.txt
+```
+
+- **Das Log** ist das, das Docker für diesen Container aufbewahrt, über Neustarts hinweg. Ein neu angelegter Container, etwa nach einer Änderung in `.env`, beginnt mit einem leeren.
+- **Datenbank und Repository** werden in diesem Moment geprüft, von einem zweiten Container mit denselben Einstellungen. Sind die Einstellungen falsch, nennt die Datei die Variablen.
+- **Was nur der laufende Server weiß,** fehlt: der Zustand von Wissens-Container, E-Mail, Spiegelung und KI-Assistent.
+- **`not listed`** steht für eine Meldung oder einen Code, den die Datei nicht kennt. Die Zeile des Logs mit derselben Zeit hat ihn.
+- **In PowerShell** gilt dieselbe Zeile. Unter [Kubernetes](kubernetes.md#auf-kubernetes-betreiben) sieht sie anders aus.
+- Ohne `--log` liest er kein Log, und der erste Befehl und das `|` können entfallen.
+
 ### Zustand
 
 - `GET /api/v1/health` braucht keine Anmeldung. Es antwortet 200 mit `{"status":"ok", …}`, wenn

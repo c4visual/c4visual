@@ -576,6 +576,7 @@ export {
   KnowledgePictureParams,
   KnowledgeReference,
   KnowledgeReport,
+  KnowledgeSeenAnswers,
   KnowledgeSource,
   KnowledgeSourceFacts,
   KnowledgeSourceParams,
@@ -594,6 +595,8 @@ export {
   MoveKnowledgeSourceRequest,
   PlaceDictionaryFileRequest,
   RefuseKnowledgeStateRequest,
+  SetKnowledgeBasisRequest,
+  UpdateKnowledgeSourceRequest,
   UseKnowledgeStateRequest,
 } from "./knowledge";
 export {
@@ -1146,6 +1149,7 @@ export {
   snapshotRef,
   snapshotTagMessage,
 } from "./snapshots";
+export { SupportFileResponse } from "./support-file";
 export {
   ProposedTestCase,
   StartTestCaseDraftRequest,

@@ -111,6 +111,7 @@ describe("route table", () => {
       "placeKnowledgeFile",
       "openKnowledgeFiles",
       "lookAtKnowledgeSite",
+      "makeSupportFile",
     ],
     "Never: their answers are secrets, or belong to a sign-in.": [
       "createApiToken",
@@ -332,6 +333,7 @@ describe("route table", () => {
       knowledgeIndex: "none",
       rebuildKnowledgeIndex: "none",
       mirrorStatus: "none",
+      makeSupportFile: "none",
       syncMirror: "none",
       // Session only: the notifications' status, the test mail and one's own address (ADR-0036).
       mailStatus: "none",

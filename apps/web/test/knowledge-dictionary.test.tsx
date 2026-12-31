@@ -263,7 +263,42 @@ test("a new list confirms the last answers and is sent again when it broke off",
     text: "Auszug vom Juli",
     ai: true,
     bytes: file.size,
+    seen: { basis: { basis: "own-database", text: "Auszug vom Juli" }, ai: true },
   });
+  // The second try, too: somebody may have answered between the two.
+  expect(world.asked[2]?.body).toEqual(world.asked[0]?.body);
+});
+
+test("a „Nein“ of somebody else stops the list: it is not sent again by itself, and the window shows it (#1016)", async () => {
+  const one = dictionary();
+  let isNo = false;
+  const world = await open([one], {
+    answer: ({ method, url, body }) => {
+      if (method === "GET" && url === LIST) return json(200, { ...one, ai: !isNo });
+      if (method === "PUT") return apiErrorResponse(409, "knowledge_answers_changed");
+      if (method !== "POST") return undefined;
+      // Said after the place was given out: the first bytes are refused.
+      const { seen } = body as { seen: { ai: boolean } };
+      if (isNo && seen.ai) return apiErrorResponse(409, "knowledge_answers_changed");
+      isNo = true;
+      return json(201, { place: PLACE });
+    },
+  });
+  const { dialog } = await choose(world);
+  const send = dialog.getByRole<HTMLButtonElement>("button", { name: "Einlesen" });
+  await world.user.click(send);
+  const note = await dialog.findByRole("alert");
+  expect(note.textContent).toBe(
+    "Noch nichts eingelesenInzwischen geändert: Auszüge an eine KI, vorher Ja, jetzt Nein.Prüfen Sie die Antworten hier, bevor Sie noch einmal auf „Einlesen“ klicken.",
+  );
+  expect(world.asked.map(({ method }) => method)).toEqual(["POST", "PUT"]);
+  expect(dialog.getByRole<HTMLInputElement>("radio", { name: "Nein" }).checked).toBe(true);
+  // The file is still chosen, and „Ja“ can be said against the „Nein“ that everybody sees now.
+  await world.user.click(dialog.getByRole("radio", { name: "Ja" }));
+  await waitFor(() => expect(send.disabled).toBe(false), { timeout: 2000 });
+  await world.user.click(send);
+  await waitFor(() => expect(world.asked).toHaveLength(4));
+  expect(world.asked[2]?.body).toMatchObject({ ai: true, seen: { ai: false } });
 });
 
 test("a connection that breaks counts as lost, and after three times it ends", async () => {
@@ -275,7 +310,8 @@ test("a connection that breaks counts as lost, and after three times it ends", a
   });
   onTestFinished(() => void vi.unstubAllGlobals());
   const answers = { basis: "own-database", text: "Auszug vom Juli", ai: false } as const;
-  const sending = sendDictionary({ source: ID, file: new File(["a"], "a.csv"), answers }, 1);
+  const seen = undefined;
+  const sending = sendDictionary({ source: ID, file: new File(["a"], "a.csv"), answers, seen }, 1);
   await expect(sending).rejects.toBeInstanceOf(FileLost);
   expect(places).toBe(3);
 });
@@ -289,7 +325,8 @@ test("the page of a proxy counts as lost, too, and a file that is read meanwhile
   });
   onTestFinished(() => void vi.unstubAllGlobals());
   const answers = { basis: "own-database", text: "Auszug vom Juli", ai: false } as const;
-  const send = () => sendDictionary({ source: ID, file: new File(["a"], "a.csv"), answers }, 1);
+  const send = () =>
+    sendDictionary({ source: ID, file: new File(["a"], "a.csv"), answers, seen: undefined }, 1);
   await expect(send()).rejects.toBeInstanceOf(FileUnsure);
   expect(places).toBe(2);
   // Somebody else's file, before anything was sent.

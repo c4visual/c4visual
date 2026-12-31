@@ -7,6 +7,10 @@ import { defineConfig, type Plugin, type UserConfig } from "vite";
 export const BUNDLE_FILE = "server.mjs";
 /** `node dist/hash-password.mjs`: a hash for `C4V_ADMIN_PASSWORD_HASH` (src/cli/hash-password.ts). */
 export const HASH_PASSWORD_FILE = "hash-password.mjs";
+/** `node dist/support.mjs`: the support file without a running server (src/cli/support.ts, ADR-0056). */
+export const SUPPORT_FILE = "support.mjs";
+/** `vite build --mode support` adds {@link SUPPORT_FILE} to an existing `dist/`. */
+export const SUPPORT_MODE = "support";
 /** The drizzle-kit migrations next to the bundle (`src/db/migrate.ts` looks there first). */
 export const MIGRATIONS_DIR = "drizzle";
 /** `vite build --mode hash-password` adds {@link HASH_PASSWORD_FILE} to an existing `dist/`. */
@@ -85,7 +89,7 @@ function bundle(entry: string, file: string, first: boolean): UserConfig {
 
 /**
  * Bundles the server for Node 24+ (`pnpm build`): `dist/server.mjs` with `dist/drizzle/` and
- * `dist/git-hook.mjs`, then `dist/hash-password.mjs` (`--mode hash-password`),
+ * `dist/git-hook.mjs`, then `dist/hash-password.mjs` (`--mode hash-password`), `dist/support.mjs` (`--mode support`),
  * `dist/compile-worker.mjs` (`--mode compile-worker`) and `dist/import-worker.mjs`
  * (`--mode import-worker`). Vite's SSR build (Rolldown), as for the
  * CLI: every dependency inlined, the workspace packages' TypeScript sources and JSON resources
@@ -98,6 +102,7 @@ export default defineConfig(({ mode }) => {
   if (mode === HASH_PASSWORD_MODE) {
     return bundle("src/cli/hash-password.ts", HASH_PASSWORD_FILE, false);
   }
+  if (mode === SUPPORT_MODE) return bundle("src/cli/support.ts", SUPPORT_FILE, false);
   if (mode === COMPILE_WORKER_MODE) {
     return bundle("src/model/compile-worker.ts", COMPILE_WORKER_FILE, false);
   }

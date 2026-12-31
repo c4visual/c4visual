@@ -76,12 +76,12 @@ only the decision: read the ADR before changing what it covers.
 | [0030](docs/adr/0030-handovers-follow-sequence-flow-reachability.md) | Handovers and Medienbrüche follow sequence-flow reachability, not the drawn order |
 | [0031](docs/adr/0031-push-mirror.md) | Push-only mirror, set by the environment |
 | [0032](docs/adr/0032-spreadsheet-import.md) | Spreadsheet import: rows become edit operations; additive, never deletes |
-| [0033](docs/adr/0033-vite-ssr-build-for-node-apps.md) | Vite's SSR build bundles the Node apps |
+| [0033](docs/adr/0033-vite-ssr-build-for-node-apps.md) | Vite SSR bundles Node apps |
 | [0034](docs/adr/0034-mcp-oauth.md) | C4visual is the OAuth 2.1 server of its `/mcp`, in front of the install's sign-in |
 | [0035](docs/adr/0035-read-only-demo-refs.md) | A read-only demo in `refs/demo/*` that no write path, push or mirror reaches |
 | [0036](docs/adr/0036-email-notifications.md) | Email notifications, off by default, no workspace content |
 | [0037](docs/adr/0037-public-read-only-demo.md) | Public demo: one read-only viewer, on the demo company only |
-| [0038](docs/adr/0038-local-accounts.md) | Local accounts for installs without a company login |
+| [0038](docs/adr/0038-local-accounts.md) | Local accounts, without a company login |
 | [0039](docs/adr/0039-colour-profiles-are-app-settings.md) | Colour profiles are app settings with a fixed palette, never architecture facts |
 | [0040](docs/adr/0040-business-data-model.md) | KPIs, reports and fields in the DSL. New keywords are soft: the reserved-word list never grows. Never records, samples or counts |
 | [0041](docs/adr/0041-keyuser-fields-of-department-data.md) | KeyUser operation proposals may add and describe fields of their department's data, never type, key or structure |
@@ -90,15 +90,16 @@ only the decision: read the ADR before changing what it covers.
 | [0044](docs/adr/0044-comments-on-processes-are-app-data.md) | Comments on processes are app data, never in git or at the AI provider; MCP clients may read them |
 | [0045](docs/adr/0045-value-stream-ai-review-report.md) | AI review report per value stream as app data; the score stays rule-based, ideas become proposals at most |
 | [0046](docs/adr/0046-keyusers-commit-process-review-status.md) | KeyUsers commit their processes' review status directly, an exception to ADR-0007 |
-| [0047](docs/adr/0047-vscode-extension-on-the-marketplace.md) | The release publishes the VS Code extension, without vsce |
+| [0047](docs/adr/0047-vscode-extension-on-the-marketplace.md) | The release publishes the VS Code extension |
 | [0048](docs/adr/0048-a-step-calls-a-process.md) | A step may call one process (`calls`), never a follow-up; the step keeps its own links |
-| [0049](docs/adr/0049-documents-belong-to-processes-and-steps.md) | `document`: instructions, test cases and system guides as Markdown in git, never merged by lines, no compile input; pictures, approvals: app data |
+| [0049](docs/adr/0049-documents-belong-to-processes-and-steps.md) | `document`: instructions, test cases, system guides as Markdown in git, never merged by lines or compiled; pictures, approvals: app data |
 | [0050](docs/adr/0050-missing-instruction-warning-follows-the-department.md) | Who is warned about missing work instructions is set in `c4visual.json`; default: departments that have one |
 | [0051](docs/adr/0051-departments-approve-their-own-documents.md) | A KeyUser decides on proposals of only the own department's documents, by the merge result, session only |
-| [0052](docs/adr/0052-readers-report-mistakes-without-a-name.md) | Readers report mistakes without a name: only the day, no person |
-| [0053](docs/adr/0053-knowledge-base-about-the-systems.md) | Outside documentation and data dictionaries: app data, never approved, never in git or the compile; an optional container reads them |
+| [0052](docs/adr/0052-readers-report-mistakes-without-a-name.md) | Readers report mistakes: only the day, no person |
+| [0053](docs/adr/0053-knowledge-base-about-the-systems.md) | Outside documentation and data dictionaries: app data, never approved or in git; an optional container reads them |
 | [0054](docs/adr/0054-eigen-inside-onnx-runtime.md) | MPL-2.0: Eigen in ONNX only |
 | [0055](docs/adr/0055-areas-switched-off.md) | An admin switches unused areas off: hidden, not deleted; no security |
+| [0056](docs/adr/0056-support-file.md) | Support file for admins: closed lists only, sent nowhere |
 
 ## Architecture map
 
