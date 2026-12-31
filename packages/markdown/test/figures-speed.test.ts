@@ -46,16 +46,51 @@ describe("many sentences", () => {
     expect(took(one(text), one(`${text}Nimm 6 kg.`))).toBeLessThan(LIMIT_MS);
   });
 
-  test("a table of only numbers", () => {
-    const cell = (text: string) => [{ kind: "text" as const, text }];
-    const table = (more: number): Block[] => [
-      {
-        kind: "table",
-        align: [null, null],
-        head: [cell("Nr."), cell("Menge")],
-        rows: Array.from({ length: 3900 }, (_, at) => [cell(`${at}`), cell(`${at * 7 + more} kg`)]),
-      },
+  const table = (heads: readonly string[], rows: readonly (readonly string[])[]): Block[] => {
+    const cells = (row: readonly string[]) => row.map((text) => [{ kind: "text" as const, text }]);
+    return [
+      { kind: "table", align: heads.map(() => null), head: cells(heads), rows: rows.map(cells) },
     ];
-    expect(took(table(0), table(1))).toBeLessThan(LIMIT_MS);
+  };
+  const rows = (count: number, cellsOf: (at: number) => string[]) =>
+    Array.from({ length: count }, (_, at) => cellsOf(at));
+  const HEADS = ["Nr.", "Druck min.", "Druck max."];
+
+  test("a table of only numbers", () => {
+    const before = table(
+      HEADS,
+      rows(3900, (at) => [`${at}`, `${at * 7} kg`, `${at * 3} bar`]),
+    );
+    const after = table(
+      HEADS,
+      rows(3900, (at) => [`${at}`, `${at * 7 + 1} kg`, `${at * 3} bar`]),
+    );
+    expect(took(before, after)).toBeLessThan(LIMIT_MS);
+  });
+
+  test("a table with every minimum and maximum swapped", () => {
+    const before = table(
+      HEADS,
+      rows(3900, (at) => [`${at}`, `${at} bar`, `${at + 1} bar`]),
+    );
+    const after = table(
+      HEADS,
+      rows(3900, (at) => [`${at}`, `${at + 1} bar`, `${at} bar`]),
+    );
+    expect(took(before, after)).toBeLessThan(LIMIT_MS);
+  });
+
+  test("a very wide row, turned round", () => {
+    const heads = Array.from({ length: 20_000 }, (_, at) => `Wert ${at}`);
+    const row = heads.map((_, at) => `${at} kg`);
+    expect(took(table(heads, [row]), table(heads, [row.toReversed()]))).toBeLessThan(LIMIT_MS);
+  });
+
+  test("thousands of tables, each with another head", () => {
+    const all = (name: string, row: string[]) =>
+      Array.from({ length: 5000 }, (_, at) => table([`${name} ${at}`, "Weg"], [row])).flat();
+    expect(took(all("Druck", ["2 bar", "3 bar"]), all("Kraft", ["3 bar", "2 bar"]))).toBeLessThan(
+      LIMIT_MS,
+    );
   });
 });

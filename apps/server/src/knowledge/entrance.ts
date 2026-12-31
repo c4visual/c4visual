@@ -157,8 +157,54 @@ export const EMPTY_REPORT: KnowledgeReport = {
 export const pageKey = (reference: string) =>
   createHash("sha256").update(reference).digest("hex").slice(0, 32);
 
-const isSameLicence = (a: SiteLicence | null = null, b: SiteLicence | null = null) =>
-  a?.name === b?.name && a?.address === b?.address;
+type Told = Pick<typeof knowledgeSites.$inferSelect, "licence" | "mediaWiki">;
+
+/**
+ * One that was not told, and one that has neither name nor address, name nothing. **At the same address a missing name says nothing only for a reading that never tells one:** page by page a site
+ * names just the address, a MediaWiki over its interface the name as well. When the interface names none any more, that is another licence: the container then leaves out the pictures it covered.
+ */
+function isSameLicence(a: Told, b: Told): boolean {
+  const [name, other] = [a.licence?.name ?? null, b.licence?.name ?? null];
+  const address = a.licence?.address ?? null;
+  if (address !== (b.licence?.address ?? null)) return false;
+  if (name === other) return true;
+  const lacks = name === null ? a : other === null ? b : undefined;
+  return address !== null && lacks !== undefined && lacks.mediaWiki?.way !== "interface";
+}
+
+export interface Licences {
+  readonly before: SiteLicence | null;
+  readonly now: SiteLicence | null;
+  /** The site names another one than for the state in use, or none any more: then the company has to say again on what basis it keeps a copy, whoever began the reading (#1017). */
+  readonly isOther: boolean;
+}
+
+/**
+ * The licences a site named for a prepared state and for the one in use; `undefined` when one of the two was not read from a site. **The one rule for the question:** the server refuses by it
+ * (`use`), an update waits by it (`holdsOf`), and the page asks by it (`held` of `knowledgeUpdates`).
+ */
+export async function licencesOf(
+  db: Database,
+  prepared: string,
+  live: string | null,
+): Promise<Licences | undefined> {
+  if (live === null) return undefined;
+  const rows = await db
+    .select({
+      state: knowledgeSites.state,
+      licence: knowledgeSites.licence,
+      mediaWiki: knowledgeSites.mediaWiki,
+    })
+    .from(knowledgeSites)
+    .where(inArray(knowledgeSites.state, [prepared, live]));
+  const [now, before] = [prepared, live].map((state) => rows.find((row) => row.state === state));
+  if (now === undefined || before === undefined) return undefined;
+  return {
+    before: before.licence,
+    now: now.licence,
+    isOther: !isSameLicence(before, now),
+  };
+}
 
 /** Both questions of ADR-0053 §6 before anything comes in, the one on AI too: its "no" is an answer, not a silence. */
 function requireAnswers({ basis, aiAt }: Pick<SourceRow, "basis" | "aiAt">): void {
@@ -257,18 +303,16 @@ async function holdsOf(
   source: SourceRow,
   state: StateRow,
 ): Promise<KnowledgeHold[] | undefined> {
-  const siteOf = async (id: string) =>
-    (await tx.select().from(knowledgeSites).where(eq(knowledgeSites.state, id)))[0];
-  const site = await siteOf(state.id);
+  const [site] = await tx.select().from(knowledgeSites).where(eq(knowledgeSites.state, state.id));
   if (site?.isUpdate !== true || source.liveState === null) return undefined;
   const [live] = await tx
     .select({ pages: knowledgeStates.pages })
     .from(knowledgeStates)
     .where(eq(knowledgeStates.id, source.liveState));
-  const before = await siteOf(source.liveState);
+  const licences = await licencesOf(tx, state.id, source.liveState);
   return [
     ...(state.pages * 2 < (live?.pages ?? 0) ? (["fewer-pages"] as const) : []),
-    ...(isSameLicence(site.licence, before?.licence) ? [] : (["licence"] as const)),
+    ...(licences?.isOther === true ? (["licence"] as const) : []),
     ...(state.report.samePlace > 0 ? (["same-place"] as const) : []),
     ...(source.ended ? (["ended"] as const) : []),
   ];
@@ -890,7 +934,7 @@ export class KnowledgeEntrance {
           "Other answers hold for these files than the ones that were looked at",
         );
       // The basis was named for the licence the site had then. Not `held_for`: that may not be written yet.
-      const asksForBasis = (await holdsOf(tx, source, state))?.includes("licence") === true;
+      const asksForBasis = (await licencesOf(tx, state.id, source.liveState))?.isOther === true;
       if (asksForBasis && seen.basis === undefined)
         throw new ApiProblem(
           "knowledge_answers_missing",
@@ -979,6 +1023,17 @@ export class KnowledgeEntrance {
     answered: Partial<SourceRow>,
   ): Promise<void> {
     if (source.liveState !== null) {
+      const licences = await licencesOf(tx, state, source.liveState);
+      // The name told last stays, or another one that comes after a reading without a name would not be seen. This reading did not tell it: `mediaWiki` says that it never tells one.
+      if (
+        licences?.isOther === false &&
+        licences.now?.name == null &&
+        licences.before?.name != null
+      )
+        await tx
+          .update(knowledgeSites)
+          .set({ licence: licences.before })
+          .where(eq(knowledgeSites.state, state));
       await tx
         .update(knowledgeStates)
         .set({ status: "gone" })

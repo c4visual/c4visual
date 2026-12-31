@@ -1,11 +1,10 @@
 // The data dictionary of a system (#664): storing, comparing, using and finding tables. Every name is invented.
 import type { DictionaryColumn, DictionaryTable } from "@c4visual/api-contract";
-import { GitWorkspace } from "@c4visual/workspace";
 import { expect, test } from "vitest";
 import { knowledgeStateTables, knowledgeTables } from "../src/db/schema.ts";
 import { KnowledgeTidy } from "../src/knowledge/tidy.ts";
 import { sessionFor, useTestServer } from "./helpers.ts";
-import { KNOWLEDGE_URL, knowledgeWorld } from "./knowledge-world.ts";
+import { besideTheServer, KNOWLEDGE_URL, knowledgeWorld } from "./knowledge-world.ts";
 
 const startServer = useTestServer({ warm: true, compiles: true });
 
@@ -515,7 +514,7 @@ test("a table says which one of the model it is, what its columns store and what
 
 test("a scenario is compared with its own model, and the open list only by who sees it", async () => {
   const w = await world({ files: { [SCHEMAS]: schemas('  table werk "WERK" { }') } });
-  const workspace = await GitWorkspace.open(w.server.repoPath);
+  const workspace = await besideTheServer(w.server);
   const made = await workspace.createBranch("scenario/neu", "main");
   if (made.status !== "created") throw new Error(made.status);
   await workspace.commit({

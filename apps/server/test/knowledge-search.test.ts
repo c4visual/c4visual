@@ -3,7 +3,6 @@
 import { execFileSync } from "node:child_process";
 import { DocumentStatesResponse, KnowledgeSearchResponse } from "@c4visual/api-contract";
 import type { DocumentKey, ModelDocument } from "@c4visual/model";
-import { GitWorkspace } from "@c4visual/workspace";
 import { sql } from "drizzle-orm";
 import { describe, expect, test, vi } from "vitest";
 import {
@@ -15,8 +14,9 @@ import {
 import { demoWordOf } from "../src/documents/demo-word.ts";
 import { KnowledgeTidy } from "../src/knowledge/tidy.ts";
 import { documentsOf } from "../src/search/passage-index.ts";
+import { refsMovedOutside } from "./git-seed.ts";
 import { sessionFor, useTestServer } from "./helpers.ts";
-import { batch, knowledgeWorld, page } from "./knowledge-world.ts";
+import { batch, besideTheServer, knowledgeWorld, page } from "./knowledge-world.ts";
 
 const startServer = useTestServer({ warm: true, compiles: true });
 const SEARCH = "/api/v1/knowledge/search";
@@ -56,7 +56,7 @@ async function world(files: Readonly<Record<string, string>> = {}) {
     expect((await w.use(id)).status).toBe(200);
   };
   const commit = async (files: Readonly<Record<string, string>>, ref = "main") => {
-    const workspace = await GitWorkspace.open(w.server.repoPath);
+    const workspace = await besideTheServer(w.server);
     const main = await workspace.resolve("main");
     if (ref !== "main" && main !== null) await workspace.createBranch(ref, main);
     await workspace.commit({
@@ -205,6 +205,7 @@ test("a version of the demo company shows nothing of the install's own sources, 
   const own = ["-c", "user.name=x", "-c", "user.email=x@example.invalid", "commit-tree"];
   const demo = git(...own, `${main}^{tree}`, "-m", "demo");
   git("update-ref", "refs/demo/main", demo);
+  refsMovedOutside(w.server.repoPath);
   const nothing = { hits: [], more: false };
   for (const ref of ["demo/main", demo])
     for (const reader of [w.viewer, await w.token()])

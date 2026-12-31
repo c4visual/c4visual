@@ -50,6 +50,8 @@ function server(options: {
   readonly prepared?: boolean;
   readonly container?: boolean;
   readonly refused?: "knowledge_site_busy";
+  /** What the answers about updates say from the second one on. */
+  readonly later?: Partial<KnowledgeUpdates>;
   /** The state its details are about; without it the one on the card. */
   readonly state?: () => object;
 }) {
@@ -79,7 +81,10 @@ function server(options: {
       return apiErrorResponse(409, options.refused);
     if (path === "/updates" && method === "PUT")
       updates = { ...updates, ...(body as object), dueAt: "2026-11-10T08:00:00.000Z" };
-    return path.startsWith("/updates") ? json(200, updates) : apiErrorResponse(404, "not_found");
+    if (!path.startsWith("/updates")) return apiErrorResponse(404, "not_found");
+    const answer = updates;
+    updates = { ...updates, ...options.later };
+    return json(200, answer);
   };
   return { routes, asked };
 }
@@ -184,6 +189,7 @@ test("a key user is offered no update", async () => {
 
 test("under another licence the update waits, says both, and asks for the basis before it is used", async () => {
   const held = {
+    isUpdate: true,
     for: ["fewer-pages" as const, "licence" as const],
     licenceBefore: { name: "CC BY 4.0", address: "https://cc.example/by" },
     licenceNow: null,
@@ -214,7 +220,39 @@ test("under another licence the update waits, says both, and asks for the basis 
   });
 });
 
+test("pages that a person has read again under another licence: the card says so, and the basis is asked for", async () => {
+  const held = {
+    isUpdate: false,
+    for: ["licence" as const],
+    licenceBefore: { name: "CC BY 4.0", address: null },
+    licenceNow: { name: "CC BY-NC 4.0", address: null },
+  };
+  const api = server({ prepared: true, updates: { held } });
+  const { user, region } = await open(api);
+  const said =
+    "Die Website nennt jetzt eine andere Lizenz. Bisher: CC BY 4.0. Jetzt: CC BY-NC 4.0.";
+  await waitFor(() => expect(region.textContent).toContain(said));
+  // Nobody has expected it to be used by itself.
+  expect(region.textContent).not.toContain("nicht von selbst verwendet");
+  await user.click(within(region).getByRole("button", { name: "Neuen Stand verwenden" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  expect(dialog.getByText(said)).toBeTruthy();
+  expect(dialog.getAllByRole("combobox")).toHaveLength(1);
+});
+
+test("an answer of a server before 0.6.7 does not say whose reading it was, and only updates were held then", async () => {
+  const { isUpdate: _, ...old } = {
+    isUpdate: true,
+    for: ["ended" as const],
+    licenceBefore: null,
+    licenceNow: null,
+  };
+  const { region } = await open(server({ prepared: true, updates: { held: old as never } }));
+  await waitFor(() => expect(region.textContent).toContain("nicht von selbst verwendet"));
+});
+
 const LICENCE_HOLD = {
+  isUpdate: true,
   for: ["licence"],
   licenceBefore: { name: "CC BY 4.0", address: null },
   licenceNow: { name: "All rights reserved", address: null },
@@ -260,6 +298,19 @@ test("an update that may still go live by itself is not offered before the serve
   );
   await waitFor(() => expect(region.textContent).toContain("Der Stand wird gerade noch geprüft"));
   expect(within(region).queryByRole("button", { name: "Neuen Stand verwenden" })).toBeNull();
+});
+
+test("an answer from while the pages were still read is not the last word on the basis", async () => {
+  const api = server({
+    ...{ prepared: true, updates: { open: STATE, settling: true, held: null } },
+    later: { settling: false, held: { ...LICENCE_HOLD, isUpdate: false } },
+  });
+  const { user, region, queryClient } = await open(api);
+  await waitFor(() => expect(region.textContent).toContain("Der Stand wird gerade noch geprüft"));
+  expect(within(region).queryByRole("button", { name: "Neuen Stand verwenden" })).toBeNull();
+  await queryClient.invalidateQueries();
+  await user.click(await within(region).findByRole("button", { name: "Neuen Stand verwenden" }));
+  expect(within(await screen.findByRole("dialog")).getAllByRole("combobox")).toHaveLength(1);
 });
 
 test("a server before 0.6.7 does not say which state its reasons are about, and the state is used as before", async () => {

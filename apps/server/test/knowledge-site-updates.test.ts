@@ -353,6 +353,7 @@ describe("a finished update", () => {
     await w.click();
     await w.readAll(await w.take("wiki"), ALL, { licence: "https://licence.example/nc" });
     expect((await w.about()).held).toEqual({
+      isUpdate: true,
       for: ["licence"],
       licenceBefore: { name: null, address: "https://licence.example/by" },
       licenceNow: { name: null, address: "https://licence.example/nc" },
@@ -483,5 +484,213 @@ describe("a finished update", () => {
       .innerJoin(knowledgeStates, eq(knowledgeStates.id, knowledgeSites.state))
       .where(and(eq(knowledgeStates.status, "complete"), isUpdate));
     expect(first).toBeUndefined();
+  });
+});
+
+describe("a site that a person has read again by „Seiten aus dem Internet lesen“ (#1017)", () => {
+  const [BY, NC] = ["https://licence.example/by", "https://licence.example/nc"];
+  const named = (address: string | null) => (address === null ? null : { name: null, address });
+  const basis = { basis: "consent", text: "Mail vom 1. März" };
+  /** What the server asks for, and what the page is told: both by the same rule, or the person is stuck. */
+  const use = async (
+    w: Awaited<ReturnType<typeof world>>,
+    isAsked: boolean,
+    why = isAsked ? ["licence"] : [],
+  ) => {
+    const { held } = await w.about();
+    expect(held?.for ?? []).toEqual(why);
+    const { id: state, changedAt, live } = await w.state();
+    const send = (more: object) =>
+      w.call(w.expert, "POST", `${w.id}/state/use`, { state, changedAt, live, ...more });
+    const [without, withBasis] = [() => send({}), () => send({ basis })];
+    // First what the page would not send.
+    const refused = await (isAsked ? without() : withBasis());
+    expect([refused.status, refused.json.code]).toEqual(
+      isAsked ? [422, "knowledge_answers_missing"] : [409, "knowledge_state_changed"],
+    );
+    const used = await (isAsked ? withBasis() : without());
+    expect(used.status, JSON.stringify(used.json)).toBe(200);
+    return { held, basis: used.json.details.maintenance.basis };
+  };
+
+  test("asks for the basis under another licence, says both, and the next reading compares with this one", async () => {
+    const w = await world(BY);
+    await w.readAll(await w.start(), ALL, { licence: NC });
+    const { held, basis: now } = await use(w, true);
+    expect(held).toEqual({
+      ...{ isUpdate: false, for: ["licence"], licenceBefore: named(BY), licenceNow: named(NC) },
+    });
+    expect(now).toMatchObject(basis);
+    await w.readAll(await w.start(), ALL, { licence: NC });
+    expect((await use(w, false)).basis).toMatchObject(basis);
+    // And an update after it, which goes live by itself.
+    await w.click();
+    await w.readAll(await w.take("wiki"), ALL, { licence: NC });
+    expect((await w.states()).at(-1)).toBe("live person");
+  });
+
+  test.each([
+    ["none before, one now", null, BY, true],
+    ["one before, none now", BY, null, true],
+    ["none before and none now", null, null, false],
+    ["the same", BY, BY, false],
+  ])("%s", async (_, before, now, isAsked) => {
+    const w = await world(before);
+    await w.readAll(await w.start(), ALL, { licence: now });
+    await use(w, isAsked);
+  });
+
+  test("a licence that has neither name nor address is none", async () => {
+    const w = await world(null);
+    await w.readAll(await w.start());
+    await w.server.db.update(knowledgeSites).set({ licence: { name: null, address: null } });
+    const [live] = await w.server.db
+      .select({ state: knowledgeSources.liveState })
+      .from(knowledgeSources);
+    await w.server.db
+      .update(knowledgeSites)
+      .set({ licence: null })
+      .where(eq(knowledgeSites.state, live?.state as string));
+    await use(w, false);
+  });
+
+  // Over its interface a MediaWiki names both, page by page only the address.
+  const [X, Y] = [BY, NC];
+  const site = new URL(START).origin;
+  const overInterface = {
+    ...{ way: "interface" as const, interface: `${site}/api.php`, articles: `${START}$1` },
+    ...{ nameSpaces: [0], languages: [], language: null, home: null, coveredBy: null },
+  };
+  const told = (name: string | null, address: string | null) => ({
+    licence: { name, address },
+    mediaWiki: name === null ? null : overInterface,
+  });
+  const withoutName = (address: string | null) => ({
+    ...{ licence: { name: null, address }, mediaWiki: overInterface },
+  });
+  type Told = ReturnType<typeof told>;
+  /** A wiki whose state in use was told this. */
+  const inUse = async (before: Told) => {
+    const w = await world();
+    await w.server.db.update(knowledgeSites).set(before);
+    return w;
+  };
+  const readUnder = async (w: Awaited<ReturnType<typeof world>>, now: Told) => {
+    await w.readAll(await w.start());
+    const { id } = await w.state();
+    await w.server.db.update(knowledgeSites).set(now).where(eq(knowledgeSites.state, id));
+  };
+
+  test.each([
+    ["page by page the name is missing now", told("A", X), told(null, X), false],
+    ["page by page the name was missing before", told(null, X), told("A", X), false],
+    ["over the interface it is missing now", told("A", X), withoutName(X), true],
+    ["over the interface it was missing before", withoutName(X), told("A", X), true],
+    ["missing both ways", withoutName(X), told(null, X), false],
+    ["two names at one address", told("A", X), told("B", X), true],
+    ["a name on one side, and another address", told("A", X), told(null, Y), true],
+    ["one name at two addresses", told("A", X), told("A", Y), true],
+    ["the address is missing now", told("A", X), told("A", null), true],
+    ["a name without an address, and none now", told("A", null), told(null, null), true],
+    ["two names without an address", told("A", null), told("B", null), true],
+    ["one name without an address", told("A", null), told("A", null), false],
+  ])("%s", async (_, before, now, isAsked) => {
+    const w = await inUse(before);
+    await readUnder(w, now);
+    await use(w, isAsked);
+  });
+
+  test("a name that comes back as another one is seen, however often it was missing between", async () => {
+    const w = await inUse(told("A", X));
+    await readUnder(w, told(null, X));
+    await use(w, false);
+    // Once more, by itself.
+    await w.click();
+    await w.readAll(await w.take("wiki"), ALL, { licence: X });
+    expect((await w.states()).at(-1)).toBe("live person");
+    await readUnder(w, told("B", X));
+    expect((await use(w, true)).held).toMatchObject({ licenceBefore: told("A", X).licence });
+    // Confirmed with the basis: from here on this one is the last.
+    await readUnder(w, told("B", X));
+    await use(w, false);
+  });
+
+  test("a name goes along with no other licence, and not with a state that was refused", async () => {
+    const w = await inUse(told("A", X));
+    await readUnder(w, told(null, Y));
+    await use(w, true);
+    await readUnder(w, told("B", Y));
+    const { id: state } = await w.state();
+    await w.call(w.expert, "POST", `${w.id}/state/refuse`, { state });
+    await readUnder(w, told("C", Y));
+    expect((await use(w, false)).held).toBeNull();
+  });
+
+  test("one that was not told counts as none, also after a stop at a limit", async () => {
+    const w = await world(BY);
+    const run = await w.start();
+    const found = ["a", "b"].map((path) => START + path);
+    await run.batch({ ...NOTHING, unread: [{ listed: START, code: "not-found" }], found });
+    await run.batch({ ...NOTHING, pages: found.map((address) => read(address)) });
+    await w.entrance.end((await w.state()).id, "stopped", "limit-pages");
+    expect((await use(w, true)).held).toMatchObject({ licenceNow: null });
+  });
+
+  test("while it is read the page is told nothing yet, and a first reading asks nothing", async () => {
+    const w = await world(BY);
+    const run = await w.start();
+    await run.batch({ ...NOTHING, licence: named(NC), pages: [read(START)], found: [] });
+    // An answer from now must not be taken for the last word once the state is complete.
+    const open = (await w.state()).id;
+    expect(await w.about()).toMatchObject({ open, settling: true, held: null });
+    await run.end();
+    expect(await w.about()).toMatchObject({ open, settling: false, held: { for: ["licence"] } });
+    await use(w, true);
+
+    const other = await siteWorld(startServer);
+    const first = await other.start();
+    await first.batch({ ...NOTHING, licence: named(BY), pages: [read(START)], found: [] });
+    await first.end();
+    const about = (await other.call(other.expert, "GET", `${other.id}/updates`)).json;
+    expect(about.held).toBeNull();
+    expect((await other.use(other.id)).status).toBe(200);
+  });
+
+  test("pages in use that came in without a site have no licence to compare with", async () => {
+    const w = await world(BY);
+    await w.readAll(await w.start(), ALL, { licence: NC });
+    const [live] = await w.server.db
+      .select({ state: knowledgeSources.liveState })
+      .from(knowledgeSources);
+    await w.server.db.delete(knowledgeSites).where(eq(knowledgeSites.state, live?.state as string));
+    await use(w, false);
+  });
+
+  test("nothing else holds it: a person has asked for it and looks at it", async () => {
+    const w = await world(BY);
+    // Fewer than half of the pages, of an original that is said to exist no more: an update would wait for both.
+    await w.readAll(await w.start(), [""]);
+    await w.call(w.expert, "PUT", w.id, { ...w.FACTS, name: "Wiki", ended: true });
+    await use(w, false);
+  });
+
+  test("of an update the other reasons stay beside the licence", async () => {
+    const w = await world(BY);
+    await w.click();
+    await w.readAll(await w.take("wiki"), [""], { licence: NC });
+    expect((await use(w, true, ["fewer-pages", "licence"])).held).toMatchObject({ isUpdate: true });
+  });
+
+  test("an update whose end nobody has looked at yet is told the same as the server asks", async () => {
+    const w = await world(BY);
+    await w.click();
+    const run = await w.take("wiki");
+    await w.readAll(run, ALL, { licence: NC });
+    // As between the end of the reading and what is written down of it: not all reasons are known, and the page offers nothing yet.
+    await w.server.db.update(knowledgeSites).set({ heldFor: null });
+    expect(await w.about()).toMatchObject({ settling: true, held: null });
+    await w.server.db.execute(sql`
+      update knowledge_states set ended_at = ended_at - interval '10 minutes' where status = 'complete'`);
+    expect((await use(w, true)).held).toMatchObject({ isUpdate: true });
   });
 });
