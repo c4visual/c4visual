@@ -828,6 +828,8 @@
         "duplicateTitle": "Profil duplizieren",
         "name": "Name",
         "nameInvalid": "Bitte geben Sie einen Namen ein, höchstens 60 Zeichen.",
+        "notRenamed": "Noch nicht umbenannt",
+        "renameAgain": "Wenn Ihr Name gelten soll, wählen Sie noch einmal „Umbenennen“.",
         "renameConfirm": "Umbenennen",
         "renameDescription": "Die Farben von „{{name}}“ bleiben, wie sie sind.",
         "renameTitle": "Profil umbenennen"
@@ -851,6 +853,8 @@
       "loadError": "Die Farbprofile konnten nicht geladen werden.",
       "loading": "Profile werden geladen …",
       "makeDefault": "Als Unternehmensstandard festlegen",
+      "moreChanged_one": "Und {{count}} weitere Farbe.",
+      "moreChanged_other": "Und {{count}} weitere Farben.",
       "nameTaken": "Ein Profil mit diesem Namen gibt es schon.",
       "noValues": "Für diese Eigenschaft ist keine Skala festgelegt.",
       "notSaved": "Nicht gespeichert",

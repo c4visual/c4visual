@@ -3,7 +3,10 @@ import {
   type ColourProfile,
   type ColourProfileAction,
   type ColourProfilesResponse,
-  type ProfileColours,
+  coloursByName,
+  flatColours,
+  ProfileColours,
+  type SaveColourProfileRequest,
   STANDARD_COLOUR_PROFILE,
 } from "@c4visual/api-contract";
 import { asc, eq, sql } from "drizzle-orm";
@@ -14,10 +17,35 @@ import { findErrorCode } from "../db/errors.ts";
 import { colourProfiles } from "../db/schema.ts";
 import { ApiProblem } from "../errors.ts";
 import { type RecordAudit, recordAuditSafely } from "../write/audit.ts";
-import { addContractRoute } from "./descriptors.ts";
+import { changedMeanwhile, valuesToStore } from "../write/seen.ts";
+import { addContractRoute, BODY_OVERHEAD, type ContractHandler } from "./descriptors.ts";
 
 /** The built-in profile's name in the audit log; the app shows its own text („Standard“). */
 const STANDARD_NAME = "Standard";
+
+/** A change comes with what was seen: twice as much as a profile that fits a request without it. */
+const UPDATE_BODY_LIMIT = 2 * BODY_OVERHEAD;
+
+/**
+ * Name and colours to store of what somebody says against what they saw, each colour for itself.
+ *
+ * @throws ApiProblem `changed_meanwhile`, also when the colours of both are more than a profile may have
+ */
+function profileToStore(
+  now: SaveColourProfileRequest,
+  seen: SaveColourProfileRequest | undefined,
+  said: SaveColourProfileRequest,
+): SaveColourProfileRequest {
+  if (seen === undefined) return said;
+  const { name } = valuesToStore({ name: now.name }, { name: seen.name }, { name: said.name });
+  const colours = ProfileColours.safeParse(
+    coloursByName(
+      valuesToStore(flatColours(now.colours), flatColours(seen.colours), flatColours(said.colours)),
+    ),
+  );
+  if (!colours.success) throw changedMeanwhile();
+  return { name, colours: colours.data };
+}
 
 /** PostgreSQL's `unique_violation`. */
 const UNIQUE_VIOLATION: ReadonlySet<string> = new Set(["23505"]);
@@ -123,30 +151,38 @@ export function registerColourProfileRoutes(
     return profileOut(row);
   });
 
-  addContractRoute(app, API.updateColourProfile, async ({ params, body }, request) => {
+  const update: ContractHandler<typeof API.updateColourProfile> = async (
+    { params, body: { seen, ...said } },
+    request,
+  ) => {
     refuseStandard(params.id);
-    refuseStandardName(body.name);
-    const [exists] = await db
-      .select({ id: colourProfiles.id })
-      .from(colourProfiles)
-      .where(eq(colourProfiles.id, params.id));
-    if (exists === undefined) throw new ApiProblem("not_found", "No such colour profile");
-    const taken = await db
-      .select({ id: colourProfiles.id })
-      .from(colourProfiles)
-      .where(
-        sql`lower(${colourProfiles.name}) = lower(${body.name}) and ${colourProfiles.id} <> ${params.id}`,
-      );
-    if (taken.length > 0) {
-      throw new ApiProblem("conflict", "A colour profile with this name exists already");
-    }
+    refuseStandardName(said.name);
     let row: ProfileRow | undefined;
     try {
-      [row] = await db
-        .update(colourProfiles)
-        .set({ name: body.name, colours: body.colours, updatedAt: sql`now()` })
-        .where(eq(colourProfiles.id, params.id))
-        .returning(profileColumns);
+      row = await db.transaction(async (tx) => {
+        const [now] = await tx
+          .select(profileColumns)
+          .from(colourProfiles)
+          .where(eq(colourProfiles.id, params.id))
+          .for("update");
+        if (now === undefined) throw new ApiProblem("not_found", "No such colour profile");
+        const { name, colours } = profileToStore(now, seen, said);
+        const taken = await tx
+          .select({ id: colourProfiles.id })
+          .from(colourProfiles)
+          .where(
+            sql`lower(${colourProfiles.name}) = lower(${name}) and ${colourProfiles.id} <> ${params.id}`,
+          );
+        if (taken.length > 0) {
+          throw new ApiProblem("conflict", "A colour profile with this name exists already");
+        }
+        const [written] = await tx
+          .update(colourProfiles)
+          .set({ name, colours, updatedAt: sql`now()` })
+          .where(eq(colourProfiles.id, params.id))
+          .returning(profileColumns);
+        return written;
+      });
     } catch (error) {
       // Another admin took the name between the check and the write: the unique index refuses it.
       if (findErrorCode(error, UNIQUE_VIOLATION) !== undefined) {
@@ -158,7 +194,8 @@ export function registerColourProfileRoutes(
     request.log.info({ profileId: row.id }, "colour profile updated");
     await audit(request, "update", row);
     return profileOut(row);
-  });
+  };
+  addContractRoute(app, API.updateColourProfile, update, { bodyLimit: UPDATE_BODY_LIMIT });
 
   addContractRoute(app, API.deleteColourProfile, async ({ params }, request) => {
     refuseStandard(params.id);

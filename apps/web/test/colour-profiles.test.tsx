@@ -4,16 +4,22 @@
 // the profile's colours, and the choice stored as the user's preference. The save bar and the
 // leave guard of a draft, and the company default entry that pins nothing.
 
-import type {
-  ColourProfile,
-  ColourProfilesResponse,
-  SaveColourProfileRequest,
-  UserPreferences,
+import {
+  type ColourProfile,
+  type ColourProfilesResponse,
+  coloursByName,
+  flatColours,
+  mergeSeen,
+  type PaletteColour,
+  type SaveColourProfileRequest,
+  type UpdateColourProfileRequest,
+  type UserPreferences,
 } from "@c4visual/api-contract";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, test } from "vitest";
 import { colourProperties } from "../src/features/admin/colours";
+import { colourProfilesQuery } from "../src/preferences/colour-profile";
 import { compiledExample, EXAMPLE_COMMIT, EXAMPLE_FILES } from "./example";
 import {
   type ApiRequest,
@@ -42,6 +48,19 @@ function profile(overrides: Partial<ColourProfile> = {}): ColourProfile {
   };
 }
 
+/** What the server stores of a change; `undefined`: somebody else has changed the same. */
+function savedOf(now: ColourProfile, { seen, ...said }: UpdateColourProfileRequest) {
+  if (seen === undefined) return said;
+  const flat = ({ name, colours }: SaveColourProfileRequest): Record<string, string> => ({
+    ...{ name, ...flatColours(colours) },
+  });
+  const { stored, clashes } = mergeSeen(flat(now), flat(seen), flat(said));
+  const { name = "", ...colours } = stored;
+  return clashes.length > 0
+    ? undefined
+    : { name, colours: coloursByName(colours as Record<string, PaletteColour>) };
+}
+
 /** A small colour-profile server: the list, and the admin writes as the server answers them. */
 function server(initial: ColourProfilesResponse, options: { readonly createStatus?: number } = {}) {
   let list = initial;
@@ -61,7 +80,10 @@ function server(initial: ColourProfilesResponse, options: { readonly createStatu
     }
     if (request.method === "PUT" && request.url.startsWith(`${ADMIN}/`)) {
       const id = request.url.slice(ADMIN.length + 1);
-      const saved = profile({ id, ...body });
+      const now = list.profiles.find((one) => one.id === id) ?? profile();
+      const kept = savedOf(now, request.body as UpdateColourProfileRequest);
+      if (kept === undefined) return apiErrorResponse(409, "changed_meanwhile");
+      const saved = profile({ id, ...kept });
       list = { ...list, profiles: list.profiles.map((p) => (p.id === id ? saved : p)) };
       return json(200, saved);
     }
@@ -217,6 +239,7 @@ describe("Administration · Farben", () => {
       expect(writes(api.requests).at(-1)?.body).toEqual({
         name: "Cloud-Strategie",
         colours: { criticality: { high: "violet" } },
+        seen: { name: "Cloud-Strategie", colours },
       }),
     );
     await queriesSettled(queryClient);
@@ -224,7 +247,10 @@ describe("Administration · Farben", () => {
     expect(radio("high", "Standard").checked).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Speichern" }));
     await waitFor(() =>
-      expect(writes(api.requests).at(-1)?.body).toEqual({ name: "Cloud-Strategie", colours: {} }),
+      expect(writes(api.requests).at(-1)?.body).toEqual({
+        ...{ name: "Cloud-Strategie", colours: {} },
+        seen: { name: "Cloud-Strategie", colours: { criticality: { high: "violet" } } },
+      }),
     );
   });
 
@@ -305,6 +331,7 @@ describe("Administration · Farben", () => {
     expect(writes(api.requests).at(-1)?.body).toEqual({
       name: "Cloud-Strategie",
       colours: { hosting: { saas: "red", on_premises: "green" } },
+      seen: { name: "Cloud-Strategie", colours: { hosting: { saas: "red" } } },
     });
     await waitFor(() => expect(bar().dataset.colourSaveBar).toBe("clean"));
     expect(radio("on_premises", "Grün").checked).toBe(true);
@@ -622,5 +649,99 @@ describe("the capability map in a colour profile", () => {
     await screen.findByRole("region", { name: "Abdeckung" });
     expect(screen.queryByRole("combobox", { name: "Farbprofil" })).toBeNull();
     expect(document.querySelector("[data-palette]")).toBeNull();
+  });
+});
+
+describe("two admins at one profile: only what somebody changed is written (#1047)", () => {
+  const COLOURS = { hosting: { saas: "red", on_premises: "green" } } as const;
+  /** The profile as A has it open, and `other`: what B saves meanwhile. */
+  async function open() {
+    const rendered = await openAdmin({
+      ...{ defaultProfile: "standard", profiles: [profile({ colours: COLOURS })] },
+    });
+    const { api } = rendered;
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Bearbeiten" }));
+    return {
+      ...{ ...rendered, user },
+      other: (change: Partial<ColourProfile>) =>
+        api.replace({
+          ...{ defaultProfile: "standard", profiles: [profile({ colours: COLOURS, ...change })] },
+        }),
+      stored: async () => {
+        const answer = await api.routes({ method: "GET", url: LIST } as ApiRequest)?.json();
+        const [{ name, colours }] = answer.profiles;
+        return { name, colours };
+      },
+      save: () => user.click(screen.getByRole("button", { name: "Speichern" })),
+    };
+  }
+
+  test("another colour of B stays, and A sees it", async () => {
+    const { user, other, save, stored } = await open();
+    other({ name: "Ihrer", colours: { hosting: { saas: "red", on_premises: "pink" } } });
+    await user.click(radio("saas", "Blau"));
+    await save();
+    await screen.findByText("„Ihrer“ ist gespeichert.");
+    expect(await stored()).toEqual({
+      ...{ name: "Ihrer", colours: { hosting: { saas: "blue", on_premises: "pink" } } },
+    });
+    expect(radio("on_premises", "Pink").checked).toBe(true);
+  });
+
+  test("the same colour changed by both: the box says from what to what, and saving again replaces it", async () => {
+    const { user, other, save, stored, queryClient } = await open();
+    await user.click(radio("saas", "Blau"));
+    other({ colours: { hosting: { saas: "amber" } } });
+    // A list that is loaded again meanwhile hides nothing.
+    await queryClient.refetchQueries({ queryKey: colourProfilesQuery.queryKey });
+    await save();
+    const note = await screen.findByRole("alert");
+    expect(note.textContent).toContain(
+      "Inzwischen geändert: Hosting, SaaS (vom Hersteller betrieben), vorher Rot, jetzt Bernstein.",
+    );
+    expect(note.textContent).not.toContain("jetzt Standard");
+    expect((await stored()).colours).toEqual({ hosting: { saas: "amber" } });
+    expect(radio("saas", "Blau").checked).toBe(true);
+    await save();
+    await screen.findByText("„Cloud-Strategie“ ist gespeichert.");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect((await stored()).colours).toEqual({ hosting: { saas: "blue" } });
+  });
+
+  test("a colour clicked back to what it was shows what holds, and is no change", async () => {
+    const { user, other, queryClient } = await open();
+    await user.click(radio("saas", "Blau"));
+    other({ colours: { hosting: { saas: "amber", on_premises: "green" } } });
+    await queryClient.refetchQueries({ queryKey: colourProfilesQuery.queryKey });
+    await user.click(radio("saas", "Rot"));
+    expect(radio("saas", "Bernstein").checked).toBe(true);
+    screen.getByText("Keine ungespeicherten Änderungen");
+  });
+
+  test("a new name takes back no colour; two new names are named, and the second click means it", async () => {
+    const { user, other, stored } = await open();
+    const rename = async (name: string) => {
+      const field = within(await screen.findByRole("dialog")).getByRole("textbox", {
+        name: "Name",
+      });
+      await user.clear(field);
+      await user.type(field, name);
+      await user.click(
+        within(screen.getByRole("dialog")).getByRole("button", { name: "Umbenennen" }),
+      );
+    };
+    await user.click(screen.getByRole("button", { name: "Umbenennen" }));
+    other({ name: "Ihrer", colours: { hosting: { saas: "amber" } } });
+    await rename("Meiner");
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Inzwischen geändert: Name, vorher Cloud-Strategie, jetzt Ihrer.",
+    );
+    expect(await stored()).toEqual({ name: "Ihrer", colours: { hosting: { saas: "amber" } } });
+    await user.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Umbenennen" }),
+    );
+    await screen.findByText("Das Profil heißt jetzt „Meiner“.");
+    expect(await stored()).toEqual({ name: "Meiner", colours: { hosting: { saas: "amber" } } });
   });
 });

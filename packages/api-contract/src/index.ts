@@ -187,6 +187,10 @@ export {
   ColourProfileName,
   ColourProfileParams,
   ColourProfilesResponse,
+  colourName,
+  colourOfName,
+  coloursByName,
+  flatColours,
   PALETTE_COLOURS,
   PaletteColour,
   ProfileColours,
@@ -194,6 +198,7 @@ export {
   SaveColourProfileRequest,
   SetDefaultColourProfileRequest,
   STANDARD_COLOUR_PROFILE,
+  UpdateColourProfileRequest,
 } from "./colour-profiles";
 export {
   COMMIT_ORIGINS,

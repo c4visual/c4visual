@@ -114,6 +114,12 @@ export function settingsChanged(
   );
 }
 
+/** Whether something that was typed or clicked is not what is stored now: it stood as it was seen, so the server kept what somebody else has changed. */
+export function isPassedOver({ draft, touched }: SettingsState, now: Settings): boolean {
+  const [mine, holds] = [flatSettings(withValues(now, draft, touched)), flatSettings(now)];
+  return [...touched].some((name) => mine[name] !== holds[name]);
+}
+
 /** What the form says against what was seen; or its errors. What the form does not show stays as it is stored. */
 export function settingsRequest(
   base: Settings,

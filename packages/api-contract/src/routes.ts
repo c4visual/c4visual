@@ -28,6 +28,7 @@ import {
   ColourProfilesResponse,
   SaveColourProfileRequest,
   SetDefaultColourProfileRequest,
+  UpdateColourProfileRequest,
 } from "./colour-profiles";
 import { CommitChangesRequest, CommitChangesResponse, CommitTargetParams } from "./commits";
 import { CompareQuery, CompareResponse } from "./compare";
@@ -2828,9 +2829,9 @@ export const ROUTES = {
     errors: ["conflict"],
   },
   /**
-   * Replaces a saved profile's name and colours as a whole (rename, a colour, „Zurücksetzen“ and
+   * Writes what somebody changed of a saved profile's name and colours against what they saw (rename, a colour, „Zurücksetzen“ and
    * „Alles auf Standard zurücksetzen“). An unknown profile is `not_found`; `standard` and a name
-   * taken are `conflict`.
+   * taken are `conflict`; `changed_meanwhile`: somebody else has changed the same (#1047).
    */
   updateColourProfile: {
     method: "PUT",
@@ -2838,9 +2839,9 @@ export const ROUTES = {
     role: "admin",
     tokenScope: "none",
     status: 200,
-    request: { params: ColourProfileParams, body: SaveColourProfileRequest },
+    request: { params: ColourProfileParams, body: UpdateColourProfileRequest },
     response: ColourProfile,
-    errors: ["not_found", "conflict"],
+    errors: ["not_found", "conflict", "changed_meanwhile"],
   },
   /**
    * Deletes a saved profile; when it was the company default, „Standard“ is the default again.

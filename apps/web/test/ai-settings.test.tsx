@@ -913,6 +913,19 @@ describe("two admins at the settings: only what somebody changed is written (#10
     });
   });
 
+  test("a number typed back to what it was does not give way without a word", async () => {
+    const w = await open();
+    await w.type(MONTH, "900000");
+    w.other({ monthlyTokenLimit: 5_000_000 });
+    await w.type(MONTH, "765432");
+    await w.save();
+    expect((await screen.findByRole("alert")).textContent).toContain("jetzt 5.000.000");
+    expect(screen.queryByText("Einstellungen gespeichert.")).toBeNull();
+    await w.save();
+    await screen.findByText("Einstellungen gespeichert.");
+    expect((await w.stored()).settings.monthlyTokenLimit).toBe(765432);
+  });
+
   test("a reload meanwhile does not hide that both have changed the same", async () => {
     const w = await open();
     await w.type(MONTH, "900000");

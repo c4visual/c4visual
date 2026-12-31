@@ -828,6 +828,8 @@
         "duplicateTitle": "Duplicate profile",
         "name": "Name",
         "nameInvalid": "Enter a name, at most 60 characters.",
+        "notRenamed": "Not renamed yet",
+        "renameAgain": "If your name is to hold, choose “Rename” once more.",
         "renameConfirm": "Rename",
         "renameDescription": "The colours of “{{name}}” stay as they are.",
         "renameTitle": "Rename profile"
@@ -851,6 +853,8 @@
       "loadError": "The colour profiles could not be loaded.",
       "loading": "Loading the profiles …",
       "makeDefault": "Make company default",
+      "moreChanged_one": "And {{count}} more colour.",
+      "moreChanged_other": "And {{count}} more colours.",
       "nameTaken": "A profile with this name already exists.",
       "noValues": "This property has no scale.",
       "notSaved": "Not saved",

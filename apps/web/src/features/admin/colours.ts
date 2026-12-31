@@ -1,10 +1,13 @@
 import {
   type ColourProfile,
   type ColourProfileId,
+  coloursByName,
+  flatColours,
   type PaletteColour,
   type ProfileColours,
   ROUTES,
   type SaveColourProfileRequest,
+  type UpdateColourProfileRequest,
 } from "@c4visual/api-contract";
 import {
   activeProcesses,
@@ -21,8 +24,9 @@ import {
   PROCESS_MAP_DEPARTMENT_PROPERTY,
   type ViewPropertyFacet,
 } from "@c4visual/views";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ApiRequestError, callApi, isOutcomeUnknown } from "../../lib/api";
+import { againstSeen, ChangedMeanwhile } from "../../lib/changed-meanwhile";
 import { colourProfilesQuery } from "../../preferences/colour-profile";
 import { AUDIT_QUERY_KEY } from "./queries";
 
@@ -46,25 +50,46 @@ export function useCreateColourProfile() {
   });
 }
 
+function listed(client: QueryClient, stored: ColourProfile) {
+  client.setQueryData(colourProfilesQuery.queryKey, (list) =>
+    list === undefined
+      ? list
+      : {
+          ...list,
+          profiles: list.profiles.map((profile) => (profile.id === stored.id ? stored : profile)),
+        },
+  );
+}
+
+async function storedProfile(id: string): Promise<ColourProfile> {
+  const { profiles } = await callApi(ROUTES.listColourProfiles, {});
+  const profile = profiles.find((one) => one.id === id);
+  if (profile === undefined) throw new Error("The profile is gone");
+  return profile;
+}
+
+/** Saves what was changed against what was seen (#1047). */
 export function useUpdateColourProfile() {
   const client = useQueryClient();
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: (input: { readonly id: string; readonly body: SaveColourProfileRequest }) =>
-      callApi(ROUTES.updateColourProfile, { params: { id: input.id }, body: input.body }),
+    mutationFn: ({
+      id,
+      body,
+    }: {
+      readonly id: string;
+      readonly body: UpdateColourProfileRequest;
+    }) =>
+      againstSeen(
+        () => callApi(ROUTES.updateColourProfile, { params: { id }, body }),
+        () => storedProfile(id),
+      ),
     // The stored profile replaces the listed one at once, so the saved draft is no draft any more
     // while the list reloads (the save bar and the leave guard read it).
-    onSuccess: (stored) =>
-      client.setQueryData(colourProfilesQuery.queryKey, (list) =>
-        list === undefined
-          ? list
-          : {
-              ...list,
-              profiles: list.profiles.map((profile) =>
-                profile.id === stored.id ? stored : profile,
-              ),
-            },
-      ),
+    onSuccess: (stored) => listed(client, stored),
+    onError: (error) => {
+      if (error instanceof ChangedMeanwhile) listed(client, error.now);
+    },
     onSettled: invalidate,
   });
 }
@@ -212,6 +237,61 @@ export function sameColours(a: ProfileColours, b: ProfileColours): boolean {
       .join("\u0001");
   return keys(a) === keys(b);
 }
+
+interface ColourChange {
+  /** What the value had when it was changed first; `undefined`: Standard. */
+  readonly seen: PaletteColour | undefined;
+  readonly to: PaletteColour | undefined;
+}
+
+/** What somebody has changed of a profile and not saved yet, each value by its name (`flatColours`). All the rest shows what is stored, also when another admin has just saved it. */
+export type ColourChanges = ReadonlyMap<string, ColourChange>;
+export const NO_CHANGES: ColourChanges = new Map();
+
+/** The stored colours, with what stands in the form for what was changed, or with what was seen of it. */
+export function withChanges(
+  stored: ProfileColours,
+  changes: ColourChanges,
+  which: keyof ColourChange,
+): ProfileColours {
+  const flat = new Map(Object.entries(flatColours(stored)));
+  for (const [name, change] of changes) {
+    const colour = change[which];
+    if (colour === undefined) flat.delete(name);
+    else flat.set(name, colour);
+  }
+  return coloursByName(Object.fromEntries(flat));
+}
+
+/** The changes once the form shows `next`. What is as it was seen is no change any more, and shows what is stored. */
+export function changedTo(
+  stored: ProfileColours,
+  changes: ColourChanges,
+  next: ProfileColours,
+): ColourChanges {
+  const shown = flatColours(withChanges(stored, changes, "to"));
+  const wanted = flatColours(next);
+  const now = new Map(changes);
+  for (const name of new Set([...Object.keys(shown), ...Object.keys(wanted)])) {
+    if (shown[name] === wanted[name]) continue;
+    const change = { seen: (changes.get(name) ?? { seen: shown[name] }).seen, to: wanted[name] };
+    if (change.seen === change.to) now.delete(name);
+    else now.set(name, change);
+  }
+  return now;
+}
+
+/** After a refusal: what somebody else has changed to something else, by name, and the changes from here on, when they have been seen. */
+export function changesSince(now: ProfileColours, changes: ColourChanges) {
+  const flat = flatColours(now);
+  return {
+    clashes: [...changes].flatMap(([name, { seen, to }]) =>
+      flat[name] === seen || flat[name] === to ? [] : [{ name, before: seen, now: flat[name] }],
+    ),
+    changes: new Map([...changes].map(([name, { to }]) => [name, { seen: flat[name], to }])),
+  };
+}
+export type ColourClash = ReturnType<typeof changesSince>["clashes"][number];
 
 /** The duplicate's suggested name, unique among the profiles: "X (Kopie)", "X (Kopie 2)", … */
 export function copyName(

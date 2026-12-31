@@ -23,6 +23,7 @@ import { Chip, Panel } from "../views/ui/panel";
 import { AdminPage, useIsAdmin, useReloadSessionWhenForbidden } from "./admin-page";
 import {
   type FieldErrors,
+  isPassedOver,
   offRequest,
   rebasedForm,
   type SettingName,
@@ -218,17 +219,21 @@ function SettingsForm({
         setErrors({ ...checked.errors });
         return;
       }
+      if (result !== undefined && isPassedOver(form, result.settings))
+        return showSince(form, result.settings);
       if (result !== undefined) setState(settingsForm(result.settings));
       setSince(undefined);
       setSaved("all");
     } catch (error) {
       if (isForbidden(error)) onForbidden();
       if (!(error instanceof ChangedMeanwhile)) return;
-      const { settings: now } = error.now as AiSettingsResponse;
-      setSince({ before: form.seen, now, changed: settingsChanged(form, now) });
-      // From here on they have seen it: saving again replaces it knowingly.
-      setState({ ...rebasedForm(form, now), seen: now });
+      showSince(form, (error.now as AiSettingsResponse).settings);
     }
+  }
+  function showSince(form: SettingsState, now: AiSettings) {
+    setSince({ before: form.seen, now, changed: settingsChanged(form, now) });
+    // From here on they have seen it: saving again replaces it knowingly.
+    setState({ ...rebasedForm(form, now), seen: now });
   }
   /** Checks the model in the form, saved or not, with the saved effort. */
   async function checkConnection() {
