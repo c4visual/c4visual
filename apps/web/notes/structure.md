@@ -29,7 +29,8 @@ src/
                          (LastRefProvider, useRememberRef, useLastRef), signed-in.tsx
                          (useSignInWhenSessionEnds, RefFreeLayout: the pages without a ref)
   components/auth/       sign-in page (OIDC redirect, local admin form)
-  components/            leave-dialog.tsx (LeaveDialog: the one leave and discard dialog of the
+  components/            changed-note.tsx (ChangedNote, Changes, usePause: what somebody else has
+                         changed since a person saw it), leave-dialog.tsx (LeaveDialog: the one leave and discard dialog of the
                          process editor, the Editor and the forms' DiscardDialog), dialog-parts.tsx (DialogSection,
                          DialogNote: a dialog's labelled sections and neutral notes)
   features/views/        shared by the view pages: compiled.ts (compiledQuery/useCompiled: model +
