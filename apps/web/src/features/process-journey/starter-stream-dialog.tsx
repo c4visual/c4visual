@@ -19,7 +19,12 @@ import { editProblemText } from "../edit/errors";
 import { type EditTextOptions, NO_NAMES } from "../edit/labels";
 import { editPreviewText } from "../edit/preview-text";
 import { type EditSubmitKind, type EditSubmitModes, SUBMIT_LABELS } from "../edit/submit";
-import { type EditSubmitRequest, useEditPreview, useEditSubmit } from "../edit/use-edit";
+import {
+  type EditSubmitRequest,
+  shownFailure,
+  useEditPreview,
+  useEditSubmit,
+} from "../edit/use-edit";
 import { starterStreamOperation } from "./starter-stream";
 
 /** The button on the empty map and the dialog it opens. */
@@ -88,8 +93,7 @@ function StarterStreamForm(props: {
   const names = state.status === "ready" ? state.preview : NO_NAMES;
   const text =
     state.status === "ready" ? editPreviewText(state.preview, currentRef, options) : undefined;
-  const problem =
-    submit.problem ?? (state.status === "failed" ? state.problem : undefined) ?? undefined;
+  const { problem } = shownFailure(submit.problem, state);
   const submitted = submit.submitted;
 
   // A commit: the map shows the new stream, the dialog closes.
