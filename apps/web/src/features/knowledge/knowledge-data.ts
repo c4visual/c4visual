@@ -3,6 +3,7 @@ import {
   type ChangeKnowledgeFileRequest,
   type KnowledgeChange,
   type KnowledgeMaintenance,
+  type KnowledgeOpenState,
   type KnowledgeSource,
   type KnowledgeSourceFacts,
   type KnowledgeStateResponse,
@@ -18,7 +19,7 @@ import {
   useMutation,
   useQueryClient,
 } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ApiRequestError, callApi, isOutcomeUnknown, useSession } from "../../lib/api";
 import { showsEditEntries } from "../../preferences/audience";
 import { useAudience } from "../../preferences/audience-provider";
@@ -302,15 +303,91 @@ export function useFileQueue(source: string, prepared?: string) {
   };
 }
 
-/** The list of sources and that of the files are loaded apart: the older one is loaded again, or a decision would be about what stood there before. */
-export function useSameAge(source: string, list: string, files: string | undefined) {
+/** A prepared state as somebody looks at it: after another change it is another one. */
+type Moment = Pick<KnowledgeOpenState, "id" | "changedAt">;
+
+/** Before what is behind is asked for once more: at once, then with a pause. After the last one the page says that it does not fit together, and a person asks. */
+export const APART_PAUSES: readonly number[] = [0, 500, 3000];
+
+/**
+ * Whether all that is known of a prepared state is about the same one at the same moment (#998). The card, its details, its files and what holds it back are loaded apart, so a question
+ * could name the files of one and send another. Whatever is behind is loaded again, a few times: two that keep passing each other must not go round for ever. An answer that is not there says
+ * nothing: whoever needs it asks for it. `files`: `null` when there is no prepared state of files any more, so somebody has decided. `updates`: the state that answer was about, which cannot say its moment; `undefined` also from a server before 0.6.7, which does not say it at all.
+ */
+export function useOneState(
+  source: string,
+  card: Moment,
+  others: {
+    readonly state: Moment | undefined;
+    readonly files: Moment | null | undefined;
+    readonly updates: string | null | undefined;
+    /** More comes in all the time, so nothing agrees for long and nobody can use it yet: only the card follows the files. */
+    readonly isGrowing: boolean;
+  },
+): { readonly isOne: boolean; readonly isStuck: boolean; readonly reload: () => void } {
   const client = useQueryClient();
+  const [tries, setTries] = useState(0);
+  const isSame = (one: Moment | null | undefined) =>
+    one === undefined || (one?.id === card.id && one.changedAt === card.changedAt);
+  const { state, files, updates, isGrowing } = others;
+  const isOlder = (one: Moment | null | undefined) => one != null && one.changedAt < card.changedAt;
+  const behind = isGrowing
+    ? undefined
+    : !isSame(state)
+      ? isOlder(state)
+        ? "state"
+        : "list"
+      : !isSame(files)
+        ? isOlder(files)
+          ? "files"
+          : "list"
+        : updates !== undefined && updates !== card.id
+          ? // Nobody can say which of the two is.
+            "both"
+          : undefined;
+  const isThere = state !== undefined;
+  const grown = isGrowing ? files?.changedAt : undefined;
   useEffect(() => {
-    if (files === undefined || files === list) return;
-    void client.invalidateQueries({
-      queryKey: files > list ? [...KNOWLEDGE_KEY, "list"] : [...KNOWLEDGE_KEY, "files", source],
-    });
-  }, [client, source, list, files]);
+    if (grown !== undefined && grown > card.changedAt)
+      void client.invalidateQueries({ queryKey: [...KNOWLEDGE_KEY, "list"] });
+  }, [client, grown, card.changedAt]);
+  useEffect(() => {
+    if (behind === undefined) {
+      // Not while the details of a newer card are still on their way: they may be behind again.
+      if (isThere) setTries(0);
+      return;
+    }
+    const pause = APART_PAUSES[tries];
+    if (pause === undefined) return;
+    let isOver = false;
+    const timer = setTimeout(async () => {
+      const all = [["list"], ["state", source], ["files", source], ["updates", source]];
+      // From the second time on all of them: a clock that was set back makes the newer one look older.
+      const keys = behind === "both" || tries > 0 ? all : all.filter(([key]) => key === behind);
+      await Promise.all(
+        keys.map((key) =>
+          client.invalidateQueries(
+            { queryKey: [...KNOWLEDGE_KEY, ...key] },
+            // One that is on its way may be the right one: a slow server would never get to answer.
+            { cancelRefetch: false },
+          ),
+        ),
+      );
+      if (!isOver) setTries((count) => count + 1);
+    }, pause);
+    return () => {
+      isOver = true;
+      clearTimeout(timer);
+    };
+  }, [client, source, behind, isThere, tries]);
+  return {
+    isOne: behind === undefined,
+    isStuck: behind !== undefined && tries >= APART_PAUSES.length,
+    reload: () => {
+      setTries(0);
+      void client.invalidateQueries({ queryKey: KNOWLEDGE_KEY });
+    },
+  };
 }
 
 type ChangeFile = ChangeKnowledgeFileRequest & { readonly file: string; readonly name: string };

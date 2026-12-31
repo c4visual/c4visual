@@ -24,6 +24,10 @@ sends a save again, so none can stop it: that is why the server has to remember.
   twice, and a server that stops would not wait for it. There is no limit for them; each runs anyway, known or not. Only the
   answers are limited, `REPEAT_LIMITS`: 10 minutes, 20 per person, 500 in all, 32 KB (bytes) each; the one that ended first goes
   first. Of the request only a hash is held. In memory only: a restart forgets it.
+- **A save that failed** (#1011) is told again with the status and code of its first answer. What an error becomes is said in one
+  place, `errorAnswerOf` (`src/error-answer.ts`): the error handler sends and logs it, the memory keeps it (`KeptAnswer`). The text
+  of an error that is not the server's own is told at most once and never kept. A new kind of error goes there, with a line in
+  `test/error-answer.test.ts`.
 - **Headers** (#1002): what the save's handler says as `Cache-Control` is said again with its answer; no other header is, never a
   cookie. `requestOutcome` always says `no-store`, also when it refuses (`noStore` of `addContractRoute`). A route that is `once`
   and says something else than `Cache-Control` that matters needs a thought first: `test/once-headers.test.ts`.

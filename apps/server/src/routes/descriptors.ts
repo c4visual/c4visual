@@ -23,8 +23,7 @@ import type {
 } from "fastify";
 import type { Transport } from "../auth/permissions.ts";
 import type { RouteRole } from "../auth/roles.ts";
-import type { UndeclaredErrors } from "../config.ts";
-import { type ApiError, ApiProblem, apiError } from "../errors.ts";
+import { ApiProblem } from "../errors.ts";
 import { type CacheRule, repeatKeyOf } from "./request-memory.ts";
 
 declare module "fastify" {
@@ -32,7 +31,7 @@ declare module "fastify" {
     /**
      * The error codes a contract route may answer (`routeErrorCodes` of its descriptor), set by
      * {@link addContractRoute}; absent on server-only routes. The app's error handler checks a
-     * thrown `ApiProblem` against it ({@link undeclaredProblem}).
+     * thrown `ApiProblem` against it (`errorAnswerOf`).
      */
     declaredErrors?: readonly ApiErrorCode[];
     /** Who calls the route stands in no log line ({@link ContractRouteOptions.anonymous}). */
@@ -424,7 +423,10 @@ export function addContractRoute<R extends ContractRoute>(
       const answer =
         memory === undefined || key === undefined
           ? await run()
-          : await memory.run(key, route.status, run, cacheRuleOf(reply));
+          : await memory.run(key, route.status, run, {
+              cache: cacheRuleOf(reply),
+              answerTo: (error) => request.server.errorAnswer?.(error, request),
+            });
       // A started response is answered: a stream whose client went away mid-response never
       // ended (`sent` stays false), yet its headers and frames are already on the wire. Answered
       // with `undefined`, which Fastify sends nothing for once the reply was sent, its headers
@@ -440,26 +442,4 @@ export function addContractRoute<R extends ContractRoute>(
       return answer;
     },
   });
-}
-
-/**
- * The answer to an `ApiProblem` whose code the request's contract route does not declare,
- * or `null` when the route declares it (or is no contract route). Logged either way; `fail`
- * answers 500 `internal_error` naming the code and the route, `log` lets the problem through.
- */
-export function undeclaredProblem(
-  request: FastifyRequest,
-  problem: ApiProblem,
-  mode: UndeclaredErrors,
-): ApiError | null {
-  const declared = request.routeOptions.config.declaredErrors;
-  if (declared === undefined || declared.includes(problem.code)) return null;
-  const route = `${request.method} ${request.routeOptions.url ?? request.url}`;
-  const message = `${route} answered the error code ${problem.code}, which its contract does not declare`;
-  if (mode === "log") {
-    request.log.warn({ code: problem.code, route }, message);
-    return null;
-  }
-  request.log.error({ code: problem.code, route, err: problem }, message);
-  return apiError("internal_error", message, { undeclared: problem.code });
 }
