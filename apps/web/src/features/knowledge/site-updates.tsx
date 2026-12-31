@@ -1,6 +1,7 @@
 /** Reading a site again, on the card of its source (#663): by a click or by a schedule, and why a finished update waits for a decision. */
 import {
   KNOWLEDGE_RHYTHMS,
+  type KnowledgeSeenAnswers,
   type KnowledgeSource,
   type KnowledgeUpdates,
   ROUTES,
@@ -9,14 +10,17 @@ import {
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { DialogNote } from "../../components/dialog-parts";
+import { DialogNote, LONG_DIALOG, LONG_DIALOG_BODY } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
 import { ApiRequestError, callApi } from "../../lib/api";
+import { cn } from "../../lib/utils";
 import { formatDate } from "../account/api-tokens";
 import { fieldClass, LABEL } from "../edit/fields";
 import { refreshWaiting } from "../waiting/queries";
+import { basisOf, isSameBasis } from "./as-seen";
+import { ChangedNote, Changes, usePause } from "./changed-since";
 import { KNOWLEDGE_KEY, type KnowledgeAnswers } from "./knowledge-data";
 import { NamedPages } from "./named-pages";
 import { BasisQuestion, givenAnswers, type TypedAnswers } from "./questions";
@@ -188,28 +192,44 @@ const NOTHING_YET: TypedAnswers = { basis: "", text: "", ai: false };
 
 /** „Neuen Stand verwenden“ when the site names another licence: the basis is asked again, and nothing is suggested. */
 export function UseWithBasis(props: {
-  readonly name: string;
+  readonly source: KnowledgeSource;
   readonly busy: boolean;
+  /** It was refused: somebody has given another basis since. */
+  readonly isAskedAgain: boolean;
   readonly children: ReactNode;
-  readonly onUse: (basis: Pick<KnowledgeAnswers, "basis" | "text">) => void;
+  readonly onUse: (
+    basis: Pick<KnowledgeAnswers, "basis" | "text">,
+    seen: KnowledgeSeenAnswers["basis"],
+  ) => void;
   readonly onClose: () => void;
 }) {
   const { t } = useTranslation();
   const [answers, setAnswers] = useState(NOTHING_YET);
   const [tried, setTried] = useState(false);
-  const { busy, onClose } = props;
+  const { source, busy, isAskedAgain, onClose } = props;
+  /** The basis that stood on the card when this was opened or last confirmed: what is typed here replaces it, and none that somebody else has given since (#1018). */
+  const now = basisOf(source);
+  const [seen, setSeen] = useState(now);
+  const isOther = !isSameBasis(seen, now);
+  const isPaused = usePause((isOther || isAskedAgain) && JSON.stringify(now));
+  const said = (basis: typeof now) =>
+    basis === null
+      ? t("knowledge.unanswered")
+      : `${t(`knowledge.basis.${basis.basis}`)} (${basis.text})`;
   const confirm = () => {
     setTried(true);
     const given = givenAnswers("wiki", answers);
-    if (given !== undefined) props.onUse({ basis: given.basis, text: given.text });
+    if (given === undefined) return;
+    setSeen(now);
+    props.onUse({ basis: given.basis, text: given.text }, now);
   };
   return (
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
-      <DialogContent className="w-[560px]">
-        <div className="flex flex-col gap-3 overflow-y-auto px-[18px] py-4">
+      <DialogContent className={cn(LONG_DIALOG, "w-[560px]")}>
+        <div className={cn(LONG_DIALOG_BODY, "flex flex-col gap-3 px-[18px] py-4")}>
           <DialogTitle>{t("knowledge.state.use")}</DialogTitle>
           <DialogDescription>
-            {t("knowledge.state.useText", { name: props.name })}
+            {t("knowledge.state.useText", { name: source.name })}
           </DialogDescription>
           <DialogNote>{props.children}</DialogNote>
           <BasisQuestion
@@ -220,11 +240,25 @@ export function UseWithBasis(props: {
             onChange={setAnswers}
           />
         </div>
+        {(isOther || isAskedAgain) && !busy && (
+          <ChangedNote title={t("knowledge.since.notUsed")} refusal={isAskedAgain}>
+            <Changes
+              all={
+                isOther
+                  ? [{ what: t("knowledge.field.basis"), before: said(seen), now: said(now) }]
+                  : []
+              }
+            >
+              {!isOther && `${t("knowledge.since.back")} `}
+              {t("knowledge.since.replaces")}
+            </Changes>
+          </ChangedNote>
+        )}
         <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
           <Button onClick={onClose} disabled={busy}>
             {t("knowledge.cancel")}
           </Button>
-          <Button variant="primary" onClick={confirm} disabled={busy}>
+          <Button variant="primary" onClick={confirm} disabled={busy || isPaused}>
             {t("knowledge.state.use")}
           </Button>
         </div>
