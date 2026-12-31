@@ -58,7 +58,7 @@ Guided forms and the review queue send edit operations (`EditOperationSchema`), 
   `test/edit-extra-changes.test.ts` and `test/edit-documents.test.ts`.
 - **`commitEdits`** (`POST /api/v1/refs/:ref/edits`, expert, scope `commit`): `{ operations,
   extraChanges?, expectedHead, planHash, message? }`. Per attempt: re-plan on the **current** head; a different
-  `planHash` (the head moved in a planned file, or the operations are not the previewed ones) is
+  `planHash` (the head moved in a planned file, also when the plan makes the same file of it, or the operations are not the previewed ones; `commitHashOf`: the engine's hash and what the overwritten files held, #1047. Interviews and drafts store the engine's alone, which stays as it is) is
   409 `ref_changed` with `EditsChangedDetails { preview }`, the new preview to confirm; an equal
   hash commits on the current head, whatever `expectedHead` was (commits to other files meanwhile
   do not matter). Then `authorizeChange` `commit` onto `main` or the scenario on the planned

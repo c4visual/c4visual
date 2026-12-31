@@ -29,6 +29,7 @@ import { newUuid } from "../../lib/uuid";
 import { proposalNumberAt } from "../editor/save";
 import { PROPOSALS_QUERY_KEY } from "../proposals/queries";
 import { type EditProblem, type EditProblemContext, editProblem, replansPreview } from "./errors";
+import { type Newest, useCompared } from "./newest";
 import { checkOperations, type EditFieldIssue } from "./operations";
 import {
   appendOperationsRequest,
@@ -48,16 +49,21 @@ export function editPreviewsKey(ref: string) {
 
 /**
  * The preview of `operations` at `ref`, with the files that come with them (`extraChanges`).
- * Keys hash structurally, so field order does not matter.
+ * Keys hash structurally, so field order does not matter. `against`: the commit the operations were made for
+ * (`useNewest`), so a plan of an older state never comes back once the form knows a newer one.
  */
 export function editPreviewKey(
   ref: string,
   operations: readonly EditOperation[],
   extraChanges?: FileChanges,
+  against?: string,
 ) {
-  return extraChanges === undefined
-    ? ([...editPreviewsKey(ref), operations] as const)
-    : ([...editPreviewsKey(ref), operations, extraChanges] as const);
+  return [
+    ...editPreviewsKey(ref),
+    operations,
+    ...(extraChanges === undefined ? [] : [extraChanges]),
+    ...(against === undefined ? [] : [against]),
+  ] as const;
 }
 
 /**
@@ -69,9 +75,10 @@ export function editPreviewQuery(
   ref: EditableRef,
   operations: readonly EditOperation[],
   extraChanges?: FileChanges,
+  against?: string,
 ) {
   return queryOptions({
-    queryKey: editPreviewKey(ref, operations, extraChanges),
+    queryKey: editPreviewKey(ref, operations, extraChanges, against),
     queryFn: ({ signal }) =>
       callApi(ROUTES.previewEdits, {
         params: { ref },
@@ -137,6 +144,8 @@ export interface EditPreviewInput {
   readonly enabled?: boolean;
   /** Debounce in ms (`EDIT_PREVIEW_DELAY_MS`). */
   readonly delay?: number;
+  /** The states the form compares: it is `ready` only when planned on `newest.now`, which the operations are made for. */
+  readonly newest?: Newest | undefined;
 }
 
 /**
@@ -157,11 +166,16 @@ export function useEditPreview(input: EditPreviewInput): {
   const ref = EditableRef.safeParse(input.ref);
   const operations = checked.ok ? checked.operations : [];
   const query = useQuery({
-    ...editPreviewQuery(ref.success ? ref.data : "main", operations, extraChanges),
+    ...editPreviewQuery(
+      ref.success ? ref.data : "main",
+      operations,
+      extraChanges,
+      input.newest?.now.commit,
+    ),
     enabled: enabled && ref.success && checked.ok,
   });
 
-  const state = ((): EditPreviewState => {
+  const planned = ((): EditPreviewState => {
     if (!enabled || !ref.success || input.operations.length === 0) return { status: "idle" };
     if (current !== settled) return { status: "pending" };
     if (!checked.ok) {
@@ -186,7 +200,10 @@ export function useEditPreview(input: EditPreviewInput): {
     };
   })();
 
-  return { state, retry: () => void query.refetch() };
+  const { state, retry } = useCompared(input.newest, {
+    ...{ ref: input.ref, operations: settled, preview: planned, context: input.context },
+  });
+  return { state, retry: retry ?? (() => void query.refetch()) };
 }
 
 /** A submit of the previewed operations. */
@@ -309,7 +326,12 @@ export function refreshAfterSubmit(
  * (`proposal_changed`, a reset target) the preview is planned again, and so it is after a refusal
  * of the plan the server made at submit on the target's head (`replansPreview`).
  */
-export function useEditSubmit(input: { readonly ref: string; readonly context: EditContext }): {
+export function useEditSubmit(input: {
+  readonly ref: string;
+  readonly context: EditContext;
+  /** As of the preview (`EditPreviewInput.newest`). */
+  readonly newest?: Newest | undefined;
+}): {
   readonly submit: (request: EditSubmitRequest) => void;
   readonly retryProposal: () => void;
   readonly submitting: boolean;
@@ -318,7 +340,7 @@ export function useEditSubmit(input: { readonly ref: string; readonly context: E
   readonly reset: () => void;
 } {
   const queryClient = useQueryClient();
-  const { ref, context } = input;
+  const { ref, context, newest } = input;
   const requests = useRequestIds();
   const mutation = useMutation({
     mutationFn: (request: EditSubmitRequest) => send(queryClient, ref, request, requests.idOf),
@@ -328,7 +350,9 @@ export function useEditSubmit(input: { readonly ref: string; readonly context: E
     },
     onError: async (error, request) => {
       const found = editProblem(error, { ...context, ref, operations: request.operations });
-      const key = editPreviewKey(ref, request.operations, request.extraChanges);
+      const { operations, extraChanges } = request;
+      const key = editPreviewKey(ref, operations, extraChanges, newest?.now.commit);
+      if (found.stale === true) newest?.refused();
       if (found.preview !== undefined) queryClient.setQueryData(key, found.preview);
       else if (found.stale === true || replansPreview(found)) {
         await queryClient.invalidateQueries({ queryKey: key });

@@ -394,7 +394,7 @@ function MyArea(props: {
       <UsageRailForm
         key={`usage ${panelKey}`}
         area={area}
-        model={model}
+        compiled={compiled}
         currentRef={currentRef}
         modes={editModes}
         role={role}
@@ -738,7 +738,7 @@ function UsagePanel(props: {
  */
 function UsageRailForm(props: {
   readonly area: DepartmentArea;
-  readonly model: CompanyModel;
+  readonly compiled: Compiled;
   readonly currentRef: string;
   readonly modes: EditSubmitModes;
   readonly role: UserRole | null | undefined;
@@ -748,7 +748,8 @@ function UsageRailForm(props: {
 }) {
   const { t } = useTranslation();
   const { audience } = useAudience();
-  const { area, model, onClose, onDiscarded } = props;
+  const { area, compiled, onClose, onDiscarded } = props;
+  const { model } = compiled;
   const section = useRef<HTMLElement>(null);
   const focusForm = useCallback(
     () => section.current?.querySelector<HTMLElement>("input, button")?.focus(),
@@ -771,6 +772,7 @@ function UsageRailForm(props: {
   return (
     <AreaPanel ref={section} label={t("explore.myArea.usage.title")}>
       <UsageEdit
+        compiled={compiled}
         model={model}
         department={area.key}
         roles={area.roles}

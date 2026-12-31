@@ -146,15 +146,19 @@ function elementOf(model: CompanyModel, key: string): ModelElement | undefined {
   return Object.hasOwn(elements, key) ? elements[key] : undefined;
 }
 
+/** The department's roles with what each of them uses, once. */
+export const departmentRoles = (model: CompanyModel, department: OrgKey): RoleUsage[] =>
+  elementsOfKind(model, "role")
+    .filter((role) => role.department === department)
+    .map((role) => ({ role, uses: [...new Set(role.uses.map((usage) => usage.target))] }));
+
 /** Everything the page shows about `department`; `undefined` if the model lacks it. */
 export function departmentArea(compiled: Compiled, department: OrgKey): DepartmentArea | undefined {
   const { model, diagnostics } = compiled;
   const declaration = elementOf(model, department);
   if (declaration?.kind !== "department") return undefined;
 
-  const roles = elementsOfKind(model, "role")
-    .filter((role) => role.department === department)
-    .map((role) => ({ role, uses: [...new Set(role.uses.map((usage) => usage.target))] }));
+  const roles = departmentRoles(model, department);
   const counts = roles.flatMap(({ role }) => (role.count === undefined ? [] : [role.count]));
 
   // An archived process (`lifecycle end_of_life`, #272) is not the department's daily work.

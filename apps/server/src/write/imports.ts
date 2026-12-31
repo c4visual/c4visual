@@ -37,12 +37,13 @@ import { hasRole } from "../auth/roles.ts";
 import { ApiProblem } from "../errors.ts";
 import {
   authorizePlan,
+  commitHashOf,
+  commitPreviewOf,
   EDIT_COMMIT_ATTEMPTS,
   type EditActing,
   type EditDependencies,
   type EditPlan,
   editPlanOf,
-  editPreviewOf,
   stagedOf,
   summaryLines,
 } from "./edits.ts";
@@ -335,7 +336,8 @@ async function asProblem<T>(read: () => T | Promise<T>): Promise<T> {
 /** The `ImportPreview` of a plan. */
 export function importPreviewOf(planned: ImportPlan): ImportPreview {
   const { workbook, rows, plan } = planned;
-  const preview = plan === undefined ? null : { ...editPreviewOf(plan), baseCommit: planned.head };
+  const preview =
+    plan === undefined ? null : { ...commitPreviewOf(plan), baseCommit: planned.head };
   const operations = rows.operations.length;
   // An empty main: the note that the import starts the workspace, before the file's notes.
   const starter =
@@ -452,7 +454,7 @@ function requireSubmittable(
  *    `expectedParent: null`, so a commit that lands first loses nothing: the next attempt plans
  *    on it and answers `ref_changed` with the new preview.
  * 2. The operation limit, something to change ({@link requireSubmittable}).
- * 3. The re-plan's `planHash` must equal the previewed one, else 409 `ref_changed` with
+ * 3. The re-plan's hash (`commitHashOf`) must equal the previewed one, else 409 `ref_changed` with
  *    `ImportChangedDetails { preview }` (the new preview to confirm).
  * 4. `authorizeChange` (`commit` onto the ref) on the planned paths; the "no new errors" gate
  *    (422 `compile_errors`, no override).
@@ -480,7 +482,7 @@ export async function commitImport(
     last = planned;
     requireSubmittable(deps, planned);
     const { plan } = planned;
-    if (plan.applied.planHash !== input.planHash) throw importChanged(ref, planned);
+    if (commitHashOf(plan) !== input.planHash) throw importChanged(ref, planned);
     authorizePlan(principal, { action: "commit", target: ref }, plan, transport, []);
     requireGate(plan.gate);
     const operations = planned.rows.operations.length;

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   type CommitEditsResponse,
   checkFileChanges,
@@ -15,6 +16,7 @@ import {
 } from "@c4visual/api-contract";
 import type { AppliedOperations, CompileResult } from "@c4visual/engine";
 import {
+  contentIdOf,
   type DocumentList,
   diff,
   documentFileOf,
@@ -275,6 +277,27 @@ function namedPaths(changes: FileChanges): string[] {
   );
 }
 
+/**
+ * What a direct commit is compared by (#1047): the plan's `planHash` and what the files it overwrites held before. The first alone says only what they become: whoever sets a value that a colleague
+ * has set in between gets the very same file, and would take their change back unasked. Interviews and drafts store the engine's `planHash` and plan it again later, so that one stays as it is.
+ */
+export function commitHashOf({ files, changes, applied }: EditPlan): string {
+  const was = changes.upsert.flatMap(({ path }) => {
+    const text = files.get(path);
+    return text === undefined ? [] : [[path, contentIdOf(text)]];
+  });
+  if (was.length === 0) return applied.planHash;
+  return createHash("sha256")
+    .update(JSON.stringify({ plan: applied.planHash, was }))
+    .digest("hex");
+}
+
+/** The preview of a plan that somebody may commit directly. */
+export const commitPreviewOf = (plan: EditPlan): EditPreview => ({
+  ...editPreviewOf(plan),
+  planHash: commitHashOf(plan),
+});
+
 /** The `EditPreview` of a plan: files, semantic diff, findings, names, summaries, `planHash`. */
 export function editPreviewOf(plan: EditPlan): EditPreview {
   const { applied } = plan;
@@ -423,7 +446,7 @@ export async function previewEdits(
     transport,
     maintainedByOfPlan(input.operations, plan.applied, extra?.paths, context),
   );
-  return editPreviewOf(plan);
+  return commitPreviewOf(plan);
 }
 
 /**
@@ -433,7 +456,7 @@ export async function previewEdits(
  *
  * 1. Re-plan on the current head of `ref` with the `extraChanges` ({@link planEdits}):
  *    `ref_not_found`, `invalid_edit`, `invalid_changes` `duplicate-path`.
- * 2. The re-plan's `planHash` must equal the previewed one, else 409 `ref_changed` with
+ * 2. The re-plan's hash ({@link commitHashOf}) must equal the previewed one, else 409 `ref_changed` with
  *    `EditsChangedDetails { preview }` (the new preview to confirm). A head that moved without
  *    touching the planned files gives the same hash and commits on the new head.
  * 3. `authorizeChange` on the planned paths and every `extraChanges` path: a `commit` onto `main`
@@ -486,7 +509,7 @@ export async function commitEdits(
     const head = onProposal?.head ?? (await requireHead(deps.models, ref));
     const plan = await planEdits(deps.models, head, input.operations, extra?.changes);
     last = plan;
-    if (plan.applied.planHash !== input.planHash) throw editsChanged(ref, plan);
+    if (commitHashOf(plan) !== input.planHash) throw editsChanged(ref, plan);
     if (proposal === undefined) {
       // A commit has no `setMaintainedBy` exception: Experts and admins commit to the catalog.
       const paths = authorizedPaths(plan, extra);
@@ -962,7 +985,7 @@ async function openProposalOf(deps: EditDependencies, ref: string): Promise<numb
 }
 
 function editsChanged(ref: string, plan: EditPlan): ApiProblem {
-  const details: EditsChangedDetails = { preview: editPreviewOf(plan) };
+  const details: EditsChangedDetails = { preview: commitPreviewOf(plan) };
   return new ApiProblem(
     "ref_changed",
     `${ref} moved and the operations now plan differently; confirm the new preview`,

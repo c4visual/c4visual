@@ -22,6 +22,17 @@ has no UI of its own; the forms render its state.
   newer model: a refetch or a commit elsewhere while it is open turns no untouched field into a
   change back. When what it shows went away with a newer model (a field, an element, the data),
   it starts afresh on what it shows then, so it never shows one and sends an edit of another.
+- **What somebody else has changed since** (#1047; `newest.ts`, `since-note.tsx`). „Fachlich verantwortlich“, the step links
+  and "Wer nutzt was" keep what they were opened with (`useNewest`). The preview says which commit it was planned
+  on (`baseCommit`); only when that is another one, the page loads the model of that commit and makes its
+  operations against it (`useCompared`). `ready` means planned on `newest.now`. What nobody touched is not sent; what
+  only one of the two changed stays; lists are merged in the order they have now (`mergedList`); a value both changed
+  to something else, also one typed and put back, is sent and told before the save (`SinceNote`), and so is all that
+  changed of what is deleted. A ref that moves with every preview ends after `MOST_ROUNDS` in a sentence with a button,
+  and without the comparison nothing is saved. A plan refused as `invalid_edit` is held against the head first: what is gone there may be
+  what the form wanted to take away. The form goes on showing what it was opened with. Known: a proposal is planned once more when it is
+  sent, so what somebody changes between its preview and the click is told to nobody but its reviewer. Another form gets this by handing
+  `newest` to `useSectionEdit`, or a function as `operation` to `OperationDialog`. Tests: `test/edit-since.test.tsx`, on a server that plans with the engine (`test/two-people.ts`).
 - **Preview.** `useEditPreview({ ref, operations, context, enabled?, delay? })` waits until the
   input rests (`EDIT_PREVIEW_DELAY_MS`, 300 ms; no button) and calls `previewEdits`
   (`editPreviewQuery`, key `["edit-preview", ref, operations]`, outside `refQueryKey` so a

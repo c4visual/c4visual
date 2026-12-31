@@ -1552,7 +1552,7 @@ export const EditTargetParams = z.strictObject({
 export type EditTargetParams = z.infer<typeof EditTargetParams>;
 
 /**
- * Opaque, stable hash of a plan's resulting `FileChanges` (the engine's `applyOperations`).
+ * Opaque, stable hash of a plan's resulting `FileChanges` (the engine's `applyOperations`); of a direct commit also of what the overwritten files held.
  * Clients only pass it back; compare it as a string.
  */
 export const PlanHash = z.string().regex(/^[A-Za-z0-9_-]{8,128}$/, "Expected a plan hash");

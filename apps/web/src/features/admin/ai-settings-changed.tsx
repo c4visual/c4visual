@@ -29,7 +29,7 @@ export function AiSettingsChanged(props: {
         : t(`admin.aiSettings.fields.${name}`);
   return (
     <ChangedNote
-      inline
+      isInPage
       title={t(props.isPartly ? "knowledge.since.notSaved" : "admin.aiSettings.since.title")}
       refusal={props.now}
     >

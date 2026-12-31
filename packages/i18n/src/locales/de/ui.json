@@ -3011,6 +3011,7 @@
       "proposalChanged": "Der Vorschlag {{ref}} wurde inzwischen geändert. Prüfen Sie die Vorschau erneut.",
       "proposalNotOpen": "{{ref}} ist abgeschlossen und nimmt keine Änderungen mehr an.",
       "refChanged": "{{ref}} wurde inzwischen geändert. Prüfen Sie die neue Vorschau und bestätigen Sie erneut.",
+      "refMoves": "{{ref}} ändert sich gerade laufend. Warten Sie einen Moment und versuchen Sie es dann erneut.",
       "refNotFound": "Die Version {{ref}} gibt es nicht.",
       "tooLarge": "Die Änderung ist zu groß.",
       "tooMany": "Höchstens {{max}} Änderungen auf einmal. Senden Sie einen Teil, dann den Rest.",
@@ -3166,6 +3167,7 @@
         "name": "Name",
         "newRole": "Neue Rolle",
         "noMoreSystems": "Alle Systeme sind schon eingetragen.",
+        "none": "nicht angegeben",
         "ownerHint": "Eigentum trägt die IT im Katalog ein.",
         "remove": "Rolle entfernen",
         "removed": "wird entfernt",
@@ -3281,6 +3283,11 @@
       "committedDescription": "{{ref}} steht jetzt auf {{commit}}.",
       "proposal": "Vorschlag gesendet",
       "proposalDescription": "#{{number}} „{{title}}“ wartet auf die Prüfung. Sie finden ihn unter „Meine Vorschläge“. Bis zur Übernahme zeigt Mein Bereich den Stand von {{ref}}."
+    },
+    "since": {
+      "deleted": "Beim Löschen geht auch das verloren.",
+      "replaces": "Ihre Änderung ersetzt das.",
+      "title": "Jemand hat hier inzwischen etwas geändert"
     },
     "submit": {
       "answerDocuments": "Erst über die Dokumente entscheiden",

@@ -33,7 +33,7 @@ export function ReplacedNote(
   const unsaved = props.hasUnsaved && t("admin.aiSettings.briefing.unsavedLost");
   if (since === "unread")
     return (
-      <ChangedNote inline title={t(`admin.aiSettings.briefing.${props.title}`)} refusal={since}>
+      <ChangedNote isInPage title={t(`admin.aiSettings.briefing.${props.title}`)} refusal={since}>
         <p className="m-0">{t("admin.aiSettings.briefing.replacedUnread")}</p>
       </ChangedNote>
     );
@@ -50,7 +50,7 @@ export function ReplacedNote(
     );
   return (
     <>
-      <ChangedNote inline title={t(`admin.aiSettings.briefing.${props.title}`)} refusal={since}>
+      <ChangedNote isInPage title={t(`admin.aiSettings.briefing.${props.title}`)} refusal={since}>
         {named && <p className="m-0">{t("admin.aiSettings.briefing.replacesNewer", named)}</p>}
       </ChangedNote>
       {unsaved && <p className="m-0">{unsaved}</p>}

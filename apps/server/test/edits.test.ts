@@ -19,6 +19,7 @@ import { loadProposalOperations } from "../src/proposals/store.ts";
 import type { RefUpdateEvent } from "../src/write/audit.ts";
 import {
   commitEdits,
+  commitPreviewOf,
   EDIT_COMMIT_ATTEMPTS,
   editPreviewOf,
   planEdits,
@@ -414,6 +415,53 @@ describe("edit routes", () => {
   );
 
   test(
+    "a value that somebody else has changed since the preview is not replaced unasked, though the file becomes the same (#1047)",
+    async () => {
+      const { server, main } = await setup();
+      const { cookie } = await sessionFor(server, [{ role: "expert" }]);
+      const rename: EditOperation = {
+        op: "updateRole",
+        role: "role:vertrieb.innendienst",
+        name: "Verkauf innen",
+      };
+      const seen = EditPreview.parse((await previewOf(server.app, cookie, "main", [rename])).body);
+      // Another file says nothing about it: the preview still holds.
+      const elsewhere = await commitDirect(server, "main", main, {
+        [EINKAUF]: `// Neu\n${EINKAUF_TEXT}`,
+      });
+      const theirs = VERTRIEB_TEXT.replace('"Innendienst"', '"Auftragsannahme"');
+      const moved = await commitDirect(server, "main", elsewhere, { [VERTRIEB]: theirs });
+
+      const refused = await commitOf(server.app, cookie, "main", [rename], seen);
+      expect([refused.status, refused.body.code]).toEqual([409, "ref_changed"]);
+      expect(await server.app.models.resolve("main")).toBe(moved);
+      const { preview } = EditsChangedDetails.parse(refused.body.details);
+      expect(preview.changes.changed[0]?.fields).toEqual([
+        expect.objectContaining({ before: "Auftragsannahme", after: "Verkauf innen" }),
+      ]);
+
+      await commitDirect(server, "main", moved, { [EINKAUF]: EINKAUF_TEXT });
+      const confirmed = await commitOf(server.app, cookie, "main", [rename], preview);
+      expect(confirmed.status).toBe(200);
+    },
+    UPLOAD_TIMEOUT,
+  );
+
+  test(
+    "what interviews and drafts store of a plan is the engine's hash, whatever stood in its files (#1047)",
+    async () => {
+      const { server, main } = await setup();
+      const plan = await planEdits(server.app.models, main, [addAussendienst]);
+      const engine = await applyOperations(new Map(Object.entries(BASE)), [addAussendienst]);
+      if (!engine.ok) throw new Error("refused");
+      expect(plan.applied.planHash).toBe(engine.planHash);
+      expect(editPreviewOf(plan).planHash).toBe(engine.planHash);
+      expect(commitPreviewOf(plan).planHash).not.toBe(engine.planHash);
+    },
+    UPLOAD_TIMEOUT,
+  );
+
+  test(
     "a compare-and-swap race re-plans and commits the same plan on the new head",
     async () => {
       // The race lands between the plan and the commit: right before the commit's compare-and-swap
@@ -440,11 +488,8 @@ describe("edit routes", () => {
       const { server, main } = await setup({}, seededBase, racing);
       const { cookie } = await sessionFor(server, [{ role: "expert" }]);
 
-      // The preview's hash, planned on `main`'s files without the route.
-      const planned = await server.app.models.applyOperations(new Map(Object.entries(BASE)), [
-        addDisponent,
-      ]);
-      if (!planned.ok) throw new Error("refused");
+      // The preview's hash, without the route.
+      const planned = commitPreviewOf(await planEdits(server.app.models, main, [addDisponent]));
       let moved = "";
       race = async () => {
         moved = await commitDirect(server, "main", main, {
@@ -511,7 +556,7 @@ describe("edit routes", () => {
         readCompiled: (commit: string) => server.app.models.readCompiled(commit),
         applyOperations: applyOperations,
       } as unknown as ModelService;
-      const local = editPreviewOf(await planEdits(inThread, main, operations));
+      const local = commitPreviewOf(await planEdits(inThread, main, operations));
       expect(EditPreview.parse(answer.body)).toEqual(EditPreview.parse(local));
       expect(local.renamedKeys).toEqual({ "element:einkauf.ablage": "element:dms" });
     },
@@ -807,10 +852,7 @@ describe("edit routes", () => {
           throw new ApiProblem("proposal_changed", "#7 moved");
         },
       } as unknown as ProposalService;
-      const planned = await server.app.models.applyOperations(new Map(Object.entries(BASE)), [
-        addDisponent,
-      ]);
-      if (!planned.ok) throw new Error("refused");
+      const planned = commitPreviewOf(await planEdits(server.app.models, main, [addDisponent]));
       const answer = commitEdits(
         { models: server.app.models, proposals, limits: { maxBytes: 1_000_000, maxFiles: 100 } },
         {

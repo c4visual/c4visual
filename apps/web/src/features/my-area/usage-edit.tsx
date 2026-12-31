@@ -36,9 +36,11 @@ import {
   removedRoleOf,
   roleDrafts,
   roleFieldOf,
+  rolesSince,
   rolesUsageOperations,
   usageOptions,
 } from "../edit/forms/roles-usage";
+import { type EditBase, useNewest } from "../edit/newest";
 import { InputWatch } from "../edit/one-form";
 import type { EditFieldIssue } from "../edit/operations";
 import {
@@ -48,15 +50,19 @@ import {
   sectionErrors,
   useSectionEdit,
 } from "../edit/section-edit";
+import { type Since, SinceNote, useSincePause } from "../edit/since-note";
 import type { EditSubmitModes, EditSubmitted } from "../edit/submit";
 import { ChipsField } from "../process-edit/step-link-form";
 import { bpmnDocumentQuery } from "../views/compiled";
 import { qualifiedName, usePlainT } from "../views/text";
 import { Chip } from "../views/ui/panel";
+import { departmentRoles } from "./my-area-data";
 
 export interface UsageEditProps {
   readonly model: CompanyModel;
   readonly department: OrgKey;
+  /** The state the page shows. */
+  readonly compiled: EditBase;
   /** The department's roles as the page shows them, when "Bearbeiten" was pressed. */
   readonly roles: readonly RoleSource[];
   readonly currentRef: string;
@@ -114,10 +120,29 @@ export function UsageEdit(props: UsageEditProps) {
   // A field changed since the section opened: a Name or Personen set back, or a Name with only a
   // space more, plans nothing and is input all the same (as the panel's since 895).
   const [changed, setChanged] = useState(false);
-  const { operations, rows } = useMemo(
-    () => rolesUsageOperations(department, initial, drafts),
-    [department, initial, drafts],
+  const newest = useNewest(props.compiled);
+  const now = useMemo(
+    () => roleDrafts(departmentRoles(newest.now.model, department)),
+    [newest.now, department],
   );
+  const { operations, rows } = useMemo(
+    () => rolesUsageOperations(department, initial, drafts, now),
+    [department, initial, drafts, now],
+  );
+  const since = useMemo((): Since => {
+    const all = rolesSince(initial, drafts, now).map(({ by, old, now: there, field }) => {
+      const said = (role: RoleDraft) =>
+        (field === "systems"
+          ? role.uses.map((key) => qualifiedName(newest.now.model, key)).join(", ")
+          : role[field]) || t("edit.forms.roles.none");
+      const what = `${old.name}, ${t(`edit.forms.roles.${field}`)}`;
+      return { by, change: { what, before: said(old), now: said(there) } };
+    });
+    const of = (by: "replaced" | "deleted") =>
+      all.flatMap((one) => (one.by === by ? [one.change] : []));
+    return { replaced: of("replaced"), deleted: of("deleted") };
+  }, [initial, drafts, now, newest.now, t]);
+  const isPaused = useSincePause(newest, since);
   const context = useMemo(
     () => ({ role: props.role, department, technical }),
     [props.role, department, technical],
@@ -130,6 +155,7 @@ export function UsageEdit(props: UsageEditProps) {
     open: true,
     openForm: props.openForm,
     changed,
+    newest,
   });
   const options = useMemo(
     () => usageOptions(model, department, locale, plain),
@@ -147,7 +173,13 @@ export function UsageEdit(props: UsageEditProps) {
   }, [focus, id]);
 
   const change = (row: string, next: Partial<RoleDraft>) =>
-    setDrafts((list) => list.map((draft) => (draft.id === row ? { ...draft, ...next } : draft)));
+    setDrafts((list) =>
+      list.map((draft) => {
+        if (draft.id !== row) return draft;
+        const typed = (["name", "count"] as const).filter((field) => next[field] !== undefined);
+        return { ...draft, ...next, touched: [...(draft.touched ?? []), ...typed] };
+      }),
+    );
 
   // Refusals of shown fields go under them; everything else is a note.
   const { problem, state } = edit;
@@ -273,9 +305,11 @@ export function UsageEdit(props: UsageEditProps) {
         state.status === "invalid" &&
         placed.hidden &&
         tooMany === undefined && <ProblemNote text={t("edit.errors.badRequest")} />}
+      <SinceNote newest={newest} since={since} isInPage />
       <SectionEditFooter
         modes={props.modes}
         edit={edit}
+        isPaused={isPaused}
         sentence={breaksRole ? t("edit.forms.roles.stillUsed") : undefined}
         onCancel={props.onCancel}
       />

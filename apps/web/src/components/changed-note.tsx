@@ -1,6 +1,6 @@
 /** What somebody else has changed since a person saw it: the amber box, its lines from what to what, and the pause after it (#943, #1015, #1047). */
 import { HistoryIcon } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import { Trans } from "react-i18next";
 import { DialogAnswer } from "./dialog-parts";
 
@@ -50,13 +50,13 @@ export function usePause(since: unknown): boolean {
 
 /**
  * The box of what somebody else has changed, in the look of a document whose step has changed: something has just happened, unlike what the grey notes of the same window say. `title`: what did not happen.
- * It stands between the body of a dialog and its buttons (`DialogAnswer`), or `inline` in a page or a body, which have their margins.
+ * `isInPage`: in a form on a page, which has its own margins, and not above the buttons of a dialog.
  * `refusal`: with each one it gets the focus, since the button that was pressed does something else from now on. Without one it leaves the focus with whoever is typing.
  */
 export function ChangedNote(props: {
   readonly title: string;
   readonly refusal: unknown;
-  readonly inline?: true;
+  readonly isInPage?: boolean;
   readonly children: ReactNode;
 }) {
   const { refusal } = props;
@@ -64,19 +64,21 @@ export function ChangedNote(props: {
   useEffect(() => {
     if (refusal) note.current?.focus();
   }, [refusal]);
-  const box = (
-    <div ref={note} tabIndex={-1} className="outline-none">
-      <div
-        role="alert"
-        className="flex flex-col gap-1.5 rounded-md border border-warning-card-border bg-warning-card px-3.5 py-3 text-[13px] leading-[19px]"
-      >
-        <p className="m-0 flex items-start gap-1.5 font-semibold text-sm text-warning-text">
-          <HistoryIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-          {props.title}
-        </p>
-        {props.children}
+  const Around = props.isInPage === true ? Fragment : DialogAnswer;
+  return (
+    <Around>
+      <div ref={note} tabIndex={-1} className="outline-none">
+        <div
+          role="alert"
+          className="flex flex-col gap-1.5 rounded-md border border-warning-card-border bg-warning-card px-3.5 py-3 text-[13px] leading-[19px]"
+        >
+          <p className="m-0 flex items-start gap-1.5 font-semibold text-sm text-warning-text">
+            <HistoryIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+            {props.title}
+          </p>
+          {props.children}
+        </div>
       </div>
-    </div>
+    </Around>
   );
-  return props.inline ? box : <DialogAnswer>{box}</DialogAnswer>;
 }
