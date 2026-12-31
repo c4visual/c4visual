@@ -196,8 +196,10 @@ describe("the English ones say what the German ones say", () => {
       ],
     );
     expect(texts.length).toBeGreaterThan(3000);
-    // The reader heads a slide's notes in both languages.
-    const german = texts.filter((text) => GERMAN.test(text.replaceAll("Notizen / Notes", "")));
+    // The reader heads a slide's notes in both languages, and MIT is a license.
+    const german = texts.filter((text) =>
+      GERMAN.test(text.replace(/Notizen \/ Notes|\bMIT\b/g, "")),
+    );
     expect(german).toEqual([]);
   });
 });
