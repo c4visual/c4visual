@@ -50,6 +50,10 @@ export const KnowledgeUpdates = z.object({
   waitsFor: z.enum(KNOWLEDGE_UPDATE_WAITS).nullable(),
   /** Since when no update has succeeded and nobody has acted; also while the next attempt runs. */
   haltedSince: IsoDateTime.nullable(),
+  /** The id of the prepared state that was there then, so that nobody takes `held` for another one. Missing from a server before 0.6.7. */
+  open: z.uuid().nullable().optional(),
+  /** `held` is not the last word: that one is still read from its site, or it is an update nobody has settled yet, which may go live by itself in a moment. */
+  settling: z.boolean().optional(),
   /**
    * What a person has to know before the prepared state is used: why an update did not go live by itself, and of every reading that the site names another licence. With `licence` in it the
    * server wants the basis again (`useKnowledgeState`), else it refuses one. `null`: nothing.

@@ -10,6 +10,8 @@ import {
 } from "@c4visual/api-contract";
 import { sql } from "drizzle-orm";
 import { describe, expect, test, vi } from "vitest";
+import type { Database } from "../src/db/client.ts";
+import { knowledgeStateFiles } from "../src/db/schema.ts";
 import { KnowledgeFiles } from "../src/knowledge/files.ts";
 import { KnowledgeSourceService } from "../src/knowledge/sources.ts";
 import { KnowledgeTidy } from "../src/knowledge/tidy.ts";
@@ -1256,6 +1258,80 @@ test("for the limits of pages, texts and pictures of a state the file before cou
   expect(await w.named("a.pdf")).toMatchObject({ status: "read", reason: "limit-text", pages: 3 });
 });
 
+/** The bytes of all texts, as they are counted and as they are there. */
+const textsOf = async (w: Awaited<ReturnType<typeof world>>) => (await everything(w)).texts[0];
+
+test.each(["read to its end", "broken off"] as const)(
+  "bytes of a page that was taken out while its file is replaced are taken off the limit of all texts only once: %s",
+  async (how) => {
+    const w = await world({ textBytes: 20 });
+    await w.open([w.file("a.pdf")]);
+    // Ten bytes stand on both, and go with both.
+    await w.read("a.pdf", [page(1, { text: "0123456789" })]);
+    const { batch, end } = await w.send("a.pdf");
+    expect(await batch(1, { pages: [page(1, { text: "0123456789" })] })).toBe(200);
+    const [top] = await w.tree("?prepared=true");
+    const [first] = await w.tree(`?prepared=true&parent=${top?.key}`);
+    await w.call(w.expert, "DELETE", `${w.id}/pages/${first?.key}?prepared=true`);
+    expect(await textsOf(w)).toEqual({ counted: 0, there: 0 });
+    // There is room for twenty and for no more.
+    expect(await batch(2, { pages: [page(2, { text: "N".repeat(20) })] })).toBe(200);
+    if (how === "read to its end") {
+      await batch(3, { total: 2 });
+      await end({ outcome: "done" });
+      expect(await textsOf(w)).toEqual({ counted: 20, there: 20 });
+    } else {
+      expect(await batch(3, { pages: [page(3, { text: "x" })] })).toBe(422);
+      expect(await w.named("a.pdf")).toMatchObject({ status: "read", reason: "limit-text" });
+      expect(await textsOf(w)).toEqual({ counted: 0, there: 0 });
+    }
+  },
+);
+
+test("a page that another state has as well does not make room for the file that replaces its own", async () => {
+  const w = await world({ textBytes: 20 });
+  await w.open([w.file("a.pdf")]);
+  await w.read("a.pdf", [page(1, { text: "0123456789" })]);
+  await w.use(w.id);
+  // It stays as it is in use, so its pages are those of both states.
+  await w.open([], w.expert, { stay: ["a.pdf"] });
+  const { batch } = await w.send("a.pdf");
+  expect(await batch(1, { pages: [page(1, { text: "N".repeat(10) })] })).toBe(200);
+  expect(await textsOf(w)).toEqual({ counted: 20, there: 20 });
+  expect(await batch(2, { pages: [page(2, { text: "x" })] })).toBe(422);
+  expect(await w.named("a.pdf")).toMatchObject({ status: "kept", reason: "limit-text" });
+  expect(await textsOf(w)).toEqual({ counted: 10, there: 10 });
+});
+
+test("a page that both files have makes no room either, also when no other state has it any more", async () => {
+  const w = await world({ textBytes: 30 });
+  const { correct } = corrector(w);
+  await w.open([w.file("a.pdf")]);
+  await w.read("a.pdf", [page(1, { text: "0123456789" })]);
+  await w.use(w.id);
+  await w.open([], w.expert, { stay: ["a.pdf"] });
+  const { batch } = await w.send("a.pdf");
+  // The same page: one row stands in both places.
+  expect(await batch(1, { pages: [page(1, { text: "0123456789" })] })).toBe(200);
+  // With this the one in use has a row of its own, and this state the other one alone.
+  expect((await correct("a.pdf", { version: "5" })).status).toBe(200);
+  expect(await textsOf(w)).toEqual({ counted: 20, there: 20 });
+  expect(await batch(2, { pages: [page(2, { text: "N".repeat(20) })] })).toBe(422);
+});
+
+test("a file that 0.6.6 left behind while it was replaced is there again", async () => {
+  const w = await withRead();
+  const before = await everything(w);
+  const { batch } = await w.send("a.pdf");
+  await batch(1, { pages: [page(1, { text: "Neu" })] });
+  await w.server.db.execute(sql`delete from knowledge_jobs`);
+  // That version wrote the bytes of the texts down as well.
+  await w.server.db.execute(sql`
+    update knowledge_state_files set before = jsonb_set(before, '{old,textBytes}', '12') where before is not null`);
+  expect(await w.named("a.pdf")).toMatchObject({ status: "read", reason: "needed-again" });
+  expect(await everything(w)).toEqual(before);
+});
+
 test("a new edition that shares pictures with the one before is held to the limit of pictures like any other file", async () => {
   const [one, two] = [PNG, Buffer.from(files.jpeg, "base64")];
   // Each fits by itself as it is stored, and not both.
@@ -1525,6 +1601,114 @@ test("while a file is read anew nothing is marked and nothing compared; what com
   // And one that says what is in use changes nothing any more.
   await w.read("a.pdf", [page(1), page(2)]);
   expect((await marks()).top).toBeUndefined();
+});
+
+// The page asks „Neuen Stand verwenden“ with several answers and sends the moment they agree on (#998). That is enough only because of two rules of the server, which these two tests hold.
+
+test("whatever changes in a prepared state of files moves its moment, or an older question could use it", async () => {
+  let at = Date.now();
+  // No two of them at once.
+  const w = await world({}, () => new Date(++at));
+  const { correct } = corrector(w);
+  const moment = async () => (await w.list()).open?.changedAt ?? "";
+  const moves = async (what: string, change: () => Promise<unknown>) => {
+    const before = await moment();
+    await change();
+    expect([what, (await moment()) > before]).toEqual([what, true]);
+  };
+  const names = ["a.pdf", "b.pdf", "c.pdf"];
+  await w.open(names.map((name) => w.file(name)));
+  for (const name of names) await w.read(name, [page(1), page(2, { text: `Geheim ${name}` })]);
+  await w.use(w.id);
+  await w.open([w.file("b.pdf"), w.file("c.pdf")], w.expert, { stay: ["a.pdf"] });
+
+  let sent = {} as Awaited<ReturnType<typeof w.send>>;
+  await moves("bytes begin", async () => {
+    sent = await w.send("b.pdf");
+  });
+  await moves("pages come", () => sent.batch(1, { pages: [page(1), page(2)] }));
+  await sent.batch(2, { total: 2 });
+  await moves("read to its end", () => sent.end({ outcome: "done" }));
+  await moves("other words", () => w.change("b.pdf", { title: "Neu" }));
+  await moves("the file in use is corrected, and this one stays as it is", () =>
+    correct("a.pdf", { version: "5" }),
+  );
+  await moves("replaced, and it breaks off", async () => {
+    const { end } = await w.send("b.pdf");
+    await end({ outcome: "failed", reason: "file-needed-again" });
+  });
+  await moves("a stop is tidied up", async () => {
+    await w.send("b.pdf");
+    await w.server.db.execute(sql`delete from knowledge_jobs`);
+  });
+  const second = async (query: string) => {
+    const top = (await w.tree(`?${query}`)).find(({ title }) => title !== "a");
+    return (await w.tree(`?${query}&parent=${top?.key}`))[1]?.key;
+  };
+  await moves(
+    "a page is taken out of the one in use, and another stands in its place here",
+    async () => {
+      await w.call(w.expert, "DELETE", `${w.id}/pages/${await second("")}`);
+    },
+  );
+  await moves("a page is taken out", async () => {
+    const key = await second("prepared=true");
+    await w.call(w.expert, "DELETE", `${w.id}/pages/${key}?prepared=true`);
+  });
+  await moves("left out", () => w.change("c.pdf", { leftOut: true }));
+});
+
+/** The database, but `change` is through before anybody reads the files of a state. */
+function changing(db: Database, change: () => Promise<unknown>): Database {
+  let isDone = false;
+  const late = (query: object): object =>
+    new Proxy(query, {
+      get(target, name) {
+        const value = Reflect.get(target, name);
+        if (typeof value !== "function") return value;
+        if (name !== "then") return (...args: unknown[]) => late(value.apply(target, args));
+        return async (...args: unknown[]) => {
+          if (!isDone) {
+            isDone = true;
+            await change();
+          }
+          return value.apply(target, args);
+        };
+      },
+    });
+  return new Proxy(db, {
+    get(target, name) {
+      if (name !== "select") return Reflect.get(target, name);
+      return (...args: Parameters<Database["select"]>) => {
+        const query = target.select(...args);
+        const from = query.from.bind(query);
+        return Object.assign(query, {
+          from: (table: typeof knowledgeStateFiles) =>
+            table === knowledgeStateFiles ? late(from(table)) : from(table),
+        });
+      };
+    },
+  });
+}
+
+test("the list of files names the moment from before them: when they changed while it was read, it is refused", async () => {
+  const w = await world();
+  await w.open([w.file("a.pdf"), w.file("b.pdf")]);
+  for (const name of ["a.pdf", "b.pdf"]) await w.read(name, [page(1)]);
+  const files = new KnowledgeFiles({
+    db: changing(w.server.db, () => w.change("b.pdf", { leftOut: true })),
+    ...{ entrance: w.entrance, held: async () => new Set<string>() },
+    ...{ pictures: { drop: async () => {} }, recordAudit: async () => {} },
+    limits: { files: 10, fileBytes: 1, textBytes: 1, pictureBytes: 1 },
+  });
+  const { open } = await files.list(w.expert, w.id);
+  // It has the files of the later moment.
+  expect(open?.files.map(({ status }) => status)).toEqual(["read", "left-out"]);
+  const { answers, live } = (await w.call(w.expert, "GET", `${w.id}/state`)).json;
+  const used = await w.call(w.expert, "POST", `${w.id}/state/use`, {
+    ...{ state: open?.state, changedAt: open?.changedAt, live, answers },
+  });
+  expect(used.json).toMatchObject({ code: "knowledge_state_changed" });
 });
 
 describe("a „Nein“ on AI is saved with what it is said for (#999)", () => {

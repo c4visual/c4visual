@@ -29,6 +29,9 @@ import type { KnowledgeSites, OnSiteRest, SiteReading } from "./sites.ts";
 /** How often it looks for what is due, and for finished updates nobody has settled. */
 export const KNOWLEDGE_UPDATES_INTERVAL_MS = 60_000;
 
+/** For so long after its end an update may still be settled: `run` looks every minute. */
+const SETTLING_MS = 5 * KNOWLEDGE_UPDATES_INTERVAL_MS;
+
 const WEEK_MS = 7 * 24 * 60 * 60_000;
 
 type Rhythm = (typeof KNOWLEDGE_RHYTHMS)[number];
@@ -71,7 +74,7 @@ export class SiteUpdates {
       dueAt: updateDueAt?.toISOString() ?? null,
       waitsFor: isDue && last !== null ? ((await this.waitsFor(id, last)) ?? "look") : null,
       haltedSince: source.updateHaltedAt?.toISOString() ?? null,
-      held: await this.heldOf(source),
+      ...(await this.heldOf(source)),
       picturesGone: await this.goneOf(source),
     };
   }
@@ -301,26 +304,38 @@ export class SiteUpdates {
     });
   }
 
-  private async heldOf({ id, liveState }: SourceRow): Promise<KnowledgeUpdates["held"]> {
+  /** The prepared state, and what a person has to know before it is used. */
+  private async heldOf({
+    id,
+    liveState,
+  }: SourceRow): Promise<Pick<KnowledgeUpdates, "open" | "settling" | "held">> {
     const open = await openState(this.db, id);
-    // While it is read the site may still name its licence.
-    if (open === undefined || open.status === "filling") return null;
+    if (open === undefined) return { open: null, held: null };
     const [site] = await this.db
       .select()
       .from(knowledgeSites)
       .where(eq(knowledgeSites.state, open.id));
-    if (site === undefined) return null;
+    if (site === undefined) return { open: open.id, settling: false, held: null };
+    // While it is read the site may still name its licence, whoever began it: an answer from then is never the last word.
+    if (open.status === "filling") return { open: open.id, settling: true, held: null };
+    // What cannot be settled for whatever reason does not bar a person for ever.
+    const isRecent = (open.endedAt?.getTime() ?? Infinity) > this.now().getTime() - SETTLING_MS;
+    const settling = site.heldFor === null && site.isUpdate && liveState !== null && isRecent;
     const licences = await licencesOf(this.db, open.id, liveState);
     const isOther = licences?.isOther === true;
-    if (site.heldFor === null && !isOther) return null;
+    if (site.heldFor === null && !isOther) return { open: open.id, settling, held: null };
     return {
-      isUpdate: site.isUpdate,
-      // What was written down says why an update waits; whether the basis is asked for, the server decides anew when the state is used, and the page has to do the same.
-      for: KNOWLEDGE_HOLDS.filter((why) =>
-        why === "licence" ? isOther : site.heldFor?.includes(why),
-      ),
-      licenceBefore: licences?.before ?? null,
-      licenceNow: site.licence,
+      open: open.id,
+      settling,
+      held: {
+        isUpdate: site.isUpdate,
+        // What was written down says why an update waits; whether the basis is asked for, the server decides anew when the state is used, and the page has to do the same.
+        for: KNOWLEDGE_HOLDS.filter((why) =>
+          why === "licence" ? isOther : site.heldFor?.includes(why),
+        ),
+        licenceBefore: licences?.before ?? null,
+        licenceNow: site.licence,
+      },
     };
   }
 

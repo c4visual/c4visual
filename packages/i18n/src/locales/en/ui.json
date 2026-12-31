@@ -6996,6 +6996,7 @@
     },
     "cancel": "Cancel",
     "choose": "Please choose",
+    "close": "Close",
     "date": {
       "edition": "Edition of {{day}}, brought in on {{read}}",
       "editionUnknown": "Edition unknown, brought in on {{read}}",
@@ -7673,6 +7674,7 @@
     "state": {
       "answerChanged": "Changed in the meantime: {{what}}, before <b>{{before}}</b>, now <b>{{now}}</b>.",
       "answersBack": "Somebody had changed an answer in the meantime. What you saw holds again now. Nothing has been used yet.",
+      "apart": "The prepared state has changed, and this page does not have all of it yet. It can be used only once the page has all of it.",
       "changes": {
         "added": "New pages",
         "below": "below “<foreign>{{title}}</foreign>”",
@@ -7693,6 +7695,7 @@
       "complete": "New state, prepared {{by}} on {{date}}",
       "filling": "A new state is being prepared, {{by}} since {{date}}",
       "hidden": "Only this person can open it; admins also see any pictures from it. You can refuse it all the same.",
+      "loadAgain": "Load again",
       "loadError": "What changes could not be loaded. Please reload the page.",
       "look": "Look at the prepared pages",
       "lookTables": "Look at the prepared tables",
@@ -7712,6 +7715,7 @@
       "schedule": "by the schedule",
       "seen": "Dismiss",
       "seenNamed": "Dismiss: {{name}}",
+      "settling": "The state is still being checked and may come into use by itself in a moment.",
       "soFar_one": "{{pages}} page so far: {{added}} new, {{changed}} changed.",
       "soFar_other": "{{pages}} pages so far: {{added}} new, {{changed}} changed.",
       "someone": "by somebody whose account no longer exists",

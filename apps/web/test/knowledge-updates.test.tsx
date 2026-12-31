@@ -1,7 +1,7 @@
 // Reading a site again (#663): the click, the schedule and what it waits for, and an update that waits for a decision.
 import type { KnowledgeSource, KnowledgeUpdates } from "@c4visual/api-contract";
 import { type CompileResult, compile } from "@c4visual/engine";
-import { screen, waitFor, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { beforeAll, expect, test } from "vitest";
 import { type ApiRequest, apiErrorResponse, json, REFS, renderApp, session } from "./helpers";
 import { queriesSettled } from "./settle";
@@ -50,6 +50,10 @@ function server(options: {
   readonly prepared?: boolean;
   readonly container?: boolean;
   readonly refused?: "knowledge_site_busy";
+  /** What the answers about updates say from the second one on. */
+  readonly later?: Partial<KnowledgeUpdates>;
+  /** The state its details are about; without it the one on the card. */
+  readonly state?: () => object;
 }) {
   let updates = { ...UPDATES, ...options.updates };
   const asked: { method: string; url: string; body: unknown }[] = [];
@@ -70,13 +74,17 @@ function server(options: {
       return json(200, {
         ...source(true).details?.maintenance?.open,
         ...{ pages: 103, report, dictionary: null, live: LIVE, answers: null },
+        ...options.state?.(),
       });
     if (path === "/state/use") return json(200, source(false));
     if (path === "/updates/start" && options.refused !== undefined)
       return apiErrorResponse(409, options.refused);
     if (path === "/updates" && method === "PUT")
       updates = { ...updates, ...(body as object), dueAt: "2026-11-10T08:00:00.000Z" };
-    return path.startsWith("/updates") ? json(200, updates) : apiErrorResponse(404, "not_found");
+    if (!path.startsWith("/updates")) return apiErrorResponse(404, "not_found");
+    const answer = updates;
+    updates = { ...updates, ...options.later };
+    return json(200, answer);
   };
   return { routes, asked };
 }
@@ -87,7 +95,12 @@ async function open(api: ReturnType<typeof server>, role: "keyuser" | "expert" =
     ...{ routes: api.routes, workspace: { result, files: FILES, commit: "2".repeat(40) } },
   });
   await queriesSettled(app.queryClient);
-  return { user: app.user, region: await screen.findByRole("region", { name: "Wissensquellen" }) };
+  const { user, queryClient } = app;
+  return {
+    user,
+    queryClient,
+    region: await screen.findByRole("region", { name: "Wissensquellen" }),
+  };
 }
 const NOW = "„Hersteller-Wiki“ jetzt aktualisieren";
 const ALL = "„Hersteller-Wiki“ ganz neu lesen";
@@ -236,4 +249,71 @@ test("an answer of a server before 0.6.7 does not say whose reading it was, and 
   };
   const { region } = await open(server({ prepared: true, updates: { held: old as never } }));
   await waitFor(() => expect(region.textContent).toContain("nicht von selbst verwendet"));
+});
+
+const LICENCE_HOLD = {
+  isUpdate: true,
+  for: ["licence"],
+  licenceBefore: { name: "CC BY 4.0", address: null },
+  licenceNow: { name: "All rights reserved", address: null },
+} satisfies KnowledgeUpdates["held"];
+
+test("the basis is asked for only when the licence is that of the state that would be used", async () => {
+  // What held back another one, which somebody refused since.
+  const api = server({ prepared: true, updates: { open: LIVE, held: LICENCE_HOLD } });
+  const { region } = await open(api);
+  await waitFor(() => expect(region.textContent).toContain("103 Seiten"));
+  expect(within(region).queryByRole("button", { name: "Neuen Stand verwenden" })).toBeNull();
+  cleanup();
+  const now = await open(server({ prepared: true, updates: { open: STATE, held: LICENCE_HOLD } }));
+  await within(now.region).findByRole("button", { name: "Neuen Stand verwenden" });
+});
+
+test("a basis that is being typed for one state is not sent with another", async () => {
+  let state = {};
+  const api = server({
+    ...{ prepared: true, updates: { open: STATE, held: LICENCE_HOLD } },
+    state: () => state,
+  });
+  const { user, region, queryClient } = await open(api);
+  await user.click(await within(region).findByRole("button", { name: "Neuen Stand verwenden" }));
+  const dialog = await screen.findByRole("dialog");
+  expect(dialog.textContent).toContain("All rights reserved");
+  state = { id: LIVE, changedAt: "2026-11-03T09:00:00.000Z" };
+  await queryClient.invalidateQueries();
+  await waitFor(() =>
+    expect(screen.getByRole("dialog").textContent).toContain(
+      "ist nicht mehr der, den Sie gesehen haben",
+    ),
+  );
+  expect(
+    within(screen.getByRole("dialog")).queryByRole("button", { name: "Neuen Stand verwenden" }),
+  ).toBeNull();
+  expect(api.asked).toEqual([]);
+});
+
+test("an update that may still go live by itself is not offered before the server has settled it", async () => {
+  const { region } = await open(
+    server({ prepared: true, updates: { open: STATE, settling: true, held: null } }),
+  );
+  await waitFor(() => expect(region.textContent).toContain("Der Stand wird gerade noch geprüft"));
+  expect(within(region).queryByRole("button", { name: "Neuen Stand verwenden" })).toBeNull();
+});
+
+test("an answer from while the pages were still read is not the last word on the basis", async () => {
+  const api = server({
+    ...{ prepared: true, updates: { open: STATE, settling: true, held: null } },
+    later: { settling: false, held: { ...LICENCE_HOLD, isUpdate: false } },
+  });
+  const { user, region, queryClient } = await open(api);
+  await waitFor(() => expect(region.textContent).toContain("Der Stand wird gerade noch geprüft"));
+  expect(within(region).queryByRole("button", { name: "Neuen Stand verwenden" })).toBeNull();
+  await queryClient.invalidateQueries();
+  await user.click(await within(region).findByRole("button", { name: "Neuen Stand verwenden" }));
+  expect(within(await screen.findByRole("dialog")).getAllByRole("combobox")).toHaveLength(1);
+});
+
+test("a server before 0.6.7 does not say which state its reasons are about, and the state is used as before", async () => {
+  const { region } = await open(server({ prepared: true, updates: { held: null } }));
+  await within(region).findByRole("button", { name: "Neuen Stand verwenden" });
 });
