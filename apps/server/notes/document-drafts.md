@@ -5,7 +5,7 @@ Read before changing `ai/document-draft*.ts`, `ai/draft-runs.ts`, `ai/draft-file
 
 - **A draft is one person's.** `find` checks the author in every method; for everyone else, admins included, it does not exist. Login sessions
   only (`tokenScope: "none"`). Logs hold ids, sizes and reasons, never a file's name, the note or a text.
-- **States:** `open` (files come and go) → `running` → `ready` or `failed`; the last two can be started again. `start` checks everything that can be checked
+- **States:** `open` (files come and go) → `running` → `ready` or `failed`. One that failed can be started again; one that is ready is refused (`conflict`, #1041): whoever starts it does not know that it is there, since the page opens a ready draft, and it was paid for. That page then loads it. `start` checks everything that can be checked
   without the provider (switches and key, rights, `blockedBudget`), sets `running` and answers; the call runs on in the background, since it may
   take five minutes and a proxy would cut the request. `app.draftRuns.settled()` waits for it in tests. The server's close aborts it, and
   `endInterrupted` at startup marks what a former process left. One process per install.

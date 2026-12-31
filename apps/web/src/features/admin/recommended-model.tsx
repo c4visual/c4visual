@@ -1,4 +1,8 @@
-import type { AiConnectionCheckResponse, AiSettingsResponse } from "@c4visual/api-contract";
+import {
+  AI_CONNECTION_CHECK_INTERVAL_SECONDS,
+  type AiConnectionCheckResponse,
+  type AiSettingsResponse,
+} from "@c4visual/api-contract";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
@@ -26,6 +30,10 @@ export function RecommendedModel({
   const [failed, setFailed] = useState<"check" | "update">();
   const [switched, setSwitched] = useState<string>();
   const done = useRef<HTMLParagraphElement>(null);
+  /** What the provider has accepted last, and when. */
+  const accepted = useRef<{ readonly model: string; readonly effort: string; readonly at: number }>(
+    undefined,
+  );
   const recommended = data.recommendedModel;
   const finished =
     recommended === undefined && switched !== undefined && switched === data.settings.model;
@@ -45,16 +53,21 @@ export function RecommendedModel({
     if (pending) return;
     setRefused(undefined);
     setFailed(undefined);
-    // Before the save that failed or got lost the provider had accepted the model; it is not asked again within seconds.
-    const isChecked = failed === "update";
+    const { effort } = data.settings;
+    // The save after the check failed or got lost: the server would refuse to ask the provider again so soon, and the page would say that nothing was changed.
+    const isChecked =
+      accepted.current?.model === model &&
+      accepted.current.effort === effort &&
+      performance.now() - accepted.current.at < AI_CONNECTION_CHECK_INTERVAL_SECONDS * 1000;
     let step: typeof failed = "check";
     try {
       if (data.keyConfigured && !isChecked) {
-        const answer = await check.mutateAsync({ model, effort: data.settings.effort });
+        const answer = await check.mutateAsync({ model, effort });
         if (answer.outcome !== "ok") {
           setRefused(answer);
           return;
         }
+        accepted.current = { model, effort, at: performance.now() };
       }
       step = "update";
       await update.mutateAsync({ ...data.settings, model });

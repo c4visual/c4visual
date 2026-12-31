@@ -660,6 +660,33 @@ describe("a draft that does not come", () => {
     expect((await made(server, cookie, id)).state).toBe("ready");
   });
 
+  test("one that is ready is not started again: its answer stays, and nobody pays twice (#1041)", async () => {
+    const { server, provider, cookie } = await world();
+    const id = await opened(server, cookie, REVISION);
+    const ready = await made(server, cookie, id);
+    expect(ready.state).toBe("ready");
+    const asked = provider.requests.length;
+    const again = await start(server, cookie, id);
+    expect([again.statusCode, again.json().code]).toEqual([409, "conflict"]);
+    expect((await call(server, cookie, "GET", `${URL}/${id}`)).json()).toEqual(ready);
+    expect(provider.requests).toHaveLength(asked);
+  });
+
+  test("nor is one that became ready while a second start was on its way", async () => {
+    const { server, provider, cookie } = await world();
+    const id = await opened(server, cookie, REVISION);
+    const [row] = await server.db.select().from(documentDrafts);
+    expect(row?.state).toBe("open");
+    const ready = await made(server, cookie, id);
+    const asked = provider.requests.length;
+    // It has read the row before the first one began.
+    await expect(server.app.draftRuns.begin(row as never, {})).rejects.toMatchObject({
+      code: "conflict",
+    });
+    expect((await call(server, cookie, "GET", `${URL}/${id}`)).json()).toEqual(ready);
+    expect(provider.requests).toHaveLength(asked);
+  });
+
   test("one that a stopped server left behind reads as interrupted", async () => {
     const { server, cookie } = await world();
     const id = await opened(server, cookie, REVISION);

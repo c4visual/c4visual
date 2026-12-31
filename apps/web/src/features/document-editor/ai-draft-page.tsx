@@ -439,6 +439,11 @@ interface Chosen {
   readonly kind: DocumentKind;
 }
 
+/** Whether a draft that was started stands otherwise than the page shows it: it runs, is ready, or has failed for a reason it does not show. */
+const hasMoved = (shown: DocumentDraft | undefined, now: DocumentDraft): boolean =>
+  now.state !== "open" &&
+  (now.state !== shown?.state || JSON.stringify(now.failure) !== JSON.stringify(shown.failure));
+
 function DraftForm(props: {
   readonly currentRef: string;
   readonly start: AiDraftStart;
@@ -562,11 +567,20 @@ function DraftForm(props: {
       setConfirmed(false);
     },
   });
-  /** After a lost answer to the start: what to do now. */
-  const [look, setLook] = useState<"again" | "page">("page");
+  /** The answer to a start got lost, and nobody has seen since how the draft stands. */
+  const lostStart = useRef(false);
+  /** The draft as it stood at the last click. */
+  const [clicked, setClicked] = useState<DocumentDraft>();
   const send = useMutation({
     mutationFn: async () => {
       const id = await open();
+      setClicked(draft);
+      if (lostStart.current) {
+        // It may have come in late, and be done or have failed by now: that is shown before another one is paid for (#1041).
+        const now = await refresh(id);
+        lostStart.current = false;
+        if (hasMoved(draft, now)) return now;
+      }
       return callApi(ROUTES.startDocumentDraft, {
         params: { id },
         body: {
@@ -577,29 +591,25 @@ function DraftForm(props: {
           locale: content,
           confirmed: true,
         },
+      }).catch((error: unknown) => {
+        lostStart.current = isOutcomeUnknown(error);
+        throw error;
       });
     },
     onSuccess: (started) => {
       queryClient.setQueryData(documentDraftKey(started.id), started);
-      props.onDraft(started.id);
+      // Named again, the form would be made anew, without what was typed in it.
+      if (started.id !== draft?.id) props.onDraft(started.id);
     },
     onError: async (error) => {
-      let isSeen = false;
       // Other files or another version than this page showed, or it runs already: shown as it is now, and confirmed anew.
       if ((isConflict(error) || isOutcomeUnknown(error)) && opened.current !== undefined) {
         setConfirmed(false);
         await Promise.all([
-          refresh(opened.current).then(
-            () => {
-              isSeen = true;
-            },
-            () => undefined,
-          ),
+          refresh(opened.current).catch(() => undefined),
           queryClient.invalidateQueries({ queryKey: refQueryKey(currentRef) }),
         ]);
       }
-      // Only where it was seen that nothing runs: a second start would throw a finished draft away and pay for another one.
-      setLook(isSeen ? "again" : "page");
       // Made, but not started: the next click goes on with it.
       if (opened.current !== undefined && draft === undefined) props.onDraft(opened.current);
     },
@@ -840,8 +850,14 @@ function DraftForm(props: {
         disabled={busy}
         onConfirm={setConfirmed}
       />
-      {send.isError && (
-        <DialogNote role="alert">{draftSaveProblem(t, send.error, look)}</DialogNote>
+      {/* Not once the draft itself says what came of the start. */}
+      {send.isError && !(isOutcomeUnknown(send.error) && draft && hasMoved(clicked, draft)) && (
+        <DialogNote role="alert">
+          {/* The server refuses to start one that runs or is ready, and the page then shows it. One that was not made yet would be a second one. */}
+          {isOutcomeUnknown(send.error) && opened.current !== undefined
+            ? t("documents.aiDraft.errors.startUnknown")
+            : draftSaveProblem(t, send.error, "page")}
+        </DialogNote>
       )}
       <div className="flex flex-wrap items-center justify-end gap-3">
         {missing !== undefined && (
