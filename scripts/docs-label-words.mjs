@@ -25,6 +25,7 @@ export const GERMAN_WORDS = {
   Details: ["Angaben", { Details: { "getting-started/tour": 1 } }],
   Dismiss: "Verwerfen",
   Done: "Erledigt",
+  English: "Englisch",
   Expert: "Expert",
   Findings: ["Befunde", { Auffälligkeiten: { "use/read-the-architecture": 1 } }],
   Focus: "Schwerpunkt",

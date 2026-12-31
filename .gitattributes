@@ -15,3 +15,6 @@ apps/server/git-hooks/*  text eol=lf
 *.docx  binary
 *.pdf   binary
 *.pptx  binary
+
+# Made by scripts/demo-import-sample.mjs, a CSV with CRLF line endings: its test compares the bytes.
+examples/demo-company-layer/translations/*/import/* binary

@@ -34,8 +34,9 @@ describe("the lists", () => {
   test("every text has an English one or stays on purpose, but for the pieces that are still open", async () => {
     const open = new Set<string>(english.missing.map(({ piece }) => piece));
     for (const file of await missingFiles(LAYER, "en")) open.add(file.split("/")[0] as string);
-    // An entry of `todo.json` goes with the last text of its piece. "guides" is no text: it keeps English back until the guides and the browser tests know of it.
-    expect(todo.filter((piece) => piece !== "guides").sort()).toEqual([...open].sort());
+    // `todo.json` names what is open, and the language is offered once it is empty: an English company with one German text in it is refused when somebody loads it.
+    expect([...open].sort()).toEqual([...todo].sort());
+    expect(todo).toEqual([]);
   });
 
   test("a document names only English pictures", async () => {
@@ -43,7 +44,7 @@ describe("the lists", () => {
     const named = [...translation.documents.values()].flatMap(({ text }) =>
       [...text.matchAll(/picture:([\w-]+)/g)].map(([, hash]) => hash as string),
     );
-    if (!todo.includes("pictures")) expect(named.filter((hash) => !own.has(hash))).toEqual([]);
+    expect(named.filter((hash) => !own.has(hash))).toEqual([]);
   });
 
   test("none is left over, and none stands twice", async () => {

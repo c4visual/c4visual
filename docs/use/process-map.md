@@ -9,8 +9,11 @@ department runs at that stage.
 
 In the demo company Muster Antriebstechnik there are two: the Maschinenauftrag, the new business
 from the inquiry to the invoice in eight stages, and the Aftermarket-Auftrag for spare parts,
-exchange drives and service in six. The names of value streams, stages and processes are company
+replacement drives and service in six. The names of value streams, stages and processes are company
 data and stay as the company wrote them.
+
+The pictures and examples on this page come from the demo company in German. In the English one the
+Maschinenauftrag is called Machine Order and the Aftermarket-Auftrag Aftermarket Order.
 
 ## Find the map
 
@@ -275,7 +278,7 @@ and the map shows the progress.
 
 For a workshop with a department, or a meeting about one stage:
 
-1. Choose the **Value stream** and the **Area**, such as Vertrieb.
+1. Choose the **Value stream** and the **Area**, such as Sales (Vertrieb).
 2. Click **Present** at the top of the page. The map fills the screen, and the **Presentation bar**
    at the top holds the area, **Hints from data flows**, **Colour by**, the zoom, **Legend** and
    **End presentation**.

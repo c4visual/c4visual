@@ -10,6 +10,10 @@ tools](../model/expert-tools.md) and [Import](../model/import.md).
 
 ## Before you start
 
+The demo company exists in English and in German. This tour names things as the English one does; the
+[German tour](../de/getting-started/tour.md) goes with the German one. Whoever loads it chooses the language, and an install keeps it
+([how](../operate/demo.md#english-or-german)). The addresses and IDs, such as `scenario/soll-2027` (the target for 2027) or the user name `einkauf` (purchasing), are the same in both.
+
 Your IT contact gives you the demo's address and tells you which account to use. Open the address
 in your browser; you need no command line for this tour. The named accounts below belong to the
 prepared demo. In a test install with your company login or other local accounts, use the accounts
@@ -21,7 +25,7 @@ exercises for a test install. Check the version at the top left before you chang
 
 ::: info For the person preparing the demo
 [A demo for your team](../operate/demo.md) describes three ways to set it up. The prepared demo
-from a checkout brings the accounts, proposals and interview below; loading the demo company in the
+from a checkout (`pnpm demo up --language en`) brings the accounts, proposals and interview below; loading the demo company in the
 app gives the model, the snapshot and the scenario without them.
 :::
 
@@ -32,39 +36,36 @@ app gives the model, the snapshot and the scenario without them.
   39 systems and 9 local tools, the shop floor of the main plant and of the assembly plant abroad.
   Its findings: seven Medienbrüche, shadow IT in nine departments, manual interfaces, two direct OT
   accesses and two capability gaps.
-- Its KPIs: Controlling's Monatsbericht Geschäftsführung, the monthly management report, with twelve
+- Its KPIs: Controlling's Monthly management report with twelve
   KPIs from order intake to scrap rate, the fields of the master and transaction data behind them,
-  and three KPI findings (two KPIs named Umsatz, a purchasing report in Excel, a KPI without data).
+  and three KPI findings (two KPIs named Revenue, a purchasing report in Excel, a KPI without data).
   Where the KPIs physically come from: the ERP's tables, the CRM's accounts and the data warehouse of
   the hosted BI service with seven fact tables, so 15 of the 19 KPIs reach a source column. The gaps
   stay visible: the customer data loads from the CRM without an agreed interface, and four KPIs are
   not yet traced to a source.
-- Its two value streams, the Maschinenauftrag (new business, eight stages from Anfrage to Faktura)
-  and the Aftermarket-Auftrag (spare parts, exchange drives and service, six stages), with every
+- Its two value streams, the Machine Order (new business, eight stages from Inquiry to Invoicing)
+  and the Aftermarket Order (spare parts, replacement drives and service, six stages), with every
   core process on a stage, the hand-offs between the departments and one hand-off hint in each.
 - Its 32 documents: work instructions, two test cases and a guide to the ERP's error messages. Nine have their text and pictures here,
-  such as Bestellung anlegen (creating a purchase order); the others are links into a document control system.
-- What others wrote about its systems, such as the invented wiki of the ERP's vendor, in English and partly in German, and the list of the ERP's 300 tables. Nobody
+  such as Create a purchase order; the others are links into a document control system.
+- What others wrote about its systems, such as the invented wiki of the ERP's vendor and the list of the ERP's 300 tables. Nobody
   in the company has approved them. The read-only demo beside your own company has none.
 - The snapshot `snapshot/ist-2026-q3`: the state at the end of Q3 2026, before the warehouse system
   handed shipping orders to the carrier portal.
-- The scenario `scenario/soll-2027` (ERP-Konsolidierung Montagewerk): the assembly plant's own small
+- The scenario `scenario/soll-2027` (ERP consolidation at the assembly plant): the assembly plant's own small
   ERP is retired, the plant plans its assembly orders in the central ERP, and the test bench reports
   through its software instead of straight into the ERP's database. With it comes a DWH of the
-  company's own (Eigenes DWH): today's reports run on a hosted BI service whose contract ends on
+  company's own: today's reports run on a hosted BI service whose contract ends on
   2027-09-30 and move to a platform of the company's own, together with the assembly plant's monthly
-  report from Excel. And purchasing starts with a new ERP (Neues ERP): the step Bestellung anlegen in Procure-to-Pay
+  report from Excel. And purchasing starts with a new ERP: the step Create a purchase order in Procure-to-Pay
   runs there, so its instruction and its test case have to be revised.
 - In the prepared demo only, three open proposals under **Review**:
   - #1 by Julia Schneider,
-    `Eigenes Werkzeug „Angebotskalkulation.xlsx“ für Vertrieb erfassen, genutzt von Vertriebsinnendienst`,
+    `Record the local tool “Quotation costing.xlsx” for Sales, used by Inside Sales`,
     with a Rückfrage (a request for changes) by Thomas Wagner;
-  - #2 by Markus Becker, `Einkäufer/in: 8 Personen, nutzt EDI-Konverter`;
-  - #3, `Interview: Einkauf`, from Markus Becker's interview on Einkauf: the process Lieferanten
-    bewerten (rating the suppliers) with its diagram and one open point.
-
-The model's names, descriptions and proposal titles are German company data; they are not
-translated.
+  - #2 by Markus Becker, `Buyer: 8 people, uses EDI Converter`;
+  - #3, `Interview: Purchasing`, from Markus Becker's interview on Purchasing: the process Rate
+    suppliers with its diagram and one open point.
 
 ### Sign in
 
@@ -98,42 +99,42 @@ Sign in as `management`.
 2. Switch the **View mode** at the top between **Management**, **Key user** and **Expert**. The
    mode is a presentation, not a permission. In **Expert** mode, IDs, technical details and the
    **Editor** appear.
-3. **Processes** opens with the **Process map** of the Maschinenauftrag: its eight stages from
-   Anfrage to Faktura from left to right, one row per department. In the row Angebotswesen und
-   Kalkulation, click Angebot konfigurieren und kalkulieren: its predecessor and its follow-up are
+3. **Processes** opens with the **Process map** of the Machine Order: its eight stages from
+   Inquiry to Invoicing from left to right, one row per department. In the row Quotations and
+   Costing, click Configure and cost a quotation: its predecessor and its follow-up are
    marked, and the details below the map name them. The badge **Maturity 8.6 / 10** above the map
    shows with a click how completely the value stream is described; in **Key user** and **Expert**
    mode also what costs it points. The line **What helps next?** at the top names what costs time, and who can solve it. Switch **Value
-   stream** in the map's corner to the Aftermarket-Auftrag, the business with spare parts and
+   stream** in the map's corner to the Aftermarket Order, the business with spare parts and
    service. In **Key user** mode a card carries **1 hint**: a hand-off the data flows suggest but
    nobody has written down ([Read the process map](../use/process-map.md)).
 4. Below the map, open Order-to-Cash: under **Flow** the BPMN diagram with the system and data of
-   each step, below it the **System path**. The process runs through six departments, from the
-   Vertriebsinnendienst to Versand. The step from the order in the ERP to the assembly order in the
-   assembly plant's own ERP (ERP Montagewerk) is a **Manual handover**: the order is typed in again
-   by hand. **Responsible:** below the name says who answers for the process, here the Vertriebsleitung. The chip **Status: Approved** in the header says that the process has been agreed;
+   each step, below it the **System path**. The process runs through six departments, from
+   Inside Sales to Shipping. The step from the order in the ERP to the assembly order in the
+   assembly plant's own ERP (Assembly Plant ERP) is a **Manual handover**: the order is typed in again
+   by hand. **Responsible:** below the name says who answers for the process, here the Head of Sales. The chip **Status: Approved** in the header says that the process has been agreed;
    in a review session, everyone notes remarks under **Comments** beside the flow. A step can also be
-   described in a process of its own: open Wareneingang buchen und einlagern and click Ware prüfen
-   lassen; **Linked process** leads to the inspection that Quality describes.
+   described in a process of its own: open Post the goods receipt and put the goods away and click Have the
+   goods inspected; **Linked process** leads to the inspection that Quality describes.
 5. **Instructions** lists the work instructions by process. *Read one beside its process*: under **Processes** open
-   Procure-to-Pay, the purchasing process, and click the step Bestellung anlegen. Choose **Expand comments and instructions**, then
-   the tab **Instructions**: the step has an instruction and a test case. Click Bestellung anlegen: the text opens beside the flow,
-   and above it stands who took it over. The instruction at the step Bestellung freigeben is approved already: **Approved by Einkauf
-   (Beispielunternehmen)**, since in the demo company no person stands behind it. *Find a word inside the texts*: back on
+   Procure-to-Pay, the purchasing process, and click the step Create a purchase order. Choose **Expand comments and instructions**, then
+   the tab **Instructions**: the step has an instruction and a test case. Click Create a purchase order: the text opens beside the flow,
+   and above it stands who took it over. The instruction at the step Approve the purchase order is approved already: **Approved by Purchasing
+   (demo company)**, since in the demo company no person stands behind it. *Find a word inside the texts*: back on
    **Instructions**, type EK-2140, an error number of the ERP, into the field on top; the passages show under the names. Below them, **Knowledge about systems** names the ERP. Click it: **Knowledge** on its page shows the
    company's own guide first and then the vendor's page, marked **From the vendor** ([Knowledge about your systems](../model/knowledge-sources.md#where-everybody-finds-this)). *Print*:
-   open Bestellung anlegen and choose **Print**. The QR code on the sheet opens the version that is valid that day
+   open Create a purchase order and choose **Print**. The QR code on the sheet opens the version that is valid that day
    ([Read and print an instruction](../use/read-the-architecture.md#read-and-print-an-instruction)). In the read-only demo the button is
    called **Expand instructions**, the sheet has no QR code, and no instruction of a department is approved.
 6. **Master data** opens the **Data ownership matrix**: which system leads each attribute group and
    who maintains it. Click an object for its map; under it, **Fields** lists the fields, such as the
-   Kundenstamm's Kundengruppe with its code list. In **Key user** or **Expert** mode the tabs
+   Customer master's Customer group with its code list. In **Key user** or **Expert** mode the tabs
    **Transaction data** and **Data model** sit beside **Data ownership**.
 7. **KPIs** lists the company's KPIs with their department, unit, target and reports; only Service's
-   Kundenzufriedenheit has **no data**. Open Nettoumsatz: its other names, its definition, target and
-   owner, and **Where does the number come from?**: the field Nettowert of the invoice lines, the ERP,
-   the invoicing steps that record it and the Monatsbericht Geschäftsführung that shows it. The tab
-   **Reports** lists the three reports; Einkauf's Lieferantenbericht is **local**, built in Excel.
+   Customer satisfaction has **no data**. Open Net sales: its other names, its definition, target and
+   owner, and **Where does the number come from?**: the field Net value of the invoice lines, the ERP,
+   the invoicing steps that record it and the Monthly management report that shows it. The tab
+   **Reports** lists the three reports; Purchasing's Supplier report is **local**, built in Excel.
 8. **Capabilities**: quality inspection and maintenance have no system, each a **Gap (no system)**.
 9. **Diagnostics** lists every finding of `main`, with **Errors**, **Warnings** and **Info** as
    filters. In **Key user** or **Expert** mode click the name of a finding: it says what it means, why it matters and how to fix it.
@@ -148,8 +149,7 @@ list with **As-is**, **Scenarios**, **Snapshots** and **Proposals**.
    top bar says how many changes the scenario has against `main`. The figures at a glance change with
    it: **Manual handovers** drops from 7 to 6, **Direct OT access** from 2 to 1, and the assembly
    plant's monthly report in Excel is no longer shadow IT. Under **KPIs**, **Reports**, the
-   Monatsbericht Geschäftsführung and the Wochenbericht Vertrieb run on the Eigene Berichtsplattform
-   mit DWH, the company's own.
+   Monthly management report and the Weekly sales report run on the Own Reporting Platform with DWH.
 2. On the landscape, switch on **Show changes**: new elements are tinted, changed ones carry a
    neutral chip, removed ones are dashed. The chip at the top opens the list **Changes**.
 3. Open the version list again, choose `main`, and on the snapshot `snapshot/ist-2026-q3` choose
@@ -159,41 +159,44 @@ list with **As-is**, **Scenarios**, **Snapshots** and **Proposals**.
 
 ![Compare on the snapshot of Q3: the landscape with Show changes on and the list of changes with the new interface](../img/compare-snapshot-en.png "Today's state compared with the end of Q3.")
 
+The picture was taken of the German demo company, so its names are German.
+
 A snapshot never changes. Experts and admins create scenarios and snapshots; everyone reads them.
 
-## As the Vertrieb key user
+## As the key user of Sales
 
-Sign out, sign in as `vertrieb` and open **My area**: the department Vertrieb with **To do** on top, **My processes**, **Our instructions**,
+Sign out, sign in as `vertrieb` and open **My area**: the department Sales with **To do** on top, **My processes**, **Our instructions**,
 **Who uses what**, **Our data** and **KPIs and reports** on the left, **To review** and **My
 proposals** on the right. Every change is checked before it is sent (the **Preview**, for example
 with **No new errors**) and goes to IT as a proposal; `main` stays unchanged until the merge. Two things need no IT: a process's
 review status, and the instructions of your own department, which you approve yourself.
 [Keep your department current](../use/keep-your-department-current.md) explains every form.
 
-1. *Answer the Rückfrage*: under **My proposals**, #1 about the quote calculation has the status
+1. *Answer the Rückfrage*: under **My proposals**, #1 about the quotation costing has the status
    **Changes requested**. Open it: below the title stands Thomas Wagner's request, in the
    **Conversation** his question. **Reply**, write, for example, that there is only one central
    workbook, and **Send**. The status is **In review by IT** again.
 2. *A local tool*: **Propose change**, **We use a tool that is missing** (already chosen). As **Name**
-   for example Preisliste Ersatzteile, as **Type** **Excel list**, under **Who uses it?** the
-   Vertriebsleitung. The preview shows the new tool as shadow IT. **Send proposal**.
+   for example Spare parts price list, as **Type** **Excel list**, under **Who uses it?** the
+   Head of Sales. The preview shows the new tool as shadow IT. **Send proposal**.
 3. *A data flow*: under **To review**, at the Medienbruch in Order-to-Cash, **Record data flow**.
-   **From** ERP, **To** ERP Montagewerk and the Kundenauftrag under **Data** are filled in; under
+   **From** ERP, **To** Assembly Plant ERP and the Sales order under **Data** are filled in; under
    **How does the data get there?** choose **automatically**. The preview shows the Medienbruch as
    **resolved**. **Send proposal**.
-4. *Roles*: at **Who uses what** click **Edit**, change the Vertriebsinnendienst's number of
+4. *Roles*: at **Who uses what** click **Edit**, change Inside Sales' number of
    **People** or **Add system**. **Send proposal**.
 5. *The process editor*: open Order-to-Cash, **Edit BPMN**. Put a task into the diagram with
    **Create task**, click it and choose a **System** under **Link**. **Save** shows what changes;
    enter a **Proposal title** and **Send proposal**.
-6. *Upload*: change a copy of `examples/demo-company/departments/vertrieb/vertrieb.c4v` from the
-   repository, such as the department's description. On the landscape, **Upload**, **Choose files**,
+6. *Upload*: in a checkout of the repository, `node scripts/demo-texts.mjs --out english-demo` writes the files of the
+   English demo company into the folder `english-demo`. Change `departments/vertrieb/vertrieb.c4v` there, such as the department's
+   description. (The file in `examples/demo-company/` is the German one.) On the landscape, **Upload**, **Choose files**,
    enter `departments/vertrieb` under **Folder in the workspace**, **Check**, a **Proposal title**,
    **Send proposal**. The server refuses a file outside your own area, such as under `catalog`.
 
 The proposals of this part get the numbers #4 to #8, in the order sent.
 
-Optional: sign in as `einkauf`. Markus Becker sees Einkauf in **My area** with its shadow IT (the
+Optional: sign in as `einkauf`. Markus Becker sees Purchasing in **My area** with its shadow IT (the
 supplier rating in Excel) and his proposal #2. Under his initials, **My Interviews** lists his
 interview as **Submitted**; opened, it shows **Proposal sent** and the proposal #3, in review
 ([The department interview](../use/interview.md#after-sending)).
@@ -203,8 +206,8 @@ interview as **Submitted**; opened, it shows **Proposal sent** and the proposal 
 Stay signed in as `einkauf`. In the plan for 2027 purchasing works in a new ERP, and one of its instructions still describes
 the old one.
 
-1. Open `scenario/soll-2027` in the version list, then **My area** and **Affected documents**. Bestellung anlegen reads
-   **Not revised**, and so does its test case. The instruction Bestellung freigeben is not in the list: its step stays as
+1. Open `scenario/soll-2027` in the version list, then **My area** and **Affected documents**. Create a purchase order reads
+   **Not revised**, and so does its test case. The instruction Approve a purchase order is not in the list: its step stays as
    it is.
 2. *Open the instruction.* The box above the text says **Step changed since the text was taken over** and names the system before
    and now.
@@ -226,25 +229,25 @@ demo company.
 
 1. *Read and merge*: open #1. **Changes to the model** names the new tool, the **Conversation** the
    Rückfrage and Julia Schneider's reply. **Merge** asks once and then writes the proposal to `main`.
-2. *Promote to the catalog*: under **Local elements** the quote calculation now stands at Vertrieb,
-   beside the shadow IT of the other departments, such as Einkauf's supplier rating and the shift
-   plan of the Teilefertigung. On it, **Promote to catalog**, then **Promote** in the dialog: shadow
+2. *Promote to the catalog*: under **Local elements** the quotation costing now stands at Sales,
+   beside the shadow IT of the other departments, such as Purchasing's supplier rating and the shift
+   plan of parts production. On it, **Promote to catalog**, then **Promote** in the dialog: shadow
    IT becomes a system in the catalog. The alternative is **Map to existing element**.
 3. *Weigh the Medienbruch against the plan*: open the data-flow proposal of the key user part (#5).
    It is **Stale**, because #1 and the promotion changed `main`, but the panel says **No conflicts**.
    Had another proposal changed the same place of `departments/vertrieb/vertrieb.c4v`, it would show,
-   for example, **Conflict in 1 file**: **Update** and keep both changes side by side. Soll 2027
-   retires the ERP Montagewerk, so the Medienbruch goes with it, and an interface into the old ERP
-   would block the scenario's update later. So **Decline** with a **Reason**, for example that Soll
-   2027 retires the old ERP.
+   for example, **Conflict in 1 file**: **Update** and keep both changes side by side. The target for 2027
+   retires the Assembly Plant ERP, so the Medienbruch goes with it, and an interface into the old ERP
+   would block the scenario's update later. So **Decline** with a **Reason**, for example that the
+   target for 2027 retires the old ERP.
 4. *Merge the others*: merge #2 by Markus Becker and the roles proposal.
 5. *The editor*: in **Expert** mode open **Editor** and change, say, a system's description in
    `catalog/systems.c4v`. The findings keep up as you type; **Save** shows the **Changes to the
    model** and writes one commit to `main`, **Save as proposal** sends it to review instead.
 6. *An interview proposal*: open #3, origin **Interview**, with the chip **from the interview**. The
-   panel **From the interview** shows the **Stored changes**, the **Open points** (from which rating
-   a supplier is invited to a talk) and the **Interview transcript (read only)**: Markus Becker's two
-   answers, the assistant's question and its summary. The process Lieferanten bewerten comes with its
+   panel **From the interview** shows the **Stored changes**, the **Open points** (the score that
+   triggers a supplier meeting) and the **Interview transcript (read only)**: Markus Becker's two
+   answers, the assistant's question and its summary. The process Rate suppliers comes with its
    generated diagram, which **Edit BPMN** refines.
 
 ## As Expert: snapshot and scenario
@@ -279,15 +282,15 @@ spreadsheets](../model/import.md) explains the templates, columns and rules.
 2. *The template*: **Download template (.xlsx · .csv)** gives an Excel workbook with seven sheets
    (systems, interfaces, master data, capabilities, KPIs, fields and tables) and a guide sheet,
    filled with the scenario's catalog and its IDs; the CSV link gives the systems alone.
-3. *A file*: the repository has two samples in `examples/demo-company-layer/import/`:
-   `systeminventar.xlsx` with the sheets Systeme, Schnittstellen and Stammdaten (German column names,
-   which the English interface reads too), and `systeme.csv` with the systems alone. **Choose
-   file**, pick `systeminventar.xlsx` and **Check**. For a CSV file the dialog first asks for its
+3. *A file*: the repository has two samples for the English demo company in
+   `examples/demo-company-layer/translations/en/import/`: `system-inventory.xlsx` with the sheets Systems, Interfaces and
+   Master data, and `systems.csv` with the systems alone. **Choose file**, pick `system-inventory.xlsx` and **Check**. (The files
+   in `examples/demo-company-layer/import/` belong to the German one: here they would give things German names.) For a CSV file the dialog first asks for its
    **Content**.
 4. *The preview*: **Preview** shows one tab per sheet, and for each row **Row**, **ID**, **Name**,
    **Action** and **Details**, with a tick box to include it. The CRM gets a new vendor (**Change**),
-   the Lagerverwaltung row has no ID and finds `wms` by its name, the CAQ system and the
-   Prüfmittelverwaltung are **New**, ERP and PLM stay **Unchanged**, and the row Etikettendruck is
+   the Warehouse Management row has no ID and finds `wms` by its name, the CAQ System and
+   Measuring Equipment Management are **New**, ERP and PLM stay **Unchanged**, and the row Label Printing is
    **Skipped**: its owner `versand` is no department. Unticking a row checks the file again without
    it. **Diagnostics** shows what the import would add; the footer counts 12 changes.
 5. *Import or propose*: **Import** writes all changes as one commit to the scenario; its landscape

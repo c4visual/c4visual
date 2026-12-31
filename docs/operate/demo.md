@@ -11,8 +11,22 @@ In each of them the demo company brings its documents along: work instructions, 
 text and pictures. For three systems it also has [knowledge sources](customization.md#knowledge-sources), all invented: for the ERP the wiki of the vendor and the list of all tables, for the MES a manual as PDF, for the CRM training slides. Loading it puts
 pictures, pages and tables into the database, without the knowledge container. The read-only demo beside real data has no knowledge sources.
 
-Four of the instructions are approved, so that you see both: **Approved by Einkauf (Beispielunternehmen)**. No person stands behind these approvals. Only a demo company
+Four of the instructions are approved, so that you see both: **Approved by Purchasing (demo company)**, in the German one Einkauf (Beispielunternehmen). No person stands behind these approvals. Only a demo company
 loaded with 0.6.4 or later has them, and never the read-only demo beside real data.
+
+## English or German
+
+The demo company exists in English and in German (from 0.6.7). It is the same company: the same IDs, links, findings and figures, with other names,
+instructions, pictures and knowledge sources. Names of tables and columns are German in both, as in a German company's database. Whoever loads
+it chooses:
+
+- *On an empty install:* **Load the demo company** asks for the **Language of the demo company**. The interface's language is preselected.
+- *Beside your own data:* **Load the demo company alongside** at the foot of the version list asks the same.
+- *From a checkout:* `pnpm demo up --language en`.
+
+The language cannot be changed afterwards; DE / EN at the top switches the interface only. **If you loaded the German one with an earlier version**,
+an upgrade changes nothing about it. To get the English one, load it alongside, read-only: click `main` at the top left, then **Load the demo company alongside** and
+**English**. An install that has the read-only demo already keeps that one. For an English one to write to, start with an empty install.
 
 ## A dedicated seeded demo from a checkout
 
@@ -21,8 +35,8 @@ tour. People sign in on C4visual's own sign-in page with [local accounts](sign-i
 login is configured). The prepared interview ran against an SDK replacement, not a paid AI call;
 afterwards the AI assistant is off again.
 
-The demo company comes in German. `pnpm demo up --language en` sets it up in English, with its proposals and its interview; the
-first `up` decides, and another language needs a reset.
+The demo company comes in German unless you say otherwise: `pnpm demo up --language en` sets it up in English, with its proposals
+and its interview. The first `up` decides, and another language needs a reset.
 
 Requirements: Docker with Compose v2, Node 24 or later, pnpm through `corepack enable`, and a
 checkout of this source version. From the repository run:
@@ -30,7 +44,7 @@ checkout of this source version. From the repository run:
 ```sh
 corepack enable
 pnpm install --frozen-lockfile
-pnpm demo up
+pnpm demo up --language en
 pnpm demo status
 ```
 
@@ -53,7 +67,7 @@ pnpm demo down
 ```
 
 To discard this disposable demo and start it fresh, use `pnpm demo down --reset`, then
-`pnpm demo up`. Reset deletes the dedicated demo's data; save anything you want to keep first.
+`pnpm demo up --language en`. Reset deletes the dedicated demo's data; save anything you want to keep first.
 
 ## A fresh test installation
 
@@ -75,8 +89,9 @@ are read-only: nobody edits them or proposes their changes, and git clones/the m
 There is no remove action. See [the customization guide](customization.md).
 
 Use this option to explain the views. The tour's writing exercises require a disposable writable
-test install instead. Give readers the demo ref's address and explain that the model's German
-names are example data, not translated UI text.
+test install instead. Load the language your readers need, since it stays,
+and give them the demo ref's address.
 
 Next: hand the team the [tour](../getting-started/tour.md) or its [German version](../de/getting-started/tour.md).
+Each goes with the demo company in its own language.
 For your own company, use [the rollout checkpoints](../getting-started/rollout.md).

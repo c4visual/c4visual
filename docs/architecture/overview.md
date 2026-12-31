@@ -263,7 +263,7 @@ engine.
   admins, scope `propose`; the GET answer carries `follow { head, scenarioHead, state }` while the
   proposal is open.
 - **Demo company**: `POST /api/v1/admin/demo` (admins) loads Muster
-  Antriebstechnik onto an empty repository: the predecessor state onto `main`, the snapshot
+  Antriebstechnik in German or English (the German files with other texts, #1027) onto an empty repository: the predecessor state onto `main`, the snapshot
   `snapshot/ist-2026-q3`, the demo company onto `main`, the scenario `scenario/soll-2027` and
   its overlay, each step through its own write path (upload with the gate, origin `upload`; the
   snapshot and scenario services, origin `ref`) and audited. Refused (409 `conflict`) once any

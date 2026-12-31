@@ -80,8 +80,11 @@ export function changelogSections(changelog) {
 /** The folders of the demo company a public demo compares its repository with (ADR-0037). */
 export const DEMO_COMPANY_PATHS = ["examples/demo-company", "examples/demo-company-layer"];
 
-/** Their READMEs, which no install loads (`readDemoLayer` in apps/server): no public demo notices them. */
-const DEMO_READMES = DEMO_COMPANY_PATHS.map((path) => `:(exclude)${path}/README.md`);
+/** Their READMEs and the import samples, which no install loads (`readDemoLayer` in apps/server): no public demo notices them. */
+const NOT_LOADED = [
+  ...DEMO_COMPANY_PATHS.map((path) => `:(exclude)${path}/README.md`),
+  ":(exclude)examples/demo-company-layer/import",
+];
 
 /** The texts of the demo company in other languages, each in a folder whose `todo.json` names what is not translated yet (#1027). */
 const DEMO_TRANSLATIONS = "examples/demo-company-layer/translations";
@@ -153,14 +156,15 @@ export function demoCompanyChangedSinceLastTag(cwd = ROOT) {
   if (tag === undefined) return null;
   const changed = (...paths) =>
     git("diff", "--name-only", tag, "HEAD", "--", ...paths).trim() !== "";
-  if (changed(...DEMO_COMPANY_PATHS, ...DEMO_READMES, `:(exclude)${DEMO_TRANSLATIONS}`))
-    return true;
+  if (changed(...DEMO_COMPANY_PATHS, ...NOT_LOADED, `:(exclude)${DEMO_TRANSLATIONS}`)) return true;
   // The texts of another language matter only where that release could load them: before it nobody holds them.
   const offered = git("ls-tree", "--name-only", tag, `${DEMO_TRANSLATIONS}/`)
     .split("\n")
     .filter((folder) => folder !== "")
     .filter((folder) => JSON.parse(git("show", `${tag}:${folder}/todo.json`)).length === 0);
-  return offered.length > 0 && changed(...offered);
+  return (
+    offered.length > 0 && changed(...offered, `:(exclude,glob)${DEMO_TRANSLATIONS}/*/import/**`)
+  );
 }
 
 /** The version of `cwd`'s root package.json while it has no `v*` tag (a release commit), else `null`. */
