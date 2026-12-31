@@ -6,6 +6,7 @@
   `dist/drizzle/` and `dist/git-hook.mjs` (copied unchanged by the
   `c4visual:copy-runtime-files` plugin), then
   `dist/hash-password.mjs` (`vite build --mode hash-password`, entry `src/cli/hash-password.ts`),
+  `dist/support.mjs` (`vite build --mode support`, entry `src/cli/support.ts`, ADR-0056),
   `dist/compile-worker.mjs` (`vite build --mode compile-worker`, entry
   `src/model/compile-worker.ts`; `server.mjs` starts it by the name `COMPILE_WORKER_BUNDLE`)
   `dist/import-worker.mjs` (`vite build --mode import-worker`, entry
@@ -20,7 +21,7 @@
   and server builds and `pnpm third-party-notices`; both start from the stage `base`
   (`node:24-trixie-slim`, pinned by digest); runtime = `base` + git (no
   npm, corepack or yarn), user `node`, `WORKDIR /app`: `server.mjs`, `compile-worker.mjs`,
-  `import-worker.mjs`, `page-worker.mjs`, `hash-password.mjs`, `git-hook.mjs`, `git-hooks/` (mode 755), `drizzle/`, `web/` (the SPA),
+  `import-worker.mjs`, `page-worker.mjs`, `hash-password.mjs`, `support.mjs`, `git-hook.mjs`, `git-hooks/` (mode 755), `drizzle/`, `web/` (the SPA),
   `demo/demo-company/` and `demo/demo-company-layer/` (the demo company, side by
   side as in the repository), `THIRD-PARTY-NOTICES.txt`, `LICENSE`. It sets
   `C4V_HOST=0.0.0.0`, `C4V_PORT=3000`, `C4V_REPO_PATH=/data/repo`, `C4V_WEB_DIR=/app/web`,

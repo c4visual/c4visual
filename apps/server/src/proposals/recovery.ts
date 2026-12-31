@@ -14,6 +14,7 @@ import { proposalPushIntents } from "../db/schema.ts";
 import { ApiProblem } from "../errors.ts";
 import { type AppCommit, databaseAppCommits } from "../model/app-commits.ts";
 import type { ModelService } from "../model/model-service.ts";
+import type { SupportMessage } from "../support/messages.ts";
 import type { AuditActor, RefUpdateEvent } from "../write/audit.ts";
 import { PROPOSAL_TRAILER } from "../write/trailers.ts";
 import {
@@ -1010,7 +1011,11 @@ export class ProposalRecovery {
    * it: `warning` at the first failure of a run, then `still could not finish a merge's close`
    * at info.
    */
-  private noteStuckClose(number: number, fields: Record<string, unknown>, warning: string): void {
+  private noteStuckClose(
+    number: number,
+    fields: Record<string, unknown>,
+    warning: SupportMessage,
+  ): void {
     const first = !this.stuckCloses.has(number);
     this.stuckCloses.set(number, this.now().getTime());
     if (first) this.log.warn({ number, ...fields }, warning);

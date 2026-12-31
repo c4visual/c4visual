@@ -8,7 +8,7 @@ import type {
 } from "@c4visual/api-contract";
 import { type CompileResult, compile } from "@c4visual/engine";
 import { screen, waitFor, within } from "@testing-library/react";
-import { beforeAll, expect, test } from "vitest";
+import { beforeAll, describe, expect, test } from "vitest";
 import {
   type ApiRequest,
   apiErrorResponse,
@@ -75,6 +75,26 @@ const forReaders = (one: KnowledgeSource): KnowledgeSource => ({
   details: one.details && { ...one.details, maintenance: null },
 });
 
+/** What the server compares (`seen.ts` there): whether something holds that is neither what was seen nor what is said. */
+function isOther(one: KnowledgeSource, path: string, seen: unknown, said: object): boolean {
+  const text = (value: unknown) => JSON.stringify(value);
+  const { basis } = one.details?.maintenance ?? {};
+  if (path.endsWith("/ai"))
+    return text(one.ai) !== text(seen) && one.ai !== (said as { ai: boolean }).ai;
+  if (path.endsWith("/basis")) {
+    const now = basis == null ? null : { basis: basis.basis, text: basis.text };
+    return text(now) !== text(seen) && text(now) !== text(said);
+  }
+  return false;
+}
+/** What the person has changed: the rest stays as it is stored. */
+const changedFacts = (seen: object | undefined, said: object) =>
+  Object.fromEntries(
+    Object.entries(said).filter(
+      ([field, value]) => (seen as Record<string, unknown> | undefined)?.[field] !== value,
+    ),
+  );
+
 /** The server's part: `asked` holds every write. */
 function server(
   first: KnowledgeSource[],
@@ -112,6 +132,7 @@ function server(
         ...{ canUpdate: false, byRevision: false, every: null, dueAt: null, waitsFor: null },
         ...{ haltedSince: null, held: null, picturesGone: null },
       });
+    if (method === "GET" && url.endsWith(ID)) return json(200, sources[0]);
     if (method === "GET") {
       const open = sources[0]?.details?.maintenance?.open;
       if (open == null) return apiErrorResponse(404, "not_found");
@@ -161,13 +182,16 @@ function server(
     } else if (path.endsWith("/use")) sources = [source()];
     else {
       const [one] = sources;
-      const { ai } = body as { ai?: boolean };
-      const answer = { ...(body as object), by: "Eva Beispiel", at: AT };
+      const { seen, ...given } = body as { seen?: unknown; ai?: boolean };
+      const { ai } = given;
+      if (one !== undefined && seen !== undefined && isOther(one, path, seen, given))
+        return apiErrorResponse(409, "knowledge_answers_changed");
+      const answer = { ...given, by: "Eva Beispiel", at: AT };
       const next = path.endsWith("/basis")
         ? { basis: answer }
         : path.endsWith("/ai")
           ? { aiAnswer: answer }
-          : (body as object);
+          : changedFacts(seen as object | undefined, given);
       if (one?.details) {
         const isAnswer = path.endsWith("/basis") || path.endsWith("/ai");
         const maintenance = { ...one.details.maintenance, ...(isAnswer ? next : {}) };
@@ -326,8 +350,9 @@ test("naming a source asks both questions, and trying again goes on where it fai
     element: "element:erp",
     name: "Handbuch",
   });
-  expect(api.asked[2]?.body).toEqual({ basis: "contract", text: "Vertrag 4711" });
-  expect(api.asked[3]?.body).toEqual({ ai: false });
+  // Against what the window saw: nobody had answered.
+  expect(api.asked[2]?.body).toEqual({ basis: "contract", text: "Vertrag 4711", seen: null });
+  expect(api.asked[3]?.body).toEqual({ ai: false, seen: null });
 });
 
 test("naming a source says when its content comes, by its kind, and which fields have to be filled in", async () => {
@@ -370,7 +395,95 @@ test("an answer that did not change is not given again", async () => {
   await user.click(form.getByRole("radio", { name: "Ja" }));
   await user.click(form.getByRole("button", { name: "Speichern" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  expect(api.asked).toEqual([{ method: "PUT", url: `/${ID}/ai`, body: { ai: true } }]);
+  expect(api.asked).toEqual([{ method: "PUT", url: `/${ID}/ai`, body: { ai: true, seen: false } }]);
+});
+
+describe("two people correct one source (#1015)", () => {
+  const edit = async (user: Awaited<ReturnType<typeof open>>["user"]) => {
+    const name = "Wissensquelle „Hersteller-Wiki“ bearbeiten";
+    await user.click(await screen.findByRole("button", { name }));
+    return within(await screen.findByRole("dialog"));
+  };
+  /** As the page of somebody else sends it. */
+  const other = (api: ReturnType<typeof server>, what: string, body: object) =>
+    api.routes({
+      ...{ method: "PUT", url: `/api/v1/knowledge/sources/${ID}${what}`, body },
+    } as ApiRequest);
+  const type = async (
+    user: Awaited<ReturnType<typeof open>>["user"],
+    field: HTMLElement,
+    text: string,
+  ) => {
+    await user.clear(field);
+    await user.click(field);
+    await user.paste(text);
+  };
+
+  test("whoever corrects the version sends no answer, and takes back no „Nein“ of somebody else", async () => {
+    const api = server([{ ...source(), ai: true }]);
+    const { user } = await open(api);
+    const form = await edit(user);
+    await other(api, "/ai", { ai: false });
+    api.asked.length = 0;
+    await type(user, form.getByLabelText("Beschriebene Version"), "25");
+    await user.click(form.getByRole("button", { name: "Speichern" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(api.asked).toMatchObject([
+      { url: `/${ID}`, body: { version: "25", seen: { version: source().details?.version } } },
+    ]);
+  });
+
+  test("a step that failed after the facts were saved does not turn an old answer into a new one", async () => {
+    const api = server([{ ...source(), ai: true }], { failing: "/basis" });
+    const { user } = await open(api);
+    const form = await edit(user);
+    await other(api, "/ai", { ai: false });
+    api.asked.length = 0;
+    await type(user, form.getByLabelText("Beschriebene Version"), "25");
+    await type(user, form.getByLabelText("Welche genau?"), "Vertrag 4711");
+    await user.click(form.getByRole("button", { name: "Speichern" }));
+    await form.findByRole("alert");
+    await user.click(form.getByRole("button", { name: "Speichern" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(api.asked.map(({ url }) => url)).toEqual([`/${ID}`, `/${ID}/basis`, `/${ID}/basis`]);
+  });
+
+  test("the same changed by both: said from what to what, what was typed stays, and nothing is confirmed by a second click", async () => {
+    const api = server([source()]);
+    const { user } = await open(api);
+    const form = await edit(user);
+    await other(api, "/basis", { basis: "consent", text: "Mail <1> & Anlage" });
+    await other(api, "/ai", { ai: true });
+    api.asked.length = 0;
+    await type(user, form.getByLabelText("Welche genau?"), "Vertrag 4711");
+    const save = form.getByRole<HTMLButtonElement>("button", { name: "Speichern" });
+    await user.dblClick(save);
+    const note = await form.findByRole("alert");
+    expect([...note.querySelectorAll("p")].map(({ textContent }) => textContent)).toEqual([
+      "Noch nicht alles gespeichert",
+      "Inzwischen geändert: Auszüge an eine KI, vorher Nein, jetzt Ja.",
+      "Inzwischen geändert: Grundlage der Kopie, vorher Lizenz (CC BY 4.0), jetzt Schriftliche Zustimmung (Mail <1> & Anlage).",
+      "Ihre eigenen Änderungen stehen noch hier. Wenn sie gelten sollen, speichern Sie noch einmal.",
+    ]);
+    expect(note.contains(document.activeElement) || document.activeElement?.contains(note)).toBe(
+      true,
+    );
+    expect(save.disabled).toBe(true);
+    expect(api.asked).toHaveLength(1);
+    // The own text stays, and the answer nobody touched is the one that holds now.
+    expect(form.getByLabelText<HTMLInputElement>("Welche genau?").value).toBe("Vertrag 4711");
+    expect(form.getByRole<HTMLInputElement>("radio", { name: "Ja" }).checked).toBe(true);
+    await waitFor(() => expect(save.disabled).toBe(false), { timeout: 2000 });
+    await user.click(save);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(api.asked.at(-1)).toEqual({
+      ...{ method: "PUT", url: `/${ID}/basis` },
+      body: {
+        ...{ basis: "licence", text: "Vertrag 4711" },
+        seen: { basis: "consent", text: "Mail <1> & Anlage" },
+      },
+    });
+  });
 });
 
 const prepared = (over: object = {}, facts: Over = {}) =>

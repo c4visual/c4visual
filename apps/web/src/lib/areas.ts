@@ -38,6 +38,7 @@ export const AREA_OF_ROUTE = {
   "/admin/reader-reports": "core",
   "/admin/role-assignments": "core",
   "/admin/role-mappings": "core",
+  "/admin/support-file": "core",
   "/admin/work-instructions": "core",
   "/d/$key": "core",
   "/interviews/$id": "core",

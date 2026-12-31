@@ -6,7 +6,8 @@ import {
   KNOWLEDGE_VERSION_HEADER,
   KnowledgeJobOffer,
 } from "@c4visual/api-contract";
-import { expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
+import { knowledgeJobs } from "../src/db/schema.ts";
 import { buildInfo } from "../src/version.ts";
 import { useInflight, useTestServer } from "./helpers.ts";
 import { KNOWLEDGE_URL, knowledgeWorld } from "./knowledge-world.ts";
@@ -82,7 +83,7 @@ async function world() {
   const maintenance = async () =>
     (await w.call(w.expert, "GET", `${KNOWLEDGE_URL}?ref=main&element=element:erp`)).json.sources[0]
       .details.maintenance;
-  return { ...w, id, place, upload, maintenance };
+  return { ...w, id, address, place, upload, maintenance };
 }
 
 test("a list goes from the page through the container into the preview and into use", async () => {
@@ -148,4 +149,80 @@ test("a no on AI holds at once, also for the list in use", async () => {
   await w.place(10, { ...ANSWERS, ai: false });
   const { json } = await w.call(w.expert, "GET", `${KNOWLEDGE_URL}?ref=main&element=element:erp`);
   expect(json.sources[0].ai).toBe(false);
+});
+
+describe("somebody answers for the source while a list is on its way (#1016)", () => {
+  const SEEN = { basis: { basis: "licence", text: "CC BY 4.0" }, ai: true };
+  /** A dictionary with „Ja“, seen that way by whoever sends a list now. */
+  async function asked() {
+    const w = await world();
+    const say = async (what: string, body: object) =>
+      expect((await w.call(w.expert, "PUT", `${w.id}/${what}`, body)).status).toBe(200);
+    await say("ai", { ai: true });
+    const send = async (place: string) => {
+      const answer = await fetch(`${w.address}/api/v1/knowledge/uploads/${place}`, {
+        method: "PUT",
+        headers: { cookie: w.expert.cookie, "content-type": "application/octet-stream" },
+        body: FILE,
+      });
+      return [answer.status, ((await answer.json()) as { readonly code?: string }).code];
+    };
+    const stands = async () => {
+      const { ai, details } = (await w.call(w.expert, "GET", w.id)).json;
+      const jobs = await w.server.db.select().from(knowledgeJobs);
+      return { ai, open: details.maintenance.open, jobs: jobs.length };
+    };
+    return { ...w, say, send, stands };
+  }
+  const REFUSED = [409, "knowledge_answers_changed"];
+
+  test.each([
+    ["a „Nein“ against the „Ja“ of the list", "ai", { ai: false }, false],
+    ["another basis", "basis", { basis: "consent", text: "Mail vom 1. März" }, true],
+  ])(
+    "%s, after the place: nothing is prepared, no byte is read, and the place is free",
+    async (_, what, body, ai) => {
+      const w = await asked();
+      // As from a page of 0.6.6, which does not say what it saw: from the place on the server knows it.
+      const { json } = await w.place();
+      await w.say(what, body);
+      expect(await w.send(json.place)).toEqual(REFUSED);
+      expect(await w.stands()).toEqual({ ai, open: null, jobs: 0 });
+      expect((await w.place()).status).toBe(201);
+    },
+  );
+
+  test("before the first place or between two of them: only what the window saw tells it", async () => {
+    const w = await asked();
+    await w.say("ai", { ai: false });
+    // The page asks for a new place by itself when a file broke off, with the answers and the window it has.
+    const next = await w.place(FILE.length, { ...ANSWERS, seen: SEEN });
+    expect([next.status, next.json.code]).toEqual(REFUSED);
+    expect(await w.stands()).toEqual({ ai: false, open: null, jobs: 0 });
+    // Whoever has seen the „Nein“ may say „Ja“ again.
+    const known = { ...ANSWERS, seen: { ...SEEN, ai: false } };
+    expect((await w.place(FILE.length, known)).status).toBe(201);
+  });
+
+  test("the own „Nein“ stops no second try, and is saved also when the basis is asked again", async () => {
+    const w = await asked();
+    const no = { ...ANSWERS, ai: false, seen: SEEN };
+    await w.say("basis", { basis: "consent", text: "Mail vom 1. März" });
+    expect((await w.place(FILE.length, no)).json.code).toBe("knowledge_answers_changed");
+    expect((await w.stands()).ai).toBe(false);
+    // The first try has saved its „Nein“, and the window still says that it saw „Ja“.
+    await w.say("basis", SEEN.basis);
+    expect((await w.place(FILE.length, no)).status).toBe(201);
+  });
+
+  test("the same answer once more from somebody else stops nothing", async () => {
+    const w = await asked();
+    const { json } = await w.place();
+    await w.say("ai", { ai: false });
+    await w.say("ai", { ai: true });
+    const sent = track(w.send(json.place));
+    await vi.waitFor(async () => expect((await w.stands()).open).not.toBeNull());
+    await w.server.app.close().catch(() => {});
+    await sent.catch(() => {});
+  });
 });

@@ -39,6 +39,7 @@ import { findElement } from "../views/text";
 import { LooseMark, PageHit, SYSTEMS_SHOWN, SystemLinks, TableHit, WordsOnly } from "./hits";
 import { useKeptRoom } from "./kept-room";
 import { hasKnowledgeSources } from "./knowledge-section-id";
+import { languageName } from "./language-name";
 import { chapterText } from "./original";
 import {
   hitsHere,
@@ -48,7 +49,6 @@ import {
   useSettledSearch,
   useWakeKnowledgeSearch,
 } from "./search-data";
-import { languageName } from "./source-dialog";
 
 const HITS = 20;
 /** Of each group from the start: the best page of a manual stands in sight below many tables. */

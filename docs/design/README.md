@@ -1746,6 +1746,15 @@ den Anfang der Rückfrage." Off unless ticked. The notice's text and its version
   so far (role `status`); how many of them are found by meaning, too, or why none is; below, what the search goes through; "Index neu aufbauen".
   Only what can be found is counted, no prepared state. The numbers go on by themselves while the page is open.
 
+### Administration · Support-Datei (`/admin/support-file`)
+
+- **Built like „Wissens-Container“** above; the last tab. Subtitle "Was jemand braucht, der Ihnen bei einem Fehler hilft: Versionen, Zustände und die letzten Warnungen und Fehler".
+- **The note** with "Anleitung" on its right: "**Die Datei wird nirgendwohin gesendet.** Lesen Sie sie, laden Sie sie herunter und geben Sie sie weiter, wenn Sie möchten."
+- **Panel "Inhalt der Datei":** first one sentence and the primary "Datei zusammenstellen"; nothing is asked for before the click. Then "Herunterladen" (primary), "Kopieren" and "Neu zusammenstellen" above the whole text,
+  in Plex Mono 12px on `surface-subtle`, at most 70 % of the window high, its lines wrapped. What is shown is what is downloaded and copied. The focus goes to the text. A new one that fails leaves the last one there, with the error above it.
+- **Panel "Was nicht darin steht":** four points, then what it does say ("Die Datei sagt aber, …"), and the command for a server that does not start.
+- That one is made and that it is there is announced (role `status`). The button keeps the focus meanwhile (`aria-disabled`).
+
 ### Administration · Spiegelung (`/admin/mirror`)
 
 - **Header:** eyebrow "Administration", h1 "Spiegelung", subtitle "Ob das Repository der

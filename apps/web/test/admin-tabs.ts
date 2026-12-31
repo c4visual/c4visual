@@ -17,6 +17,7 @@ export const ADMIN_TAB_NAMES = {
   "/admin/pictures": "Bilder",
   "/admin/reader-reports": "Hinweise",
   "/admin/knowledge-container": "Wissens-Container",
+  "/admin/support-file": "Support-Datei",
 } as const satisfies Record<(typeof ADMIN_PAGES)[number]["to"], string>;
 
 export const ADMIN_TABS_IN_GERMAN: readonly string[] = Object.values(ADMIN_TAB_NAMES);

@@ -128,7 +128,8 @@ src/
                 connection with a bounded backoff, ~30 s, only for "not reachable yet" errors),
                 errors.ts (what an error says about the database, by code: transient, unavailable,
                 the startup's plain hint)
-  cli/          hash-password.ts
+  cli/          hash-password.ts, support.ts (the support file without a server)
+  support/      the support file (ADR-0056): shown.ts (what may stand in it), log.ts, checks.ts, file.ts, support-file.ts
   quickstart/   logins-list.ts (the quick start's list of logins, `C4V_QUICKSTART_LOGINS`, read by
                 config.ts), quickstart-logins.ts (creates them as the demo load's last step)
 git-hooks/      pre-receive, post-receive: sh wrappers (LF, mode 755) running git-hook.mjs

@@ -116,6 +116,7 @@ Remove such places in the file itself before, with a program that really deletes
 5. **Look at each file** before you choose „Use the new state“: are there names, faces, customer data or marks such as *confidential* in it? Headers and footers do not come along. C4visual counts them and says so when a mark such as *confidential* or *internal* stands in them, but does not find every one: look into the original for these as well. Correct title, version and edition under „Change details“.
 
 If somebody changes one of these answers at the source before you use the new state, the newer one holds. „Use the new state“ then shows it and uses nothing until you have confirmed it.
+Elsewhere, too, a window that was open for longer takes back nothing somebody else has said in the meantime: only what you changed yourself is saved. When both have changed the same, it says what held before and what holds now, and you decide once more. A no on AI always holds at once.
 
 **A new edition:** choose „Bring in new files“ („Neue Dateien einbringen“). The files so far stand under „These files stay“. A new one of the same name replaces the old one. If it has another name, take the tick away from the old one. Before you use the state, it says which files fall away. In a zip a title of its own on every page helps, *Create a purchase order* and not *Part 3*: by it C4visual finds the page again in the new edition, and links to it stay right.
 Your answers to the two questions then hold for the files that stay as well, also a yes on AI.
