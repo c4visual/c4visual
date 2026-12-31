@@ -212,7 +212,7 @@ export class Shown {
       : Shown.word("unknown");
   }
 
-  static commit(commit: unknown): Shown {
+  static commitId(commit: unknown): Shown {
     return typeof commit === "string" && /^[0-9a-f]{40}$/.test(commit)
       ? new Shown(commit.slice(0, 12))
       : Shown.word("unknown");

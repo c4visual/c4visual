@@ -146,7 +146,7 @@ export class SupportFile {
     const { version, commit } = buildInfo();
     const pool = this.#deps.compilePool();
     return [
-      row("version", [Shown.build(version)], [word("commit"), Shown.commit(commit)]),
+      row("version", [Shown.build(version)], [word("commit"), Shown.commitId(commit)]),
       row("started", [Shown.time(this.#started)]),
       ...programRows(),
       ...(pool === undefined

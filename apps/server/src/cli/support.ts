@@ -42,7 +42,7 @@ function serverSection(): Section {
       row(
         "version",
         [Shown.build(build?.version)],
-        [Shown.word("commit"), Shown.commit(build?.commit)],
+        [Shown.word("commit"), Shown.commitId(build?.commit)],
       ),
       ...programRows(),
     ],
