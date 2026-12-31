@@ -1,5 +1,10 @@
 import { createHash } from "node:crypto";
-import { REPEAT_HEADER, RepeatParams, type RequestOutcome } from "@c4visual/api-contract";
+import {
+  type AnsweredDetails,
+  REPEAT_HEADER,
+  RepeatParams,
+  type RequestOutcome,
+} from "@c4visual/api-contract";
 import type { FastifyRequest } from "fastify";
 import { requireAuth } from "../auth/access.ts";
 import type { ErrorAnswer } from "../error-answer.ts";
@@ -14,6 +19,11 @@ export const REPEAT_LIMITS = {
   answerBytes: 32 * 1024,
   /** How long `requestOutcome` waits for a running save: below the limit of any usual proxy. */
   waitMs: 5000,
+  /**
+   * How long a server that stops waits for the saves that began last, twice: together below the 30 seconds that our Compose files and Kubernetes give it, and
+   * once below the 10 seconds of a Compose file without `stop_grace_period`, so that the other hooks still run there.
+   */
+  stopMs: 7000,
 } as const;
 
 /** A save as its request names it: whose, which, and what it holds. */
@@ -71,6 +81,8 @@ export class RequestMemory {
   /** In the order in which they ended. */
   private readonly kept = new Map<string, Kept>();
   private readonly now: () => number;
+  private timer: NodeJS.Timeout | undefined;
+  private isClosed = false;
 
   constructor(now: () => number = Date.now) {
     this.now = now;
@@ -79,7 +91,8 @@ export class RequestMemory {
   /**
    * Runs `work`, the save of `key`, or gives the answer of the run that has this id already, with its rule for caches.
    *
-   * @throws ApiProblem `conflict` when the id belongs to another content or the rights changed; what `work` throws
+   * @throws ApiProblem `conflict` when the id belongs to another content or the rights changed, and with {@link AnsweredDetails} when the save came in and its
+   *   answer was too large to keep; `service_unavailable` once the memory is closed; what `work` throws
    */
   async run<T>(
     key: RepeatKey,
@@ -87,6 +100,8 @@ export class RequestMemory {
     work: () => Promise<T>,
     { cache, answerTo }: Around = {},
   ): Promise<T> {
+    // Nothing begins any more that nobody would wait for.
+    if (this.isClosed) throw new ApiProblem("service_unavailable", "The server is stopping");
     const name = nameOf(key);
     const running = this.running.get(name);
     const known = running ?? this.keptOf(name);
@@ -105,7 +120,8 @@ export class RequestMemory {
       const { outcome } = kept;
       if (outcome.status >= 400) throw new KeptAnswer(outcome.status, outcome.body as ApiError);
       if (outcome.body === undefined && outcome.status !== 204) {
-        throw new ApiProblem("conflict", "This request was answered already");
+        const details: AnsweredDetails = { reason: "answered" };
+        throw new ApiProblem("conflict", "This request was answered already", details);
       }
       return outcome.body as T;
     }
@@ -133,11 +149,25 @@ export class RequestMemory {
     return kept?.outcome ?? { state: "running" };
   }
 
-  /** Resolves once no save runs any more: a server that stops lets them end, also those nobody waits for. */
-  async settled(): Promise<void> {
-    while (this.running.size > 0) {
-      await Promise.all([...this.running.values()].map(({ end }) => end));
-    }
+  /**
+   * Resolves once no save runs any more: a server that stops lets them end, also those nobody waits for. With `withinMs` it does not wait longer than that, and
+   * says how many still run.
+   */
+  async settled(withinMs?: number): Promise<number> {
+    const ends = async () => {
+      while (this.running.size > 0) {
+        await Promise.all([...this.running.values()].map(({ end }) => end));
+      }
+    };
+    await (withinMs === undefined ? ends() : inTime(ends(), withinMs));
+    return this.running.size;
+  }
+
+  /** The server has stopped: no save begins any more, and nothing is kept. */
+  close(): void {
+    this.isClosed = true;
+    clearTimeout(this.timer);
+    this.kept.clear();
   }
 
   /** The save has ended: from running to kept in one step. Too many kept: those that ended first are forgotten. */
@@ -149,7 +179,27 @@ export class RequestMemory {
     const own = [...this.kept].filter(([, one]) => one.key.userId === key.userId);
     this.forget(own, REPEAT_LIMITS.perPerson);
     this.forget([...this.kept], REPEAT_LIMITS.all);
+    this.expire();
     return kept;
+  }
+
+  /** Forgets what was kept long enough, and comes back for the next one: on a quiet server no other save would (#1022). */
+  private expire(): void {
+    clearTimeout(this.timer);
+    this.timer = undefined;
+    const now = this.now();
+    for (const [name, { at }] of this.kept)
+      if (at <= now - REPEAT_LIMITS.keptMs) this.kept.delete(name);
+    const [oldest] = this.kept.values();
+    if (oldest === undefined || this.isClosed) return;
+    // Not sooner than in a second and not later than after the whole time, whatever the clock was set to.
+    const left = Math.min(
+      Math.max(oldest.at + REPEAT_LIMITS.keptMs - now, 1000),
+      REPEAT_LIMITS.keptMs,
+    );
+    this.timer = setTimeout(() => this.expire(), left);
+    // It keeps no server alive.
+    this.timer.unref();
   }
 
   private forget(entries: readonly (readonly [string, Kept])[], most: number): void {
@@ -212,8 +262,8 @@ function small(value: unknown): unknown {
     : undefined;
 }
 
-/** The end of a save, or `undefined` when it takes longer than `waitMs`. */
-async function inTime(end: Promise<Kept>, waitMs: number): Promise<Kept | undefined> {
+/** What `end` resolves to, or `undefined` when it takes longer than `waitMs`. */
+async function inTime<T>(end: Promise<T>, waitMs: number): Promise<T | undefined> {
   let timer: NodeJS.Timeout | undefined;
   const time = new Promise<undefined>((resolve) => {
     timer = setTimeout(() => resolve(undefined), waitMs);

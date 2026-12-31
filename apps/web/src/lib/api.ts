@@ -4,6 +4,7 @@
  * query options and hooks below, never `fetch` directly.
  */
 import {
+  AnsweredDetails,
   ApiError,
   type ApiErrorCode,
   REPEAT_HEADER,
@@ -110,6 +111,9 @@ export async function callApi<R extends RouteDescriptor>(
   try {
     return await send(route, input, id);
   } catch (error) {
+    // The browser sent it twice by itself, and the server has no answer any more for the second (#1022): it came in, and nothing more can be asked.
+    if (isAnswered(error))
+      throw new ApiRequestError("outcome_unknown", 0, error.message, undefined, error.sentAt);
     if (!(error instanceof ApiRequestError && error.answerLost)) throw error;
     const { message, sentAt } = error;
     const end = await endOfSave(id, input?.signal);
@@ -125,6 +129,11 @@ export async function callApi<R extends RouteDescriptor>(
     throw new ApiRequestError("outcome_unknown", 0, message, undefined, sentAt);
   }
 }
+
+const isAnswered = (error: unknown): error is ApiRequestError =>
+  error instanceof ApiRequestError &&
+  error.code === "conflict" &&
+  AnsweredDetails.safeParse(error.details).success;
 
 /** How the save `id` ended; `undefined` when the server does not know it or cannot be asked. */
 async function endOfSave(id: string, signal: AbortSignal | undefined) {
