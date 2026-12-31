@@ -24,6 +24,7 @@ import { ApiRequestError, callApi, isOutcomeUnknown } from "../../lib/api";
 import { refDisplayName } from "../../lib/refs";
 import { useAudience } from "../../preferences/audience-provider";
 import { formatDate } from "../account/api-tokens";
+import { useIsAdmin } from "../admin/admin-page";
 import { refreshStandings } from "../documents/document-standing";
 import { HomelessSourceActions } from "../knowledge/homeless-source";
 import { formatIsoDate } from "../portfolio/portfolio";
@@ -47,6 +48,7 @@ export function WaitingPanel(props: {
 }) {
   const { t, i18n } = useTranslation();
   const { currentRef, scope } = props;
+  const isAdmin = useIsAdmin();
   const waiting = useQuery(waitingQuery(currentRef, scope, props.commit));
   const answer = waiting.data;
   // The number at the sidebar and the weekly mail count every department of the viewer; the page shows one of them.
@@ -93,7 +95,22 @@ export function WaitingPanel(props: {
             );
           })}
           {!answer.complete && <Quiet role="status">{t("waiting.checking")}</Quiet>}
-          {isUnread && <Quiet role="status">{t("waiting.unread.here")}</Quiet>}
+          {isUnread && (
+            <Quiet role="status">
+              {t("waiting.unread.here")}
+              {isAdmin && (
+                <>
+                  {" "}
+                  <Trans
+                    i18nKey="waiting.unread.support"
+                    components={{
+                      file: <Link to="/admin/support-file" className="font-semibold" />,
+                    }}
+                  />
+                </>
+              )}
+            </Quiet>
+          )}
           <Unconfirmed {...props} unconfirmed={answer.unconfirmed} />
           {answer.elsewhere.length + others.length + unreadElsewhere.length > 0 && (
             <ul className="m-0 flex list-none flex-col gap-1.5 border-border border-t p-0 pt-3">

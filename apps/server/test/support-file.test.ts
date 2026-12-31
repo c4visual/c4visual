@@ -433,9 +433,13 @@ describe("the parts of the server", () => {
 });
 
 test("a part that answers too late says no more", async () => {
-  const rows = await rowsOf("jobs", () => new Promise((_, reject) => setTimeout(reject, 30)), 5);
+  const rows = await rowsOf(
+    "reading jobs",
+    () => new Promise((_, reject) => setTimeout(reject, 30)),
+    5,
+  );
   expect(rows.map(({ label, says }) => [label, String(says)])).toEqual([
-    ["jobs", "no answer in time"],
+    ["reading jobs", "no answer in time"],
   ]);
   await new Promise((resolve) => setTimeout(resolve, 40));
 });
