@@ -99,3 +99,54 @@ test("an old window takes back no „Nein“, and says so when both have changed
     await page.request.delete(`${SOURCES}/${id}`);
   }
 });
+
+test("a „Nein“ is saved although somebody else has prepared files meanwhile, so that one's own are refused", async ({
+  page,
+}) => {
+  await signIn(page, "expert");
+  const name = `Handbuch ${runId()}`;
+  const answers = { basis: "licence", text: "CC BY 4.0", rightsHolder: "Beispiel AG" };
+  const made = await page.request.post(SOURCES, {
+    data: {
+      ...{ name, kind: "files", publisher: "vendor", version: null, language: "de" },
+      ...{ licence: null, rightsHolder: "Beispiel AG", responsible: null, ended: false },
+      ...{ ref: "main", element: "element:erp" },
+    },
+  });
+  expect(made.status(), await made.text()).toBe(201);
+  const { id } = KnowledgeSource.parse(await made.json());
+  try {
+    const { basis, text } = answers;
+    for (const [what, data] of Object.entries({ basis: { basis, text }, ai: { ai: true } }))
+      expect((await page.request.put(`${SOURCES}/${id}/${what}`, { data })).status()).toBe(200);
+    await page.goto("/r/main/e/element%3Aerp");
+    await page
+      .locator(`[data-knowledge-source="${id}"]`)
+      .getByRole("button", { name: t("knowledge.files.bringIn"), exact: true })
+      .click();
+    const dialog = page.getByRole("dialog");
+    const file = { name: "handbuch.pdf", mimeType: "application/pdf" };
+    await dialog
+      .locator("input[type=file]")
+      .setInputFiles({ ...file, buffer: Buffer.from("%PDF-1.7") });
+    const theirs = { name: "anderes.pdf", bytes: 5, title: "anderes", pictures: true };
+    const opened = await page.request.post(`${SOURCES}/${id}/files`, {
+      data: {
+        ...{ ...answers, ai: true, stay: [] },
+        files: [{ ...theirs, version: null, edition: null }],
+      },
+    });
+    expect(opened.status(), await opened.text()).toBe(201);
+    await dialog
+      .locator("label")
+      .filter({ hasText: new RegExp(`^${t("knowledge.ai.no")}$`) })
+      .click();
+    await dialog.getByRole("button", { name: t("knowledge.files.send"), exact: true }).click();
+    await expect(dialog.getByRole("alert")).toContainText(t("knowledge.files.error.open"));
+    await expect(dialog.getByRole("status")).toContainText(t("knowledge.since.noSaid"));
+    const stored = await page.request.get(`${SOURCES}/${id}`);
+    expect(KnowledgeSource.parse(await stored.json()).ai).toBe(false);
+  } finally {
+    await page.request.delete(`${SOURCES}/${id}`);
+  }
+});

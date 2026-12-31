@@ -28,7 +28,15 @@ test.each([
   ["AI, nobody had answered", { ai: false }, { ai: null }, { ai: true }, "refused"],
   ["AI, against what they saw", { ai: false }, { ai: false }, { ai: true }, "stored"],
   ["AI, saved by the first try", { ai: true }, { ai: false }, { ai: true }, "stored"],
-  ["a „Nein“ always", { ai: true }, { ai: null }, { ai: false }, "stored"],
+  [
+    "a „Nein“ in an upload, nobody has touched it",
+    { ai: true },
+    { ai: null },
+    { ai: false },
+    "refused",
+  ],
+  ["the same, seen as „Nein“", { ai: true }, { ai: false }, { ai: false }, "refused"],
+  ["a „Nein“ said by itself before", { ai: false }, { ai: false }, { ai: false }, "stored"],
   ["basis", { basis: A }, { basis: B }, { ...C }, "refused"],
   ["basis, nobody had answered", { basis: A }, { basis: null }, { ...C }, "refused"],
   ["basis, only the text", { basis: { ...B, text: "x" } }, { basis: B }, { ...C }, "refused"],
@@ -150,7 +158,7 @@ describe("two people at one source", () => {
     expect(json.answers.rightsHolder).toBe("Neue AG");
   });
 
-  test("files are not prepared with an old „Ja“; a „Nein“ is saved also when something else is asked again", async () => {
+  test("files are not prepared with an old „Ja“, and an untouched „Nein“ beside them replaces no „Ja“ (#1045)", async () => {
     const w = await two("files");
     await w.put(w.expert, "/ai", { ai: true });
     const seen = { basis: A, ai: true, rightsHolder: "Beispiel AG" };
@@ -167,7 +175,16 @@ describe("two people at one source", () => {
 
     await w.put(w.other, "/ai", { ai: true });
     await w.put(w.other, "/basis", B);
-    expect((await open({ ...C, ai: false })).json.code).toBe("knowledge_answers_changed");
+    // What nobody has clicked is the same as the window saw it, or stood there before anybody had answered.
+    for (const saw of [false, null]) {
+      const untouched = { ai: false, seen: { ...seen, basis: B, ai: saw } };
+      expect((await open({ ...B, ...untouched })).json.code).toBe("knowledge_answers_changed");
+      expect([await waiting(), (await w.source()).ai]).toEqual([null, true]);
+    }
+    // One that was clicked has come by itself, whatever becomes of the files.
+    expect((await w.put(w.expert, "/ai", { ai: false, seen: null })).status).toBe(200);
+    const no = { ai: false, seen: { ...seen, ai: false } };
+    expect((await open({ ...C, ...no })).json.code).toBe("knowledge_answers_changed");
     expect([await waiting(), (await w.source()).ai]).toEqual([null, false]);
     // With what holds now before their eyes they may say what they like.
     const again = { basis: B, ai: false, rightsHolder: "Beispiel AG" };

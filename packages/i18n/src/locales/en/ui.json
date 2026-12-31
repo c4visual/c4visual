@@ -7601,10 +7601,12 @@
     },
     "since": {
       "back": "Somebody had changed something in the meantime. Nothing stands against it any more.",
+      "noSaid": "Your no on AI is saved and holds already.",
       "notLoaded": "Somebody else has changed something in the meantime. What holds now could not be loaded. Please try again.",
       "notRead": "Nothing has been read yet",
       "notSaved": "Not everything is saved yet",
       "notUsed": "Not used yet",
+      "nothingRead": "Nothing new has been read yet.",
       "replaces": "What you enter here as the basis replaces the present one.",
       "saveAgain": "Your own changes are still here. If they are to hold, save again.",
       "uploadAgain": "Check the answers here before you try again."
