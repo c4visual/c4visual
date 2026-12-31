@@ -3,7 +3,7 @@
 import { AREAS, type Area } from "@c4visual/api-contract";
 import { elementsOfKind } from "@c4visual/model";
 import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import { sessionQuery } from "../src/lib/api";
 import { AREA_OF_ROUTE, areaOfPage, areasOf } from "../src/lib/areas";
 import { createQueryClient } from "../src/lib/query-client";
@@ -76,7 +76,7 @@ test.each(["management", "keyuser", "expert"] as const)(
   },
 );
 
-test("the palette offers neither the pages nor the elements of an area that is off", async () => {
+describe("the palette", () => {
   const found = async (off: readonly Area[], search: string) => {
     const { user } = await open(off, { preferences: { audience: "expert" } });
     await user.keyboard("{Control>}k{/Control}");
@@ -91,17 +91,26 @@ test("the palette offers neither the pages nor the elements of an area that is o
     cleanup();
     return shown.join("\n");
   };
-  const pages = await found([], "");
-  for (const name of ["Kennzahlen", "Berichte", "Fähigkeitenlandkarte", "Kommentare"])
-    expect(pages).toContain(name);
-  const fewer = await found(["kpis", "capabilities", "processComments"], "");
-  for (const name of ["Kennzahlen", "Berichte", "Fähigkeitenlandkarte", "Kommentare"])
-    expect(fewer).not.toContain(name);
-  expect(await found([], "Vertrieb")).toContain("Vertrieb & Service");
-  expect(await found(["capabilities"], "Vertrieb")).not.toContain("Vertrieb & Service");
+
+  test("offers no pages of an area that is off", async () => {
+    const pages = await found([], "");
+    for (const name of ["Kennzahlen", "Berichte", "Fähigkeitenlandkarte", "Kommentare"])
+      expect(pages).toContain(name);
+    const fewer = await found(["kpis", "capabilities", "processComments"], "");
+    for (const name of ["Kennzahlen", "Berichte", "Fähigkeitenlandkarte", "Kommentare"])
+      expect(fewer).not.toContain(name);
+  });
+
+  test("offers no elements of an area that is off", async () => {
+    expect(await found([], "Vertrieb")).toContain("Vertrieb & Service");
+    expect(await found(["capabilities"], "Vertrieb")).not.toContain("Vertrieb & Service");
+  });
 });
 
-test("the search finds no value stream, stage, KPI or report once their area is off", async () => {
+test.each([
+  ["value stream or stage", ["valueStream", "stage"]],
+  ["KPI or report", ["measure", "report"]],
+] as const)("the search finds no %s once their area is off", async (_names, kinds) => {
   const { model } = await compiledExample();
   const { user, queryClient } = await open([], { preferences: { audience: "expert" } });
   const found = async ({ name, key }: { readonly name: string; readonly key: string }) => {
@@ -115,7 +124,7 @@ test("the search finds no value stream, stage, KPI or report once their area is 
     await user.keyboard("{Escape}");
     return values.some((value) => value.endsWith(key.toLowerCase()));
   };
-  const elements = (["valueStream", "stage", "measure", "report"] as const).map((kind) => {
+  const elements = kinds.map((kind) => {
     const [first] = elementsOfKind(model, kind);
     if (first === undefined) throw new Error(`the example has no ${kind}`);
     return first;

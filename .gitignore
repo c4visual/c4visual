@@ -12,6 +12,8 @@ build/
 coverage/
 playwright-report/
 test-results/
+# reports of vitest, with the paths of the computer they were made on
+.vitest/
 **/e2e/.auth/
 .playwright-mcp/
 # screenshot baselines are Linux files from the CI runner image (apps/web/CLAUDE.md, E2E)

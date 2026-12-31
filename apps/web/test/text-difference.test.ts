@@ -397,20 +397,24 @@ describe("nothing of either version is lost", () => {
     }
   });
 
-  test("random texts of everything there is: changed, written anew and against each other", () => {
-    const next = randomMarkdown(629);
-    let last = next();
-    for (let round = 0; round < 80; round++) {
-      const text = next();
-      check(text, edited(text, round));
-      check(text, last);
-      const again = writeMarkdown(parseMarkdown(text));
-      check(text, again);
-      const [tree, written] = [parseMarkdown(text), parseMarkdown(again)];
-      expect(saysSomethingElse(textDifference(tree, written) ?? []), text).toBe(false);
-      last = text;
-    }
-  });
+  // A quarter of them in each test, so that none takes its whole time on a slow machine.
+  test.each([0, 20, 40, 60])(
+    "random texts of everything there is, from number %i on: changed, written anew and against each other",
+    (from) => {
+      const all = Array.from({ length: from + 21 }, randomMarkdown(629));
+      let last = all[from] as string;
+      for (let round = from; round < from + 20; round++) {
+        const text = all[round + 1] as string;
+        check(text, edited(text, round));
+        check(text, last);
+        const again = writeMarkdown(parseMarkdown(text));
+        check(text, again);
+        const [tree, written] = [parseMarkdown(text), parseMarkdown(again)];
+        expect(saysSomethingElse(textDifference(tree, written) ?? []), text).toBe(false);
+        last = text;
+      }
+    },
+  );
 });
 
 test("long texts: words of what fits, then whole parts, then none; never a page that stands still", () => {
