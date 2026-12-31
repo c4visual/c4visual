@@ -374,6 +374,17 @@ describe("a save says what the person saw, and only what they changed is written
     expect(await stored()).toMatchObject({ maxOutputTokens: 50_000 });
   });
 
+  test("off and then the rest are two entries in this order, and the switch stands in the details an earlier version does not read", async () => {
+    const { server, save, stored } = await twoAdmins(on);
+    await save({ enabled: false });
+    await save(limits, await stored());
+    const rows = await server.db.select().from(auditEvents).orderBy(auditEvents.id);
+    expect(rows.slice(-2).map(({ type, details }) => ({ type, details }))).toEqual([
+      { type: "ai-settings-change", details: { on: [], off: ["enabled"], unseen: false } },
+      { type: "ai-settings-change", details: {} },
+    ]);
+  });
+
   test("a page from before says nothing of what it saw: it is saved as before, and the audit log names the switch", async () => {
     const { save, put, seen, stored, audit } = await twoAdmins(on);
     await save({ enabled: false });
