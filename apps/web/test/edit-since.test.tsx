@@ -145,7 +145,6 @@ describe("„Fachlich verantwortlich“", () => {
     const { user, type } = await opened(world);
     await type("Leitung Logistik");
     await world.colleague(OWNER, 'business_owner "Leitung Vertrieb"');
-    await world.colleague('step senden "Senden"', 'step senden "Abschicken"');
     await save(user);
     const box = await shown(noteBox);
     expect(world.sent).toEqual([]);

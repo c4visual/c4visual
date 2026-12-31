@@ -1,7 +1,12 @@
 // A server for one page whose `main` a colleague can move (#1047): it plans with the engine, as the real one does, and answers each commit with its own model.
 import type { EditPreview } from "@c4visual/api-contract";
-import { applyOperations, type CompileResult, compile } from "@c4visual/engine";
-import { diff, type EditOperation } from "@c4visual/model";
+import {
+  type AppliedOperations,
+  applyOperations,
+  type CompileResult,
+  compile,
+} from "@c4visual/engine";
+import { contentIdOf, diff, type EditOperation } from "@c4visual/model";
 import { type ApiRequest, apiErrorResponse, json, refInfo } from "./helpers";
 import { proposal } from "./proposal-fixtures";
 
@@ -11,6 +16,9 @@ export interface Sent {
   readonly kind: "commit" | "proposal";
   readonly operations: readonly EditOperation[];
 }
+
+const was = (applied: AppliedOperations, files: Files) =>
+  [...applied.files.keys()].map((path) => contentIdOf(files.get(path) ?? "").slice(0, 8)).join("");
 
 /** `files` is the first commit, the one the page opens with. */
 export async function twoPeople(files: Files) {
@@ -37,7 +45,9 @@ export async function twoPeople(files: Files) {
     const applied = await applyOperations(base.files, operations, { base: base.result });
     if (!applied.ok) return { refused: applied };
     const preview: EditPreview = {
-      ...{ baseCommit, planHash: applied.planHash, parents: {}, steps: {} },
+      // As the server's (`commitHashOf`): with what the overwritten files held before.
+      ...{ baseCommit, planHash: `${applied.planHash}-${was(applied, base.files)}` },
+      ...{ parents: {}, steps: {} },
       files: [...applied.files.keys()].map((path) => ({ path, change: "modified" as const })),
       changes: diff(base.result.model, applied.result.model, { renamedKeys: applied.renamedKeys }),
       renamedKeys: applied.renamedKeys,
