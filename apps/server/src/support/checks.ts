@@ -108,7 +108,6 @@ export const databaseSection = async (
             const [server] = await asked<{ version: number }>(
               sql`select current_setting('server_version_num')::int as version`,
             );
-            const took = performance.now() - started;
             const version = Number(server?.version);
             const [table] = await asked<{ present: boolean }>(
               sql`select to_regclass('drizzle.__drizzle_migrations') is not null as present`,
@@ -119,6 +118,8 @@ export const databaseSection = async (
                     sql`select created_at::text as at from drizzle.__drizzle_migrations`,
                   )
                 : [];
+            // All of them: one that hung behind a quick first one is no quick answer.
+            const took = performance.now() - started;
             const known = new Set(
               readMigrationFiles({ migrationsFolder: MIGRATIONS_FOLDER }).map(
                 (one) => one.folderMillis,

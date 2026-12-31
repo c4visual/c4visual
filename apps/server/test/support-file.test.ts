@@ -157,6 +157,24 @@ describe("a line of the log", () => {
     });
   });
 
+  test("of a report in the middle of an outage the file has the day, not the time (#1038)", () => {
+    const err = { type: "DatabaseError", code: "ECONNREFUSED" };
+    const failed = (route: string, time: number) =>
+      line({ msg: "database unavailable", err, route, time });
+    const log = read(
+      failed("GET /api/v1/refs/:ref/waiting", AT),
+      failed("POST /api/v1/refs/:ref/reader-reports", AT + 60_000),
+      failed("GET /api/v1/refs/:ref/waiting", AT + 120_000),
+    );
+    expect(textOf(log)).toContain(
+      "  2027-01-12 14:32 to 2027-01-12 14:34  error  2 x  database unavailable\n" +
+        "      DatabaseError, ECONNREFUSED, GET /api/v1/refs/:ref/waiting\n" +
+        "  2027-01-12  error  1 x  database unavailable\n" +
+        "      DatabaseError, ECONNREFUSED, POST /api/v1/refs/:ref/reader-reports\n",
+    );
+    expect(textOf(log)).not.toContain("14:33");
+  });
+
   test("a place is one of the stack, not of the message before it", () => {
     const stack = (text: string) => String(Shown.place(text));
     const message = "Error: fatal: path 'kunde-server.mjs:4711234:1'\nserver.mjs:4711:1";

@@ -1332,6 +1332,8 @@ function anthropicKey(env: Readonly<Record<string, string | undefined>>): string
   }
   if (key === undefined) return null;
   if (!/^[!-~]{1,1024}$/.test(key)) {
+    if (file !== undefined)
+      throw new ConfigError(["ANTHROPIC_API_KEY_FILE: must hold a nonempty single key"]);
     throw new ConfigError(["ANTHROPIC_API_KEY: must be a nonempty single key"]);
   }
   return key;

@@ -33,7 +33,12 @@ describe("server-only AI configuration", () => {
         );
       }
     }
-    writeFileSync(file, "\n");
-    expect(() => loadConfig({ ...base, ANTHROPIC_API_KEY_FILE: file })).toThrow(ConfigError);
+    // The file is what is wrong, and the only variable that is set.
+    for (const content of ["\n", "two words"]) {
+      writeFileSync(file, content);
+      expect(() => loadConfig({ ...base, ANTHROPIC_API_KEY_FILE: file })).toThrow(
+        /ANTHROPIC_API_KEY_FILE: (?!.*two words)/,
+      );
+    }
   });
 });

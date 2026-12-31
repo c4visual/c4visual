@@ -337,7 +337,7 @@ akzeptiert.
 #### Support-Datei
 
 **Was:** Ein Admin mit einer Login-Sitzung kann eine Datei für jemanden zusammenstellen, der bei einem Fehler hilft ([Support-Datei](running.md#support-datei)). Dafür behält der Server bis zu 100 verschiedene Warnungen und Fehler im Arbeitsspeicher: seine eigenen festen Meldungen, Codes, das Muster
-der Route, Anzahl und Zeit. Nie den Text eines Fehlers, einen Namen, eine Adresse, eine Benutzer-ID oder etwas aus der Architektur. Zu einem Hinweis eines Lesers, der fehlschlug, steht dort der Tag, nicht die Uhrzeit. Die Datei selbst entsteht jedes Mal neu aus geschlossenen Listen von Wörtern und aus Zahlen,
+der Route, Anzahl und Zeit. Nie den Text eines Fehlers, einen Namen, eine Adresse, eine Benutzer-ID oder etwas aus der Architektur. Zu einem Hinweis eines Lesers, der fehlschlug, steht dort der Tag, nicht die Uhrzeit; ein anderer Fehler desselben Tages kann sie eingrenzen. Die Datei selbst entsteht jedes Mal neu aus geschlossenen Listen von Wörtern und aus Zahlen,
 ein Text von anderswo kommt also nicht hinein; sie wird nirgends gespeichert und nirgendwohin gesendet. Sie verrät, welche Teile von C4visual genutzt werden, wie groß Speicherplatz und Arbeitsspeicher sind, wie viele E-Mails und Lesevorgänge für Wissensquellen warten und wann etwas fehlgeschlagen ist. Ein API-Token bekommt sie nicht. Das Serverprotokoll sagt, wer eine zusammengestellt hat, außer `C4V_LOG_LEVEL` lässt die Zeilen der Stufe `info` weg
 ([ADR-0056](../../adr/0056-support-file.md)).
 
