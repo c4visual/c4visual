@@ -352,6 +352,8 @@ export function mockApi(fixture: ApiFixture = {}) {
     const body = typeof init?.body === "string" ? (JSON.parse(init.body) as unknown) : undefined;
     const answer = await fixture.routes?.({ method, url, body });
     if (answer !== undefined) return answer;
+    // A demo company in German only, unless a test brings another one.
+    if (method === "GET" && url === "/api/v1/admin/demo") return json(200, { languages: ["de"] });
     // No knowledge source, unless a test brings some (`routes` answers first).
     if (method === "GET" && url.startsWith("/api/v1/knowledge/sources?")) {
       return current === null

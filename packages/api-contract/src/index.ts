@@ -228,12 +228,16 @@ export {
   CreateCounterChangeRequest,
 } from "./counter-change";
 export {
+  DEMO_LANGUAGES,
   DEMO_REFS_REFUSAL_REASONS,
   DEMO_REFUSAL_REASONS,
+  DemoLanguage,
+  DemoLanguagesResponse,
   DemoRefsRefusalReason,
   DemoRefsRefusedDetails,
   DemoRefusalReason,
   DemoRefusedDetails,
+  LoadDemoRequest,
 } from "./demo";
 export {
   HTTP_METHODS,

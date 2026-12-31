@@ -1,4 +1,9 @@
-import type { DemoRefusalReason, RefInfo, UploadRequest } from "@c4visual/api-contract";
+import type {
+  DemoLanguage,
+  DemoRefusalReason,
+  RefInfo,
+  UploadRequest,
+} from "@c4visual/api-contract";
 import type { CompileResult } from "@c4visual/engine";
 import { documentFileOf, isDocumentPath } from "@c4visual/model";
 import type { FileSet, GitWorkspace, Signature } from "@c4visual/workspace";
@@ -11,8 +16,16 @@ import { extractUpload, type InvalidUploadReason } from "../upload/extract.ts";
 import { commitUpload, stageUpload, type UploadDependencies } from "../upload/uploads.ts";
 import { requireGate, writeGate } from "../write/gate.ts";
 import { createScenario, type ScenarioDependencies } from "../write/scenarios.ts";
-import { type DemoCommit, type DemoSnapshot, type DemoStep, readDemoLayer } from "./demo-layer.ts";
+import {
+  type DemoCommit,
+  DemoLanguageMissing,
+  type DemoSnapshot,
+  type DemoStep,
+  type InOtherLanguage,
+  readDemoLayer,
+} from "./demo-layer.ts";
 import { readDemoPictures, storeDemoPictures } from "./demo-pictures.ts";
+import { demoLanguages, missingFiles } from "./demo-texts.ts";
 
 // "Beispielunternehmen laden": the demo company onto an empty
 // repository, without a checkout. Every step goes through the write path of its channel
@@ -42,11 +55,32 @@ export interface DemoDependencies {
   readonly demoDir: string;
 }
 
+/**
+ * The demo company in the language that was asked for, completely read: nothing is written when one of its parts is missing.
+ *
+ * @throws ApiProblem `conflict` (`language`) when this install's demo company does not have it, or not completely
+ */
+export async function readDemoCompany(demoDir: string, other: InOtherLanguage | undefined) {
+  if (other === undefined)
+    return { steps: await readDemoLayer(demoDir), pictures: await readDemoPictures(demoDir) };
+  const { language } = other;
+  const missing = (message: string) => new ApiProblem("conflict", message, { reason: "language" });
+  const [file] = await missingFiles(demoDir, language);
+  if (file !== undefined || !(await demoLanguages(demoDir)).includes(language))
+    throw missing(`This demo company is not complete in "${language}"${file ? `: ${file}` : ""}`);
+  const steps = await readDemoLayer(demoDir, other).catch((error: unknown) => {
+    throw error instanceof DemoLanguageMissing ? missing(error.message) : error;
+  });
+  return { steps, pictures: await readDemoPictures(demoDir, language) };
+}
+
 export interface LoadDemoInput {
   /** The caller, an admin over REST (`principalOf` on the route). */
   readonly principal: Principal;
   /** The commit author and tagger: the caller (`authorOf`). */
   readonly author: Signature;
+  /** The language to load it in; German without. */
+  readonly other?: InOtherLanguage | undefined;
 }
 
 export interface DemoLoaded {
@@ -72,7 +106,8 @@ function refuse(reason: DemoRefusalReason, message: string): never {
  * 2. Any ref in the repository (a branch, a tag, an archive ref) refuses: 409 `conflict`,
  *    `not-empty`. So a load runs once per install; starting over means new volumes.
  * 3. The demo layer is read and its patches applied in memory (`readDemoLayer`), and its pictures
- *    (`readDemoPictures`), so a broken layer writes nothing (500, logged).
+ *    (`readDemoPictures`), so a broken layer writes nothing (500, logged), and neither does a language it
+ *    does not have completely (409 `conflict`, `language`).
  * 4. Every step is played in memory first ({@link checkDemoSteps}): the chain of refs (a
  *    broken layer: 500), and each commit step's upload limits, write gate and changes, with the
  *    codes its write path would answer (`payload_too_large`, `invalid_upload`,
@@ -113,8 +148,7 @@ export async function loadDemo(
   if (await (await deps.workspace()).hasRefs()) {
     refuse("not-empty", "The repository is not empty; the demo loads into an empty one only");
   }
-  const steps = await readDemoLayer(deps.demoDir);
-  const pictures = await readDemoPictures(deps.demoDir);
+  const { steps, pictures } = await readDemoCompany(deps.demoDir, input.other);
   await checkDemoSteps(deps, steps);
   await storeDemoPictures(deps.pictures, input.principal, pictures, log);
   // `main` does not exist yet: the first commit creates it.

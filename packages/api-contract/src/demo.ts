@@ -5,12 +5,30 @@ import { z } from "zod";
 // any ref exists or a push mirror is configured. There is no remove action: starting over means
 // new volumes.
 
+/** The languages the demo company can exist in (#1027). German is its source. */
+export const DEMO_LANGUAGES = ["de", "en"] as const;
+
+export const DemoLanguage = z.enum(DEMO_LANGUAGES);
+
+export type DemoLanguage = z.infer<typeof DemoLanguage>;
+
+/** What `loadDemo` and `loadDemoRefs` may be told. Without a body, as before there was a choice, or without a language: German. */
+export const LoadDemoRequest = z.strictObject({ language: DemoLanguage.optional() }).nullish();
+
+export type LoadDemoRequest = z.infer<typeof LoadDemoRequest>;
+
+/** The languages this install can load the demo company in: only those its demo has completely. */
+export const DemoLanguagesResponse = z.object({ languages: z.array(DemoLanguage).min(1) });
+
+export type DemoLanguagesResponse = z.infer<typeof DemoLanguagesResponse>;
+
 /**
  * Why a demo load is refused (`conflict`, `details.reason`): `not-empty`, the repository has a
  * ref already (a branch, a tag or an archive ref); `mirror-configured`, a push mirror is set
- * (`C4V_MIRROR_URL`), which would publish the demo company to the company's git host.
+ * (`C4V_MIRROR_URL`), which would publish the demo company to the company's git host; `language`,
+ * the demo company of this install does not have that language, or not completely.
  */
-export const DEMO_REFUSAL_REASONS = ["not-empty", "mirror-configured"] as const;
+export const DEMO_REFUSAL_REASONS = ["not-empty", "mirror-configured", "language"] as const;
 
 export const DemoRefusalReason = z.enum(DEMO_REFUSAL_REASONS);
 
@@ -34,9 +52,9 @@ export type DemoRefusedDetails = z.infer<typeof DemoRefusedDetails>;
  * Why loading the demo beside real data is refused (`conflict`, `details.reason`):
  * `demo-present`, a ref below `refs/demo/` exists already (the demo was loaded before); `empty`,
  * the repository has no ref at all, so the demo belongs on `main` (`loadDemo`), which demo refs
- * would block for good, as `loadDemo` refuses once any ref exists.
+ * would block for good, as `loadDemo` refuses once any ref exists; `language`, as for `loadDemo`.
  */
-export const DEMO_REFS_REFUSAL_REASONS = ["demo-present", "empty"] as const;
+export const DEMO_REFS_REFUSAL_REASONS = ["demo-present", "empty", "language"] as const;
 
 export const DemoRefsRefusalReason = z.enum(DEMO_REFS_REFUSAL_REASONS);
 

@@ -29,6 +29,10 @@ failed step as the error note; English). E2E: `e2e/demo/demo-load.spec.ts`, the 
 project `demo`, defined only with `C4V_E2E_DEMO=1` (`pnpm e2e --demo`), on a stack of its own (see
 E2E); the guide screenshots (project `guides`) are taken of the demo company it loads.
 
+**The language (#1027):** both dialogs ask "Sprache des Beispielunternehmens" when `GET /api/v1/admin/demo` names more than one (`features/demo/demo-language.tsx`), with the interface's language chosen
+beforehand, and send it with the load. With one language they ask nothing and name that one. "Laden" waits until the languages are known, five seconds at most; without an answer it says that German is loaded, and loads as before. A language that went
+missing meanwhile is `explore.demo.errors.language`. Tests in `test/demo-load.test.tsx` and `test/demo-refs-load.test.tsx`.
+
 **The demo beside real data** ([ADR-0035](../../../docs/adr/0035-read-only-demo-refs.md)):
 the ref switcher lists the read-only demo refs (`demo/*`, `RefInfo.kind` `demo`) last, under
 "Demo" (`REF_GROUPS`), as plain rows without row actions; their kind reads "Demo

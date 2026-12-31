@@ -92,10 +92,9 @@ docker compose -f compose.quickstart.yaml logs quickstart   # the address and th
 
 Then sign in as `admin` and press "Load the demo company" („Beispielunternehmen laden“ in the
 German UI). With the demo company come its people, one ready login per role besides `admin`:
-`expert` (Thomas Wagner, Expert), `vertrieb` (Julia Schneider, Key user of Vertrieb),
-`einkauf` (Markus Becker, Key user of Einkauf) and `management` (Dr. Klaus Richter, Viewer, read
-only). Their passwords are random per install and come from `logs quickstart`; `admin` can reset
-one under „Administration → Lokale Konten“ ("Local accounts"). The
+`expert` (Thomas Wagner, Expert), `vertrieb` (Julia Schneider, Key user of Sales (Vertrieb)),
+`einkauf` (Markus Becker, Key user of Purchasing (Einkauf)) and `management` (Dr. Klaus Richter,
+Viewer, read only). Their passwords are random per install and come from `logs quickstart`; `admin` can reset one under „Administration → Lokale Konten“ ("Local accounts"). The
 [quick start](docs/getting-started/quick-start.md) has every step, a two-minute look around, how to build it from
 the source code and how to remove it again.
 

@@ -9,7 +9,8 @@ import type { FileSet } from "@c4visual/workspace";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { hashOf, type TranslatedDemo, translateDemo } from "../src/demo/demo-exchange.ts";
 import { type DemoCommit, type DemoStep, readDemoLayer } from "../src/demo/demo-layer.ts";
-import { type DemoTranslation, readDemoTranslation } from "../src/demo/demo-texts.ts";
+import { readDemoPictures } from "../src/demo/demo-pictures.ts";
+import { type DemoTranslation, missingFiles, readDemoTranslation } from "../src/demo/demo-texts.ts";
 import { CompilePool } from "../src/model/compile-pool.ts";
 
 const LAYER = fileURLToPath(new URL("../../../examples/demo-company-layer/", import.meta.url));
@@ -30,14 +31,19 @@ const commits = (steps: readonly DemoStep[]) =>
   steps.filter((step): step is DemoCommit => step.kind === "commit");
 
 describe("the lists", () => {
-  test("every text has an English one or stays on purpose, but for the pieces that are still open", () => {
-    const open = new Set(english.missing.map(({ piece }) => piece as string));
-    // An entry of `todo.json` goes with the last text of its piece.
-    expect(
-      ["catalog", "departments", "drawings", "documents", "layer"].filter((piece) =>
-        open.has(piece),
-      ),
-    ).toEqual(todo.filter((piece) => !["pictures", "knowledge", "proposals"].includes(piece)));
+  test("every text has an English one or stays on purpose, but for the pieces that are still open", async () => {
+    const open = new Set<string>(english.missing.map(({ piece }) => piece));
+    for (const file of await missingFiles(LAYER, "en")) open.add(file.split("/")[0] as string);
+    // An entry of `todo.json` goes with the last text of its piece. The proposals belong to `pnpm demo`.
+    expect(todo.filter((piece) => piece !== "proposals").sort()).toEqual([...open].sort());
+  });
+
+  test("a document names only English pictures", async () => {
+    const own = new Set((await readDemoPictures(LAYER, "en")).map(({ hash }) => hash));
+    const named = [...translation.documents.values()].flatMap(({ text }) =>
+      [...text.matchAll(/picture:([\w-]+)/g)].map(([, hash]) => hash as string),
+    );
+    if (!todo.includes("pictures")) expect(named.filter((hash) => !own.has(hash))).toEqual([]);
   });
 
   test("none is left over, and none stands twice", async () => {

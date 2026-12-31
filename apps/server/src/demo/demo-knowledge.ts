@@ -1,6 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import {
+  type DemoLanguage,
   DICTIONARY_LIMITS,
   DictionaryTable,
   DocumentPageInput,
@@ -27,6 +28,7 @@ import { rowOf as tableRow } from "../knowledge/dictionary.ts";
 import { type KnowledgeEntrance, pageRow } from "../knowledge/entrance.ts";
 import { filePage, type KnowledgeFiles, namesOf, pagesOf, titlesOf } from "../knowledge/files.ts";
 import type { KnowledgeSourceService } from "../knowledge/sources.ts";
+import { translationsIn } from "./demo-texts.ts";
 import { DEMO_TRANSPORT, type DemoLog } from "./load-demo.ts";
 
 // The demo company's knowledge sources (ADR-0053, #668): finished pages and tables beside the demo layer, made by `scripts/demo-knowledge.mjs`. A load brings
@@ -54,9 +56,15 @@ export type DemoSource = z.infer<typeof DemoSource> & {
   readonly pictures?: ReadonlyMap<string, Uint8Array>;
 };
 
-/** The sources in `<dir>/knowledge/*.json`, by file name. A layer without that folder has none. */
-export async function readDemoKnowledge(dir: string): Promise<readonly DemoSource[]> {
-  const folder = join(resolve(dir), "knowledge");
+/** The sources in `<dir>/knowledge/*.json`, by file name, or in the same folder of another `language`'s translations. A layer without that folder has none. */
+export async function readDemoKnowledge(
+  dir: string,
+  language: DemoLanguage = "de",
+): Promise<readonly DemoSource[]> {
+  const folder = join(
+    language === "de" ? resolve(dir) : translationsIn(dir, language),
+    "knowledge",
+  );
   const names = await readdir(folder).catch((error: NodeJS.ErrnoException) => {
     if (error.code === "ENOENT") return [];
     throw error;
