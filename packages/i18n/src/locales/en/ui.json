@@ -1392,6 +1392,31 @@
       "subtitle": "Which group from your identity provider gets which role. Changes apply from the next request, with the groups of the last sign-in.",
       "title": "Role mapping"
     },
+    "supportFile": {
+      "again": "Put together again",
+      "content": {
+        "empty": "Nothing has been put together yet. You see the whole content before you download it.",
+        "hint": "exactly what is downloaded",
+        "title": "Content of the file"
+      },
+      "download": "Download",
+      "error": "The file could not be put together. Please try again.",
+      "guide": "Guide",
+      "make": "Put the file together",
+      "making": "Being put together …",
+      "notIn": {
+        "architecture": "Elements, scenarios, files, documents and their texts",
+        "errors": "The wording of errors that are not C4visual's own",
+        "names": "Names, email addresses, users and addresses of servers",
+        "secrets": "Passwords, keys and the values of the settings",
+        "title": "What is not in it"
+      },
+      "note": "<b>The file is sent nowhere.</b> Read it, download it, and pass it on if you want to.",
+      "restart": "The warnings and errors go back to the last start of the server. When it does not start, a <guide>command on the server</guide> helps.",
+      "saysToo": "It does say which functions you use and when something failed.",
+      "subtitle": "What somebody needs who helps you with a problem: versions, states and the last warnings and errors",
+      "title": "Support file"
+    },
     "tabs": {
       "aiSettings": "AI assistant",
       "apiTokens": "API tokens",
@@ -1408,6 +1433,7 @@
       "readerReports": "Reports",
       "roleAssignments": "Direct roles",
       "roleMappings": "Role mapping",
+      "supportFile": "Support file",
       "workInstructions": "Work instructions"
     },
     "unassign": {
@@ -10019,6 +10045,7 @@
       "roleMappings": "Role mapping",
       "roleMappingsHint": "Map IdP groups to roles and departments",
       "search": "Search",
+      "supportFileHint": "Versions, states and the last errors for whoever helps",
       "title": "Command palette",
       "viewHints": {
         "architecture": "Catalog: every element with its details",

@@ -23,3 +23,8 @@ reachable since, another version, and, from `refusedAt`, somebody who asks with 
 „Selbsttest starten“ is the header's primary action, disabled while one is open. A new kind of job needs its name under
 `admin.knowledge.kind.*`, a new reason one in `REASON_LABELS`. „Suche“ asks for
 `knowledgeIndexQuery` every 15 s for as long as the page is open, also when everything is there and without a container: content comes in meanwhile. Tests: `test/admin-knowledge.test.tsx`.
+
+## Administration: Support-Datei
+
+`/admin/support-file` (`support-file-page.tsx`; ADR-0056, [the server's note](../../server/notes/support-file.md)): one `makeSupportFile` per click, never by itself, since the server log names who made one. The page
+shows `text` and downloads and copies the very same; it knows none of its lines. `CopyButton` and `downloadBlob` are those of the tokens and the export. „Zu erledigen“ links an admin here when a version cannot be read. Tests: `test/admin-support-file.test.tsx`.

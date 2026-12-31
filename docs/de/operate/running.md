@@ -86,7 +86,10 @@ Variablen, nie ein Wert), der Zustand der Teile und jede Warnung und jeder Fehle
 **Was nicht darin steht:** Namen, Adressen, Texte und Dateien des Unternehmens, Passwörter und Schlüssel, Elemente und Szenarien und der Wortlaut von Fehlern, die nicht von C4visual selbst
 stammen. **Was sie verrät:** welche Teile von C4visual Sie nutzen, wie groß Ihr Speicherplatz ist und wann etwas fehlgeschlagen ist. Lesen Sie sie, bevor Sie sie weitergeben. Von selbst wird sie nirgendwohin gesendet.
 
-Dieser Befehl schreibt sie, auch wenn der Server nicht startet. Er ändert nichts:
+**In der App:** „Administration“ · „Support-Datei“ stellt sie zusammen, zeigt sie ganz und lässt Sie sie herunterladen oder kopieren. Die Seite sehen nur Admins. Die Warnungen und Fehler reichen bis zum letzten Start des Servers zurück.
+Eine Zeile im Log des Servers sagt, wer eine zusammengestellt hat.
+
+**Auf dem Server**, auch wenn C4visual nicht startet: Dieser Befehl schreibt sie und ändert nichts. Ohne seine Datenbank kann sich niemand anmelden, dann hilft also nur der Befehl.
 
 ```sh
 docker compose logs --no-log-prefix --no-color c4visual | docker compose run --rm --no-deps -T c4visual node support.mjs --log > support.txt
