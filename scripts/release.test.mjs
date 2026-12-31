@@ -1025,12 +1025,14 @@ describe("whether the demo company changed since the last release", () => {
       "readmes",
       ["examples/demo-company/README.md", "# Demo"],
       ["examples/demo-company-layer/README.md", "# Layer"],
+      ["examples/demo-company-layer/import/README.md", "# Samples"],
     ],
     ["changed", ["examples/demo-company/catalog/systems.c4v", "system erp {}"]],
     ["next", ["package.json", '{ "version": "1.1.0" }']],
     ["begun", [`${EN}/todo.json`, '["catalog"]'], [`${EN}/names.json`, '{ "Einkauf": "Buying" }']],
     ["complete", [`${EN}/todo.json`, "[]"]],
     ["reworded", [`${EN}/names.json`, '{ "Einkauf": "Purchasing" }']],
+    ["sampled", [`${EN}/import/systems.csv`, "ID"]],
   ];
   /** One repository for all cases, made by two git processes: each of them can take a second on Windows (#984). */
   let dir;
@@ -1095,6 +1097,8 @@ describe("whether the demo company changed since the last release", () => {
     expect(changed("begun", "reworded")).toBe(false);
     expect(changed("complete", "reworded")).toBe(true);
     expect(changed("reworded", "reworded")).toBe(false);
+    // No install loads the import sample.
+    expect(changed("reworded", "sampled")).toBe(false);
   });
 
   test("the commit of the next release still counts the change", () => {

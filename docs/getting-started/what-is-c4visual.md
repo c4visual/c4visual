@@ -13,6 +13,8 @@ install per company, and is open source under the MIT license.
 
 ![The company landscape of the demo company Muster Antriebstechnik: the figures at a glance above the systems grouped by ISA-95 level](../img/readme/hero.png "The company landscape of the demo company, coloured by lifecycle.")
 
+The demo company exists in English, too; the picture shows the German one.
+
 ## What you get
 
 | | |

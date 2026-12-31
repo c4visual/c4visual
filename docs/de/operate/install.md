@@ -275,7 +275,7 @@ Proxy. Die Installation führt das veröffentlichte, signierte Image
        `company <id> "<Name>" { }`, und speichern Sie.
    - **Das Beispielunternehmen, für eine Testinstallation:** „Beispielunternehmen laden“ unter dem
      Text der leeren Landschaft lädt Muster Antriebstechnik auf `main`, mit dem Snapshot
-     `snapshot/ist-2026-q3` und dem Szenario `scenario/soll-2027`. Nur Administratoren sehen die
+     `snapshot/ist-2026-q3` und dem Szenario `scenario/soll-2027`, auf Deutsch oder auf Englisch ([welches](demo.md#deutsch-oder-englisch)). Nur Administratoren sehen die
      Schaltfläche, und nur solange das Repository keinen Branch und keinen Tag hat; sie wird
      abgelehnt, solange ein [Push-Spiegel](git-and-mirror.md#push-spiegelung)
      eingerichtet ist, weil der Spiegel die Demo auf Ihrem Git-Host veröffentlichen würde. Die
