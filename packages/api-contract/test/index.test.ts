@@ -61,6 +61,7 @@ test("the package exports exactly the documented runtime API", () => {
     "AiUnavailableDetails",
     "AiUses",
     "AnswerReaderReportRequest",
+    "AnsweredDetails",
     "ApiError",
     "ApiErrorCode",
     "ApiToken",
