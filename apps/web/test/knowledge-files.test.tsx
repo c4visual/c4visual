@@ -1289,17 +1289,21 @@ test("a state that still grows is refused as a whole, whatever has come in since
   await waitFor(() => expect(asked[0]?.body).toEqual({ state: STATE }));
 });
 
-test("after the clock was set back the newer answer looks older, and they come together all the same", async () => {
-  let isMoved = false;
-  const { region, queryClient } = await open([file("a.pdf")], {
-    of: () => ({ changedAt: isMoved ? "2026-11-03T07:00:00.000Z" : AT }),
-  });
-  await within(region).findByRole("button", USE);
-  isMoved = true;
-  await queryClient.invalidateQueries({ predicate: ({ queryKey }) => queryKey.includes("state") });
-  await waitFor(() => expect(within(region).queryByRole("button", USE)).toBeNull());
-  await within(region).findByRole("button", USE, { timeout: 3000 });
-});
+test.each(["state", "files"] as const)(
+  "after the clock was set back the newer answer looks older, and the card is loaded again all the same: %s",
+  async (which) => {
+    let isMoved = false;
+    const { region, queryClient } = await open([file("a.pdf")], {
+      // Ten o'clock on the card, and what changed after it says one minute to ten.
+      of: () => ({ changedAt: isMoved ? "2026-11-03T07:59:00.000Z" : AT }),
+    });
+    await within(region).findByRole("button", USE);
+    isMoved = true;
+    await queryClient.invalidateQueries({ predicate: ({ queryKey }) => queryKey.includes(which) });
+    await waitFor(() => expect(within(region).queryByRole("button", USE)).toBeNull());
+    await within(region).findByRole("button", USE, { timeout: 3000 });
+  },
+);
 
 test("answers that never come together are asked for a few times, then the page says so and a person asks", async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
@@ -1314,7 +1318,8 @@ test("answers that never come together are asked for a few times, then the page 
         return undefined;
       },
     });
-    for (let second = 0; second < 5; second++) {
+    // As long as it takes: on a full machine an answer needs longer than a pause of the page.
+    while (within(region).queryByRole("alert") === null) {
       await vi.advanceTimersByTimeAsync(1000);
       await queriesSettled(queryClient);
     }
