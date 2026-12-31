@@ -181,10 +181,16 @@ async function againstSeen<T>(id: string, work: () => Promise<T>): Promise<T> {
   }
 }
 
-/** A „Nein“ on AI somebody has clicked, and what the window saw. */
+/** A „Nein“ on AI somebody has clicked. */
 export interface SaidNo {
-  readonly seen: boolean | null;
   readonly onSaid: () => void;
+}
+
+/** Says it by itself. Not against what the window saw: it is never refused, and depends on nothing the page believes to be stored (#1059). */
+async function sayNo(id: string, { onSaid }: SaidNo): Promise<KnowledgeSource> {
+  const stored = await callApi(ROUTES.setKnowledgeAi, { params: { id }, body: { ai: false } });
+  onSaid();
+  return stored;
 }
 
 /**
@@ -196,11 +202,7 @@ async function afterNo<T>(
   no: SaidNo | undefined,
   work: (() => Promise<T>) | undefined,
 ): Promise<T | undefined> {
-  if (no !== undefined) {
-    const body = { ai: false, seen: no.seen };
-    await callApi(ROUTES.setKnowledgeAi, { params: { id }, body });
-    no.onSaid();
-  }
+  if (no !== undefined) await sayNo(id, no);
   return work && againstSeen(id, work);
 }
 
@@ -213,6 +215,7 @@ export interface SaveSource {
   readonly answers: KnowledgeAnswers;
   /** What the person has answered or typed, also when it is the same as before. */
   readonly touched: ReadonlySet<SeenField>;
+  readonly no: SaidNo | undefined;
 }
 
 /**
@@ -221,10 +224,11 @@ export interface SaveSource {
  * fails, trying again goes on from there and does not name the source a second time.
  *
  * **A „Nein“ the person has given goes first and by itself**, also when it stood there before: it takes something away, so it must not wait for a step that may be refused or fail
- * (#1040). A „Ja“ comes last. The preselected „Nein“ of a question nobody has touched is saved last, too: it takes nothing away, since nobody had answered.
+ * (#1040). A „Ja“ that was clicked comes last, also when it stood there before: the page may only believe so. The „Nein“ nobody has clicked
+ * answers a question that is still open, last and as `preselected`: the server refuses it when somebody has answered since (#1059).
  */
 export async function saveSource(
-  { ref, element, source, facts, answers, touched }: SaveSource,
+  { ref, element, source, facts, answers, touched, no }: SaveSource,
   onStep: (source: NonNullable<SaveSource["source"]>) => void,
 ): Promise<void> {
   let at = source;
@@ -245,12 +249,10 @@ export async function saveSource(
     let { seen } = at as NonNullable<SaveSource["source"]>;
     let stored: KnowledgeSource | undefined;
     const { ai } = answers;
-    const sayAi = async () => {
-      stored = await callApi(ROUTES.setKnowledgeAi, { params, body: { ai, seen: seen.ai } });
-      seen = step({ id, seen: { ...seen, ai } }).seen;
-    };
-    const isNo = !ai && touched.has("ai");
-    if (isNo) await sayAi();
+    if (no !== undefined) {
+      stored = await sayNo(id, no);
+      seen = step({ id, seen: { ...seen, ai: false } }).seen;
+    }
     if (JSON.stringify(seen.facts) !== JSON.stringify(facts)) {
       stored = await callApi(ROUTES.updateKnowledgeSource, {
         params,
@@ -275,7 +277,11 @@ export async function saveSource(
       });
       seen = step({ id, seen: { ...seen, basis } }).seen;
     }
-    if (!isNo && seen.ai !== ai) await sayAi();
+    if (no === undefined && (touched.has("ai") || seen.ai !== ai)) {
+      const body = { ai, seen: seen.ai, ...(ai ? {} : { preselected: true as const }) };
+      stored = await callApi(ROUTES.setKnowledgeAi, { params, body });
+      step({ id, seen: { ...seen, ai } });
+    }
     // Nothing the person has touched is lost without a word, also what was not sent because it stood there before.
     const now = stored && asSeen(stored);
     if (stored && now && [...touched].some((field) => !holds(field, { facts, answers }, now)))
@@ -568,8 +574,16 @@ export function useKnowledgeWrites() {
   /** For what „Zu erledigen“ lists: a source without a system, or one to update or decide on. Busy until its row is gone. */
   const onWaitingSettled = () => Promise.all([onSettled(), refreshWaiting(client)]);
   const save = useMutation({
-    mutationFn: (input: SaveSource & { readonly onStep: Parameters<typeof saveSource>[1] }) =>
-      saveSource(input, input.onStep),
+    /** `whole` is missing while a field is empty: then only a „Nein“ that was clicked goes out. */
+    mutationFn: async (
+      input:
+        | { readonly whole: SaveSource; readonly onStep: Parameters<typeof saveSource>[1] }
+        | { readonly whole: undefined; readonly id: string; readonly no: SaidNo },
+    ) => {
+      if (input.whole === undefined) await sayNo(input.id, input.no);
+      else await saveSource(input.whole, input.onStep);
+      return input.whole !== undefined;
+    },
     onSettled: onWaitingSettled,
   });
   const remove = useMutation({

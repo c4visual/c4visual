@@ -16,11 +16,11 @@ import { DialogAnswer, DialogSection } from "../../components/dialog-parts";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useContentLocale, useLocale } from "../../i18n/use-locale";
 import { useSession } from "../../lib/api";
-import { type EditProblem, editProblemText } from "../edit/errors";
+import { editProblemText } from "../edit/errors";
 import type { EditTextOptions } from "../edit/labels";
 import { editPreviewText, MAX_PANEL_SUMMARIES, shownSummaries } from "../edit/preview-text";
 import type { EditSubmitKind } from "../edit/submit";
-import { type EditContext, useEditPreview, useEditSubmit } from "../edit/use-edit";
+import { type EditContext, shownFailure, useEditPreview, useEditSubmit } from "../edit/use-edit";
 import { Findings, Gate } from "../proposals/promote-local-dialog";
 import {
   expertSubmitModes,
@@ -69,8 +69,7 @@ export function AttributesToFieldsDialog(props: {
     preview === undefined ? undefined : editPreviewText(preview, currentRef, textOptions);
   const summaries =
     text === undefined ? undefined : shownSummaries(text, MAX_PANEL_SUMMARIES, textOptions);
-  const problem: EditProblem | undefined =
-    submit.problem ?? (state.status === "failed" ? state.problem : undefined);
+  const { problem } = shownFailure(submit.problem, state);
   const modes = expertSubmitModes(session?.role, currentRef);
   const suggestedTitle = reviewProposalTitle(preview, currentRef, textOptions);
   const shownTitle = title ?? suggestedTitle;

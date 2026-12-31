@@ -63,6 +63,7 @@ import {
 import {
   type EditPreviewState,
   type EditSubmitRequest,
+  shownFailure,
   useEditPreview,
   useEditSubmit,
 } from "./use-edit";
@@ -270,7 +271,7 @@ export function EditPanel(props: EditPanelProps) {
   }, [props.open]);
 
   if (form === undefined) return null;
-  const problem = submitProblem ?? (state.status === "failed" ? state.problem : undefined);
+  const { problem, isOfPreview } = shownFailure(submitProblem, state);
   const placement = place(state, problem, operations, form, options, names, t);
   const proposes = modes.primary === "propose";
   const suggested = text?.title ?? "";
@@ -298,7 +299,7 @@ export function EditPanel(props: EditPanelProps) {
     change();
   };
   const retry = () => {
-    if (submitProblem === undefined) preview.retry();
+    if (isOfPreview || submitProblem === undefined) preview.retry();
     else if (sending === "propose") submit.retryProposal();
     else send(sending);
   };

@@ -79,6 +79,7 @@ export async function twoPeople(files: Files) {
   let beforePreview: (() => Promise<unknown>) | undefined;
   let isModelAway = false;
   let isTextAway = false;
+  let isPlanAway = false;
 
   const routes = async ({ method, url, body }: ApiRequest): Promise<Response | undefined> => {
     const read = /^\/api\/v1\/refs\/([^/?]+)\/(model|diagnostics)/.exec(url);
@@ -120,12 +121,14 @@ export async function twoPeople(files: Files) {
     };
     if (url.endsWith("/edits/preview")) {
       await beforePreview?.();
+      if (isPlanAway) return apiErrorResponse(503, "service_unavailable");
       const { refused, preview } = await plan(operations, extraChanges);
       if (refused === undefined) return json(200, preview);
       const { reason, params } = refused.failure;
       return apiErrorResponse(422, "invalid_edit", { index: refused.index, reason, params });
     }
     if (url.endsWith("/refs/main/edits")) {
+      if (isPlanAway) return apiErrorResponse(409, "ref_changed");
       const parent = head;
       const { preview, after } = await plan(operations, extraChanges);
       if (preview === undefined || preview.planHash !== planHash)
@@ -167,6 +170,10 @@ export async function twoPeople(files: Files) {
     /** The texts and diagrams of a commit cannot be read. */
     textAway: (is: boolean) => {
       isTextAway = is;
+    },
+    /** Nothing can be planned: no preview, and a refused save without one. */
+    planAway: (is: boolean) => {
+      isPlanAway = is;
     },
     text: () => [...at(head).files.values()].join("\n"),
   };
