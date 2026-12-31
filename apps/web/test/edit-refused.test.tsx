@@ -67,6 +67,8 @@ const noteBox = () =>
     .find(({ textContent }) => textContent?.startsWith("Jemand hat hier inzwischen"));
 /** The refusal of a save, as every form says it. */
 const isRefused = () => alerts().some((text) => REFUSED.test(text));
+const hasFocus = () =>
+  noteBox() !== undefined && noteBox()?.parentElement === document.activeElement;
 const REFUSED = /main wurde inzwischen geändert\. Prüfen Sie die neue Vorschau/;
 const input = (label: string | RegExp, within_: HTMLElement = document.body) =>
   within(within_).getByLabelText<HTMLInputElement>(label);
@@ -253,9 +255,9 @@ describe.each(Object.entries(FORMS))("%s, refused, then", (_, one) => {
 
   test("a conflict: the note has the focus, the button waits, then it saves", async () => {
     const { world, user } = await refused(one.conflict);
-    const box = await shown(noteBox);
-    expect(box.parentElement).toBe(document.activeElement);
-    expect(button()?.disabled).toBe(true);
+    // Drawn together; the focus follows a moment later.
+    await shown(() => (button()?.disabled === true ? noteBox() : undefined));
+    await holds(hasFocus);
     await click(user);
     await isSaved(world);
   });
@@ -286,7 +288,7 @@ describe.each(Object.entries(FORMS))("%s, refused, then", (_, one) => {
     const before = noteBox()?.textContent;
     await holds(() => noteBox() !== undefined && noteBox()?.textContent !== before);
     expect(world.sent).toEqual([]);
-    expect(noteBox()?.parentElement).toBe(document.activeElement);
+    await holds(hasFocus);
     await click(user);
     await isSaved(world);
   });

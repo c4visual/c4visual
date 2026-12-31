@@ -146,12 +146,11 @@ describe("„Fachlich verantwortlich“", () => {
     await type("Leitung Logistik");
     await world.colleague(OWNER, 'business_owner "Leitung Vertrieb"');
     await save(user);
-    const box = await shown(noteBox);
+    const button = () => screen.getByRole<HTMLButtonElement>("button", { name: "Speichern" });
+    // Drawn together; the focus follows a moment later.
+    const box = await shown(() => (button().disabled ? noteBox() : undefined));
+    await holds(() => box.parentElement === document.activeElement);
     expect(world.sent).toEqual([]);
-    expect(box.parentElement).toBe(document.activeElement);
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Speichern" }).disabled).toBe(
-      true,
-    );
     await save(user);
     await holds(() => world.sent.length === 1);
     expect(world.text()).toContain("Leitung Logistik");
