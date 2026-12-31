@@ -5,6 +5,7 @@ import {
   applyOperations,
   type CompileResult,
   compile,
+  type RefusedOperation,
 } from "@c4visual/engine";
 import { contentIdOf, diff, documentFileOf, type EditOperation } from "@c4visual/model";
 import { type ApiRequest, apiErrorResponse, json, refInfo } from "./helpers";
@@ -25,6 +26,21 @@ const isText = (path: string) => path.endsWith(".md");
 const sourcesOf = (files: Files) => new Map([...files].filter(([path]) => !isText(path)));
 const documentsOf = (files: Files) =>
   [...files].filter(([path]) => isText(path)).map(([path, text]) => documentFileOf(path, text));
+
+const invalidEdit = ({ index, failure }: RefusedOperation) =>
+  apiErrorResponse(422, "invalid_edit", {
+    index,
+    reason: failure.reason,
+    params: failure.params,
+  });
+
+const refusedByGate = ({ files, introduced }: EditPreview): Response | undefined => {
+  const errors = introduced.filter(({ severity }) => severity === "error");
+  if (errors.length > 0) return apiErrorResponse(422, "compile_errors", { introduced: errors });
+  return files.length === 0
+    ? apiErrorResponse(422, "invalid_changes", { reason: "no-changes" })
+    : undefined;
+};
 
 /** `files` is the first commit, the one the page opens with. */
 export async function twoPeople(files: Files) {
@@ -57,7 +73,10 @@ export async function twoPeople(files: Files) {
       // As the server's (`commitHashOf`): with what the overwritten files held before.
       ...{ baseCommit, planHash: `${applied.planHash}-${was(applied, base.files)}` },
       ...{ parents: {}, steps: {} },
-      files: [...applied.files.keys()].map((path) => ({ path, change: "modified" as const })),
+      files: [
+        ...[...applied.files.keys()].map((path) => ({ path, change: "modified" as const })),
+        ...applied.deleted.map((path) => ({ path, change: "deleted" as const })),
+      ],
       changes: diff(base.result.model, applied.result.model, { renamedKeys: applied.renamedKeys }),
       renamedKeys: applied.renamedKeys,
       introduced: [...applied.introduced],
@@ -80,6 +99,7 @@ export async function twoPeople(files: Files) {
   let isModelAway = false;
   let isTextAway = false;
   let isPlanAway = false;
+  let isSaveAway = false;
 
   const routes = async ({ method, url, body }: ApiRequest): Promise<Response | undefined> => {
     const read = /^\/api\/v1\/refs\/([^/?]+)\/(model|diagnostics)/.exec(url);
@@ -123,20 +143,27 @@ export async function twoPeople(files: Files) {
       await beforePreview?.();
       if (isPlanAway) return apiErrorResponse(503, "service_unavailable");
       const { refused, preview } = await plan(operations, extraChanges);
-      if (refused === undefined) return json(200, preview);
-      const { reason, params } = refused.failure;
-      return apiErrorResponse(422, "invalid_edit", { index: refused.index, reason, params });
+      return refused === undefined ? json(200, preview) : invalidEdit(refused);
     }
     if (url.endsWith("/refs/main/edits")) {
+      if (isSaveAway) return apiErrorResponse(503, "service_unavailable");
       if (isPlanAway) return apiErrorResponse(409, "ref_changed");
       const parent = head;
-      const { preview, after } = await plan(operations, extraChanges);
-      if (preview === undefined || preview.planHash !== planHash)
-        return apiErrorResponse(409, "ref_changed", { preview });
+      // The real server plans before it compares the hash.
+      const { refused, preview, after } = await plan(operations, extraChanges);
+      if (refused !== undefined) return invalidEdit(refused);
+      if (preview.planHash !== planHash) return apiErrorResponse(409, "ref_changed", { preview });
+      const gate = refusedByGate(preview);
+      if (gate !== undefined) return gate;
       sent.push({ kind: "commit", operations });
       return json(200, { ref: "main", commit: await add(after ?? files), parent });
     }
     if (url !== "/api/v1/proposals") return undefined;
+    if (operations.length > 0) {
+      const { refused, preview } = await plan(operations, extraChanges);
+      const answer = refused === undefined ? refusedByGate(preview) : invalidEdit(refused);
+      if (answer !== undefined) return answer;
+    }
     sent.push({ kind: "proposal", operations });
     return json(201, proposal(42, { origin: "form" }));
   };
@@ -170,6 +197,10 @@ export async function twoPeople(files: Files) {
     /** The texts and diagrams of a commit cannot be read. */
     textAway: (is: boolean) => {
       isTextAway = is;
+    },
+    /** Nothing can be saved, though it can be planned. */
+    saveAway: (is: boolean) => {
+      isSaveAway = is;
     },
     /** Nothing can be planned: no preview, and a refused save without one. */
     planAway: (is: boolean) => {

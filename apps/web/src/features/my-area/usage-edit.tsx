@@ -190,10 +190,12 @@ export function UsageEdit(props: UsageEditProps) {
 
   // Refusals of shown fields go under them; everything else is a note.
   const { problem, state } = edit;
+  // One about operations that the form has made anew since would stand under another role.
+  const isAboutThese = JSON.stringify(edit.problemOf) === JSON.stringify(operations);
   const placed =
     problem !== undefined
       ? placeIssues(
-          problem.fields,
+          isAboutThese ? problem.fields : [],
           operations,
           rows,
           editProblemText(problem, edit.options, edit.names),

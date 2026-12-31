@@ -22,7 +22,7 @@ import {
 import { useLocale } from "../../i18n/use-locale";
 import { useAudience } from "../../preferences/audience-provider";
 import { ErrorNote, ProblemNote } from "../edit/edit-panel";
-import { editProblemText } from "../edit/errors";
+import { type EditProblem, editProblemText } from "../edit/errors";
 import { useNewest } from "../edit/newest";
 import {
   SectionEditFooter,
@@ -134,7 +134,16 @@ export function StepLinkEdit(props: StepLinkEditProps) {
     newest,
     typed: JSON.stringify([value, [...touched]]),
   });
-  const { text, names, problem, submitted } = edit;
+  const { text, names, submitted } = edit;
+  // The planner would make a missing step, but for its name. This form makes none: the step is gone.
+  const problem: EditProblem | undefined =
+    edit.problem?.key === "edit.errors.invalid.name_required"
+      ? {
+          ...edit.problem,
+          key: "edit.errors.invalid.not_found_step",
+          params: { process: process.key, step: step.id },
+        }
+      : edit.problem;
   const textOptions = edit.options;
 
   // The form opens on its first field: System, or "ohne IT" while that disables System.
