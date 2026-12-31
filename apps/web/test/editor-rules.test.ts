@@ -66,9 +66,11 @@ import {
   pruneRenamedKeys,
   recordedMoves,
   recordRenamedKeys,
+  typedInto,
   unsavedPaths,
   type WorkingCopyStore,
   withChanges,
+  withOrigins,
   workingCopyChange,
 } from "../src/features/editor/working-copy-store";
 
@@ -757,6 +759,72 @@ describe("working-copy store", () => {
     });
     expect(store.files.has("../evil.c4v")).toBe(false);
     expect(store.moves).toEqual({});
+  });
+});
+
+describe("where the texts come from (#1074)", () => {
+  const load = (ref = "main") =>
+    createWorkingCopyStore(ref, {
+      ...{ ref, commit: COMMIT },
+      files: [
+        { path: "catalog/a.c4v", content: "a" },
+        { path: "catalog/b.c4v", content: "b" },
+      ],
+    });
+
+  test("each text that is loaded, moved or discarded has an origin of its own; typing keeps the ones there are", () => {
+    const [loading, discard, move] = [{ is: "load" }, { is: "discard" }, { is: "move" }];
+    const loaded = withOrigins(undefined, load(), loading) as WorkingCopyStore;
+    expect(loaded.origins).toEqual(
+      new Map([
+        ["catalog/a.c4v", loading],
+        ["catalog/b.c4v", loading],
+      ]),
+    );
+    const typed = editFile(loaded, "catalog/a.c4v", "ax");
+    expect(typed.origins).toBe(loaded.origins);
+
+    // Only the text that changes.
+    const discarded = withOrigins(typed, discardChanges(typed), discard);
+    expect(discarded?.origins?.get("catalog/a.c4v")).toBe(discard);
+    expect(discarded?.origins?.get("catalog/b.c4v")).toBe(loading);
+
+    const moved = moveFile(typed, "catalog/a.c4v", "catalog/c.c4v");
+    if (!moved.ok) throw new Error(moved.problem);
+    expect([...(withOrigins(typed, moved.store, move)?.origins ?? [])]).toEqual([
+      ["catalog/b.c4v", loading],
+      ["catalog/c.c4v", move],
+    ]);
+  });
+
+  test("what is typed on a text that has just been replaced does not take the newer one back", () => {
+    const [loading, newer] = [{ is: "load" }, { is: "newer commit" }];
+    const loaded = withOrigins(undefined, load(), loading) as WorkingCopyStore;
+    // A colleague's text comes in; the editor still shows the one before, and somebody types into that.
+    const updated = withOrigins(
+      loaded,
+      editFile(loaded, "catalog/a.c4v", "a, theirs"),
+      newer,
+    ) as WorkingCopyStore;
+    expect(typedInto(updated, "catalog/a.c4v", "ax", loading)).toBe(updated);
+    // Once the editor has it, typing goes on.
+    const typed = typedInto(updated, "catalog/a.c4v", "a, theirsx", newer);
+    expect(typed.files.get("catalog/a.c4v")).toBe("a, theirsx");
+    // Another file is not concerned.
+    expect(typedInto(updated, "catalog/b.c4v", "bx", loading).files.get("catalog/b.c4v")).toBe(
+      "bx",
+    );
+  });
+
+  test("another ref's texts are all from elsewhere, also equal ones; a store that stays the same stays the same", () => {
+    const [one, two] = [{ is: "one" }, { is: "two" }];
+    const main = withOrigins(undefined, load(), one);
+    expect([...(withOrigins(main, load("scenario/x"), two)?.origins?.values() ?? [])]).toEqual([
+      two,
+      two,
+    ]);
+    expect(withOrigins(main, main, two)).toBe(main);
+    expect(withOrigins(main, undefined, two)).toBeUndefined();
   });
 });
 

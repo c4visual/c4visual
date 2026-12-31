@@ -29,7 +29,13 @@ import type { EditTextOptions } from "../edit/labels";
 import type { EditFieldIssue } from "../edit/operations";
 import { type EditPreviewChip, editPreviewText } from "../edit/preview-text";
 import type { EditSubmitKind } from "../edit/submit";
-import { type EditContext, shownFailure, useEditPreview, useEditSubmit } from "../edit/use-edit";
+import {
+  type EditContext,
+  retryFailure,
+  shownFailure,
+  useEditPreview,
+  useEditSubmit,
+} from "../edit/use-edit";
 import { useWorkspaceFile } from "../views/compiled";
 import { nameOf } from "../views/names";
 import { Chip } from "../views/ui/panel";
@@ -161,11 +167,7 @@ export function PromoteDialog(props: {
     setSending(kind);
     submit.submit(reviewSubmitRequest(kind, state, shownTitle, suggestedTitle));
   };
-  const retry = () => {
-    if (isOfPreview || submit.problem === undefined) retryPreview();
-    else if (sending === "propose") submit.retryProposal();
-    else send(sending);
-  };
+  const retry = () => retryFailure({ isOfPreview, retryPreview, submit, sending, send });
   const { submitted } = submit;
   const department = element.provenance.department;
 

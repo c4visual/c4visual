@@ -506,6 +506,22 @@ describe("the ref moved under unsaved work", () => {
     expect(editorProps().files.get(ACTORS)).toBe(THEIRS_ACTORS);
   });
 
+  test("letters typed into the text from before, in the moment the new head arrives, do not take it back (#1074)", async () => {
+    const { commitElsewhere, refetch } = await openEditor();
+    const { files, origins } = editorProps();
+    const before = files.get(SYSTEMS) as string;
+    const theirs = `${before}// Von der Kollegin\n`;
+    commitElsewhere({ [SYSTEMS]: theirs });
+    await refetch();
+    await shown(() => (editorProps().files.get(SYSTEMS) === theirs ? true : null));
+    // The surface has not taken it yet: it still names the text it shows.
+    act(() => editorProps().onChange(SYSTEMS, `x${before}`, origins?.get(SYSTEMS)));
+    expect(editorProps().files.get(SYSTEMS)).toBe(theirs);
+    // Now it has.
+    act(() => editorProps().onChange(SYSTEMS, `x${theirs}`, editorProps().origins?.get(SYSTEMS)));
+    expect(editorProps().files.get(SYSTEMS)).toBe(`x${theirs}`);
+  });
+
   test("without unsaved work the page follows the new head; Verwerfen under a new head follows it", async () => {
     const app = await openEditor();
     app.commitElsewhere({ [ACTORS]: THEIRS_ACTORS });

@@ -37,6 +37,7 @@ describe("Monaco that cannot be loaded", () => {
     const onReady = vi.fn();
     const props: CodeEditorProps = {
       files: new Map([["catalog/systems.c4v", 'system erp "ERP"\n']]),
+      origins: undefined,
       path: "catalog/systems.c4v",
       readOnly: false,
       readOnlyMessage: "read-only",

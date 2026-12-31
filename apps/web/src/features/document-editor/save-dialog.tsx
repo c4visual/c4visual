@@ -217,9 +217,12 @@ export function SaveDocumentDialog(props: {
     editProblem(error, { ...context, ref: currentRef, operations: [] });
   const failure = shownFailure(submit.problem, state);
   const failed = alone
-    ? save.error === null || save.error instanceof TextChangedError
+    ? save.error instanceof TextChangedError
       ? undefined
-      : problemOf(save.error)
+      : save.error === null
+        ? // Only the text is left since, and the save that was refused is not answered yet.
+          submit.problem
+        : problemOf(save.error)
     : unread !== undefined
       ? { ...problemOf(unread.error), retry: true }
       : failure.problem;
@@ -258,6 +261,7 @@ export function SaveDocumentDialog(props: {
     const goes = (await isWriter()) && (await isPrepared());
     setWaiting(false);
     if (!goes) return;
+    if (alone) submit.reset();
     if (alone) save.mutate({ kind, title: proposalTitle(shownTitle, suggested) });
     else if (state.status === "ready")
       submit.submit({

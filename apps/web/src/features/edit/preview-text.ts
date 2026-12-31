@@ -35,6 +35,7 @@ import {
 import { shortCommit } from "../../lib/refs";
 import { type DiagnosticLabels, diagnosticMessage, type PreviewNames } from "../diagnostics/render";
 import { proposalTitle } from "../editor/save";
+import { findElement } from "../views/text";
 import type { ChipTone } from "../views/ui/panel";
 import {
   type EditTextOptions,
@@ -508,19 +509,36 @@ export function summaryText(
   summary: OperationSummary,
   names: PreviewNames,
   options: EditTextOptions,
-  /** What the plan removes: a document that belongs elsewhere as well by now stays, whatever the person has decided. */
+  /** What the plan removes, where one is known. `options.model` is then the one it was planned on. */
   removed?: ReadonlySet<string>,
 ): string {
   const text = operationText(summary, names, options);
   // What happens to the documents of a step or a process that goes, as the person decided (#562).
-  const chosen = summary.params.removeDocuments;
-  const [going, staying] = [true, false].map((goes) =>
-    Array.isArray(chosen)
-      ? chosen.filter((key) => (removed === undefined || removed.has(key)) === goes)
-      : [],
-  ) as [string[], string[]];
+  const documentsIn = (value: unknown) =>
+    Array.isArray(value) ? (value as readonly string[]) : [];
+  const { process, step } = summary.params;
+  const [chosen, kept] = [summary.params.removeDocuments, summary.params.keepDocuments].map(
+    documentsIn,
+  ) as [readonly string[], readonly string[]];
+  const going = chosen.filter((key) => removed === undefined || removed.has(key));
+  // The plan is known: one that is gone by now is neither deleted nor kept, and one that has another place stays there, whatever was decided. One that only lost its places stays for the department.
+  const placesOf = (key: string) => {
+    const document = options.model === undefined ? undefined : findElement(options.model, key);
+    return document?.kind === "document" ? document.describes : undefined;
+  };
+  const isElsewhere = (key: string) =>
+    placesOf(key)?.some(
+      (place) => place.target !== process || (typeof step === "string" && place.step !== step),
+    ) === true;
+  const staying = [...kept, ...chosen.filter((key) => !going.includes(key))].filter(
+    (key) => placesOf(key) !== undefined,
+  );
   const { keepDocuments, removeDocuments, stayingDocuments } = interpolate(
-    { ...summary.params, removeDocuments: going, stayingDocuments: staying },
+    {
+      ...{ ...summary.params, removeDocuments: going },
+      keepDocuments: removed === undefined ? kept : staying.filter((key) => !isElsewhere(key)),
+      stayingDocuments: removed === undefined ? [] : staying.filter(isElsewhere),
+    },
     headLabels(options, names),
     options,
   );

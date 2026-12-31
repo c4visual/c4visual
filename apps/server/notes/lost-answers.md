@@ -40,8 +40,8 @@ sends a save again, so none can stop it: that is why the server has to remember.
   "the current password is wrong", "the one-time password is no longer valid" and "this username is taken" therefore name that case, too. The server's check of a password knows nothing of this.
 - **Merge and refresh** need nothing more: they are fenced by the heads in their request, so a second one without an id is refused
   (`proposal_not_open`, `proposal_changed`), as before.
-- **Stopping:** the server waits for these saves (`preClose`), also when their connection is gone. Without the header it does not. One whose request was accepted before and whose body came in after that begins later: so it waits twice more, 7 seconds at
-  most each, when no request is open any more and right before the database closes; then none begins any more (#1022). The Compose files give it 30 seconds (`stop_grace_period`), as Kubernetes does.
+- **Stopping** ([its own note](stopping.md)): the server waits for these saves, also when their connection is gone. Without the header it does not. One whose request was accepted before
+  and whose body came in after that begins later: so it waits twice more, 7 seconds at most each, when no request is open any more and right before the database closes; then none begins any more (#1022).
 - **An answer that was too large to keep:** the second request gets 409 `conflict` with `AnsweredDetails`. That is no refusal; the page says that it does not know (#1022). A page of 0.6.6 or older takes it for a refusal, as before.
 - Proposals of the guided forms carry an id of their own as well (`requestId`), kept with the proposal: sent again after a restart,
   they still find the one they made.

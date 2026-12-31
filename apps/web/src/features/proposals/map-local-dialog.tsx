@@ -27,7 +27,13 @@ import { type EditTextOptions, interpolate, NO_NAMES, plannedLabels } from "../e
 import { useNewest } from "../edit/newest";
 import { NOTHING_SINCE, type Since, SinceNote, useSincePause } from "../edit/since-note";
 import type { EditSubmitKind } from "../edit/submit";
-import { type EditContext, shownFailure, useEditPreview, useEditSubmit } from "../edit/use-edit";
+import {
+  type EditContext,
+  retryFailure,
+  shownFailure,
+  useEditPreview,
+  useEditSubmit,
+} from "../edit/use-edit";
 import { dslPath, nameOf } from "../views/names";
 import { enumLabel, usePlainT } from "../views/text";
 import { Chip } from "../views/ui/panel";
@@ -178,11 +184,7 @@ export function MapDialog(props: {
     setSending(kind);
     submit.submit(reviewSubmitRequest(kind, state, shownTitle, suggestedTitle));
   };
-  const retry = () => {
-    if (isOfPreview || submit.problem === undefined) retryPreview();
-    else if (sending === "propose") submit.retryProposal();
-    else send(sending);
-  };
+  const retry = () => retryFailure({ isOfPreview, retryPreview, submit, sending, send });
   const { submitted } = submit;
   const suggested = target !== undefined && target === item.similar;
 
