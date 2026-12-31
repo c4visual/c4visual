@@ -62,11 +62,12 @@ next. It is a direction, not a promise of dates.
   export.
 - **Import and tooling.** Spreadsheet import of system inventories, interface lists, Stammdaten
   matrices, KPI handbooks and table lists; the `c4visual` command line for CI; an MCP server for
-  AI clients; API tokens; the VS Code extension on the Visual Studio Marketplace; a read-only
-  demo company.
+  AI clients; API tokens; the VS Code extension on the Visual Studio Marketplace; a demo company in
+  German or English, also read-only beside your own data.
 - **Operations.** One Docker image with PostgreSQL and a git volume per company, and an optional second container, run with Docker
   Compose or the Kubernetes reference manifests, sign-in with the company login (OIDC) or local
-  accounts, a push mirror, email notifications, audit, branding and colour profiles
+  accounts, a push mirror, email notifications, audit, branding and colour profiles, and a support file for whoever
+  helps with a problem, without data of the company
   ([deployment](../operate/install.md)).
 
 ## Ideas for later
