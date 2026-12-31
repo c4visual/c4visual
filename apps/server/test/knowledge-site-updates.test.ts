@@ -1,5 +1,4 @@
 // Reading a site again, by a click or by a schedule (#663): when it begins, what it waits for, and when it goes live by itself.
-import type { SiteLicence } from "@c4visual/api-contract";
 import { and, eq, sql } from "drizzle-orm";
 import { describe, expect, test } from "vitest";
 import { knowledgeSites, knowledgeSources, knowledgeStates } from "../src/db/schema.ts";
@@ -557,35 +556,44 @@ describe("a site that a person has read again by „Seiten aus dem Internet lese
 
   // Over its interface a MediaWiki names both, page by page only the address.
   const [X, Y] = [BY, NC];
-  const licence = (name: string | null, address: string | null) => ({ name, address });
-  const licenceNow = async (w: Awaited<ReturnType<typeof world>>, now: SiteLicence | null) => {
-    const { id } = await w.state();
-    await w.server.db
-      .update(knowledgeSites)
-      .set({ licence: now })
-      .where(eq(knowledgeSites.state, id));
+  const site = new URL(START).origin;
+  const overInterface = {
+    ...{ way: "interface" as const, interface: `${site}/api.php`, articles: `${START}$1` },
+    ...{ nameSpaces: [0], languages: [], language: null, home: null, coveredBy: null },
   };
-  /** A wiki whose state in use names this one. */
-  const inUse = async (named: SiteLicence | null) => {
+  const told = (name: string | null, address: string | null) => ({
+    licence: { name, address },
+    mediaWiki: name === null ? null : overInterface,
+  });
+  const withoutName = (address: string | null) => ({
+    ...{ licence: { name: null, address }, mediaWiki: overInterface },
+  });
+  type Told = ReturnType<typeof told>;
+  /** A wiki whose state in use was told this. */
+  const inUse = async (before: Told) => {
     const w = await world();
-    await w.server.db.update(knowledgeSites).set({ licence: named });
+    await w.server.db.update(knowledgeSites).set(before);
     return w;
   };
-  const readUnder = async (w: Awaited<ReturnType<typeof world>>, now: SiteLicence | null) => {
+  const readUnder = async (w: Awaited<ReturnType<typeof world>>, now: Told) => {
     await w.readAll(await w.start());
-    await licenceNow(w, now);
+    const { id } = await w.state();
+    await w.server.db.update(knowledgeSites).set(now).where(eq(knowledgeSites.state, id));
   };
 
   test.each([
-    ["the name is missing now", licence("A", X), licence(null, X), false],
-    ["the name was missing before", licence(null, X), licence("A", X), false],
-    ["two names at one address", licence("A", X), licence("B", X), true],
-    ["a name on one side, and another address", licence("A", X), licence(null, Y), true],
-    ["one name at two addresses", licence("A", X), licence("A", Y), true],
-    ["the address is missing now", licence("A", X), licence("A", null), true],
-    ["a name without an address, and none now", licence("A", null), licence(null, null), true],
-    ["two names without an address", licence("A", null), licence("B", null), true],
-    ["one name without an address", licence("A", null), licence("A", null), false],
+    ["page by page the name is missing now", told("A", X), told(null, X), false],
+    ["page by page the name was missing before", told(null, X), told("A", X), false],
+    ["over the interface it is missing now", told("A", X), withoutName(X), true],
+    ["over the interface it was missing before", withoutName(X), told("A", X), true],
+    ["missing both ways", withoutName(X), told(null, X), false],
+    ["two names at one address", told("A", X), told("B", X), true],
+    ["a name on one side, and another address", told("A", X), told(null, Y), true],
+    ["one name at two addresses", told("A", X), told("A", Y), true],
+    ["the address is missing now", told("A", X), told("A", null), true],
+    ["a name without an address, and none now", told("A", null), told(null, null), true],
+    ["two names without an address", told("A", null), told("B", null), true],
+    ["one name without an address", told("A", null), told("A", null), false],
   ])("%s", async (_, before, now, isAsked) => {
     const w = await inUse(before);
     await readUnder(w, now);
@@ -593,28 +601,28 @@ describe("a site that a person has read again by „Seiten aus dem Internet lese
   });
 
   test("a name that comes back as another one is seen, however often it was missing between", async () => {
-    const w = await inUse(licence("A", X));
-    await readUnder(w, licence(null, X));
+    const w = await inUse(told("A", X));
+    await readUnder(w, told(null, X));
     await use(w, false);
     // Once more, by itself.
     await w.click();
     await w.readAll(await w.take("wiki"), ALL, { licence: X });
     expect((await w.states()).at(-1)).toBe("live person");
-    await readUnder(w, licence("B", X));
-    expect((await use(w, true)).held).toMatchObject({ licenceBefore: licence("A", X) });
+    await readUnder(w, told("B", X));
+    expect((await use(w, true)).held).toMatchObject({ licenceBefore: told("A", X).licence });
     // Confirmed with the basis: from here on this one is the last.
-    await readUnder(w, licence("B", X));
+    await readUnder(w, told("B", X));
     await use(w, false);
   });
 
   test("a name goes along with no other licence, and not with a state that was refused", async () => {
-    const w = await inUse(licence("A", X));
-    await readUnder(w, licence(null, Y));
+    const w = await inUse(told("A", X));
+    await readUnder(w, told(null, Y));
     await use(w, true);
-    await readUnder(w, licence("B", Y));
+    await readUnder(w, told("B", Y));
     const { id: state } = await w.state();
     await w.call(w.expert, "POST", `${w.id}/state/refuse`, { state });
-    await readUnder(w, licence("C", Y));
+    await readUnder(w, told("C", Y));
     expect((await use(w, false)).held).toBeNull();
   });
 
@@ -678,8 +686,11 @@ describe("a site that a person has read again by „Seiten aus dem Internet lese
     await w.click();
     const run = await w.take("wiki");
     await w.readAll(run, ALL, { licence: NC });
-    // As between the end of the reading and what is written down of it.
+    // As between the end of the reading and what is written down of it: not all reasons are known, and the page offers nothing yet.
     await w.server.db.update(knowledgeSites).set({ heldFor: null });
+    expect(await w.about()).toMatchObject({ settling: true, held: null });
+    await w.server.db.execute(sql`
+      update knowledge_states set ended_at = ended_at - interval '10 minutes' where status = 'complete'`);
     expect((await use(w, true)).held).toMatchObject({ isUpdate: true });
   });
 });

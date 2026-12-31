@@ -155,16 +155,20 @@ export const EMPTY_REPORT: KnowledgeReport = {
 export const pageKey = (reference: string) =>
   createHash("sha256").update(reference).digest("hex").slice(0, 32);
 
+type Told = Pick<typeof knowledgeSites.$inferSelect, "licence" | "mediaWiki">;
+
 /**
- * One that was not told, and one that has neither name nor address, name nothing. Page by page a MediaWiki names only the address of its licence, over its interface the name as well: at the
- * same address a missing name makes no other one, but two names do.
+ * One that was not told, and one that has neither name nor address, name nothing. Page by page a site names only the address of its licence, a MediaWiki over its interface the name as well: at
+ * the same address a name that a reading page by page lacks makes no other licence. When the interface names none any more, it does: the container then leaves out the pictures the licence covered.
  */
-const isSameLicence = (a: SiteLicence | null, b: SiteLicence | null) => {
-  const [name, other] = [a?.name ?? null, b?.name ?? null];
-  const address = a?.address ?? null;
-  if (address !== (b?.address ?? null)) return false;
-  return name === other || (address !== null && (name === null || other === null));
-};
+function isSameLicence(a: Told, b: Told): boolean {
+  const [name, other] = [a.licence?.name ?? null, b.licence?.name ?? null];
+  const address = a.licence?.address ?? null;
+  if (address !== (b.licence?.address ?? null)) return false;
+  if (name === other) return true;
+  const lacks = name === null ? a : other === null ? b : undefined;
+  return address !== null && lacks !== undefined && lacks.mediaWiki?.way !== "interface";
+}
 
 export interface Licences {
   readonly before: SiteLicence | null;
@@ -184,7 +188,11 @@ export async function licencesOf(
 ): Promise<Licences | undefined> {
   if (live === null) return undefined;
   const rows = await db
-    .select({ state: knowledgeSites.state, licence: knowledgeSites.licence })
+    .select({
+      state: knowledgeSites.state,
+      licence: knowledgeSites.licence,
+      mediaWiki: knowledgeSites.mediaWiki,
+    })
     .from(knowledgeSites)
     .where(inArray(knowledgeSites.state, [prepared, live]));
   const [now, before] = [prepared, live].map((state) => rows.find((row) => row.state === state));
@@ -192,7 +200,7 @@ export async function licencesOf(
   return {
     before: before.licence,
     now: now.licence,
-    isOther: !isSameLicence(before.licence, now.licence),
+    isOther: !isSameLicence(before, now),
   };
 }
 

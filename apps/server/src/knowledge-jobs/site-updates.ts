@@ -320,13 +320,15 @@ export class SiteUpdates {
     if (open.status === "filling") return { open: open.id, settling: true, held: null };
     // What cannot be settled for whatever reason does not bar a person for ever.
     const isRecent = (open.endedAt?.getTime() ?? Infinity) > this.now().getTime() - SETTLING_MS;
-    const settling = site.heldFor === null && site.isUpdate && liveState !== null && isRecent;
+    // Until then not all reasons are known, so none is told.
+    if (site.heldFor === null && site.isUpdate && liveState !== null && isRecent)
+      return { open: open.id, settling: true, held: null };
     const licences = await licencesOf(this.db, open.id, liveState);
     const isOther = licences?.isOther === true;
-    if (site.heldFor === null && !isOther) return { open: open.id, settling, held: null };
+    if (site.heldFor === null && !isOther) return { open: open.id, settling: false, held: null };
     return {
       open: open.id,
-      settling,
+      settling: false,
       held: {
         isUpdate: site.isUpdate,
         // What was written down says why an update waits; whether the basis is asked for, the server decides anew when the state is used, and the page has to do the same.
