@@ -8611,6 +8611,7 @@
       "take_one": "Accept {{count}} proposal",
       "take_other": "Accept {{count}} proposals",
       "title": "Proposals of a Word import",
+      "understood": "Got it",
       "unknown": "The connection to the server broke off. It is not known which proposals were still merged; the list shows it once it has reloaded."
     },
     "interview": {

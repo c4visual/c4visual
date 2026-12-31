@@ -8611,6 +8611,7 @@
       "take_one": "{{count}} Vorschlag übernehmen",
       "take_other": "{{count}} Vorschläge übernehmen",
       "title": "Vorschläge eines Word-Imports",
+      "understood": "Verstanden",
       "unknown": "Die Verbindung zum Server ist abgebrochen. Welche Vorschläge noch übernommen wurden, ist nicht bekannt; die Liste zeigt es, sobald sie neu geladen ist."
     },
     "interview": {

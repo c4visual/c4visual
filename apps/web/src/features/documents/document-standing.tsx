@@ -166,11 +166,13 @@ export function StandingNote(props: {
   const click = useConfirmation(currentRef, document, () => box.current?.focus());
   const queryClient = useQueryClient();
   // The page loads itself again, also with another text under the eyes of whoever reads it. „Gilt weiterhin“ is for the one they
-  // have seen: what the page was opened with, up to its first answer, or what they say they have read since (#1046).
+  // have seen: what the page showed first, also from the answer of an earlier visit, or what they say they have read since (#1046).
   const { settled = true } = props;
-  const [seen, setSeen] = useState({ confirm, settled });
-  if (!seen.settled && (settled || seen.confirm !== confirm)) setSeen({ confirm, settled });
-  const isOther = confirm !== null && confirm !== seen.confirm;
+  const [seen, setSeen] = useState(confirm);
+  /** Once the page knows that its text is the one of now. */
+  const [isSettled, setIsSettled] = useState(settled);
+  if (settled && !isSettled) setIsSettled(true);
+  const isOther = confirm !== null && confirm !== seen;
   /** The one the page has said to be another, and whether it was not the first. */
   const [told, setTold] = useState<{ confirm: string; again: boolean }>();
   if (isOther && told?.confirm !== confirm) setTold({ confirm, again: told !== undefined });
@@ -179,7 +181,7 @@ export function StandingNote(props: {
     if (hasSeen) seesStanding(queryClient, currentRef, document.key, confirm);
   }, [hasSeen, queryClient, currentRef, document.key, confirm]);
   const read = () => {
-    setSeen({ confirm, settled: true });
+    setSeen(confirm);
     setTold(undefined);
     click.reset();
     box.current?.focus();
@@ -259,7 +261,7 @@ export function StandingNote(props: {
             <ConfirmButton
               click={click}
               confirm={confirm}
-              isLoading={!seen.settled}
+              isLoading={!isSettled}
               read={isOther ? read : undefined}
             />
           )}
@@ -271,7 +273,7 @@ export function StandingNote(props: {
           <ConfirmButton
             click={click}
             confirm={confirm}
-            isLoading={!seen.settled}
+            isLoading={!isSettled}
             read={isOther ? read : undefined}
           />
         </div>

@@ -3,10 +3,12 @@
 import type { MergeImportProposalsRequest, ProposalListItem } from "@c4visual/api-contract";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
+import { IMPORT_MARKS } from "../src/features/proposals/queries";
+import { sessionQuery } from "../src/lib/api";
 import { type ApiRequest, json, renderApp, session } from "./helpers";
 import { page, proposal, proposalRoutes } from "./proposal-fixtures";
 import { reviewRoutes } from "./review-fixtures";
-import { holds, shown } from "./settle";
+import { holds, macrotask, shown } from "./settle";
 
 const IMPORT = "00000000-0000-4000-8000-000000000001";
 const item = (number: number, more: Partial<ProposalListItem> = {}) =>
@@ -349,9 +351,11 @@ describe("the proposals of one Word import", () => {
     await act(() => queryClient.invalidateQueries());
     await shown(() => screen.queryByText(/^#22 hat sich geändert, seit Sie ihn markiert haben/));
     expect([21, 22, 23].map(isMarked)).toEqual([true, undefined, true]);
-    // Without any mark it is no matter any more.
-    await user.click(screen.getByRole("checkbox", { name: /^Alle markieren/ }));
+    // It has no box any more, so the note itself can be put away. The marks of the others stay.
+    await user.click(screen.getByRole("button", { name: "Verstanden" }));
     expect(screen.queryByText(/^#22 hat sich geändert/)).toBeNull();
+    expect([21, 22, 23].map(isMarked)).toEqual([true, undefined, true]);
+    expect(document.activeElement?.textContent).toBe("2 Vorschläge übernehmen");
   });
 
   test("also when it was the only one that could be marked", async () => {
@@ -364,6 +368,83 @@ describe("the proposals of one Word import", () => {
     await act(() => queryClient.invalidateQueries());
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() => expect(document.activeElement?.textContent).toMatch(/^#21 hat sich/));
+    // None is left that could be marked.
+    expect(screen.queryByRole<HTMLInputElement>("checkbox")?.disabled ?? true).toBe(true);
+    await user.click(screen.getByRole("button", { name: "Verstanden" }));
+    expect(screen.queryByText(/^#21 hat sich/)).toBeNull();
+  });
+
+  describe("a run outlives the list it was begun in", () => {
+    /** A run whose first answer waits for `go`, and that needs a second request. */
+    async function begun() {
+      let go = (_: Response) => {};
+      const given = await app((_, call) =>
+        call === 1
+          ? new Promise<Response>((done) => {
+              go = done;
+            })
+          : json(200, { merged: merged([22, 23]), refused: [], waiting: [] }),
+      );
+      await accept(given.user);
+      await holds(() => given.merges.length === 1);
+      return {
+        ...given,
+        first: () =>
+          act(async () => go(json(200, { merged: merged([21]), refused: [], waiting: [22, 23] }))),
+      };
+    }
+    const PROGRESS = "0 von 3 Vorschlägen bearbeitet";
+
+    test("whoever comes back finds its progress, locked boxes, and then its result", async () => {
+      const { user, router, merges, first } = await begun();
+      const { href } = router.state.location;
+      await user.click(screen.getByRole("link", { name: "Dokumente 22" }));
+      await waitFor(() => expect(screen.queryByRole("checkbox")).toBeNull());
+      await act(() => router.navigate({ href }));
+      await screen.findByRole("link", { name: "Dokumente 21" });
+      expect(screen.getByText(PROGRESS)).toBeDefined();
+      const boxes = screen.getAllByRole<HTMLInputElement>("checkbox");
+      expect(boxes.map(({ disabled }) => disabled)).toEqual(boxes.map(() => true));
+      expect(screen.queryByRole("button", { name: /übernehmen$/ })).toBeNull();
+      await first();
+      await shown(() => screen.queryByText("3 Vorschläge übernommen."));
+      expect(screen.queryByText(PROGRESS)).toBeNull();
+      expect(merges.map(({ proposals }) => proposals.map(({ number }) => number))).toEqual([
+        [21, 22, 23],
+        [22, 23],
+      ]);
+    });
+
+    test.each([
+      ["another person", (id: string) => `${id}-other`],
+      ["nobody", () => undefined],
+    ])("it stops when %s is signed in by then", async (_, next) => {
+      const { queryClient, merges, first } = await begun();
+      const before = queryClient.getQueryData(sessionQuery.queryKey);
+      if (before === undefined) throw new Error("no session");
+      const id = next(before.user.id);
+      act(() => {
+        if (id === undefined) queryClient.removeQueries({ queryKey: sessionQuery.queryKey });
+        else {
+          const user = { ...before.user, id };
+          queryClient.setQueryData(sessionQuery.queryKey, { ...before, user });
+        }
+      });
+      await first();
+      await macrotask();
+      expect(merges).toHaveLength(1);
+      expect(queryClient.getQueryData([...IMPORT_MARKS, IMPORT])).toBeUndefined();
+    });
+
+    test("and when the same person has signed out and in again meanwhile", async () => {
+      const { queryClient, merges, first } = await begun();
+      // What a sign-out drops.
+      act(() => queryClient.removeQueries({ queryKey: IMPORT_MARKS }));
+      await first();
+      await macrotask();
+      expect(merges).toHaveLength(1);
+      expect(queryClient.getQueryData([...IMPORT_MARKS, IMPORT])).toBeUndefined();
+    });
   });
 
   test("the list without the filter offers no marks", async () => {

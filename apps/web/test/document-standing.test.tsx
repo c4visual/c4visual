@@ -382,15 +382,28 @@ describe("the page is loaded again with another text (#1046)", () => {
     expect(holds()).toBeNull();
   });
 
-  test("a page that opens with an older text waits for the one of now, and that one is seen", async () => {
-    const { load, router, seen } = await page("seal");
-    await router.navigate({ to: "/r/$ref/instructions", params: { ref: "main" } });
-    await waitFor(() => expect(standing()).toBeNull());
-    await load("other");
-    await router.navigate({ to: "/r/$ref/e/documents/$key", params: { ref: "main", key: KEY } });
-    await waitFor(() => expect(seen()).toBe("other"));
+  test("a page that opens with the text of an earlier visit: that one was seen, not the one that takes its place", async () => {
+    const { load, router, seen, read } = await page("seal");
+    const leave = async () => {
+      await router.navigate({ to: "/r/$ref/instructions", params: { ref: "main" } });
+      await waitFor(() => expect(standing()).toBeNull());
+    };
+    const back = () =>
+      router.navigate({ to: "/r/$ref/e/documents/$key", params: { ref: "main", key: KEY } });
+    // The same one is no news.
+    await leave();
+    await back();
+    await waitFor(() => expect((holds() as HTMLButtonElement | null)?.disabled).toBe(false));
     expect(screen.queryByText(OTHER)).toBeNull();
-    expect(holds()).not.toBeNull();
+    await leave();
+    await load("other");
+    await back();
+    await screen.findByText(OTHER);
+    expect(holds()).toBeNull();
+    expect(seen()).toBe("seal");
+    await read();
+    expect(seen()).toBe("other");
+    expect((holds() as HTMLButtonElement).disabled).toBe(false);
   });
 });
 

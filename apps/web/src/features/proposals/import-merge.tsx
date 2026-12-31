@@ -25,6 +25,7 @@ import {
   isOutcomeUnknown,
   refQueryKey,
   refsQuery,
+  sessionQuery,
   useSession,
 } from "../../lib/api";
 import { cn } from "../../lib/utils";
@@ -57,30 +58,35 @@ export interface ImportMergeOutcome {
   readonly broken?: "network" | "forbidden" | "unknown" | "failed" | undefined;
 }
 
-/** By number, with the head the list showed at the mark. */
-type Chosen = ReadonlyMap<number, string>;
-const NONE: Chosen = new Map();
+/** What is known of one import while the page of the browser is open. */
+interface Kept {
+  /** By number, with the head the list showed at the mark. */
+  readonly chosen: ReadonlyMap<number, string>;
+  /** A run that is under way: nothing is marked and no other one begins until it has ended. */
+  readonly pending?: ImportMarks["pending"];
+  /** Which run that is. A symbol: the cache copies plain objects. */
+  readonly run?: symbol | undefined;
+  /** What became of the last run. */
+  readonly outcome?: ImportMergeOutcome | undefined;
+}
+const NOTHING: Kept = { chosen: new Map() };
+
+const keyOf = (wordImport: string) => [...IMPORT_MARKS, wordImport];
+const keptOf = (client: QueryClient, wordImport: string) =>
+  client.getQueryData<Kept>(keyOf(wordImport)) ?? NOTHING;
 
 /**
- * Changes the marks of one import. They stay while the page of the browser is open: the note on one that has moved on sends people
- * to its page, and they come back to the others (#1046).
+ * Changes what is kept of one import. It outlives the list: the note on a proposal that has moved on sends people to its page, and
+ * they come back to the marks of the others, or to a run that has gone on meanwhile (#1046).
  */
-const choose = (
-  client: QueryClient,
-  wordImport: string,
-  change: (chosen: Map<number, string>) => void,
-) =>
-  client.setQueryData<Chosen>([...IMPORT_MARKS, wordImport], (before) => {
-    const next = new Map(before);
-    change(next);
-    return next;
-  });
+const keep = (client: QueryClient, wordImport: string, change: (kept: Kept) => Partial<Kept>) =>
+  client.setQueryData<Kept>(keyOf(wordImport), (kept = NOTHING) => ({ ...kept, ...change(kept) }));
 
 /**
- * The marks of one import. Not by `useQuery`, which hears of a change a tick later: by then React has set the box that was clicked
- * back to its old value.
+ * What is kept of one import. Not by `useQuery`, which hears of a change a tick later: by then React has set the box that was
+ * clicked back to its old value.
  */
-function useChosen(client: QueryClient, wordImport: string): Chosen {
+function useKept(client: QueryClient, wordImport: string): Kept {
   return useSyncExternalStore(
     useCallback(
       (changed: () => void) =>
@@ -89,7 +95,7 @@ function useChosen(client: QueryClient, wordImport: string): Chosen {
         }),
       [client],
     ),
-    () => client.getQueryData<Chosen>([...IMPORT_MARKS, wordImport]) ?? NONE,
+    () => keptOf(client, wordImport),
   );
 }
 
@@ -101,9 +107,7 @@ export function useImportMerge(
   const { audience } = useAudience();
   const session = useSession().data;
   const role = session?.role;
-  const chosen = useChosen(queryClient, wordImport ?? "");
-  const [pending, setPending] = useState<ImportMarks["pending"]>();
-  const [outcome, setOutcome] = useState<{ of: string; outcome: ImportMergeOutcome }>();
+  const { chosen, pending, outcome } = useKept(queryClient, wordImport ?? "");
   const may =
     audience === "expert" && role != null && roleAllows(ROUTES.mergeImportProposals.role, role);
   const offers = useMemo(
@@ -134,19 +138,40 @@ export function useImportMerge(
   );
   const mark = (numbers: readonly number[], on: boolean) => {
     if (wordImport === undefined) return;
-    choose(queryClient, wordImport, (next) => {
+    keep(queryClient, wordImport, (kept) => {
+      if (kept.pending !== undefined) return {};
+      const next = new Map(kept.chosen);
       for (const { number, head } of offers)
         if (numbers.includes(number)) {
           if (on) next.set(number, head);
           else next.delete(number);
         }
-      // None is marked any more, so there is none left to be named either.
-      if (!on && numbers.length === offers.length) next.clear();
+      return { chosen: next };
+    });
+  };
+  /** Whoever has read that some have moved on needs their marks no more; one that has no box has no other way. */
+  const forgetMoved = () => {
+    if (wordImport === undefined) return;
+    keep(queryClient, wordImport, (kept) => {
+      const next = new Map(kept.chosen);
+      for (const { number } of moved) next.delete(number);
+      return { chosen: next };
     });
   };
 
   const run = async () => {
-    if (wordImport === undefined) return;
+    if (wordImport === undefined || keptOf(queryClient, wordImport).pending !== undefined) return;
+    const person = queryClient.getQueryData(sessionQuery.queryKey)?.user.id;
+    /**
+     * Whether the run is still that of the person who confirmed it. A request goes out with the session of now: after a sign-out
+     * another person would accept what they have never seen. What was kept is dropped with the session, also when the same person comes back.
+     */
+    const run = Symbol("run");
+    const isMine = () =>
+      queryClient.getQueryData(sessionQuery.queryKey)?.user.id === person &&
+      keptOf(queryClient, wordImport).run === run;
+    const goOn = (done: number, more: Partial<Kept> = {}) =>
+      keep(queryClient, wordImport, () => ({ ...more, pending: { done, count: items.length } }));
     // In the order they were made, as the import lists them.
     const items = offers
       .filter(({ number }) => marked.has(number))
@@ -156,10 +181,9 @@ export function useImportMerge(
     let merged = 0;
     let broken: ImportMergeOutcome["broken"];
     const refused: Refused[] = [];
-    setOutcome(undefined);
-    setPending({ done: 0, count: items.length });
+    goOn(0, { run, outcome: undefined });
     try {
-      while (left.length > 0) {
+      while (left.length > 0 && isMine()) {
         const answer = await callApi(ROUTES.mergeImportProposals, {
           body: { import: wordImport, proposals: left },
         });
@@ -170,7 +194,7 @@ export function useImportMerge(
         const waiting = new Set(answer.waiting);
         if (waiting.size >= left.length) throw new Error("the merges do not get on");
         left = left.filter(({ number }) => waiting.has(number));
-        setPending({ done: items.length - left.length, count: items.length });
+        if (isMine()) goOn(items.length - left.length);
       }
     } catch (error) {
       const code = error instanceof ApiRequestError ? error.code : undefined;
@@ -182,12 +206,19 @@ export function useImportMerge(
             ? "forbidden"
             : "failed";
     }
-    choose(queryClient, wordImport, (next) => {
-      next.clear();
-      for (const { number, expectedHead } of left) next.set(number, expectedHead);
-    });
-    setOutcome({ of: wordImport, outcome: { merged, refused, broken } });
-    setPending(undefined);
+    if (isMine()) {
+      keep(queryClient, wordImport, (kept) => {
+        const next = new Map(kept.chosen);
+        for (const { number } of items) next.delete(number);
+        for (const { number, expectedHead } of left) next.set(number, expectedHead);
+        const outcome = { merged, refused, broken };
+        return { chosen: next, pending: undefined, run: undefined, outcome };
+      });
+    } else if (keptOf(queryClient, wordImport).run === run) {
+      // Nothing of it is for whoever is there now, and no list stays locked by it.
+      queryClient.removeQueries({ queryKey: keyOf(wordImport), exact: true });
+    }
+    // Also for another person: their list may be older than the last answer.
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: PROPOSALS_QUERY_KEY }),
       queryClient.invalidateQueries({ queryKey: refsQuery.queryKey }),
@@ -203,6 +234,7 @@ export function useImportMerge(
     marked,
     moved,
     mark,
+    forgetMoved,
     pending,
     run,
     target: offers[0]?.target ?? "",
@@ -214,7 +246,7 @@ export function useImportMerge(
           .flatMap(({ approval, departments }) => notApproved(approval, departments)),
       ),
     ].sort(),
-    result: outcome !== undefined && outcome.of === wordImport ? outcome.outcome : undefined,
+    result: outcome,
   };
 }
 
@@ -228,7 +260,7 @@ export function MarkAll({ marks }: { readonly marks: ImportMarks }) {
       className="size-4 accent-accent-fill"
       aria-label={t("proposals.import.all")}
       checked={all}
-      disabled={marks.pending !== undefined}
+      disabled={marks.pending !== undefined || offers.length === 0}
       ref={(box) => {
         if (box !== null) box.indeterminate = !all && marked.size > 0;
       }}
@@ -274,6 +306,12 @@ export function ImportMergeBar(props: {
   const [asking, setAsking] = useState(false);
   const cancel = useRef<HTMLButtonElement>(null);
   const place = useRef<HTMLSpanElement>(null);
+  const take = useRef<HTMLButtonElement>(null);
+  const [forgotten, setForgotten] = useState(0);
+  // The button that was pressed is gone with the note.
+  useEffect(() => {
+    if (forgotten > 0) (take.current ?? place.current)?.focus();
+  }, [forgotten]);
   const count = merge.marked.size;
   // Nothing is left to ask about, and marking one again is no click on the button.
   if (asking && count === 0) setAsking(false);
@@ -293,17 +331,31 @@ export function ImportMergeBar(props: {
   return (
     <>
       {/* There from the start, or its text is not read out. On a line of its own below the buttons. */}
-      <span
-        ref={moved ? place : undefined}
-        role="status"
-        tabIndex={-1}
+      <div
         className={cn(
-          "text-[13px] text-warning-text outline-none",
+          "flex flex-wrap items-center gap-3",
           moved ? "order-last basis-full" : "sr-only",
         )}
       >
-        {moved}
-      </span>
+        <span
+          ref={moved ? place : undefined}
+          role="status"
+          tabIndex={-1}
+          className="text-[13px] text-warning-text outline-none"
+        >
+          {moved}
+        </span>
+        {moved && (
+          <Button
+            onClick={() => {
+              merge.forgetMoved();
+              setForgotten(forgotten + 1);
+            }}
+          >
+            {t("proposals.import.understood")}
+          </Button>
+        )}
+      </div>
       {count === 0 ? (
         <span
           ref={moved ? undefined : place}
@@ -313,7 +365,7 @@ export function ImportMergeBar(props: {
           {t("proposals.import.none")}
         </span>
       ) : (
-        <Button variant="primary" onClick={() => setAsking(true)}>
+        <Button ref={take} variant="primary" onClick={() => setAsking(true)}>
           {t("proposals.import.take", { count })}
         </Button>
       )}
@@ -399,9 +451,12 @@ export function ImportMergeResult(props: {
   const { t } = useTranslation();
   const { result } = props;
   const place = useRef<HTMLDivElement>(null);
-  // The button that was pressed is gone: whoever works with the keyboard goes on from the result.
+  const last = useRef(result);
+  // The button that was pressed is gone: whoever works with the keyboard goes on from the result. Not from one that was there before
+  // the page was opened.
   useEffect(() => {
-    if (result !== undefined) place.current?.focus();
+    if (result !== undefined && result !== last.current) place.current?.focus();
+    last.current = result;
   }, [result]);
   return (
     <div ref={place} role="status" tabIndex={-1} className="outline-none">

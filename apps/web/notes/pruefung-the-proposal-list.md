@@ -86,3 +86,5 @@ item with `documentsOnly` in Expert mode, asks once, and sends the marked ones u
 „Word-Import“ (`originLabel`); the filter and the audit log know only `import`, „Import“. A mark keeps the head the list showed
 then (#1046): one that has moved on is not taken along, the bar and the question name it, and it can be marked anew as long as it holds nothing but documents.
 Without a mark left the question closes for good. The marks stay while the page of the browser is open (`IMPORT_MARKS`), so whoever looks at one of the proposals comes back to them.
+A run and its result are kept in the same place: the list that comes back shows how far it is, with its boxes locked. Before each further request the run asks whether the person who confirmed it is still signed in, and
+whether its entry is still there (`dropUserQueries` removes it): otherwise it stops, since a request goes out with the session of now. „Verstanden“ puts the note on moved ones away, also for one that has no box any more.
