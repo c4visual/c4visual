@@ -293,7 +293,10 @@ Anmeldesitzung (API-Tokens erhalten 403). Sie zeigt:
 - ob die Spiegelung eingerichtet ist, und wenn nicht, welche Variablen noch zu setzen sind („Die
   Spiegelung ist aus.“);
 - „Ziel“ (die URL), „Token“ (gesetzt oder fehlend, nie das Token), „Zustand“ („Aus“, „Läuft …“,
-  „Aktuell“ oder „Fehlgeschlagen“), „Letzter Versuch“ und „Letzter Erfolg“;
+  „Aktuell“, „Noch nichts zu spiegeln“ oder „Fehlgeschlagen“), „Letzter Versuch“ und „Letzter
+  Erfolg“. „Noch nichts zu spiegeln“ heißt, dass das Repository noch leer ist: Das Ziel wurde noch
+  nicht angesprochen, eine vertippte Adresse oder ein falsches Token zeigt sich also erst mit dem
+  ersten Push;
 - während sie fehlschlägt: seit wann, und den letzten Fehler mit der bereinigten Meldung von Git;
 - „Gespiegelte Refs“: die Refs und Commits des letzten erfolgreichen Pushs.
 
