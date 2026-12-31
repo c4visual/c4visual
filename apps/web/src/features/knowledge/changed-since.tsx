@@ -1,9 +1,9 @@
 /** What somebody else has changed since a person saw it, from what to what, and how a window goes on after such a refusal (#943, #1015). */
 import type { KnowledgeSource } from "@c4visual/api-contract";
 import type { CompanyModel } from "@c4visual/model";
-import { HistoryIcon } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
-import { Trans, useTranslation } from "react-i18next";
+import { type ReactNode, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { ChangedNote, Changes, usePause } from "../../components/changed-note";
 import { DialogAnswer, DialogNote } from "../../components/dialog-parts";
 import { useLocale } from "../../i18n/use-locale";
 import { findElement } from "../views/text";
@@ -21,50 +21,6 @@ import {
 import { AnsweredSince, type SaidNo } from "./knowledge-data";
 import { languageName } from "./language-name";
 import { answersOf } from "./questions";
-
-export interface Change {
-  readonly what: string;
-  readonly before: string;
-  readonly now: string;
-}
-
-/** One line for each, since „Nein“ and „Ja“ stand in the same place and are read over; `children` says how it goes on. */
-export function Changes(props: { readonly all: readonly Change[]; readonly children: ReactNode }) {
-  return (
-    <div data-knowledge-answers-changed="">
-      {props.all.map((change) => (
-        <p key={change.what} className="m-0 break-words">
-          <Trans
-            i18nKey="knowledge.state.answerChanged"
-            values={change}
-            components={{ b: <strong /> }}
-            // What somebody typed may have a „<“ in it.
-            tOptions={{ interpolation: { escapeValue: true } }}
-            shouldUnescape
-          />
-        </p>
-      ))}
-      <p className="m-0">{props.children}</p>
-    </div>
-  );
-}
-
-/** Long enough for the second half of a double click, short enough for whoever has read the note. */
-const PAUSE_MS = 1000;
-
-/** `true` for a moment after `since` came: a second click that was meant for the first one must not confirm what stands there now. */
-export function usePause(since: unknown): boolean {
-  const [over, setOver] = useState<unknown>();
-  useEffect(() => {
-    if (!since) {
-      setOver(undefined);
-      return;
-    }
-    const timer = setTimeout(() => setOver(() => since), PAUSE_MS);
-    return () => clearTimeout(timer);
-  }, [since]);
-  return Boolean(since) && over !== since;
-}
 
 interface Since {
   readonly before: AsSeen;
@@ -132,38 +88,6 @@ export function useSeenForm(source: KnowledgeSource | undefined) {
     /** It is saved, whatever became of the rest. */
     isNoSaid,
   };
-}
-
-/**
- * The box of what somebody else has changed, in the look of a document whose step has changed: something has just happened, unlike what the grey notes of the same window say. `title`: what did not happen.
- * `refusal`: with each one it gets the focus, since the button that was pressed does something else from now on. Without one it leaves the focus with whoever is typing.
- */
-export function ChangedNote(props: {
-  readonly title: string;
-  readonly refusal: unknown;
-  readonly children: ReactNode;
-}) {
-  const { refusal } = props;
-  const note = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (refusal) note.current?.focus();
-  }, [refusal]);
-  return (
-    <DialogAnswer>
-      <div ref={note} tabIndex={-1} className="outline-none">
-        <div
-          role="alert"
-          className="flex flex-col gap-1.5 rounded-md border border-warning-card-border bg-warning-card px-3.5 py-3 text-[13px] leading-[19px]"
-        >
-          <p className="m-0 flex items-start gap-1.5 font-semibold text-sm text-warning-text">
-            <HistoryIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-            {props.title}
-          </p>
-          {props.children}
-        </div>
-      </div>
-    </DialogAnswer>
-  );
 }
 
 /** The note after a refusal. `of`: the fields this window asks for. */

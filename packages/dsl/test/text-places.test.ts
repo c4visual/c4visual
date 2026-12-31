@@ -76,8 +76,9 @@ test("a text of several lines is one text, and is written in lines again", () =>
   expect(seen).toEqual(["ERP", "Belege der Abteilungen\n\nEin zweiter Absatz"]);
   expect(next).toBe(`system erp "ERP" {
   description """
-    ${"word ".repeat(18).trim()}
-    ${"word ".repeat(12).trim()}
+    ${"word ".repeat(13).trim()}
+    ${"word ".repeat(13).trim()}
+    ${"word ".repeat(4).trim()}
 
     "Two" \\ one
     """

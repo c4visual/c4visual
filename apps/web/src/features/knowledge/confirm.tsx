@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { usePause } from "../../components/changed-note";
 import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
-import { usePause } from "./changed-since";
 
 /** A question before something that cannot be taken back. After a success the card or the state goes, and the dialog with it. */
 export function Confirm(props: {
