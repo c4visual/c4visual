@@ -55,7 +55,11 @@ function app(
       if (request.url.startsWith("/api/v1/proposals?")) lists.push(request.url);
       return proposals.routes(request) ?? review(request);
     },
-  }).then((rendered) => ({ ...rendered, merges, lists }));
+  }).then((rendered) => ({
+    ...rendered,
+    merges,
+    lists,
+  }));
 }
 
 const merged = (numbers: number[]) => numbers.map((number) => ({ number, commit: "c".repeat(40) }));
@@ -415,35 +419,145 @@ describe("the proposals of one Word import", () => {
       ]);
     });
 
+    /** Somebody else, as the server names them after a sign-in in another tab. */
+    const other = () => {
+      const { user, ...rest } = session({ role: "expert", departments: [] });
+      return { ...rest, user: { ...user, id: `${user.id}-other` } };
+    };
+
     test.each([
-      ["another person", (id: string) => `${id}-other`],
-      ["nobody", () => undefined],
-    ])("it stops when %s is signed in by then", async (_, next) => {
-      const { queryClient, merges, first } = await begun();
-      const before = queryClient.getQueryData(sessionQuery.queryKey);
-      if (before === undefined) throw new Error("no session");
-      const id = next(before.user.id);
-      act(() => {
-        if (id === undefined) queryClient.removeQueries({ queryKey: sessionQuery.queryKey });
-        else {
-          const user = { ...before.user, id };
-          queryClient.setQueryData(sessionQuery.queryKey, { ...before, user });
-        }
-      });
+      ["another person", /^In diesem Browser ist jetzt eine andere Person/],
+      // The page goes to the sign-in.
+      ["nobody", /^Anmelden/],
+      [
+        "whoever the server does not name",
+        /^Die Verbindung zum Server ist abgebrochen\. Was schon/,
+      ],
+    ] as const)("it stops when %s is signed in by then, and says so", async (who, text) => {
+      const { endSession, fetchMock, queryClient, merges, first, startSession } = await begun();
+      const person = queryClient.getQueryData(sessionQuery.queryKey)?.user.id;
+      const answer = fetchMock.getMockImplementation();
+      if (who === "another person") startSession(other());
+      else if (who === "nobody") endSession();
+      else
+        fetchMock.mockImplementation(async (url, init) =>
+          String(url) === "/api/v1/identity" || answer === undefined
+            ? json(500, {})
+            : answer(url, init),
+        );
       await first();
-      await macrotask();
+      const kept = () =>
+        queryClient.getQueryData<{ pending?: unknown; chosen: ReadonlyMap<number, string> }>([
+          ...IMPORT_MARKS,
+          person,
+          IMPORT,
+        ]);
+      await holds(() => kept()?.pending === undefined);
       expect(merges).toHaveLength(1);
-      expect(queryClient.getQueryData([...IMPORT_MARKS, IMPORT])).toBeUndefined();
+      // Nothing was sent for the rest, and it is still marked.
+      expect([...(kept()?.chosen.keys() ?? [])]).toEqual([22, 23]);
+      if (text.source !== ".") await shown(() => screen.queryAllByText(text)[0] ?? null);
     });
 
-    test("and when the same person has signed out and in again meanwhile", async () => {
+    test("nor does the first request go out in the name of somebody else", async () => {
+      const { startSession, user, merges } = await app(() => json(500, {}));
+      await screen.findByRole("link", { name: "Dokumente 21" });
+      startSession(other());
+      await accept(user);
+      await shown(() => screen.queryByText(/^In diesem Browser ist jetzt eine andere Person/));
+      expect(merges).toEqual([]);
+    });
+
+    test("a session that is only read again in that moment ends nothing", async () => {
+      const { queryClient, merges, first } = await begun();
+      act(() => void queryClient.resetQueries({ queryKey: sessionQuery.queryKey }));
+      await first();
+      await shown(() => screen.queryByText("3 Vorschläge übernommen."));
+      expect(merges).toHaveLength(2);
+    });
+
+    test("another person sees nothing of it on this page: no mark, no progress, no result", async () => {
+      const { queryClient, user } = await app(() =>
+        json(200, { merged: merged([21]), refused: [], waiting: [] }),
+      );
+      await screen.findByRole("link", { name: "Dokumente 21" });
+      await user.click(screen.getByRole("checkbox", { name: "Vorschlag #21 markieren" }));
+      await user.click(screen.getByRole("button", { name: "1 Vorschlag übernehmen" }));
+      const dialog = within(await screen.findByRole("dialog"));
+      await user.click(dialog.getByRole("button", { name: "Übernehmen" }));
+      await shown(() => screen.queryByText("1 Vorschlag übernommen."));
+      await user.click(screen.getByRole("checkbox", { name: "Vorschlag #22 markieren" }));
+      act(() => {
+        queryClient.setQueryData(sessionQuery.queryKey, other());
+      });
+      await shown(() => screen.queryByRole("link", { name: "Dokumente 21" }));
+      await holds(() => screen.queryByText("1 Vorschlag übernommen.") === null);
+      expect(isMarked(22)).toBe(false);
+    });
+
+    test("and when the same person has signed out and in again meanwhile, it ends", async () => {
       const { queryClient, merges, first } = await begun();
       // What a sign-out drops.
       act(() => queryClient.removeQueries({ queryKey: IMPORT_MARKS }));
       await first();
       await macrotask();
+      await macrotask();
       expect(merges).toHaveLength(1);
-      expect(queryClient.getQueryData([...IMPORT_MARKS, IMPORT])).toBeUndefined();
+      expect(queryClient.getQueriesData({ queryKey: IMPORT_MARKS })).toEqual([]);
+    });
+  });
+
+  describe("the result of a run", () => {
+    const conflict = {
+      code: "merge_conflict",
+      message: "x",
+      details: { conflicts: [{ path: "a.c4v", kind: "content" }] },
+    };
+    async function ended(mergedNumbers: number[], refusedNumbers: number[]) {
+      const list = [...LIST];
+      const given = await app(
+        () =>
+          json(200, {
+            merged: merged(mergedNumbers),
+            refused: refusedNumbers.map((number) => ({ number, error: conflict })),
+            waiting: [],
+          }),
+        "expert",
+        undefined,
+        list,
+      );
+      await accept(given.user);
+      await shown(() => screen.queryByText("Offen geblieben:"));
+      return { ...given, list };
+    }
+
+    test("no longer names one that was accepted on its own page since", async () => {
+      const { list, queryClient, router, user } = await ended([21, 23], [22]);
+      const { href } = router.state.location;
+      await user.click(screen.getByRole("link", { name: "Dokumente 22" }));
+      await waitFor(() => expect(screen.queryByRole("checkbox")).toBeNull());
+      list[1] = item(22, { status: "merged", documentsOnly: undefined });
+      await act(() => queryClient.invalidateQueries());
+      await act(() => router.navigate({ href }));
+      await screen.findByRole("link", { name: "Dokumente 21" });
+      await holds(() => screen.queryByText("Offen geblieben:") === null);
+      expect(screen.getByText("2 Vorschläge übernommen.")).toBeDefined();
+    });
+
+    test("is gone when nothing was accepted and nothing is open any more", async () => {
+      const { list, queryClient } = await ended([], [21, 22, 23]);
+      for (const at of [0, 1, 2]) list[at] = item(21 + at, { status: "declined" });
+      await act(() => queryClient.invalidateQueries());
+      await holds(() => screen.queryByText("Offen geblieben:") === null);
+      expect(screen.queryByText(/übernommen\.$/)).toBeNull();
+    });
+
+    test("can be put away", async () => {
+      const { user } = await ended([21, 23], [22]);
+      await user.click(screen.getByRole("button", { name: "Ergebnis ausblenden" }));
+      expect(screen.queryByText("Offen geblieben:")).toBeNull();
+      expect(screen.queryByText("2 Vorschläge übernommen.")).toBeNull();
+      expect(document.activeElement).not.toBe(document.body);
     });
   });
 
