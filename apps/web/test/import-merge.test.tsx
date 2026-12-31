@@ -1,7 +1,7 @@
 // The proposals of one Word import in the review list (#564): the filter its mail opens, the marks, and accepting several
 // in one go.
 import type { MergeImportProposalsRequest, ProposalListItem } from "@c4visual/api-contract";
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 import { type ApiRequest, json, renderApp, session } from "./helpers";
 import { page, proposal, proposalRoutes } from "./proposal-fixtures";
@@ -305,6 +305,22 @@ describe("the proposals of one Word import", () => {
     await screen.findByRole("button", { name: "1 Vorschlag übernehmen" });
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(merges).toEqual([]);
+  });
+
+  test("a mark is drawn within the click: a browser sets back a box whose value comes later", async () => {
+    await app(() => json(500, {}));
+    await screen.findByRole("link", { name: "Dokumente 21" });
+    const box = (name: string | RegExp) => screen.getByRole<HTMLInputElement>("checkbox", { name });
+    // No `await` between a click and the look at its box.
+    const click = (name: string | RegExp) => {
+      fireEvent.click(box(name));
+      return box(name).checked;
+    };
+    expect(click(/^Alle markieren/)).toBe(true);
+    expect([21, 22, 23].map(isMarked)).toEqual([true, true, true]);
+    expect(click("Vorschlag #22 markieren")).toBe(false);
+    expect(click("Vorschlag #22 markieren")).toBe(true);
+    expect(click(/^Alle markieren/)).toBe(false);
   });
 
   test("whoever looks at that one comes back to the marks of the others", async () => {

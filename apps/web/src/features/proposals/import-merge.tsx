@@ -12,9 +12,9 @@ import {
   roleAllows,
 } from "@c4visual/api-contract";
 import type { OrgKey } from "@c4visual/model";
-import { type QueryClient, skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
@@ -76,6 +76,23 @@ const choose = (
     return next;
   });
 
+/**
+ * The marks of one import. Not by `useQuery`, which hears of a change a tick later: by then React has set the box that was clicked
+ * back to its old value.
+ */
+function useChosen(client: QueryClient, wordImport: string): Chosen {
+  return useSyncExternalStore(
+    useCallback(
+      (changed: () => void) =>
+        client.getQueryCache().subscribe(({ query }) => {
+          if (query.queryKey[0] === IMPORT_MARKS[0]) changed();
+        }),
+      [client],
+    ),
+    () => client.getQueryData<Chosen>([...IMPORT_MARKS, wordImport]) ?? NONE,
+  );
+}
+
 export function useImportMerge(
   wordImport: string | undefined,
   proposals: readonly ProposalListItem[],
@@ -84,10 +101,7 @@ export function useImportMerge(
   const { audience } = useAudience();
   const session = useSession().data;
   const role = session?.role;
-  const { data: chosen = NONE } = useQuery<Chosen>({
-    queryKey: [...IMPORT_MARKS, wordImport ?? ""],
-    queryFn: skipToken,
-  });
+  const chosen = useChosen(queryClient, wordImport ?? "");
   const [pending, setPending] = useState<ImportMarks["pending"]>();
   const [outcome, setOutcome] = useState<{ of: string; outcome: ImportMergeOutcome }>();
   const may =
