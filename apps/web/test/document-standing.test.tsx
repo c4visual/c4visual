@@ -10,7 +10,7 @@ import type {
 import { compile } from "@c4visual/engine";
 import { documentFileOf } from "@c4visual/model";
 import { act, screen, waitFor, within } from "@testing-library/react";
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import { DOCUMENT_SEARCH_DELAY_MS } from "../src/features/documents/document-search";
 import { seenStanding } from "../src/features/documents/seen-standing";
 import { type ApiRequest, json, pasteInto, renderApp, session } from "./helpers";
@@ -318,38 +318,78 @@ test("a refusal says that something changed, and the page shows it", async () =>
   expect(await screen.findByText(/haben sich geändert, während die Seite offen war/)).toBeTruthy();
 });
 
-test("a text that is loaded over the one being read says so, and „Zu erledigen“ is not told that it was seen (#1046)", async () => {
-  const given: { confirm: string | null; changes: DocumentStanding["changes"] } = {
-    changes: SYSTEM,
-    confirm: "seal",
-  };
-  const { clicked, queryClient, user } = await open({ standing: given });
-  const seen = () => seenStanding(queryClient, "main", KEY);
-  const text = /haben sich geändert, während die Seite offen war/;
-  await screen.findByRole("button", { name: "Gilt weiterhin" });
-  await waitFor(() => expect(seen()).toBe("seal"));
-  // Loaded again, and nothing is different.
-  await act(() => queryClient.invalidateQueries());
-  expect(screen.queryByText(text)).toBeNull();
-  given.confirm = "other";
-  await act(() => queryClient.invalidateQueries());
-  expect((await screen.findByText(text)).getAttribute("role")).toBe("status");
-  expect(seen()).toBe("seal");
-  // Told, it can be confirmed here.
-  await user.click(screen.getByRole("button", { name: "Gilt weiterhin" }));
-  await waitFor(() => expect(clicked()).toEqual({ confirm: "other" }));
-});
+describe("the page is loaded again with another text (#1046)", () => {
+  const OTHER = /^Text oder Schritt haben sich geändert, während die Seite offen war/;
+  const holds = () => screen.queryByRole("button", { name: "Gilt weiterhin" });
+  async function page(confirm: string | null, answer?: () => Response) {
+    const given = { changes: SYSTEM, confirm };
+    const app = await open({ standing: given, ...(answer && { confirm: answer }) });
+    await note();
+    return {
+      ...app,
+      seen: () => seenStanding(app.queryClient, "main", KEY),
+      load: async (next: string) => {
+        given.confirm = next;
+        await act(() => app.queryClient.invalidateQueries());
+      },
+      read: () => app.user.click(screen.getByRole("button", { name: "Neuen Stand gelesen" })),
+    };
+  }
 
-test("a page that opens with an older text counts the one of its first answer as seen, and says that it changed", async () => {
-  const given = { changes: SYSTEM, confirm: "seal" };
-  const { queryClient, router } = await open({ standing: given });
-  await screen.findByRole("button", { name: "Gilt weiterhin" });
-  await router.navigate({ to: "/r/$ref/instructions", params: { ref: "main" } });
-  await waitFor(() => expect(standing()).toBeNull());
-  given.confirm = "other";
-  await router.navigate({ to: "/r/$ref/e/documents/$key", params: { ref: "main", key: KEY } });
-  await screen.findByText(/haben sich geändert, während die Seite offen war/);
-  await waitFor(() => expect(seenStanding(queryClient, "main", KEY)).toBe("other"));
+  test("it says so, and is confirmed only once somebody has said that they read it", async () => {
+    const { clicked, load, read, seen, user } = await page("seal");
+    await waitFor(() => expect(seen()).toBe("seal"));
+    // Loaded again, and nothing is different.
+    await load("seal");
+    expect(screen.queryByText(OTHER)).toBeNull();
+    await load("other");
+    expect((await screen.findByText(OTHER)).getAttribute("role")).toBe("status");
+    expect(holds()).toBeNull();
+    // „Zu erledigen“ is not told that it was seen.
+    expect(seen()).toBe("seal");
+    // And once more, before it was read.
+    await load("third");
+    expect(await screen.findByText(/haben sich noch einmal geändert/)).toBeTruthy();
+    // A double click is one: its second half does not confirm.
+    await user.dblClick(screen.getByRole("button", { name: "Neuen Stand gelesen" }));
+    await waitFor(() => expect(seen()).toBe("third"));
+    expect(clicked()).toBeUndefined();
+    expect(screen.queryByText(/haben sich/)).toBeNull();
+    // Another one after that is news again.
+    await load("fourth");
+    await screen.findByText(OTHER);
+    await read();
+    await user.click(await screen.findByRole("button", { name: "Gilt weiterhin" }));
+    await waitFor(() => expect(clicked()).toEqual({ confirm: "fourth" }));
+  });
+
+  test("also after a click that failed, and where there was nothing to confirm before", async () => {
+    const failed = await page("seal");
+    await failed.user.click(holds() as HTMLElement);
+    await screen.findByText(/wurde nicht gespeichert/);
+    await failed.load("other");
+    await screen.findByText(OTHER);
+    await failed.read();
+    // The failure was of the other text.
+    expect(screen.queryByText(/wurde nicht gespeichert/)).toBeNull();
+    expect(holds()).not.toBeNull();
+    failed.unmount();
+    const nothing = await page(null);
+    await nothing.load("seal");
+    await screen.findByText(OTHER);
+    expect(holds()).toBeNull();
+  });
+
+  test("a page that opens with an older text waits for the one of now, and that one is seen", async () => {
+    const { load, router, seen } = await page("seal");
+    await router.navigate({ to: "/r/$ref/instructions", params: { ref: "main" } });
+    await waitFor(() => expect(standing()).toBeNull());
+    await load("other");
+    await router.navigate({ to: "/r/$ref/e/documents/$key", params: { ref: "main", key: KEY } });
+    await waitFor(() => expect(seen()).toBe("other"));
+    expect(screen.queryByText(OTHER)).toBeNull();
+    expect(holds()).not.toBeNull();
+  });
 });
 
 test("a text taken over can be confirmed without a change; a department without a Key-User says so", async () => {

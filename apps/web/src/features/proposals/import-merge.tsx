@@ -104,6 +104,8 @@ export function useImportMerge(
         if (on) next.set(number, head);
         else next.delete(number);
       }
+    // None is marked any more, so there is none left to be named either.
+    if (!on && numbers.length === offers.length) next.clear();
     setChosen(next);
   };
 
@@ -157,7 +159,7 @@ export function useImportMerge(
   };
 
   return {
-    offered: offers.length > 0 || pending !== undefined,
+    offered: offers.length > 0 || moved.length > 0 || pending !== undefined,
     offers,
     marked,
     moved,
@@ -251,22 +253,19 @@ export function ImportMergeBar(props: {
     });
   return (
     <>
-      {/* There from the start, or its text is not read out. */}
-      <span
-        ref={place}
-        role="status"
-        tabIndex={-1}
-        className={cn("text-[13px] text-text-2 outline-none", !moved && "sr-only")}
-      >
-        {moved}
+      <span ref={place} tabIndex={-1} className="flex flex-wrap items-center gap-3 outline-none">
+        {/* There from the start, or its text is not read out. */}
+        <span role="status" className={cn("text-[13px] text-text-2", !moved && "sr-only")}>
+          {moved}
+        </span>
+        {count === 0 ? (
+          <span className="text-[13px] text-text-3">{t("proposals.import.none")}</span>
+        ) : (
+          <Button variant="primary" onClick={() => setAsking(true)}>
+            {t("proposals.import.take", { count })}
+          </Button>
+        )}
       </span>
-      {count === 0 ? (
-        <span className="text-[13px] text-text-3">{t("proposals.import.none")}</span>
-      ) : (
-        <Button variant="primary" onClick={() => setAsking(true)}>
-          {t("proposals.import.take", { count })}
-        </Button>
-      )}
       <Dialog open={asking && count > 0} onOpenChange={setAsking}>
         <DialogContent
           className="w-[520px]"
@@ -287,7 +286,9 @@ export function ImportMergeBar(props: {
             </DialogTitle>
             <DialogDescription className="mt-1">
               {t("proposals.import.dialogText")}
-              {moved && <span className="mt-2 block">{moved}</span>}
+              <span role="status" className={cn("block", moved && "mt-2")}>
+                {moved}
+              </span>
             </DialogDescription>
           </div>
           {merge.takenOver.length > 0 && (

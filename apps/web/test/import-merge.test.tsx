@@ -316,6 +316,21 @@ describe("the proposals of one Word import", () => {
     await act(() => queryClient.invalidateQueries());
     await shown(() => screen.queryByText(/^#22 hat sich geändert, seit Sie ihn markiert haben/));
     expect([21, 22, 23].map(isMarked)).toEqual([true, undefined, true]);
+    // Without any mark it is no matter any more.
+    await user.click(screen.getByRole("checkbox", { name: /^Alle markieren/ }));
+    expect(screen.queryByText(/^#22 hat sich geändert/)).toBeNull();
+  });
+
+  test("also when it was the only one that could be marked", async () => {
+    const list = [item(21)];
+    const { queryClient, user } = await app(() => json(500, {}), "expert", undefined, list);
+    await user.click(await screen.findByRole("checkbox", { name: "Vorschlag #21 markieren" }));
+    await user.click(screen.getByRole("button", { name: "1 Vorschlag übernehmen" }));
+    await screen.findByRole("dialog");
+    list[0] = item(21, { head: "f".repeat(40), documentsOnly: undefined });
+    await act(() => queryClient.invalidateQueries());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(document.activeElement?.textContent).toMatch(/^#21 hat sich/));
   });
 
   test("the list without the filter offers no marks", async () => {
