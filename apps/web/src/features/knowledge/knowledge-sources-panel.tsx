@@ -50,7 +50,7 @@ import {
   useFileQueue,
   useKnowledgeRights,
   useKnowledgeWrites,
-  useSameAge,
+  useOneState,
 } from "./knowledge-data";
 import { NamedPages } from "./named-pages";
 import { OriginMark } from "./origin";
@@ -187,8 +187,10 @@ function SourceCard(props: {
   const { locale } = useLocale();
   const { currentRef, source, edits } = props;
   const { details } = source;
-  /** The question that is asked, and the prepared state it is about: when that is another one meanwhile, nobody is asked any more. */
-  const [asking, setAsking] = useState<{ readonly what: Question; readonly of?: string }>();
+  /** The question that is asked, and the prepared state it is about. */
+  const [asking, setAsking] = useState<Asking>();
+  /** Somebody else decided while the question was open. */
+  const [isDecided, setIsDecided] = useState(false);
   const [bringing, setBringing] = useState(false);
   const { remove, use, refuse } = useKnowledgeWrites();
   const queue = useFileQueue(source.id);
@@ -201,6 +203,7 @@ function SourceCard(props: {
     asking?.what === "use" &&
     details?.maintenance?.open != null &&
     asking.of === seenAs(details.maintenance.open);
+  const isDeciding = use.isPending || refuse.isPending;
   const failed = (use.isError && !isAskedAgain) || refuse.isError;
   /** The list is loaded again by now, so the question is about something else: say so here, where it stays. */
   const decided = {
@@ -209,13 +212,21 @@ function SourceCard(props: {
     },
     onSuccess: queue.end,
   };
-  const ask = (what: Question, of?: string) => {
+  const ask = (what: Question, open?: KnowledgeOpenState) => {
     use.reset();
     refuse.reset();
     remove.reset();
-    setAsking(of === undefined ? { what } : { what, of });
+    setIsDecided(false);
+    setAsking(open === undefined ? { what } : { what, state: open.id, of: seenAs(open) });
   };
   if (details === null) return null;
+  // Not after a decision of one's own, which closes the question itself.
+  if (asking?.of !== undefined && details.maintenance?.open === null && !isDeciding) {
+    setAsking(undefined);
+    setIsDecided(true);
+  }
+  // Another one has been prepared since.
+  if (isDecided && details.maintenance?.open != null) setIsDecided(false);
   // Only for those who maintain sources: the server leaves it out for everybody else.
   const { maintenance } = details;
   const responsible =
@@ -375,7 +386,7 @@ function SourceCard(props: {
       {edits && details.kind === "wiki" && live !== null && (
         <SiteUpdates currentRef={currentRef} source={source} />
       )}
-      {failed && (
+      {(failed || (isDecided && maintenance?.open === null)) && (
         <DialogNote role="alert" className="mt-3">
           {t(
             [use.error, refuse.error].some(isOutcomeUnknown)
@@ -395,7 +406,7 @@ function SourceCard(props: {
           source={source}
           open={maintenance.open}
           edits={edits}
-          asking={asking?.of === seenAs(maintenance.open) ? asking.what : undefined}
+          asking={asking?.of === undefined ? undefined : asking}
           onAsk={ask}
           onClose={() => {
             setAsking(undefined);
@@ -404,7 +415,7 @@ function SourceCard(props: {
           isAskedAgain={isAskedAgain}
           onUse={(state, basis) => use.mutate({ source: source.id, state, basis }, decided)}
           onRefuse={(state) => refuse.mutate({ source: source.id, state }, decided)}
-          busy={use.isPending || refuse.isPending}
+          busy={isDeciding}
         />
       )}
       {bringing && details.kind === "dictionary" && (
@@ -460,6 +471,16 @@ function Place(props: {
   );
 }
 
+/** How often the page asks whether a finished update has gone live by itself. */
+const SETTLING_MS = 3000;
+
+/** `state`: the prepared one it is about, and `of` as the person saw it ({@link seenAs}); without them the question is about the source. */
+interface Asking {
+  readonly what: Question;
+  readonly state?: string;
+  readonly of?: string;
+}
+
 /** A prepared state as somebody looked at it: another time of change is another one. */
 const seenAs = ({ id, changedAt }: KnowledgeOpenState) => `${id} ${changedAt}`;
 
@@ -474,8 +495,8 @@ function PreparedState(props: {
   readonly source: KnowledgeSource;
   readonly open: KnowledgeOpenState;
   readonly edits: boolean;
-  readonly asking: Question | undefined;
-  readonly onAsk: (what: Question, of: string) => void;
+  readonly asking: Asking | undefined;
+  readonly onAsk: (what: Question, open: KnowledgeOpenState) => void;
   readonly onClose: () => void;
   readonly onUse: (state: KnowledgeStateResponse, basis?: UsedBasis) => void;
   readonly onRefuse: (state: string) => void;
@@ -498,12 +519,11 @@ function PreparedState(props: {
         ? t("knowledge.state.someone")
         : t("knowledge.state.person", { name: open.preparedBy });
   const unread = Object.values(state?.report.unread ?? {}).reduce((sum, count) => sum + count, 0);
-  const { data: uploaded } = useQuery({
+  const { data: uploaded, isError: areFilesMissing } = useQuery({
     ...knowledgeFilesQuery(source.id),
     enabled: open.visible && source.details?.kind === "files",
   });
   const files = uploaded?.open ?? undefined;
-  useSameAge(source.id, open.changedAt, files?.changedAt);
   const { state: queued } = useFileQueue(source.id, open.id);
   const toBeReplaced = (files?.files ?? []).filter((file) => isToBeReplaced(file, queued));
   const answersQuestion = useFilesQuestion(state, files);
@@ -516,10 +536,28 @@ function PreparedState(props: {
   const updates = useQuery({
     ...updatesQuery(source.id),
     enabled: done && source.details?.kind === "wiki",
+    refetchInterval: ({ state: { data } }) => (data?.settling === true ? SETTLING_MS : false),
   });
-  const held = updates.data?.held;
+  // Not that of another state, as an answer from before would name it.
+  const held = [undefined, open.id].includes(updates.data?.open ?? undefined)
+    ? updates.data?.held
+    : undefined;
+  /** All of it is about what the card shows, so the question can say it and what it is sent with is the same. */
+  const { isOne, isStuck, reload } = useOneState(source.id, open, {
+    state,
+    files: files
+      ? { id: files.state, changedAt: files.changedAt }
+      : // Only a state that is still filled has a list of files.
+        // Of somebody else's upload nobody hears that it has some.
+        open.visible && uploaded !== undefined && !done
+        ? null
+        : undefined,
+    updates: updates.data?.open,
+    isGrowing: !done && (source.details?.kind !== "files" || files?.counts === null),
+  });
   // Only then it is known which question comes before the use.
-  const isAsked = source.details?.kind !== "wiki" || updates.data !== undefined;
+  const isSettling = done && updates.data?.settling === true;
+  const isAsked = source.details?.kind !== "wiki" || (updates.data !== undefined && !isSettling);
   const isPaused = isSite && site.data?.progress?.status === "paused";
   // Files are corrected until the state is used: it is ready once one is there and none is on its way.
   const isReady =
@@ -529,7 +567,17 @@ function PreparedState(props: {
       files.changedAt === open.changedAt &&
       files.files.some(isUsable));
   /** Never without the answers it is about, which are sent along as seen. */
-  const canAsk = state !== undefined && (state.answers === null || answersQuestion !== undefined);
+  const canAsk =
+    isOne && state !== undefined && (state.answers === null || answersQuestion !== undefined);
+  /**
+   * What the person was asked about is not what would be used or refused now. Whoever refuses a state means all of it, also what has come in since: while a wiki is read that is new every
+   * few seconds.
+   */
+  const isOver =
+    asking !== undefined &&
+    !busy &&
+    (asking.what === "use" ? asking.of !== seen || !isOne : asking.state !== open.id);
+  const asked = isOver ? undefined : asking?.what;
   const changes = { ...state?.report, ...files?.counts };
   const number = new Intl.NumberFormat(locale);
   const leftOut = state !== undefined && (
@@ -565,7 +613,12 @@ function PreparedState(props: {
       {!open.visible && <p className="m-0 mt-1">{t("knowledge.state.hidden")}</p>}
       {isSite && <SiteProgress source={source} />}
       {done && <HeldUpdate held={held} />}
-      {((isError && state === undefined) || (updates.isError && !isAsked)) && (
+      {isSettling && !updates.isError && (
+        <p className="m-0 mt-1">{t("knowledge.state.settling")}</p>
+      )}
+      {((isError && state === undefined) ||
+        (areFilesMissing && uploaded === undefined) ||
+        (updates.isError && !isAsked)) && (
         <p className="m-0 mt-1">{t("knowledge.state.loadError")}</p>
       )}
       {state !== undefined && state.dictionary !== null && (
@@ -655,6 +708,14 @@ function PreparedState(props: {
           })}
         </p>
       )}
+      {edits && isStuck && (
+        <DialogNote role="alert" className="mt-2">
+          {t("knowledge.state.apart")}
+          <Button className="mt-2 block min-h-9" onClick={reload}>
+            {t("knowledge.state.loadAgain")}
+          </Button>
+        </DialogNote>
+      )}
       {edits && (
         <div className="mt-2 flex flex-wrap gap-2">
           {isReady && toBeReplaced.length === 0 && canAsk && isAsked && (
@@ -662,14 +723,14 @@ function PreparedState(props: {
               className="min-h-9"
               onClick={() => {
                 setAskedWith(holding);
-                props.onAsk("use", seen);
+                props.onAsk("use", open);
               }}
             >
               {t("knowledge.state.use")}
             </Button>
           )}
           {isSite && <SiteButton source={source} />}
-          <Button className="min-h-9" onClick={() => props.onAsk("refuse", seen)}>
+          <Button className="min-h-9" onClick={() => props.onAsk("refuse", open)}>
             {t("knowledge.state.refuse")}
           </Button>
         </div>
@@ -677,7 +738,14 @@ function PreparedState(props: {
       {done && state !== undefined && state.dictionary !== null && (
         <DictionaryDetails report={state.dictionary} />
       )}
-      {asking === "use" && state !== undefined && held?.for.includes("licence") && (
+      {isOver && (
+        <Confirm
+          title={t(`knowledge.state.${asking.what === "use" ? "use" : "refuse"}`)}
+          text={t("knowledge.error.changed")}
+          onClose={props.onClose}
+        />
+      )}
+      {asked === "use" && state !== undefined && held?.for.includes("licence") && (
         <UseWithBasis
           name={source.name}
           busy={busy}
@@ -687,7 +755,7 @@ function PreparedState(props: {
           <HeldUpdate held={held} />
         </UseWithBasis>
       )}
-      {asking === "use" && canAsk && held?.for.includes("licence") !== true && (
+      {asked === "use" && canAsk && held?.for.includes("licence") !== true && (
         <Confirm
           title={t("knowledge.state.use")}
           text={[t("knowledge.state.useText", { name: source.name }), answersQuestion]
@@ -715,7 +783,7 @@ function PreparedState(props: {
           <AnswersChange source={source} answers={state.answers} files={uploaded} />
         </Confirm>
       )}
-      {asking === "refuse" && (
+      {asked === "refuse" && (
         <Confirm
           title={t("knowledge.state.refuse")}
           text={t("knowledge.state.refuseText")}

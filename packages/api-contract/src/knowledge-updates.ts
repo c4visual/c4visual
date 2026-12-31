@@ -50,6 +50,10 @@ export const KnowledgeUpdates = z.object({
   waitsFor: z.enum(KNOWLEDGE_UPDATE_WAITS).nullable(),
   /** Since when no update has succeeded and nobody has acted; also while the next attempt runs. */
   haltedSince: IsoDateTime.nullable(),
+  /** The id of the prepared state that was there then, so that nobody takes `held` for another one. Missing from a server before 0.6.7. */
+  open: z.uuid().nullable().optional(),
+  /** That one is an update nobody has settled yet: it may go live by itself in a moment, and `held` is not the last word. */
+  settling: z.boolean().optional(),
   /** Why the prepared state did not go live by itself; `null`: there is no such state. */
   held: z
     .object({
