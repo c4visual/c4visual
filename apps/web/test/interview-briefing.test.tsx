@@ -635,6 +635,34 @@ describe("the project briefing on Administration · KI-Assistent", () => {
     );
   });
 
+  test("an older answer that arrives after a save does not bring back the version before (#1047)", async () => {
+    const { user, queryClient, fetchMock } = await openPage();
+    const answer = fetchMock.getMockImplementation() as typeof fetch;
+    let arrive = () => {};
+    const arrived = new Promise<void>((resolve) => {
+      arrive = resolve;
+    });
+    let asked = false;
+    fetchMock.mockImplementation(async (input, init) => {
+      if (String(input) !== BRIEFING || (init?.method ?? "GET") !== "GET" || asked)
+        return answer(input, init);
+      asked = true;
+      const old = await answer(input, init);
+      await arrived;
+      return old;
+    });
+    void queryClient.refetchQueries({ queryKey: ["admin", "interviewBriefing"], exact: true });
+    await waitFor(() => expect(asked).toBe(true));
+    await user.click(briefingField());
+    await user.paste(" Ergänzung");
+    await user.click(screen.getByRole("button", { name: "Briefing speichern" }));
+    await shown(() => screen.queryByText("Projektbriefing gespeichert."));
+    arrive();
+    await queriesSettled(queryClient);
+    const [, newest] = within(screen.getByRole("table")).getAllByRole("row");
+    expect(newest?.textContent).toMatch(/^4\s*aktuell/);
+  });
+
   describe("restoring and resetting name the version they replace (#1047)", () => {
     const QUESTIONS = [
       {

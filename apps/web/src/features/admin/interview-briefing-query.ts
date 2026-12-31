@@ -52,6 +52,8 @@ export function useWriteInterviewBriefing() {
             })
           : callApi(ROUTES.resetInterviewBriefing, replacing(write)),
     onSuccess: (data) => {
+      // An answer from before the save must not arrive after it.
+      void client.cancelQueries({ queryKey: interviewBriefingQuery.queryKey, exact: true });
       client.setQueryData(interviewBriefingQuery.queryKey, data);
       void client.invalidateQueries({ queryKey: AUDIT_QUERY_KEY });
     },

@@ -4,7 +4,7 @@ import {
   mergeSeen,
   type UpdateAiSettingsRequest,
 } from "@c4visual/api-contract";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, onTestFinished, test, vi } from "vitest";
 import { flatSettings } from "../src/features/admin/ai-settings";
 import { aiSettingsQuery } from "../src/features/admin/ai-settings-query";
@@ -1332,6 +1332,39 @@ describe("two admins at the settings: only what somebody changed is written (#10
     await w.type(MONTH, "900000{Enter}");
     const note = await screen.findByText(/Inzwischen geändert/);
     await waitFor(() => expect(document.activeElement?.contains(note)).toBe(true));
+  });
+
+  test("an older answer that arrives after the save does not bring back what was stored before", async () => {
+    const api = server(settings({ enabled: true, key: true }));
+    let gets = 0;
+    let arrive = () => {};
+    const arrived = new Promise<void>((resolve) => {
+      arrive = resolve;
+    });
+    const { user, router, queryClient } = await renderApp({
+      ...{ url: URL, session: api.auth, workspace: "ref_not_found" },
+      routes: async (request) => {
+        const answer = api.routes(request);
+        if (request.url !== API || request.method !== "GET") return answer;
+        gets += 1;
+        if (gets === 2) await arrived;
+        return answer;
+      },
+    });
+    await screen.findByRole("checkbox", { name: SWITCH });
+    await act(() => router.navigate({ to: "/admin/colours" }));
+    await act(() => router.navigate({ to: "/admin/ai-settings" }));
+    await user.click(await screen.findByRole("checkbox", { name: SWITCH }));
+    await waitFor(() => expect(gets).toBe(2));
+    await user.click(screen.getByRole("button", { name: SAVE }));
+    await user.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Deaktivieren" }),
+    );
+    await screen.findByText("Ausgeschaltet");
+    arrive();
+    await queriesSettled(queryClient);
+    expect(screen.queryByText("Eingeschaltet")).toBeNull();
+    expect(isOn()).toBe(false);
   });
 
   test("clicked on and off again after another admin has switched on: it goes off, also with a wrong field", async () => {

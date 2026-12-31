@@ -113,7 +113,11 @@ function HelpForm(props: {
   }
   const seen = draft?.seen ?? props.help;
   const isPaused = usePause(since);
-  const stored = (now: ReaderReportHelp) => client.setQueryData(helpQuery.queryKey, now);
+  const stored = (now: ReaderReportHelp) => {
+    // An answer from before the save must not arrive after it.
+    void client.cancelQueries({ queryKey: helpQuery.queryKey, exact: true });
+    client.setQueryData(helpQuery.queryKey, now);
+  };
   const showSince = (before: ReaderReportHelp, now: ReaderReportHelp) => {
     setSince({ before, now });
     // From here on they have seen it: saving again replaces it knowingly.

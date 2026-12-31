@@ -36,6 +36,8 @@ export function useCheckAiConnection() {
 }
 /** What is stored now, for this page and for all that ask whether there is AI. */
 function store(client: QueryClient, data: AiSettingsResponse) {
+  // An answer from before the save must not arrive after it.
+  void client.cancelQueries({ queryKey: aiSettingsQuery.queryKey, exact: true });
   client.setQueryData(aiSettingsQuery.queryKey, data);
   // Only the confirmed server response changes availability; refresh all other session facts too.
   client.setQueryData(

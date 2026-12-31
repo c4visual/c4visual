@@ -1011,6 +1011,34 @@ describe("the help of the dialog in Administration", () => {
     expect(screen.queryByText("Gespeichert.")).toBeNull();
   });
 
+  test("an older answer that arrives after the save does not bring back what was stored before (#1047)", async () => {
+    const { user, text, save, stored, queryClient, fetchMock } = await twoAdmins();
+    const url = "/api/v1/admin/reader-report-help";
+    // Asked before the save, answered after it.
+    const old = json(200, stored());
+    const answer = fetchMock.getMockImplementation() as typeof fetch;
+    let arrive = () => {};
+    const arrived = new Promise<void>((resolve) => {
+      arrive = resolve;
+    });
+    let asked = false;
+    fetchMock.mockImplementation(async (input, init) => {
+      if (String(input) !== url || (init?.method ?? "GET") !== "GET" || asked)
+        return answer(input, init);
+      asked = true;
+      await arrived;
+      return old;
+    });
+    void queryClient.refetchQueries({ queryKey: ["admin", "reader-report-help"] });
+    await waitFor(() => expect(asked).toBe(true));
+    await user.type(text, " neu");
+    await user.click(save);
+    await screen.findByText("Gespeichert.");
+    arrive();
+    await queriesSettled(queryClient);
+    expect(text.value).toBe("Hotline 4711 neu");
+  });
+
   test("typing on after the note keeps the focus, also over what is stored (#1047)", async () => {
     const { user, text, other, save } = await twoAdmins();
     await user.type(text, "!");
