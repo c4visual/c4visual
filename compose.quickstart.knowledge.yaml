@@ -44,7 +44,7 @@ services:
   # As in compose.yaml (scripts/quick-start.test.mjs holds the two together).
   knowledge:
     # Always of the server's version: the server gives another one no work.
-    image: ${C4V_KNOWLEDGE_IMAGE:-ghcr.io/c4visual/c4visual-knowledge:0.6.6}
+    image: ${C4V_KNOWLEDGE_IMAGE:-ghcr.io/c4visual/c4visual-knowledge:0.6.7}
     restart: unless-stopped
     init: true
     depends_on:

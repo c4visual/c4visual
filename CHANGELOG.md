@@ -37,6 +37,90 @@ existing files.
 
 ## Unreleased
 
+## [0.6.7] - 2027-01-01
+
+### Upgrade notes
+
+- Database schema: unchanged
+- PostgreSQL image: unchanged
+- Configuration: `C4V_PUBLIC_DEMO_OTHER_LANGUAGE_URL` added (optional, only for a public demo). `compose.yaml` and `compose.quickstart.yaml` give the server 30 seconds to stop instead of 10 (`stop_grace_period`), so that a longer save is not cut off. That comes with the new file; in a Compose file of your own, add `stop_grace_period: 30s` to the service `c4visual`. On a quick start, the support file's command needs the new `compose.quickstart.yaml`
+- Manual steps: none for the install. Take a backup first, as before every upgrade, and load pages of C4visual again that were open during the upgrade: an old page still saves all of its fields as they were when it was opened. In the AI settings it can switch the AI on again, and at a knowledge source it can bring back an old „Yes“ for an AI. A demo company that is loaded stays as it is, in German; a public demo loaded with 0.6.4 or later goes on without being loaded again
+
+### Added
+
+- **A support file for whoever helps you with a problem.** Under Administration › „Support file“ an admin puts together the versions, what works and what does not, what is set up, and the last warnings and errors with how often and when. The page shows all of it before it is downloaded, and nothing is sent anywhere. It has no names, addresses, texts or files of the company. It does say which parts of C4visual are used, how large the disk and the memory are, and when something failed. When the server does not start, a command writes the same file ([Support file](docs/operate/running.md#support-file), #990).
+- **The demo company in English.** It is the same company with the same IDs, links, findings and figures, and with English names, processes, instructions, pictures and knowledge sources. Whoever loads it chooses the language, and it stays. Names of tables and columns are German in both, as in a German company's database. The English quick start and tour use it, and both tours can be carried out as written ([English or German](docs/operate/demo.md#english-or-german), #1027, #1061).
+- A public demo holds one of the two languages. With `C4V_PUBLIC_DEMO_OTHER_LANGUAGE_URL` its banner links the demo in the other one, which is an install of its own (#1027).
+
+### Changed
+
+- **The hints about changed numbers in a revision by the AI see more:** two values swapped within a row of a table, a value that went into another column, another unit in the head of a table, halves and quarters in words („eine halbe Stunde“), more numbers in words („dreizehn“, „zweimal täglich“), amperes, and a minus with a space at the beginning of a heading (#1005, #1021).
+- The audit log names each switch of the AI settings that was turned on or off, and says when that came from a page opened before the upgrade or from a program (#1047).
+- Newer versions of two libraries: `glob` 15 and `prosemirror-view` 1.46 (#985, #995, #996).
+
+**Back to 0.6.6** you can go without restoring the backup, because the database stays as it is. What is repaired here is then open again.
+
+- Load pages of 0.6.7 again that are still open: 0.6.6 refuses some of what such a page saves, for example the AI settings and the answers for a knowledge source.
+- **A public demo in English does not start with 0.6.6,** which knows only the German one. Go back with empty volumes and load the German one. An ordinary install with the English demo company runs there too; its lists call the four approvals that come with it the department's own.
+
+### Fixed
+
+**When two people work on the same thing**
+
+Until now, a form that had been open for a while could take back what somebody else had saved meanwhile, and nobody was told. Now only what you changed is saved. Where both have changed the same, the page shows what it was and what it is now, before anything is replaced. This holds for:
+
+- **Knowledge sources.** Correcting only the version brought an old „Yes“ for an AI back after somebody else had said „No“, and with it the old basis and the old holder of the rights (#1015). A basis that somebody has given for another licence is not replaced without a word either (#1018).
+- **The AI settings.** Saving another setting could switch the AI on again although a second admin had just switched it off. What somebody switches off is now saved first and by itself (#1047).
+- **Processes and documents:** who is responsible, the links of a step, who uses what, and the details of a document. Before a document, a process or a role is deleted, the window says what somebody else has changed in it, and which processes name it by now (#1047).
+- **Taking a local element into the catalog:** mapping it onto another one says what a colleague has added to it since (#1047).
+- **A direct save by an Expert, also of a spreadsheet:** a value that somebody set between your preview and your click is not replaced; you see the new preview first (#1047).
+- Colour profiles, the help for readers' reports, the details of a prepared file, and the project briefing (#1041, #1047).
+
+**The DSL editor loses nothing that is typed**
+
+- **What somebody typed right after the first letter of a change could disappear without a word:** on a slow computer at a normal typing speed, on a fast one only when typing very quickly. It has been so since the first public release. Now every letter stays. **If you edit `.c4v` files in the browser on a slow computer,** look once at what you wrote lately (#1074).
+- When somebody else's save reached the page in the moment you began to type, your text could take it back. Now theirs wins, and the letters of that moment are taken out of the text. Ctrl+Z brings them back, with the text as it was before that save (#1074, #1078).
+- **One Ctrl+Z after „Discard“ brings back everything that was typed.** Until now the last letters were missing, and after a single word nothing came back (#1078).
+
+**Two people at one computer, with local accounts**
+
+- **What one person had started went on in the name of the next one who signed in on the same page:** an upload to a knowledge source, the paid start of an AI draft, the switch to another AI model, or their own settings. The sign-in page is loaded anew now, after a sign-out and after a session that has ended. A file still on its way breaks off then and has to be chosen again. With a company login this could not happen (#1063).
+
+**What you confirm is what you have seen**
+
+- **„Still valid“ holds for the text you read.** When the text or its step changed while the page was open, the page says so, and you confirm that you have read the new state first (#1046).
+- When several proposals of a Word import are accepted together, one that has changed since you marked it is left out, and the page names it. It stops when somebody else has signed in meanwhile (#1046, #1069).
+- A new title for a proposal no longer writes an old description back (#1046).
+- The question before a new state of a knowledge source is used could name the files of an older one, when somebody had changed it at that moment. The button is only there now when everything on the page is about the same state (#998).
+
+**A „No“ to excerpts for an AI**
+
+- **It always holds against files or a data dictionary that were prepared before,** and so does a new basis for the copy. Until now the clock of the server decided which came first. After the clock was set back, or within the same millisecond, an older „Yes“ could come back with the prepared state (#997).
+- **It is saved whatever becomes of the files it came with:** also when the upload is refused, when a data dictionary is still on its way, when another answer in the same window has to be given again, and while another field is still empty (#999, #1016, #1040, #1045, #1059).
+- **Where that matters to you, look once** at the cards of your knowledge sources: on the page of the system, under „Knowledge sources“, „Excerpts to an AI“ is the answer that holds. An Expert or admin can change it, and a „No“ holds at once.
+
+**When the answer of the server gets lost**
+
+- **A changed password is no longer called unchanged.** The page says that it does not know, and to try the new password first. A new API token, a new local account and every other save whose answer can get lost are treated the same way: the page says that nobody knows and what to do then, instead of that it failed (#1004, #1020, #1022).
+- **A finished draft by the AI is not started again by mistake.** It opens as it is, and the provider is not paid twice (#1041).
+- **A server that is stopped or upgraded** waits for the saves that are running, also for one still on its way in (#1003, #1022). And it no longer hangs until Docker ends it by force, which happened when a save got no answer from the disk, or when a browser had only opened a connection: every wait has a limit now, the server ends by itself after 27 seconds at the latest, and the log says what it no longer waited for (#1060).
+- A save that comes a second time by itself is told the same as the first time, also after an error, and that answer stays out of the browser's cache (#1002, #1011).
+- When using or refusing a new state fails, the window stays open with what you typed (#1040). When a save is refused because something has changed meanwhile, more forms offer „Try again“, and the reason stands where it belongs (#1064, #1068).
+
+**Knowledge sources**
+
+- When a person reads a website again and it names another licence by now, the page asks for the basis of the copy before the new pages are used, as it already did for an update (#1017).
+- A program that used prepared files could name another basis than the one confirmed for them. That is refused now; from the page it could not happen (#1000).
+- A page that was removed for good while its file was being replaced counts once towards the limit of all texts. Until now the limit could be passed by its size (#1001).
+
+**Push mirror**
+
+- The mirror no longer says „last success“ while the repository is still empty and nothing has been sent. The page and the support file say that there is nothing to mirror yet, and that a mistyped address or token shows only with the first push (#1076).
+
+**Revising a document**
+
+- The hints about changed numbers no longer make the page stand still when a text holds a very long row of numbers, fractions or signs (#1012).
+
 ## [0.6.6] - 2026-12-31
 
 ### Upgrade notes
