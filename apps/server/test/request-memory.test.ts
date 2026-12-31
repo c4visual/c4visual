@@ -3,10 +3,11 @@ import type { AddressInfo } from "node:net";
 import { ImportPreview, REPEAT_HEADER, RequestOutcome } from "@c4visual/api-contract";
 import { readImportFile } from "@c4visual/import";
 import { eq } from "drizzle-orm";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, onTestFinished, test, vi } from "vitest";
 import { table, xlsx } from "../../../packages/import/test/import-fixtures.ts";
 import { roleAssignments } from "../src/db/schema.ts";
 import { ApiProblem } from "../src/errors.ts";
+import { ProposalService } from "../src/proposals/proposal-service.ts";
 import { REPEAT_LIMITS, type RepeatKey, RequestMemory } from "../src/routes/request-memory.ts";
 import { useSeededRepository } from "./git-seed.ts";
 import { sessionFor, useTestServer } from "./helpers.ts";
@@ -188,9 +189,69 @@ describe("the memory of saves", () => {
     const memory = new RequestMemory();
     const large = "a".repeat(REPEAT_LIMITS.answerBytes);
     expect(await memory.run(keyOf(1), 200, async () => large)).toBe(large);
+    // It came in: told apart from every refusal (#1022), with the status and code it always had.
     await expect(memory.run(keyOf(1), 200, async () => "second")).rejects.toMatchObject({
-      code: "conflict",
+      ...{ code: "conflict", statusCode: 409, details: { reason: "answered" } },
     });
+    await expect(
+      memory.run(keyOf(1, { content: "another file" }), 200, async () => "second"),
+    ).rejects.toMatchObject({ code: "conflict", details: undefined });
+  });
+
+  test("what was kept goes after its time, also when nobody saves or asks any more (#1022)", async () => {
+    vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
+    const forgotten = vi.spyOn(Map.prototype, "delete");
+    onTestFinished(() => forgotten.mockRestore());
+    const memory = new RequestMemory();
+    await memory.run(keyOf(1), 200, async () => "first");
+    await vi.advanceTimersByTimeAsync(REPEAT_LIMITS.keptMs / 2);
+    await memory.run(keyOf(2), 200, async () => "second");
+    forgotten.mockClear();
+    // The timers of the test are in maps, too.
+    const gone = () =>
+      forgotten.mock.calls.map(([name]) => name).filter((name) => typeof name === "string");
+    await vi.advanceTimersByTimeAsync(REPEAT_LIMITS.keptMs / 2 - 1);
+    expect(gone()).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(gone()).toEqual([`anna ${uuid(1)}`]);
+    await vi.advanceTimersByTimeAsync(REPEAT_LIMITS.keptMs / 2);
+    expect(gone()).toEqual([`anna ${uuid(1)}`, `anna ${uuid(2)}`]);
+    // Nothing is left to wait for.
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  test("the timer keeps no server alive, and a clock that stands still or goes back does not make it run hot", async () => {
+    vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
+    let time = 1_000_000_000;
+    const memory = new RequestMemory(() => time);
+    const timers = vi.spyOn(globalThis, "setTimeout");
+    onTestFinished(() => timers.mockRestore());
+    await memory.run(keyOf(1), 200, async () => "first");
+    const timer = timers.mock.results.at(-1)?.value as NodeJS.Timeout;
+    expect(timer.hasRef()).toBe(false);
+    timers.mockClear();
+    time -= 60 * 60_000;
+    await vi.advanceTimersByTimeAsync(REPEAT_LIMITS.keptMs * 3);
+    expect(timers.mock.calls.length).toBeLessThanOrEqual(3);
+    memory.close();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  test("a server that stops waits for a save, not for ever, and then lets none begin (#1022)", async () => {
+    const memory = new RequestMemory();
+    const hangs = gate<string>();
+    const save = memory.run(keyOf(1), 200, () => hangs.promise);
+    expect(await memory.settled(20)).toBe(1);
+    hangs.resolve("done");
+    expect(await memory.settled(20)).toBe(0);
+    expect(await save).toBe("done");
+    memory.close();
+    let runs = 0;
+    const late = memory.run(keyOf(2), 200, async () => ++runs);
+    await expect(late).rejects.toMatchObject({ code: "service_unavailable" });
+    expect(runs).toBe(0);
   });
 });
 
@@ -247,13 +308,17 @@ async function proxyTo(port: number, how: "torn" | 504, cut: () => Promise<unkno
 }
 
 /** A server behind such a proxy, with a list that was checked. The save waits in it until `goOn`. */
-async function behindProxy(how: "torn" | 504) {
+async function behindProxy(
+  how: "torn" | 504,
+  deps: { readonly afterClose?: () => Promise<void> } = {},
+) {
   const { repoPath, workspace } = await seeded().copy();
   const [arrived, goOn] = [gate<void>(), gate<void>()];
   let reads = 0;
   const server = await startServer({
     config: { repoPath },
     deps: {
+      ...deps,
       workspace,
       readImport: async (file, limits) => {
         // The first one is the preview's.
@@ -303,6 +368,7 @@ async function behindProxy(how: "torn" | 504) {
     saved,
     ask,
     proposals,
+    arrived: arrived.promise,
     goOn: goOn.resolve,
     seen,
   };
@@ -359,5 +425,45 @@ describe("a proxy cuts the answer of a spreadsheet import off", () => {
     goOn();
     await closed;
     expect(await workspace.resolve("main")).not.toBe(seen.baseCommit);
+  });
+
+  test("also one whose request was still on its way in: it ends before anything it needs closes, the database last (#1022)", async () => {
+    let atTheEnd: string | null | undefined;
+    // One of the many that stop in between.
+    const stopped = vi.spyOn(ProposalService.prototype, "stop");
+    onTestFinished(() => stopped.mockRestore());
+    const world = await behindProxy("torn", {
+      afterClose: async () => {
+        atTheEnd = await world.workspace.resolve("main");
+      },
+    });
+    const { server, cookie, file, saved, seen, arrived, goOn } = world;
+    const body = JSON.stringify({ file, ...saved.commit });
+    const { port } = server.app.server.address() as AddressInfo;
+    const request = http.request({
+      ...{ host: "127.0.0.1", port, method: "POST", path: "/api/v1/refs/main/import" },
+      headers: {
+        ...{ cookie, "content-type": "application/json", [REPEAT_HEADER]: uuid(5) },
+        "content-length": Buffer.byteLength(body),
+      },
+    });
+    request.on("error", () => {});
+    const isComing = new Promise((done) => server.app.server.once("request", done));
+    request.write(body.slice(0, 10));
+    await isComing;
+    const closed = server.app.close();
+    // The server has begun to stop, with no save it knows of.
+    await new Promise((done) => setTimeout(done, 20));
+    request.end(body.slice(10));
+    await arrived;
+    request.destroy();
+    await new Promise((done) => setTimeout(done, 20));
+    expect(stopped).not.toHaveBeenCalled();
+    expect(atTheEnd).toBeUndefined();
+    goOn();
+    await closed;
+    expect(stopped).toHaveBeenCalled();
+    expect(atTheEnd).toBe(await world.workspace.resolve("main"));
+    expect(atTheEnd).not.toBe(seen.baseCommit);
   });
 });
