@@ -22,8 +22,8 @@ has no UI of its own; the forms render its state.
   newer model: a refetch or a commit elsewhere while it is open turns no untouched field into a
   change back. When what it shows went away with a newer model (a field, an element, the data),
   it starts afresh on what it shows then, so it never shows one and sends an edit of another.
-- **What somebody else has changed since** (#1047; `newest.ts`, `since-note.tsx`). „Fachlich verantwortlich“, the step links
-  and "Wer nutzt was" keep what they were opened with (`useNewest`). The preview says which commit it was planned
+- **What somebody else has changed since** (#1047; `newest.ts`, `since-note.tsx`). „Fachlich verantwortlich“, the step links,
+  "Wer nutzt was", the details of a document (`DocumentChange.against`) and deleting a process, a document or a role keep what they were opened with (`useNewest`). The preview says which commit it was planned
   on (`baseCommit`); only when that is another one, the page loads the model of that commit and makes its
   operations against it (`useCompared`). `ready` means planned on `newest.now`. What nobody touched is not sent; what
   only one of the two changed stays; lists are merged in the order they have now (`mergedList`); a value both changed
@@ -32,7 +32,14 @@ has no UI of its own; the forms render its state.
   and without the comparison nothing is saved. A plan refused as `invalid_edit` is held against the head first: what is gone there may be
   what the form wanted to take away. The form goes on showing what it was opened with. Known: a proposal is planned once more when it is
   sent, so what somebody changes between its preview and the click is told to nobody but its reviewer. Another form gets this by handing
-  `newest` to `useSectionEdit`, or a function as `operation` to `OperationDialog`. Tests: `test/edit-since.test.tsx`, on a server that plans with the engine (`test/two-people.ts`).
+  `newest` to `useSectionEdit`, or a function as `operation` to `OperationDialog`. A dialog that deletes an element names it in `deletes`: `useDeletedSince` says
+  its fields with old and new, that its text or its diagram is another one, and what names it by now. „Vorhandenem Element zuordnen“ does the same for the local element that goes, with its parts and the references that came since. A target that has changed is planned as it is now; one that is gone is refused by the server. A form that removes several shows them with `elementsSince` and `ChangedFields` („Wer nutzt was“). A comment in the `.c4v` text is in no model, so nobody is told of one. The model holds a text by its id; only a diagram is read, at both commits,
+  and nothing is deleted before that. Known: a detail of a document that was typed and put back is told only when something else of the details is saved with it; with the text alone it is not sent, and the colleague's stays.
+  **After a refused save** the refusal (`newest.refusal`, the submit's problem) ends with what the person does (`newest.typed`, `SectionEditInput.typed`), never with what the form computes by itself: a merged list changes the
+  operations too. Only an unanswered refusal gives the note the focus, and never out of a field somebody types in. Which problem is shown is one rule, `shownFailure`: a refused save is answered by the new
+  preview, so when that fails, its problem and its „Erneut versuchen“ are the ones to show. A new form goes into the walk of `test/edit-refused.test.tsx`.
+  Of the documents chosen to be deleted with a process only those the plan removes are compared; one that belongs elsewhere by now stays, and the summary says so.
+  Tests: `test/edit-since.test.tsx`, `test/edit-since-documents.test.tsx` and `test/edit-refused.test.tsx`, on a server that plans with the engine (`test/two-people.ts`).
 - **Preview.** `useEditPreview({ ref, operations, context, enabled?, delay? })` waits until the
   input rests (`EDIT_PREVIEW_DELAY_MS`, 300 ms; no button) and calls `previewEdits`
   (`editPreviewQuery`, key `["edit-preview", ref, operations]`, outside `refQueryKey` so a

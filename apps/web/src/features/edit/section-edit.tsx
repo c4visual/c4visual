@@ -49,6 +49,7 @@ import {
   type EditContext,
   type EditPreviewState,
   type EditSubmitRequest,
+  shownFailure,
   useEditPreview,
   useEditSubmit,
 } from "./use-edit";
@@ -74,6 +75,11 @@ export interface SectionEditInput {
   readonly changed?: boolean;
   /** The states the form compares (`useNewest`), for one that says what somebody else has changed. */
   readonly newest?: Newest;
+  /**
+   * What the person has typed and picked, as text. With `newest` the operations also change by themselves, when a list
+   * is merged: that must not take a refusal away that nobody has read. Without it the operations stand for it.
+   */
+  readonly typed?: string;
 }
 
 /**
@@ -145,13 +151,15 @@ export function useSectionEdit(input: SectionEditInput): SectionEditState {
   );
   const text = state.status === "ready" ? editPreviewText(state.preview, ref, options) : undefined;
 
-  // A changed input answers a refused submit: the note goes until the next one.
+  // What the person changes answers a refused submit: the note goes until the next one.
   const { reset, problem: submitProblem } = submit;
-  const current = JSON.stringify(operations);
+  const current = input.typed ?? JSON.stringify(operations);
   // biome-ignore lint/correctness/useExhaustiveDependencies: only a new input clears the refusal
   useEffect(() => {
     if (submitProblem !== undefined) reset();
+    newest?.typed();
   }, [current]);
+  const failure = shownFailure(submitProblem, state);
 
   const send = useCallback(
     (kind: EditSubmitKind) => {
@@ -175,13 +183,13 @@ export function useSectionEdit(input: SectionEditInput): SectionEditState {
     state,
     text,
     names: state.status === "ready" ? state.preview : NO_NAMES,
-    problem: submitProblem ?? (state.status === "failed" ? state.problem : undefined),
+    problem: failure.problem,
     submitted: submit.submitted,
     submitting: submit.submitting ? sending : undefined,
     options,
     send,
     retry: () => {
-      if (submitProblem === undefined) preview.retry();
+      if (failure.isOfPreview || submitProblem === undefined) preview.retry();
       else if (sending === "propose") submit.retryProposal();
       else send(sending);
     },

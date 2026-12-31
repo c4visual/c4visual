@@ -15,8 +15,8 @@ import {
   type OrgKey,
   type RoleKey,
   type SourceLocation,
+  type Usage,
 } from "@c4visual/model";
-import { sameKeys } from "../../process-edit/link-options";
 import type { ChipsGroup } from "../../process-edit/step-link-form";
 import type { Translate } from "../../views/names";
 import { dslPath, findElement, qualifiedName } from "../../views/names";
@@ -33,6 +33,8 @@ export interface RoleDraft {
   readonly count: string;
   /** Systeme: the targets of the role's `uses`, each once, in their order. */
   readonly uses: readonly LandscapeKey[];
+  /** What the role uses each of them for, where the DSL says so: the form does not show it, but a system taken away takes it along. */
+  readonly purposes?: Readonly<Partial<Record<LandscapeKey, string>>>;
   /** "Rolle entfernen" on a role of the department ("wird entfernt", "Rückgängig"). */
   readonly removed: boolean;
   /** The fields somebody typed in, also when they say the same again: that is what the person wants them to say. */
@@ -45,6 +47,7 @@ export interface RoleSource {
     readonly key: RoleKey;
     readonly name: string;
     readonly count?: number | undefined;
+    readonly uses?: readonly Usage[];
   };
   readonly uses: readonly LandscapeKey[];
 }
@@ -57,8 +60,46 @@ export function roleDrafts(roles: readonly RoleSource[]): RoleDraft[] {
     name: role.name,
     count: role.count === undefined ? "" : String(role.count),
     uses: [...new Set(uses)],
+    ...purposesOf(role.uses ?? []),
     removed: false,
   }));
+}
+
+/** A system can stand in several statements, each with a purpose. */
+function purposesOf(uses: readonly Usage[]): Pick<RoleDraft, "purposes"> {
+  const all = new Map<LandscapeKey, string>();
+  for (const { target, purpose } of uses) {
+    const before = all.get(target);
+    if (purpose !== undefined)
+      all.set(target, before === undefined ? purpose : `${before}; ${purpose}`);
+  }
+  return all.size === 0 ? {} : { purposes: Object.fromEntries(all) };
+}
+
+/** A system that a draft takes from its role, and whose purpose somebody else has written or changed since. */
+export interface PurposeSince {
+  readonly old: RoleDraft;
+  readonly target: LandscapeKey;
+  readonly before: string | undefined;
+  readonly now: string | undefined;
+}
+
+export function purposesSince(
+  initial: readonly RoleDraft[],
+  drafts: readonly RoleDraft[],
+  now: readonly RoleDraft[],
+): PurposeSince[] {
+  return drafts.flatMap((draft): PurposeSince[] => {
+    const [old, there] = [initial, now].map((all) => all.find(({ id }) => id === draft.id));
+    if (old === undefined || there === undefined || draft.removed) return [];
+    return old.uses
+      .filter((target) => !draft.uses.includes(target) && there.uses.includes(target))
+      .map((target) => ({
+        ...{ old, target },
+        ...{ before: old.purposes?.[target], now: there.purposes?.[target] },
+      }))
+      .filter(({ before, now: by }) => before !== by);
+  });
 }
 
 /** An empty box for "Rolle hinzufügen". */
@@ -84,15 +125,14 @@ const isMine = (draft: RoleDraft, old: RoleDraft, field: "name" | "count"): bool
     ? draft.name.trim() !== old.name
     : parseCount(draft.count) !== parseCount(old.count));
 
-/** A field of a role that somebody else has changed since the form was opened, and what the form does to it. */
+/** A name or a number that somebody else has changed since the form was opened, and the form as well, to something else. */
 export interface RoleSince {
-  readonly by: "replaced" | "deleted";
   readonly old: RoleDraft;
   readonly now: RoleDraft;
-  readonly field: RoleField;
+  readonly field: "name" | "count";
 }
 
-/** What the drafts take back of `now`: a name or a number both have changed, and all that changed of a role that is removed. Systems are added and taken away one by one, so none of them is. */
+/** What the drafts replace of `now`. Systems are added and taken away one by one, so none of them is; what goes with a removed role is `elementsSince`. */
 export function rolesSince(
   initial: readonly RoleDraft[],
   drafts: readonly RoleDraft[],
@@ -100,26 +140,19 @@ export function rolesSince(
 ): RoleSince[] {
   const present = new Map(now.map((draft) => [draft.id, draft]));
   const before = new Map(initial.map((draft) => [draft.id, draft]));
+  const same = (field: "name" | "count", a: RoleDraft, b: RoleDraft) =>
+    field === "name"
+      ? a.name.trim() === b.name.trim()
+      : parseCount(a.count) === parseCount(b.count);
   return drafts.flatMap((draft): RoleSince[] => {
     const [old, there] = [before.get(draft.id), present.get(draft.id)];
-    if (old === undefined || there === undefined) return [];
-    const changed = {
-      name: old.name !== there.name,
-      count: parseCount(old.count) !== parseCount(there.count),
-      systems: !sameKeys(old.uses, there.uses),
-    };
-    const isTold = (field: RoleField) => {
-      if (!changed[field]) return false;
-      if (draft.removed) return true;
-      if (field === "systems" || !isMine(draft, old, field)) return false;
-      return field === "name"
-        ? draft.name.trim() !== there.name
-        : parseCount(draft.count) !== parseCount(there.count);
-    };
-    const by = draft.removed ? "deleted" : "replaced";
-    return (["name", "count", "systems"] as const)
-      .filter(isTold)
-      .map((field) => ({ by, old, now: there, field }));
+    if (old === undefined || there === undefined || draft.removed) return [];
+    return (["name", "count"] as const)
+      .filter(
+        (field) =>
+          isMine(draft, old, field) && !same(field, old, there) && !same(field, draft, there),
+      )
+      .map((field) => ({ old, now: there, field }));
   });
 }
 

@@ -2647,12 +2647,15 @@
       "goneProcess": "Der Prozess mit diesem Schritt ist weggefallen",
       "goneStep": "Dieser Schritt ist weggefallen",
       "newStep": "Dieser Schritt ist neu",
+      "newer": "Text oder Schritt haben sich geändert, während die Seite offen war. Jetzt sehen Sie den neuen Stand. Lesen Sie ihn noch einmal und klicken Sie auf „Neuen Stand gelesen“. Danach können Sie „Gilt weiterhin“ wählen.",
+      "newerAgain": "Text oder Schritt haben sich noch einmal geändert. Jetzt sehen Sie den neuesten Stand. Lesen Sie ihn noch einmal und klicken Sie auf „Neuen Stand gelesen“. Danach können Sie „Gilt weiterhin“ wählen.",
       "no": "nein",
       "noKeyUser": "Diese Abteilung hat keinen Key-User. Deshalb bestätigen Experten den Text, und er bleibt „Übernommen“.",
       "nothing": "nichts",
       "nothingToCompare": "Das Dokument gehört zu keinem Schritt, Prozess oder System. Es gibt also nichts, womit C4visual den Text vergleichen kann.",
       "outdated": "Text oder Schritt haben sich geändert, während die Seite offen war. Jetzt sehen Sie den neuen Stand. Prüfen Sie ihn noch einmal.",
       "proposal": "Vorschlag {{number}}",
+      "read": "Neuen Stand gelesen",
       "since": "seit {{date}}",
       "sinceApproval": "seit der Freigabe am {{date}}",
       "sinceConfirmation": "seit der Bestätigung am {{date}}",
@@ -3261,7 +3264,11 @@
     },
     "since": {
       "deleted": "Beim Löschen geht auch das verloren.",
+      "diagram": "Das Diagramm wurde inzwischen geändert.",
+      "mapped": "Mit der lokalen Deklaration entfällt auch das. Nur Felder, die zum Ziel passen, ziehen um.",
+      "references": "Inzwischen hinzugekommene Verweise: {{names}}.",
       "replaces": "Ihre Änderung ersetzt das.",
+      "text": "Der Text von „{{name}}“ wurde inzwischen geändert.",
       "title": "Jemand hat hier inzwischen etwas geändert"
     },
     "submit": {
@@ -3529,7 +3536,8 @@
     },
     "summaryDocuments": {
       "kept": "bleibt für die Abteilung: {{documents}}",
-      "removed": "wird gelöscht: {{documents}}"
+      "removed": "wird gelöscht: {{documents}}",
+      "stays": "bleibt, weil es inzwischen auch anderswo steht: {{documents}}"
     }
   },
   "editor": {
@@ -7624,6 +7632,7 @@
       "notRead": "Noch nichts eingelesen",
       "notSaved": "Noch nicht alles gespeichert",
       "notUsed": "Noch nicht verwendet",
+      "nothingElse": "Sonst ist noch nichts gespeichert.",
       "nothingRead": "Neu eingelesen ist noch nichts.",
       "replaces": "Was Sie hier als Grundlage angeben, ersetzt die jetzige.",
       "saveAgain": "Ihre eigenen Änderungen stehen noch hier. Wenn sie gelten sollen, speichern Sie noch einmal.",
@@ -8421,6 +8430,13 @@
         "confirm": "Speichern",
         "description": "Beide Texte sehen alle, die den Vorschlag lesen. Was der Vorschlag ändert, bleibt gleich.",
         "descriptionLabel": "Beschreibung",
+        "overtaken": {
+          "description": "Jemand hat inzwischen diese Beschreibung gespeichert:",
+          "empty": "(leer)",
+          "notYet": "Ihre Änderung ist noch nicht gespeichert",
+          "then": "„Speichern“ ersetzt das jetzt durch Ihre Eingabe.",
+          "title": "Jemand hat inzwischen diesen Titel gespeichert:"
+        },
         "pending": "Wird gespeichert …",
         "title": "Titel und Beschreibung von Vorschlag #{{number}}",
         "titleEmpty": "Bitte einen Titel angeben.",
@@ -8579,6 +8595,8 @@
       "failed": "Das hat nicht geklappt. Die übrigen Vorschläge sind noch markiert.",
       "forbidden": "Dafür fehlen Ihnen die Rechte.",
       "mark": "Vorschlag #{{number}} markieren",
+      "moved_one": "{{numbers}} hat sich geändert, seit Sie ihn markiert haben, und wird nicht mit übernommen. Sehen Sie ihn sich noch einmal an.",
+      "moved_other": "{{numbers}} haben sich geändert, seit Sie sie markiert haben, und werden nicht mit übernommen. Sehen Sie sie sich noch einmal an.",
       "network": "Die Verbindung zum Server ist abgebrochen. Was schon übernommen ist, zeigt die Liste; die übrigen Vorschläge sind noch markiert.",
       "none": "Markieren Sie Vorschläge, um sie zusammen zu übernehmen.",
       "origin": "Word-Import",
@@ -8599,6 +8617,7 @@
       "take_one": "{{count}} Vorschlag übernehmen",
       "take_other": "{{count}} Vorschläge übernehmen",
       "title": "Vorschläge eines Word-Imports",
+      "understood": "Verstanden",
       "unknown": "Die Verbindung zum Server ist abgebrochen. Welche Vorschläge noch übernommen wurden, ist nicht bekannt; die Liste zeigt es, sobald sie neu geladen ist."
     },
     "interview": {
@@ -10890,6 +10909,7 @@
       "unnamedStep": "Schritt ohne Namen"
     },
     "revised": {
+      "other": "Das Dokument oder das, was es beschreibt, hat sich geändert, seit Sie es zuletzt gesehen haben. Lesen Sie es noch einmal.",
       "outdated": "Das Dokument oder das, was es beschreibt, hat sich gerade geändert. Lesen Sie es noch einmal.",
       "step": {
         "again": "Danach hat sich der Schritt noch einmal geändert. Was sich geändert hat, steht beim Dokument.",

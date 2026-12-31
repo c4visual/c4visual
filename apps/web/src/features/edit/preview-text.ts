@@ -508,11 +508,19 @@ export function summaryText(
   summary: OperationSummary,
   names: PreviewNames,
   options: EditTextOptions,
+  /** What the plan removes: a document that belongs elsewhere as well by now stays, whatever the person has decided. */
+  removed?: ReadonlySet<string>,
 ): string {
   const text = operationText(summary, names, options);
   // What happens to the documents of a step or a process that goes, as the person decided (#562).
-  const { keepDocuments, removeDocuments } = interpolate(
-    summary.params,
+  const chosen = summary.params.removeDocuments;
+  const [going, staying] = [true, false].map((goes) =>
+    Array.isArray(chosen)
+      ? chosen.filter((key) => (removed === undefined || removed.has(key)) === goes)
+      : [],
+  ) as [string[], string[]];
+  const { keepDocuments, removeDocuments, stayingDocuments } = interpolate(
+    { ...summary.params, removeDocuments: going, stayingDocuments: staying },
     headLabels(options, names),
     options,
   );
@@ -524,6 +532,9 @@ export function summaryText(
     ...(removeDocuments === undefined || removeDocuments === ""
       ? []
       : [options.t("edit.summaryDocuments.removed", { documents: removeDocuments })]),
+    ...(stayingDocuments === undefined || stayingDocuments === ""
+      ? []
+      : [options.t("edit.summaryDocuments.stays", { documents: stayingDocuments })]),
   ].join("; ");
 }
 
@@ -876,7 +887,10 @@ export function editPreviewText(
   const introducedErrors = preview.introduced.filter(
     (diagnostic) => diagnostic.severity === "error",
   ).length;
-  const summaries = preview.summaries.map((summary) => summaryText(summary, preview, options));
+  const removed = new Set<string>(preview.changes.removed.map(({ key }) => key));
+  const summaries = preview.summaries.map((summary) =>
+    summaryText(summary, preview, options, removed),
+  );
   return {
     base: options.t("edit.preview.base", { ref, commit: shortCommit(preview.baseCommit) }),
     chips: deltaChips(

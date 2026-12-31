@@ -7,10 +7,12 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useId, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
+import { ChangedNote } from "../../components/changed-note";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
 import { callApi, useSession } from "../../lib/api";
+import { cn } from "../../lib/utils";
 import { INPUT } from "../scenarios/create-ref-dialogs";
 import { hasOpenChangesRequest, openChangesRequest } from "./my-proposals";
 import {
@@ -20,6 +22,7 @@ import {
   MAX_DESCRIPTION,
   MAX_REASON,
   MAX_TITLE,
+  overtakenTexts,
   validReason,
   validTitle,
 } from "./proposal-actions";
@@ -365,13 +368,19 @@ export function EditTextsDialog(props: DialogProps) {
   const id = useId();
   const { proposal } = props;
   const [texts, setTexts] = useState({ title: "", description: "" });
+  /** The proposal's texts as the person has seen them: at the opening, or in the note below. What is loaded meanwhile is none of them (#1046). */
+  const [seen, setSeen] = useState(texts);
+  const [overtaken, setOvertaken] = useState<ReturnType<typeof overtakenTexts>>({});
   const [submitted, setSubmitted] = useState(false);
   const [wasOpen, setWasOpen] = useState(false);
   if (props.open !== wasOpen) {
     // Adjusted while rendering: an opening dialog shows the proposal's current texts.
     setWasOpen(props.open);
     if (props.open) {
-      setTexts({ title: proposal.title, description: proposal.description });
+      const { title, description } = proposal;
+      setTexts({ title, description });
+      setSeen({ title, description });
+      setOvertaken({});
       setSubmitted(false);
     }
   }
@@ -386,9 +395,13 @@ export function EditTextsDialog(props: DialogProps) {
     event.preventDefault();
     setSubmitted(true);
     if (!validTitle(texts.title)) return;
-    const body = editRequest(proposal, texts);
-    if (body === undefined) action.close();
-    else void action.run(body);
+    const body = editRequest(seen, texts);
+    if (body === undefined) return action.close();
+    const others = overtakenTexts(body, seen, proposal);
+    setOvertaken(others);
+    // Shown once, and replaced only then. The note takes the focus, so a second Enter replaces nothing.
+    if (Object.keys(others).length > 0) return setSeen({ ...seen, ...others });
+    void action.run(body);
   };
   return (
     <Dialog open={props.open} onOpenChange={(open) => !open && action.close()}>
@@ -443,9 +456,33 @@ export function EditTextsDialog(props: DialogProps) {
             </div>
             {action.problem !== null && <ProblemNote problem={action.problem} />}
           </div>
+          {Object.keys(overtaken).length > 0 && (
+            <ChangedNote title={t("proposals.actions.edit.overtaken.notYet")} refusal={overtaken}>
+              {(["title", "description"] as const).map((field) => {
+                const text = overtaken[field];
+                return (
+                  text !== undefined && (
+                    <div key={field}>
+                      <p className="m-0">{t(`proposals.actions.edit.overtaken.${field}`)}</p>
+                      <p className="m-0 whitespace-pre-wrap break-words font-semibold">
+                        {text === "" ? t("proposals.actions.edit.overtaken.empty") : text}
+                      </p>
+                    </div>
+                  )
+                );
+              })}
+              <p className="m-0">{t("proposals.actions.edit.overtaken.then")}</p>
+            </ChangedNote>
+          )}
           <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
             <Button onClick={action.close}>{t("proposals.actions.cancel")}</Button>
-            <Button type="submit" variant="primary" disabled={action.pending}>
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={action.pending}
+              // The second half of a double click is no answer to what the first one showed.
+              onClick={(event) => event.detail > 1 && event.preventDefault()}
+            >
               {action.pending
                 ? t("proposals.actions.edit.pending")
                 : t("proposals.actions.edit.confirm")}

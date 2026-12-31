@@ -184,6 +184,22 @@ export function editRequest(
   return Object.keys(body).length === 0 ? undefined : body;
 }
 
+/**
+ * What somebody else has written since `opened` into a text that `body` replaces, in another way (#1046): it is shown before it is replaced.
+ */
+export function overtakenTexts(
+  body: EditProposalRequest,
+  opened: Pick<ProposalDetail, "title" | "description">,
+  now: Pick<ProposalDetail, "title" | "description">,
+): { readonly title?: string; readonly description?: string } {
+  const isOther = (field: "title" | "description") =>
+    body[field] !== undefined && now[field] !== opened[field] && now[field] !== body[field];
+  return {
+    ...(isOther("title") ? { title: now.title } : {}),
+    ...(isOther("description") ? { description: now.description } : {}),
+  };
+}
+
 /** The i18n keys of `proposals.actions.problem`. */
 export type ActionProblemKey =
   | "archiveTaken"

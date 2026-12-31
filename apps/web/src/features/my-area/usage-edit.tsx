@@ -24,12 +24,14 @@ import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { useLocale } from "../../i18n/use-locale";
 import type { DiagnosticLabels } from "../diagnostics/render";
+import { ChangedFields, elementsSince } from "../edit/deleted-since";
 import { ProblemNote } from "../edit/edit-panel";
 import { editProblemText, tooManyProblem } from "../edit/errors";
 import { FieldError, fieldClass, LABEL } from "../edit/fields";
 import {
   brokenLanes,
   newRoleDraft,
+  purposesSince,
   type RoleDraft,
   type RoleField,
   type RoleSource,
@@ -130,18 +132,22 @@ export function UsageEdit(props: UsageEditProps) {
     [department, initial, drafts, now],
   );
   const since = useMemo((): Since => {
-    const all = rolesSince(initial, drafts, now).map(({ by, old, now: there, field }) => {
-      const said = (role: RoleDraft) =>
-        (field === "systems"
-          ? role.uses.map((key) => qualifiedName(newest.now.model, key)).join(", ")
-          : role[field]) || t("edit.forms.roles.none");
-      const what = `${old.name}, ${t(`edit.forms.roles.${field}`)}`;
-      return { by, change: { what, before: said(old), now: said(there) } };
-    });
-    const of = (by: "replaced" | "deleted") =>
-      all.flatMap((one) => (one.by === by ? [one.change] : []));
-    return { replaced: of("replaced"), deleted: of("deleted") };
-  }, [initial, drafts, now, newest.now, t]);
+    const replaced = rolesSince(initial, drafts, now).map(({ old, now: there, field }) => ({
+      what: `${old.name}, ${t(`edit.forms.roles.${field}`)}`,
+      before: old[field] || t("edit.forms.roles.none"),
+      now: there[field] || t("edit.forms.roles.none"),
+    }));
+    const gone = drafts.flatMap(({ role, removed }) => (removed && role ? [role] : []));
+    const changes = elementsSince(newest, gone)?.changes;
+    const taken = purposesSince(initial, drafts, now).map((one) => ({
+      what: `${one.old.name}, ${qualifiedName(newest.now.model, one.target)}`,
+      before: one.before ?? t("edit.forms.roles.none"),
+      now: one.now ?? t("edit.forms.roles.none"),
+    }));
+    return changes === undefined
+      ? { replaced, taken }
+      : { replaced, taken, element: <ChangedFields newest={newest} changes={changes} /> };
+  }, [initial, drafts, now, newest, t]);
   const isPaused = useSincePause(newest, since);
   const context = useMemo(
     () => ({ role: props.role, department, technical }),
@@ -156,6 +162,7 @@ export function UsageEdit(props: UsageEditProps) {
     openForm: props.openForm,
     changed,
     newest,
+    typed: JSON.stringify(drafts),
   });
   const options = useMemo(
     () => usageOptions(model, department, locale, plain),
@@ -177,7 +184,7 @@ export function UsageEdit(props: UsageEditProps) {
       list.map((draft) => {
         if (draft.id !== row) return draft;
         const typed = (["name", "count"] as const).filter((field) => next[field] !== undefined);
-        return { ...draft, ...next, touched: [...(draft.touched ?? []), ...typed] };
+        return { ...draft, ...next, touched: [...new Set([...(draft.touched ?? []), ...typed])] };
       }),
     );
 

@@ -342,14 +342,42 @@ describe("„Wer nutzt was“", () => {
     const world = await twoPeople(FILES);
     const { user } = await opened(world);
     const box = await screen.findByRole("group", { name: "Rolle Leitung" });
-    await world.colleague("count 1 uses erp", "count 2 uses erp, dms");
+    await world.colleague(
+      "count 1 uses erp",
+      'count 2 uses erp, dms description "Entscheidet allein" properties { kostenstelle "4711" }',
+    );
     await user.click(within(box).getByRole("button", { name: /Rolle entfernen/ }));
     await previewSettled();
     await shown(() => screen.queryByText(/Beim Löschen geht auch das verloren/));
-    expect(note()).toContain("geändert: Leitung, Personen, vorher 1, jetzt 2.");
-    expect(note()).toContain("geändert: Leitung, Systeme, vorher ERP, jetzt ERP, DMS.");
+    for (const said of [/Personen.*1.*2/, /DMS/, /Entscheidet allein/, /kostenstelle.*4711/])
+      expect(note()).toMatch(said);
     await save(user);
     await holds(() => world.sent.length === 1);
     expect(world.text()).not.toContain("role leitung");
+  });
+
+  test("a system is taken from a role, and a colleague has written what it is for", async () => {
+    const world = await twoPeople(FILES);
+    const { user, box } = await opened(world);
+    await world.colleague("uses erp, crm }", 'uses erp uses crm "Reklamationen nachfassen" }');
+    await user.click(within(box).getByRole("button", { name: "Entfernen: CRM" }));
+    await previewSettled();
+    await shown(noteBox);
+    expect(note()).toContain(
+      "geändert: Disponent, CRM, vorher nicht angegeben, jetzt Reklamationen nachfassen.Beim Löschen geht auch das verloren.",
+    );
+  });
+
+  test("both remove the same role: nothing is said to go with it", async () => {
+    const world = await twoPeople(FILES);
+    const { user } = await opened(world);
+    const box = await screen.findByRole("group", { name: "Rolle Leitung" });
+    await world.colleague('  role leitung "Leitung" { count 1 uses erp }\n', "");
+    await user.click(within(box).getByRole("button", { name: /Rolle entfernen/ }));
+    await previewSettled();
+    await holds(
+      () => screen.getByRole<HTMLButtonElement>("button", { name: "Speichern" }).disabled,
+    );
+    expect(note()).toBe("");
   });
 });

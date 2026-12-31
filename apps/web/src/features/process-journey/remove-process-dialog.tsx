@@ -8,7 +8,7 @@
  * ref: closing goes to the process list.
  */
 
-import type { ProcessKey } from "@c4visual/model";
+import type { CompanyModel, ProcessKey } from "@c4visual/model";
 import { useNavigate } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -41,13 +41,34 @@ export function RemoveProcessDialog(props: {
   // What the process was when the dialog opened: once the delete is saved it is gone.
   const [view] = useState(() => removeProcessView(props.compiled.model, props.process));
   const [removeReferences, setRemoveReferences] = useState(true);
-  const withReferences = removeReferences && (view?.own.length ?? 0) > 0;
+  // What names it by now: a follow-up that somebody has added since is not deleted along unseen.
+  const viewIn = (now: CompanyModel) => removeProcessView(now, props.process) ?? view;
+  const referencesOf = (one: RemoveProcessView | undefined) => [
+    ...(one?.own ?? []),
+    ...(one?.others ?? []).flatMap(({ references }) => references),
+  ];
+  const known = new Set(referencesOf(view).map(referenceId));
 
   return (
     <OperationDialog
       currentRef={currentRef}
       compiled={props.compiled}
-      operation={removeProcessOperation(props.process, withReferences)}
+      operation={(now) =>
+        removeProcessOperation(
+          props.process,
+          removeReferences && (viewIn(now)?.own.length ?? 0) > 0,
+        )
+      }
+      deletes={{
+        element: props.process,
+        also: (now) => [
+          ...new Set(
+            referencesOf(viewIn(now))
+              .filter((one) => !known.has(referenceId(one)))
+              .map(({ name }) => name),
+          ),
+        ],
+      }}
       title={t("explore.removeProcess.title")}
       description={t("explore.removeProcess.description", {
         process: view?.process.name ?? props.process,
@@ -55,11 +76,12 @@ export function RemoveProcessDialog(props: {
       })}
       changesTitle={t("explore.removeProcess.changes")}
       modes={props.modes}
-      sections={({ busy, changed }) =>
-        view !== undefined && (
+      sections={({ busy, changed, now }) => {
+        const shown = viewIn(now);
+        return shown === undefined ? null : (
           <>
             <References
-              view={view}
+              view={shown}
               removeReferences={removeReferences}
               onRemoveReferences={(next) => {
                 changed();
@@ -67,10 +89,10 @@ export function RemoveProcessDialog(props: {
               }}
               disabled={busy}
             />
-            <Ends view={view} technical={audience === "expert"} />
+            <Ends view={shown} technical={audience === "expert"} />
           </>
-        )
-      }
+        );
+      }}
       onClose={props.onClose}
       onSentClosed={(submitted) => {
         // Saved at this ref (a commit, or added to the own proposal here): the page has no
@@ -83,6 +105,11 @@ export function RemoveProcessDialog(props: {
     />
   );
 }
+
+const referenceId = (reference: ProcessReference): string =>
+  reference.kind === "calls"
+    ? `calls:${reference.key}\n${reference.step}`
+    : `${reference.kind}:${reference.key}`;
 
 /** „Was den Prozess noch nennt“: the own department's references with the checkbox, then others'. */
 function References(props: {
@@ -145,13 +172,7 @@ function ReferenceList(props: {
       <span className="font-semibold text-[13px]">{props.department}</span>
       <ul className="m-0 flex list-disc flex-col gap-0.5 pl-5 text-[13px] text-text-2">
         {props.references.map((reference) => (
-          <li
-            key={
-              reference.kind === "calls"
-                ? `calls:${reference.key}\n${reference.step}`
-                : `${reference.kind}:${reference.key}`
-            }
-          >
+          <li key={referenceId(reference)}>
             {reference.kind === "calls"
               ? t("explore.removeProcess.references.calls", {
                   name: reference.name,

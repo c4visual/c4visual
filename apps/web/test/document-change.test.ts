@@ -116,7 +116,7 @@ test("a place somebody else added meanwhile stays, one they took away stays away
     {
       op: "setDocumentField",
       document: "document:lager.scan",
-      describes: [{ target: "process:annehmen" }, { target: "process:annehmen", step: "buchen" }],
+      describes: [{ target: "process:annehmen", step: "buchen" }, { target: "process:annehmen" }],
     },
   ]);
 });
