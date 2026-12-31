@@ -3261,7 +3261,10 @@
     },
     "since": {
       "deleted": "Deleting takes this away as well.",
+      "diagram": "The diagram has been changed meanwhile.",
+      "references": "These name it as well by now: {{names}}.",
       "replaces": "Your change replaces it.",
+      "text": "The text has been changed meanwhile.",
       "title": "Somebody has changed something here meanwhile"
     },
     "submit": {

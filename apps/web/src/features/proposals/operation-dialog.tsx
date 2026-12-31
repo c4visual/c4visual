@@ -8,7 +8,7 @@
  * and what they show above the gate.
  */
 
-import type { CompanyModel, DocumentKey, EditOperation } from "@c4visual/model";
+import type { CompanyModel, DocumentKey, EditOperation, ElementKey } from "@c4visual/model";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DialogAnswer, DialogSection } from "../../components/dialog-parts";
@@ -17,7 +17,8 @@ import { useLocale } from "../../i18n/use-locale";
 import { useSession } from "../../lib/api";
 import { useAudience } from "../../preferences/audience-provider";
 import { LastDocumentsQuestion, useLastDocuments } from "../documents/last-documents";
-import { type EditProblem, editProblemText } from "../edit/errors";
+import { useDeletedSince } from "../edit/deleted-since";
+import { type EditProblem, editProblem, editProblemText } from "../edit/errors";
 import type { EditTextOptions } from "../edit/labels";
 import { useNewest } from "../edit/newest";
 import { editPreviewText, MAX_PANEL_SUMMARIES, shownSummaries } from "../edit/preview-text";
@@ -59,6 +60,11 @@ export function OperationDialog(props: {
     | ((now: CompanyModel) => EditOperation | undefined);
   /** What of somebody else's changes goes with it, said before the save. */
   readonly since?: (now: CompanyModel) => Since;
+  /** What the operation deletes: all that somebody else has changed of it since is said. `also`: names that refer to it by now. */
+  readonly deletes?: {
+    readonly element: ElementKey;
+    readonly also?: (now: CompanyModel) => readonly string[];
+  };
   /** The fields are filled in and say what is there already; otherwise something is missing in them. */
   readonly unchanged?: boolean;
   readonly title: string;
@@ -73,6 +79,8 @@ export function OperationDialog(props: {
   readonly sections?: (dialog: {
     readonly busy: boolean;
     readonly changed: () => void;
+    /** The model the preview was planned on. */
+    readonly now: CompanyModel;
   }) => ReactNode;
   /** Says "Die Änderung ändert nichts." when the plan writes no file. */
   readonly saysNothing?: boolean;
@@ -98,7 +106,16 @@ export function OperationDialog(props: {
   const operation =
     typeof props.operation === "function" ? props.operation(newest.now.model) : props.operation;
   const compared =
-    typeof props.operation === "function" || props.since !== undefined ? newest : undefined;
+    typeof props.operation === "function" ||
+    props.since !== undefined ||
+    props.deletes !== undefined
+      ? newest
+      : undefined;
+  const gone = useDeletedSince(
+    newest,
+    props.deletes?.element,
+    props.deletes?.also?.(newest.now.model),
+  );
   const { state, retry } = useEditPreview({
     ref: currentRef,
     operations:
@@ -113,7 +130,10 @@ export function OperationDialog(props: {
     if (refused !== undefined) ask(refused.map((key) => ({ key })));
   }, [refused, ask]);
   const submit = useEditSubmit({ ref: currentRef, context, newest: compared });
-  const since = props.since?.(newest.now.model) ?? NOTHING_SINCE;
+  const since: Since =
+    gone.note === undefined
+      ? (props.since?.(newest.now.model) ?? NOTHING_SINCE)
+      : { ...NOTHING_SINCE, element: gone.note };
   const isPaused = useSincePause(newest, since);
   // The typed proposal title; until one is typed, the preview's suggestion.
   const [title, setTitle] = useState<string | undefined>(undefined);
@@ -130,6 +150,12 @@ export function OperationDialog(props: {
   const summaries =
     text === undefined ? [] : shownSummaries(text, MAX_PANEL_SUMMARIES, textOptions).shown;
   const problem: EditProblem | undefined =
+    (gone.unread === undefined
+      ? undefined
+      : {
+          ...editProblem(gone.unread.error, { ...context, ref: currentRef, operations: [] }),
+          retry: true,
+        }) ??
     submit.problem ??
     (state.status === "failed" && refused === undefined ? state.problem : undefined);
   const suggestedTitle = reviewProposalTitle(preview, currentRef, textOptions);
@@ -169,7 +195,7 @@ export function OperationDialog(props: {
               className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-[18px] py-4"
               data-preview-state={state.status}
             >
-              {props.sections?.({ busy, changed: submit.reset })}
+              {props.sections?.({ busy, changed: submit.reset, now: newest.now.model })}
               {asked.length > 0 && (
                 <LastDocumentsQuestion
                   documents={asked.map(({ key }) => ({
@@ -217,7 +243,9 @@ export function OperationDialog(props: {
             <SinceNote newest={newest} since={since} />
             {problem !== undefined && (
               <DialogAnswer>
-                <ReviewProblem retry={problem.retry === true ? retry : undefined}>
+                <ReviewProblem
+                  retry={problem.retry === true ? (gone.unread?.retry ?? retry) : undefined}
+                >
                   {editProblemText(problem, textOptions, preview)}
                 </ReviewProblem>
               </DialogAnswer>
@@ -232,7 +260,9 @@ export function OperationDialog(props: {
                     : "edit.submit.fillFields"
                   : asked.length > 0 && answer === undefined
                     ? "edit.submit.answerDocuments"
-                    : undefined,
+                    : gone.isAsking || gone.unread !== undefined
+                      ? "edit.submit.waitForPreview"
+                      : undefined,
               )}
               modes={modes}
               submitting={busy ? sending : undefined}
