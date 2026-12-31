@@ -1,11 +1,7 @@
-import {
-  API_ERROR_STATUS,
-  REPEAT_HEADER,
-  ROUTES,
-  type RouteDescriptor,
-} from "@c4visual/api-contract";
+import { REPEAT_HEADER, ROUTES, type RouteDescriptor } from "@c4visual/api-contract";
 import { type FastifyInstance, fastify } from "fastify";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { errorAnswerOf } from "../src/error-answer.ts";
 import { ApiProblem } from "../src/errors.ts";
 import { addContractRoute } from "../src/routes/descriptors.ts";
 import { RequestMemory } from "../src/routes/request-memory.ts";
@@ -32,11 +28,10 @@ beforeAll(async () => {
     const auth = { userId: "anna", role: "admin", departments: [], scopes: [], tokenId: null };
     Object.assign(request, { auth });
   });
-  app.setErrorHandler((error, _request, reply) =>
-    error instanceof ApiProblem
-      ? reply.code(API_ERROR_STATUS[error.code]).send(error.body)
-      : reply.code(500).send(String(error)),
-  );
+  app.setErrorHandler((error, request, reply) => {
+    const { status, body } = errorAnswerOf(error, request, "log");
+    return reply.code(status).send(body);
+  });
   for (const [name, route] of once)
     addContractRoute(app, { ...route, request: {} }, async (_input, _request, reply) => {
       reply.header("cache-control", `no-store, ${name}`);
