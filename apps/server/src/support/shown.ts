@@ -112,7 +112,7 @@ export const SUPPORT_WORDS = [
     "paused for a file",
     "model does not work",
   ],
-  ...["ok", "idle", "failing", "available", "no key", "done", "nothing yet"],
+  ...["ok", "idle", "failing", "available", "no key", "done", "nothing yet", "nothing to push yet"],
   ...[
     "key refused",
     "model unavailable",

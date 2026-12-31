@@ -269,7 +269,9 @@ session (API tokens get 403). It shows:
 - whether the mirror is configured, and if not, which variables are still to set („The mirror is
   off.“);
 - „Target“ (the URL), „Token“ (set or missing, never the token), „State“ („Off“, „Running …“,
-  „Up to date“ or „Failing“), „Last attempt“ and „Last success“;
+  „Up to date“, „Nothing to mirror yet“ or „Failing“), „Last attempt“ and „Last success“. „Nothing
+  to mirror yet“ means that the repository is still empty: the target was not contacted, so a
+  mistyped address or token shows only with the first push;
 - while it fails: since when, and the last error with git's sanitised message;
 - „Mirrored refs“: the refs and commits of the last successful push.
 
