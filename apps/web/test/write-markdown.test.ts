@@ -3,7 +3,7 @@
 import { globSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Block } from "@c4visual/markdown";
-import { parseMarkdown } from "@c4visual/markdown/parse";
+import { MAX_PARTS, parseMarkdown } from "@c4visual/markdown/parse";
 import { describe, expect, test } from "vitest";
 import { docOf, treeOf } from "../src/features/document-editor/schema";
 import { saysTheSame } from "../src/features/documents/same-text";
@@ -93,9 +93,12 @@ test("what is no part of the subset stays the text it is written as", () => {
     written(text);
 });
 
-test("random texts of everything there is", () => {
+// A third of them in each test, so that none takes its whole time on a slow machine.
+test.each([0, 100, 200])("random texts of everything there is, from number %i on", (from) => {
   const next = randomMarkdown(568);
-  for (let round = 0; round < 300; round++) written(next());
+  const texts = Array.from({ length: from + 100 }, next).slice(from);
+  expect(texts).toHaveLength(100);
+  for (const text of texts) written(text);
 });
 
 test("a link whose label shows nothing keeps its address, as the page shows it", () => {
@@ -163,8 +166,7 @@ describe("what the visual editor would lose keeps a text out of it", () => {
       tree: parseMarkdown("* a\n* __b__"),
       written: "- a\n- **b**\n",
     });
-    const row = `|${" x |".repeat(400)}`;
-    const table = [row, `|${"---|".repeat(400)}`, ...new Array(130).fill(row)].join("\n");
-    expect(settledText(table)).toBeNull();
+    // Each piece of code and each space after it is a part: the quickest text to read that has more than all that are allowed.
+    expect(settledText("`a` ".repeat(MAX_PARTS / 2 + 1))).toBeNull();
   });
 });

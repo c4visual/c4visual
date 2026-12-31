@@ -151,11 +151,9 @@ export function registerKnowledgeRoutes(
       // Before a byte is read: what held when the place was given out has to hold still, or somebody has answered since, and the list is not prepared (#1016).
       subject: () =>
         entrance.open(id, { kind: "person", userId }, { uploaded: true, answers, seen: held }),
-      // The answers are for this file and hold once it is in use. Only a "no" holds at once, also for the list there is, and it does not wait for a file that may never come (#999),
-      // nor for what else is asked again.
+      // The answers are for this file and hold once it is in use. Only a "no" holds at once, also for the list there is. The page sends one that was clicked by itself before (#1045).
       before: async () => {
-        if (!answers.ai) await sources.setAi(principal, transportOf(request), id, false);
-        held = await sources.heldFor(id, seen, answers);
+        held = await sources.heldFor(principal, transportOf(request), id, seen, answers);
       },
     });
     return { place };
@@ -167,17 +165,11 @@ export function registerKnowledgeRoutes(
 
   addContractRoute(app, API.openKnowledgeFiles, async ({ params: { id }, body }, request) => {
     const principal = principalOf(request);
-    // As for a dictionary the answers hold once the files are in use, only a "no" holds at once. Here nothing has to come first: it is saved with the state.
-    try {
-      await uploaded.open(principal, id, body, async (tx) => {
-        if (!body.ai) await sources.sayNo(tx, principal, transportOf(request), id);
-      });
-    } catch (error) {
-      // Nothing is prepared, since somebody has changed another answer. The "no" does not wait until the person has looked at that: it is never refused.
-      if (!body.ai && error instanceof ApiProblem && error.code === "knowledge_answers_changed")
-        await sources.setAi(principal, transportOf(request), id, false);
-      throw error;
-    }
+    // As for a dictionary the answers hold once the files are in use, only a "no" holds at once. Here nothing has to come first: it is saved with the state, or not at all. One that was
+    // clicked waits for neither: the page has sent it by itself before (#1045).
+    await uploaded.open(principal, id, body, async (tx) => {
+      if (!body.ai) await sources.sayNo(tx, principal, transportOf(request), id);
+    });
     return uploaded.list(principal, id);
   });
 

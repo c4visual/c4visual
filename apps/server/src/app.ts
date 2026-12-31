@@ -408,6 +408,7 @@ export interface AppDependencies {
     readonly sweepIntervalMs?: number;
     readonly settleMs?: number;
     readonly retryAfterMs?: readonly number[];
+    readonly unrecordedMax?: number;
   };
   /** How long a search in documents waits for those before it (#566). Default: ten seconds. */
   readonly documentSearchWaitMs?: number;
@@ -686,6 +687,9 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     ...(deps.documentApprovals?.retryAfterMs === undefined
       ? {}
       : { retryAfterMs: deps.documentApprovals.retryAfterMs }),
+    ...(deps.documentApprovals?.unrecordedMax === undefined
+      ? {}
+      : { unrecordedMax: deps.documentApprovals.unrecordedMax }),
     ...(deps.now ? { now: deps.now } : {}),
   });
   const settled = settledAudit(

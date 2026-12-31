@@ -8,7 +8,8 @@ import type { SourceRow } from "./rows.ts";
 
 // An answer is given against what the person saw (#1015, #1016). Under the lock of the source it is refused when something holds that is neither what they saw nor what they say:
 // somebody else has answered meanwhile, and whoever sends an old window again would take that back without knowing it. By value and not by time: what a first try has saved is what
-// they say, so trying again never refuses itself, and an answer that went to and fro is the one they saw. **A „Nein“ for the AI is never refused,** it can only take away.
+// they say, so trying again never refuses itself, and an answer that went to and fro is the one they saw. **A „Nein“ for the AI that comes by itself is never refused** (`setAi`),
+// it can only take away. Beside an upload it is one answer among others: whoever has clicked it has said it by itself before, and one that nobody has touched replaces no „Ja“ (#1045).
 
 const changed = () =>
   new ApiProblem(
@@ -54,7 +55,7 @@ export function requireSeen(
       said !== undefined &&
       !isSameBasis(now.basis, seen.basis) &&
       !isSameBasis(now.basis, said)) ||
-    (seen.ai !== undefined && ai === true && now.ai !== seen.ai && now.ai !== true) ||
+    (seen.ai !== undefined && ai !== undefined && now.ai !== seen.ai && now.ai !== ai) ||
     (seen.rightsHolder !== undefined &&
       rightsHolder !== undefined &&
       !isSame(now.rightsHolder, seen.rightsHolder) &&
