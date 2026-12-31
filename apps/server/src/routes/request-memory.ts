@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 import { REPEAT_HEADER, RepeatParams, type RequestOutcome } from "@c4visual/api-contract";
 import type { FastifyRequest } from "fastify";
 import { requireAuth } from "../auth/access.ts";
-import { ApiProblem } from "../errors.ts";
+import type { ErrorAnswer } from "../error-answer.ts";
+import { type ApiError, ApiProblem, apiError, KeptAnswer } from "../errors.ts";
 
 /** How long the answer of a save is kept, and how many are: per person, and of all. A save that runs is always known. */
 export const REPEAT_LIMITS = {
@@ -33,12 +34,18 @@ export interface CacheRule {
   say(rule: string): void;
 }
 
+/** What stands around the handler of a save; without it (tests) nothing is said of caches. */
+export interface Around {
+  readonly cache?: CacheRule;
+  /** What the server answers to an error of the handler, as its error handler does. */
+  readonly answerTo?: (error: unknown) => ErrorAnswer | undefined;
+}
+
 /** How a save ended. */
 interface Kept {
   readonly key: RepeatKey;
   readonly at: number;
   readonly outcome: Ended;
-  readonly problem?: ApiProblem;
   /** No other header of the first answer is kept, and never a cookie. */
   readonly cache: string | undefined;
 }
@@ -78,7 +85,7 @@ export class RequestMemory {
     key: RepeatKey,
     status: number,
     work: () => Promise<T>,
-    cache?: CacheRule,
+    { cache, answerTo }: Around = {},
   ): Promise<T> {
     const name = nameOf(key);
     const running = this.running.get(name);
@@ -95,8 +102,8 @@ export class RequestMemory {
     const kept = this.keptOf(name);
     if (kept !== undefined) {
       if (kept.cache !== undefined) cache?.say(kept.cache);
-      if (kept.problem !== undefined) throw kept.problem;
       const { outcome } = kept;
+      if (outcome.status >= 400) throw new KeptAnswer(outcome.status, outcome.body as ApiError);
       if (outcome.body === undefined && outcome.status !== 204) {
         throw new ApiProblem("conflict", "This request was answered already");
       }
@@ -106,14 +113,7 @@ export class RequestMemory {
     const answer = Promise.resolve().then(work);
     const end = answer.then(
       (body) => this.end(key, { state: "ended", status, body: small(body) }, cache?.said()),
-      (error: unknown) => {
-        const problem =
-          error instanceof ApiProblem
-            ? new ApiProblem(error.code, error.message, small(error.details))
-            : new ApiProblem("internal_error", "The request failed");
-        const { statusCode, body } = problem;
-        return this.end(key, { state: "ended", status: statusCode, body }, cache?.said(), problem);
-      },
+      (error: unknown) => this.end(key, failedOf(error, answerTo), cache?.said()),
     );
     this.running.set(name, { key, answer, end });
     await end;
@@ -141,17 +141,9 @@ export class RequestMemory {
   }
 
   /** The save has ended: from running to kept in one step. Too many kept: those that ended first are forgotten. */
-  private end(
-    key: RepeatKey,
-    outcome: Ended,
-    cache: string | undefined,
-    problem?: ApiProblem,
-  ): Kept {
+  private end(key: RepeatKey, outcome: Ended, cache: string | undefined): Kept {
     const name = nameOf(key);
-    const kept = {
-      ...{ key, at: this.now(), outcome, cache },
-      ...(problem === undefined ? {} : { problem }),
-    };
+    const kept = { key, at: this.now(), outcome, cache };
     this.running.delete(name);
     this.kept.set(name, kept);
     const own = [...this.kept].filter(([, one]) => one.key.userId === key.userId);
@@ -177,10 +169,29 @@ declare module "fastify" {
   interface FastifyInstance {
     /** The saves of the last minutes (#939); absent in an app that a test builds from routes alone. */
     requestMemory?: RequestMemory;
+    /** What the error handler answers (`errorAnswerOf`); absent there as well. */
+    errorAnswer?: (error: unknown, request: FastifyRequest) => ErrorAnswer;
   }
 }
 
 const nameOf = (key: { readonly userId: string; readonly id: string }) => `${key.userId} ${key.id}`;
+
+/**
+ * How a failed save is told again: with the status and code of its first answer (#1011). The text of an error that is not the
+ * server's own is not kept.
+ */
+function failedOf(error: unknown, answerTo: Around["answerTo"]): Ended {
+  const answer = answerTo?.(error) ?? plainAnswer(error);
+  const { code, message, details } = answer.body;
+  const body = apiError(code, answer.isForeign ? "The request failed" : message, small(details));
+  return { state: "ended", status: answer.status, body };
+}
+
+/** In an app that a test builds without the server's error handler. */
+const plainAnswer = (error: unknown): ErrorAnswer =>
+  error instanceof ApiProblem
+    ? { status: error.statusCode, body: error.body }
+    : { status: 500, body: apiError("internal_error", "The request failed") };
 
 const isSame = (one: RepeatKey, other: RepeatKey) =>
   one.content === other.content && one.rights === other.rights;
