@@ -38,6 +38,7 @@ export function SinceNote(props: {
       title={t("edit.since.title")}
       refusal={props.newest.refusal}
       isInPage={props.isInPage === true}
+      leavesFields
     >
       {replaced.length > 0 && <Changes all={replaced}>{t("edit.since.replaces")}</Changes>}
       {taken.length > 0 && <Changes all={taken}>{t("edit.since.deleted")}</Changes>}
