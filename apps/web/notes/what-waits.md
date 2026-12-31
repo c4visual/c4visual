@@ -19,6 +19,9 @@
 - In Management mode a KeyUser of the department gets one line with a button (`WaitingHiddenNote`), since the weekly mail leads there.
 - The page shows one department, the number and the mail count all of the viewer: `OtherDepartment` names the others.
 - Several buttons read the same, so each one's accessible name ends with its entry.
+- **„Gilt weiterhin“ holds for the text somebody has seen** (#1046). The list loads itself again every minute and names only a person and a day, so a text that was changed twice on one day looks the same. `seen-standing.ts` keeps the seal
+  the list showed first, or that of the text on its page (`StandingNote`), as long as the page of the browser is open. With another seal the row says so and offers only „Lesen“; read, it can be confirmed again.
+  A text that is loaded over the one being read is not counted as read, nor over one that stood there from an earlier visit: its page says that it changed, and „Neuen Stand gelesen“ comes before „Gilt weiterhin“.
 - After „Gilt weiterhin“ the row goes and the focus moves to the heading (`useFocusAfterCard`).
 - „Zu prüfen“ in Mein Bereich groups by `findingGroups` (`my-area-data.ts`): the area of the code.
 

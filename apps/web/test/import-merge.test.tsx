@@ -1,12 +1,14 @@
 // The proposals of one Word import in the review list (#564): the filter its mail opens, the marks, and accepting several
 // in one go.
 import type { MergeImportProposalsRequest, ProposalListItem } from "@c4visual/api-contract";
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
+import { IMPORT_MARKS } from "../src/features/proposals/queries";
+import { sessionQuery } from "../src/lib/api";
 import { type ApiRequest, json, renderApp, session } from "./helpers";
 import { page, proposal, proposalRoutes } from "./proposal-fixtures";
 import { reviewRoutes } from "./review-fixtures";
-import { holds, shown } from "./settle";
+import { holds, macrotask, shown } from "./settle";
 
 const IMPORT = "00000000-0000-4000-8000-000000000001";
 const item = (number: number, more: Partial<ProposalListItem> = {}) =>
@@ -249,6 +251,200 @@ describe("the proposals of one Word import", () => {
     await act(() => queryClient.invalidateQueries());
     await shown(() => screen.queryByRole("button", { name: "2 Vorschläge übernehmen" }));
     expect([21, 22, 23].map(isMarked)).toEqual([true, undefined, true]);
+  });
+
+  test("one that has moved on since the mark is not taken along, and the page says so (#1046)", async () => {
+    const list = [...LIST];
+    const { queryClient, user, merges } = await app(
+      ({ proposals }) =>
+        json(200, {
+          merged: merged(proposals.map(({ number }) => number)),
+          refused: [],
+          waiting: [],
+        }),
+      "expert",
+      undefined,
+      list,
+    );
+    await screen.findByRole("link", { name: "Dokumente 21" });
+    await user.click(screen.getByRole("checkbox", { name: /^Alle markieren/ }));
+    list[1] = item(22, { head: "f".repeat(40) });
+    await act(() => queryClient.invalidateQueries());
+    const moved =
+      /^#22 hat sich geändert, seit Sie ihn markiert haben, und wird nicht mit übernommen/;
+    await shown(() => screen.queryByText(moved));
+    expect([21, 22, 23].map(isMarked)).toEqual([true, false, true]);
+    // The question names it as well.
+    await user.click(screen.getByRole("button", { name: "2 Vorschläge übernehmen" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getByText(moved)).toBeDefined();
+    await user.click(dialog.getByRole("button", { name: "Abbrechen" }));
+    // Marked anew, it goes with the head that is shown now.
+    await user.click(screen.getByRole("checkbox", { name: "Vorschlag #22 markieren" }));
+    expect(screen.queryByText(moved)).toBeNull();
+    await user.click(screen.getByRole("button", { name: "3 Vorschläge übernehmen" }));
+    await user.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Übernehmen" }),
+    );
+    await waitFor(() => expect(merges).toHaveLength(1));
+    expect(merges[0]?.proposals.map(({ expectedHead }) => expectedHead)[1]).toBe("f".repeat(40));
+  });
+
+  test("the question closes with its last mark, and does not come back with a new one (#1046)", async () => {
+    const list = [...LIST];
+    const { queryClient, user, merges } = await app(() => json(500, {}), "expert", undefined, list);
+    await screen.findByRole("link", { name: "Dokumente 21" });
+    await user.click(screen.getByRole("checkbox", { name: "Vorschlag #22 markieren" }));
+    await user.click(screen.getByRole("button", { name: "1 Vorschlag übernehmen" }));
+    await screen.findByRole("dialog");
+    list[1] = item(22, { head: "f".repeat(40) });
+    await act(() => queryClient.invalidateQueries());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() =>
+      expect(document.activeElement?.textContent).toMatch(/^#22 hat sich geändert/),
+    );
+    await user.click(screen.getByRole("checkbox", { name: "Vorschlag #22 markieren" }));
+    await screen.findByRole("button", { name: "1 Vorschlag übernehmen" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(merges).toEqual([]);
+  });
+
+  test("a mark is drawn within the click: a browser sets back a box whose value comes later", async () => {
+    await app(() => json(500, {}));
+    await screen.findByRole("link", { name: "Dokumente 21" });
+    const box = (name: string | RegExp) => screen.getByRole<HTMLInputElement>("checkbox", { name });
+    // No `await` between a click and the look at its box.
+    const click = (name: string | RegExp) => {
+      fireEvent.click(box(name));
+      return box(name).checked;
+    };
+    expect(click(/^Alle markieren/)).toBe(true);
+    expect([21, 22, 23].map(isMarked)).toEqual([true, true, true]);
+    expect(click("Vorschlag #22 markieren")).toBe(false);
+    expect(click("Vorschlag #22 markieren")).toBe(true);
+    expect(click(/^Alle markieren/)).toBe(false);
+  });
+
+  test("whoever looks at that one comes back to the marks of the others", async () => {
+    const list = [...LIST];
+    const { queryClient, router, user } = await app(() => json(500, {}), "expert", undefined, list);
+    await screen.findByRole("link", { name: "Dokumente 21" });
+    await user.click(screen.getByRole("checkbox", { name: /^Alle markieren/ }));
+    list[1] = item(22, { head: "f".repeat(40) });
+    await act(() => queryClient.invalidateQueries());
+    await shown(() => screen.queryByText(/^#22 hat sich geändert/));
+    const { href } = router.state.location;
+    await user.click(screen.getByRole("link", { name: "Dokumente 22" }));
+    await waitFor(() => expect(screen.queryByRole("checkbox")).toBeNull());
+    await act(() => router.navigate({ href }));
+    await screen.findByRole("link", { name: "Dokumente 21" });
+    expect([21, 22, 23].map(isMarked)).toEqual([true, false, true]);
+    expect(screen.getByText(/^#22 hat sich geändert/)).toBeDefined();
+  });
+
+  test("a marked one that holds more than documents by now is named as well", async () => {
+    const list = [...LIST];
+    const { queryClient, user } = await app(() => json(500, {}), "expert", undefined, list);
+    await screen.findByRole("link", { name: "Dokumente 21" });
+    await user.click(screen.getByRole("checkbox", { name: /^Alle markieren/ }));
+    list[1] = item(22, { head: "f".repeat(40), documentsOnly: undefined });
+    await act(() => queryClient.invalidateQueries());
+    await shown(() => screen.queryByText(/^#22 hat sich geändert, seit Sie ihn markiert haben/));
+    expect([21, 22, 23].map(isMarked)).toEqual([true, undefined, true]);
+    // It has no box any more, so the note itself can be put away. The marks of the others stay.
+    await user.click(screen.getByRole("button", { name: "Verstanden" }));
+    expect(screen.queryByText(/^#22 hat sich geändert/)).toBeNull();
+    expect([21, 22, 23].map(isMarked)).toEqual([true, undefined, true]);
+    expect(document.activeElement?.textContent).toBe("2 Vorschläge übernehmen");
+  });
+
+  test("also when it was the only one that could be marked", async () => {
+    const list = [item(21)];
+    const { queryClient, user } = await app(() => json(500, {}), "expert", undefined, list);
+    await user.click(await screen.findByRole("checkbox", { name: "Vorschlag #21 markieren" }));
+    await user.click(screen.getByRole("button", { name: "1 Vorschlag übernehmen" }));
+    await screen.findByRole("dialog");
+    list[0] = item(21, { head: "f".repeat(40), documentsOnly: undefined });
+    await act(() => queryClient.invalidateQueries());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(document.activeElement?.textContent).toMatch(/^#21 hat sich/));
+    // None is left that could be marked.
+    expect(screen.queryByRole<HTMLInputElement>("checkbox")?.disabled ?? true).toBe(true);
+    await user.click(screen.getByRole("button", { name: "Verstanden" }));
+    expect(screen.queryByText(/^#21 hat sich/)).toBeNull();
+  });
+
+  describe("a run outlives the list it was begun in", () => {
+    /** A run whose first answer waits for `go`, and that needs a second request. */
+    async function begun() {
+      let go = (_: Response) => {};
+      const given = await app((_, call) =>
+        call === 1
+          ? new Promise<Response>((done) => {
+              go = done;
+            })
+          : json(200, { merged: merged([22, 23]), refused: [], waiting: [] }),
+      );
+      await accept(given.user);
+      await holds(() => given.merges.length === 1);
+      return {
+        ...given,
+        first: () =>
+          act(async () => go(json(200, { merged: merged([21]), refused: [], waiting: [22, 23] }))),
+      };
+    }
+    const PROGRESS = "0 von 3 Vorschlägen bearbeitet";
+
+    test("whoever comes back finds its progress, locked boxes, and then its result", async () => {
+      const { user, router, merges, first } = await begun();
+      const { href } = router.state.location;
+      await user.click(screen.getByRole("link", { name: "Dokumente 22" }));
+      await waitFor(() => expect(screen.queryByRole("checkbox")).toBeNull());
+      await act(() => router.navigate({ href }));
+      await screen.findByRole("link", { name: "Dokumente 21" });
+      expect(screen.getByText(PROGRESS)).toBeDefined();
+      const boxes = screen.getAllByRole<HTMLInputElement>("checkbox");
+      expect(boxes.map(({ disabled }) => disabled)).toEqual(boxes.map(() => true));
+      expect(screen.queryByRole("button", { name: /übernehmen$/ })).toBeNull();
+      await first();
+      await shown(() => screen.queryByText("3 Vorschläge übernommen."));
+      expect(screen.queryByText(PROGRESS)).toBeNull();
+      expect(merges.map(({ proposals }) => proposals.map(({ number }) => number))).toEqual([
+        [21, 22, 23],
+        [22, 23],
+      ]);
+    });
+
+    test.each([
+      ["another person", (id: string) => `${id}-other`],
+      ["nobody", () => undefined],
+    ])("it stops when %s is signed in by then", async (_, next) => {
+      const { queryClient, merges, first } = await begun();
+      const before = queryClient.getQueryData(sessionQuery.queryKey);
+      if (before === undefined) throw new Error("no session");
+      const id = next(before.user.id);
+      act(() => {
+        if (id === undefined) queryClient.removeQueries({ queryKey: sessionQuery.queryKey });
+        else {
+          const user = { ...before.user, id };
+          queryClient.setQueryData(sessionQuery.queryKey, { ...before, user });
+        }
+      });
+      await first();
+      await macrotask();
+      expect(merges).toHaveLength(1);
+      expect(queryClient.getQueryData([...IMPORT_MARKS, IMPORT])).toBeUndefined();
+    });
+
+    test("and when the same person has signed out and in again meanwhile", async () => {
+      const { queryClient, merges, first } = await begun();
+      // What a sign-out drops.
+      act(() => queryClient.removeQueries({ queryKey: IMPORT_MARKS }));
+      await first();
+      await macrotask();
+      expect(merges).toHaveLength(1);
+      expect(queryClient.getQueryData([...IMPORT_MARKS, IMPORT])).toBeUndefined();
+    });
   });
 
   test("the list without the filter offers no marks", async () => {

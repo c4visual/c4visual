@@ -277,6 +277,7 @@ function DocumentDetails(props: {
                   model={model}
                   answer={answer.data}
                   page
+                  settled={!answer.isFetching}
                 />
               )}
             </ApprovalNote>
