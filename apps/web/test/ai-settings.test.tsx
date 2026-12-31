@@ -921,6 +921,33 @@ describe("two admins at the settings: only what somebody changed is written (#10
     });
   });
 
+  test("what holds now cannot be loaded after the refusal: the page says that, and what was switched off is off", async () => {
+    let cannotLoad = false;
+    const initial = settings({ enabled: true, key: true });
+    const api = server(initial);
+    const { user } = await renderApp({
+      ...{ url: URL, session: api.auth, workspace: "ref_not_found" },
+      routes: (request) =>
+        cannotLoad && request.url === API && request.method === "GET"
+          ? apiErrorResponse(500, "internal_error")
+          : api.routes(request),
+    });
+    const month = await screen.findByRole("spinbutton", { name: MONTH });
+    await user.clear(month);
+    await user.type(month, "900000");
+    api.replace({ ...initial, settings: { ...initial.settings, monthlyTokenLimit: 5_000_000 } });
+    cannotLoad = true;
+    await user.click(screen.getByRole("checkbox", { name: "KI-Assistent aktivieren" }));
+    await user.click(screen.getByRole("button", { name: SAVE }));
+    await user.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Deaktivieren" }),
+    );
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Jemand anderes hat inzwischen etwas geändert. Was jetzt gilt, konnte nicht geladen werden. Bitte versuchen Sie es noch einmal.",
+    );
+    screen.getByText("Das Ausschalten ist gespeichert, das Übrige noch nicht.");
+  });
+
   test("a number typed back to what it was does not give way without a word", async () => {
     const w = await open();
     await w.type(MONTH, "900000");

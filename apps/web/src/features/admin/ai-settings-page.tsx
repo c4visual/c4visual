@@ -11,10 +11,9 @@ import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
-import { orUnknown } from "../../lib/api";
 import { useAreas } from "../../lib/areas";
 import { isForbidden } from "../../lib/auth";
-import { ChangedMeanwhile } from "../../lib/changed-meanwhile";
+import { ChangedMeanwhile, whySaveFailed } from "../../lib/changed-meanwhile";
 import { docsUrl } from "../../lib/help";
 import { DEFAULT_REF } from "../../lib/refs";
 import { formatDateTime } from "../account/api-tokens";
@@ -369,7 +368,7 @@ function SettingsForm({
             </div>
             {mutation.isError && !confirming && !(mutation.error instanceof ChangedMeanwhile) && (
               <p role="alert" className="text-sm text-error-text">
-                {t(orUnknown(mutation.error, "admin.aiSettings.saveError"))}
+                {t(whySaveFailed(mutation.error, "admin.aiSettings.saveError"))}
               </p>
             )}
             {since !== undefined && <AiSettingsChanged {...since} />}
@@ -614,7 +613,7 @@ function SettingsForm({
           </DialogDescription>
           {mutation.isError && (
             <p role="alert" className="mt-3 text-sm text-error-text">
-              {t(orUnknown(mutation.error, "admin.aiSettings.saveError"))}
+              {t(whySaveFailed(mutation.error, "admin.aiSettings.saveError"))}
             </p>
           )}
           <div className="mt-5 flex justify-end gap-2">

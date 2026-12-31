@@ -26,7 +26,7 @@ import { Button } from "../../components/ui/button";
 import { orUnknown } from "../../lib/api";
 import { useAreas } from "../../lib/areas";
 import { isForbidden } from "../../lib/auth";
-import { ChangedMeanwhile } from "../../lib/changed-meanwhile";
+import { ChangedMeanwhile, whySaveFailed } from "../../lib/changed-meanwhile";
 import { DEFAULT_REF } from "../../lib/refs";
 import { cn } from "../../lib/utils";
 import { colourProfilesQuery, useColourProfile } from "../../preferences/colour-profile";
@@ -526,7 +526,7 @@ function ProfileEditor(props: {
                   ? "admin.colours.gone"
                   : problem === "taken"
                     ? "admin.colours.nameTaken"
-                    : orUnknown(update.error, "admin.errors.failed"),
+                    : whySaveFailed(update.error, "admin.errors.failed"),
               )}
             </p>
           )}

@@ -1,4 +1,4 @@
-import { ApiRequestError } from "./api";
+import { ApiRequestError, orUnknown } from "./api";
 
 /** Somebody else has changed the same since it was loaded, so nothing was written (#1047): with what holds by now. */
 export class ChangedMeanwhile<T> extends Error {
@@ -9,6 +9,13 @@ export class ChangedMeanwhile<T> extends Error {
   }
 }
 
+const isChangedMeanwhile = (error: unknown): boolean =>
+  error instanceof ApiRequestError && error.code === "changed_meanwhile";
+
+/** Why a save against what was seen failed: also that somebody else has changed the same, and what holds now could not be loaded. */
+export const whySaveFailed = <K extends string>(error: unknown, failed: K) =>
+  isChangedMeanwhile(error) ? "knowledge.since.notLoaded" : orUnknown(error, failed);
+
 /** Does `save`, and says what holds by now when that is what it was refused for: the form is busy until it can show it. Without an answer to that the refusal stays what it is. */
 export async function againstSeen<R, T>(
   save: () => Promise<R>,
@@ -17,7 +24,7 @@ export async function againstSeen<R, T>(
   try {
     return await save();
   } catch (error) {
-    if (!(error instanceof ApiRequestError && error.code === "changed_meanwhile")) throw error;
+    if (!isChangedMeanwhile(error)) throw error;
     const now = await load().catch(() => undefined);
     throw now === undefined ? error : new ChangedMeanwhile(now);
   }

@@ -6,9 +6,8 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
-import { orUnknown } from "../../lib/api";
 import { isForbidden } from "../../lib/auth";
-import { ChangedMeanwhile } from "../../lib/changed-meanwhile";
+import { ChangedMeanwhile, whySaveFailed } from "../../lib/changed-meanwhile";
 import { Panel } from "../views/ui/panel";
 import { useCheckAiConnection, useUpdateAiSettings } from "./ai-settings-query";
 
@@ -128,7 +127,12 @@ export function RecommendedModel({
           {/* The check before it saves nothing. */}
           {chosen !== undefined
             ? t("admin.aiSettings.recommended.chosen", { model: chosen })
-            : t(orUnknown(failed === "update" ? update.error : null, "admin.aiSettings.saveError"))}
+            : t(
+                whySaveFailed(
+                  failed === "update" ? update.error : null,
+                  "admin.aiSettings.saveError",
+                ),
+              )}
         </p>
       )}
     </Panel>

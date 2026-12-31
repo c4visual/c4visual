@@ -6,7 +6,7 @@ import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { orUnknown } from "../../lib/api";
-import { ChangedMeanwhile } from "../../lib/changed-meanwhile";
+import { ChangedMeanwhile, whySaveFailed } from "../../lib/changed-meanwhile";
 import { Label } from "../views/ui/panel";
 import {
   copyName,
@@ -163,7 +163,7 @@ function NameForm(props: Parameters<typeof ProfileNameDialog>[0]) {
                 ? "admin.colours.gone"
                 : problem === "unknown"
                   ? "shell.unknown.list"
-                  : "admin.errors.failed",
+                  : whySaveFailed(write.error, "admin.errors.failed"),
             )}
           </DialogNote>
         )}
