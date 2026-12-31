@@ -93,6 +93,8 @@ A finished update is used by itself. It waits for an Expert
 - when there may be a page among them that was removed for good before, for example because the wiki has moved,
 - when somebody has said meanwhile that the original does not exist any more.
 
+When you read the site again with **Read pages from the internet** and it names another licence by now, or none any more, the basis of the copy is asked for as well before the new state is used.
+
 When an update is due while the knowledge container is off, its host is no longer allowed, another site is being read or a prepared state is open, it waits and runs once afterwards. What waits for an Expert stands at „Review“ under **To do**, also a site that has not been read to its end.
 That entry stays until somebody acts or an update succeeds.
 

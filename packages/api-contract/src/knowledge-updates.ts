@@ -50,9 +50,14 @@ export const KnowledgeUpdates = z.object({
   waitsFor: z.enum(KNOWLEDGE_UPDATE_WAITS).nullable(),
   /** Since when no update has succeeded and nobody has acted; also while the next attempt runs. */
   haltedSince: IsoDateTime.nullable(),
-  /** Why the prepared state did not go live by itself; `null`: there is no such state. */
+  /**
+   * What a person has to know before the prepared state is used: why an update did not go live by itself, and of every reading that the site names another licence. With `licence` in it the
+   * server wants the basis again (`useKnowledgeState`), else it refuses one. `null`: nothing.
+   */
   held: z
     .object({
+      /** `false`: a person has read the site again, and it would never have gone live by itself. */
+      isUpdate: z.boolean().default(true),
       for: z.array(z.enum(KNOWLEDGE_HOLDS)),
       licenceBefore: SiteLicence.nullable(),
       licenceNow: SiteLicence.nullable(),

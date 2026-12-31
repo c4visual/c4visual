@@ -176,6 +176,7 @@ test("a key user is offered no update", async () => {
 
 test("under another licence the update waits, says both, and asks for the basis before it is used", async () => {
   const held = {
+    isUpdate: true,
     for: ["fewer-pages" as const, "licence" as const],
     licenceBefore: { name: "CC BY 4.0", address: "https://cc.example/by" },
     licenceNow: null,
@@ -204,4 +205,35 @@ test("under another licence the update waits, says both, and asks for the basis 
     url: "/state/use",
     body: { state: STATE, live: LIVE, basis: { basis: "consent", text: "Mail vom 1. März" } },
   });
+});
+
+test("pages that a person has read again under another licence: the card says so, and the basis is asked for", async () => {
+  const held = {
+    isUpdate: false,
+    for: ["licence" as const],
+    licenceBefore: { name: "CC BY 4.0", address: null },
+    licenceNow: { name: "CC BY-NC 4.0", address: null },
+  };
+  const api = server({ prepared: true, updates: { held } });
+  const { user, region } = await open(api);
+  const said =
+    "Die Website nennt jetzt eine andere Lizenz. Bisher: CC BY 4.0. Jetzt: CC BY-NC 4.0.";
+  await waitFor(() => expect(region.textContent).toContain(said));
+  // Nobody has expected it to be used by itself.
+  expect(region.textContent).not.toContain("nicht von selbst verwendet");
+  await user.click(within(region).getByRole("button", { name: "Neuen Stand verwenden" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  expect(dialog.getByText(said)).toBeTruthy();
+  expect(dialog.getAllByRole("combobox")).toHaveLength(1);
+});
+
+test("an answer of a server before 0.6.7 does not say whose reading it was, and only updates were held then", async () => {
+  const { isUpdate: _, ...old } = {
+    isUpdate: true,
+    for: ["ended" as const],
+    licenceBefore: null,
+    licenceNow: null,
+  };
+  const { region } = await open(server({ prepared: true, updates: { held: old as never } }));
+  await waitFor(() => expect(region.textContent).toContain("nicht von selbst verwendet"));
 });

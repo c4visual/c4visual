@@ -1,4 +1,5 @@
 import {
+  KNOWLEDGE_HOLDS,
   type KNOWLEDGE_RHYTHMS,
   type KnowledgeUpdates,
   type KnowledgeUpdateWait,
@@ -17,7 +18,7 @@ import {
   knowledgeStates,
 } from "../db/schema.ts";
 import { ApiProblem } from "../errors.ts";
-import type { KnowledgeEntrance, Preparer } from "../knowledge/entrance.ts";
+import { type KnowledgeEntrance, licencesOf, type Preparer } from "../knowledge/entrance.ts";
 import { lockSource, lockStates, openState, type SourceRow } from "../knowledge/rows.ts";
 import type { RecordAudit } from "../write/audit.ts";
 import type { KnowledgeSites, OnSiteRest, SiteReading } from "./sites.ts";
@@ -70,7 +71,7 @@ export class SiteUpdates {
       dueAt: updateDueAt?.toISOString() ?? null,
       waitsFor: isDue && last !== null ? ((await this.waitsFor(id, last)) ?? "look") : null,
       haltedSince: source.updateHaltedAt?.toISOString() ?? null,
-      held: await this.heldOf(id, last),
+      held: await this.heldOf(source),
       picturesGone: await this.goneOf(source),
     };
   }
@@ -300,17 +301,25 @@ export class SiteUpdates {
     });
   }
 
-  private async heldOf(id: string, last: SiteReading | null): Promise<KnowledgeUpdates["held"]> {
+  private async heldOf({ id, liveState }: SourceRow): Promise<KnowledgeUpdates["held"]> {
     const open = await openState(this.db, id);
-    if (open === undefined) return null;
+    // While it is read the site may still name its licence.
+    if (open === undefined || open.status === "filling") return null;
     const [site] = await this.db
       .select()
       .from(knowledgeSites)
       .where(eq(knowledgeSites.state, open.id));
-    if (site?.heldFor == null) return null;
+    if (site === undefined) return null;
+    const licences = await licencesOf(this.db, open.id, liveState);
+    const isOther = licences?.isOther === true;
+    if (site.heldFor === null && !isOther) return null;
     return {
-      for: site.heldFor,
-      licenceBefore: last?.licence ?? null,
+      isUpdate: site.isUpdate,
+      // What was written down says why an update waits; whether the basis is asked for, the server decides anew when the state is used, and the page has to do the same.
+      for: KNOWLEDGE_HOLDS.filter((why) =>
+        why === "licence" ? isOther : site.heldFor?.includes(why),
+      ),
+      licenceBefore: licences?.before ?? null,
       licenceNow: site.licence,
     };
   }
