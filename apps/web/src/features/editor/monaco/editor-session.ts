@@ -9,6 +9,7 @@
 import type { editor, IDisposable } from "monaco-editor/editor/editor.api";
 import type { Theme } from "../../../theme/theme";
 import { COMPARE_URI_SCHEME, editorLanguageOf, editorUriParts } from "../editor-files";
+import type { TextOrigins } from "../working-copy-store";
 import type { MonacoApi } from "./load-monaco";
 import { monacoTheme, monacoThemeName, type TokenReader } from "./theme";
 
@@ -25,7 +26,8 @@ export interface EditorSessionOptions {
   readonly theme: Theme;
   readonly tokens: TokenReader;
   /** A file's text changed in the editor (typing, undo, paste). */
-  readonly onChange: (path: string, text: string) => void;
+  /** `origin`: the one `syncFiles` last had for the file, of the text the change was made in. */
+  readonly onChange: (path: string, text: string, origin: object | undefined) => void;
   readonly onCursor: (position: CursorPosition) => void;
 }
 
@@ -71,8 +73,12 @@ export interface EditorSession {
    * file's own model), then the plain editor; else the plain editor alone.
    */
   editors(): readonly editor.ICodeEditor[];
-  /** Creates, updates (as one undoable edit) and disposes models to match `files`. */
-  syncFiles(files: ReadonlyMap<string, string>): void;
+  /**
+   * Creates, updates (as one undoable edit) and disposes models to match `files`. The text of a file that is there already is taken only when `origins` has something
+   * new for it: it comes from elsewhere then. Any other text is one this editor has reported, which the page hands back a moment later. Somebody may have typed on
+   * since, and writing it over that would lose their letters (#1074).
+   */
+  syncFiles(files: ReadonlyMap<string, string>, origins: TextOrigins | undefined): void;
   /**
    * Shows `path` (its last view state), then reveals `reveal` if given, in the shown editor: the
    * comparison's right side while this file is compared. A comparison of another file ends: the
@@ -186,7 +192,8 @@ export function createEditorSession(
   options: EditorSessionOptions,
 ): EditorSession {
   const models = new Map<string, editor.ITextModel>();
-  const synced = new Map<string, string>();
+  /** Where the text each model was last given from outside came from. */
+  const taken = new Map<string, object | undefined>();
   const listeners = new Map<string, IDisposable>();
   const viewStates = new Map<string, editor.ICodeEditorViewState | null>();
   let openPath: string | undefined;
@@ -230,11 +237,7 @@ export function createEditorSession(
     models.set(path, model);
     listeners.set(
       path,
-      model.onDidChangeContent(() => {
-        const value = model.getValue();
-        synced.set(path, value);
-        options.onChange(path, value);
-      }),
+      model.onDidChangeContent(() => options.onChange(path, model.getValue(), taken.get(path))),
     );
   };
 
@@ -277,7 +280,7 @@ export function createEditorSession(
     listeners.delete(path);
     models.get(path)?.dispose();
     models.delete(path);
-    synced.delete(path);
+    taken.delete(path);
     viewStates.delete(path);
     // Monaco shows nothing now: a model that comes back for the path is attached again by `open`.
     if (path === openPath) openPath = undefined;
@@ -291,17 +294,20 @@ export function createEditorSession(
   return {
     editor: instance,
     editors,
-    syncFiles(files) {
+    syncFiles(files, origins) {
       for (const path of [...models.keys()]) if (!files.has(path)) removeModel(path);
       for (const [path, text] of files) {
         const model = models.get(path);
+        const origin = origins?.get(path);
+        const isNew = taken.get(path) !== origin;
+        // Before the edit, which reports the text to the page.
+        taken.set(path, origin);
         if (model === undefined) {
           createModel(path, text);
-        } else if (synced.get(path) !== text && model.getValue() !== text) {
+        } else if (isNew && model.getValue() !== text) {
           // One edit over the whole text, so Ctrl+Z brings the replaced text back.
           model.pushEditOperations([], [{ range: model.getFullModelRange(), text }], () => null);
         }
-        synced.set(path, text);
       }
     },
     open(path, reveal) {

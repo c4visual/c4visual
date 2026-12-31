@@ -60,6 +60,7 @@ vi.mock("../src/features/editor/language-client/browser-connection", () => ({
 describe("the editor opener", () => {
   test("shows the file at the place in the editor first, then tells the page", async () => {
     const props: CodeEditorProps = {
+      origins: undefined,
       files: new Map([
         ["departments/einkauf/einkauf.c4v", "department einkauf\n"],
         ["departments/vertrieb/vertrieb.c4v", "department vertrieb\n"],
