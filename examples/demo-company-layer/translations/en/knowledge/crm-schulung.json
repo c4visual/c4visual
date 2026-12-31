@@ -1,0 +1,40 @@
+{
+  "element": "element:crm",
+  "facts": {
+    "kind": "files",
+    "language": "en",
+    "publisher": "vendor",
+    "version": "2026.1",
+    "rightsHolder": "Example CRM GmbH",
+    "licence": "Invented for the demo (MIT, like C4visual)",
+    "name": "Example CRM: training material",
+    "responsible": null,
+    "ended": false,
+    "outdatedMonths": 24
+  },
+  "basis": {
+    "basis": "own",
+    "text": "Invented for the example company, part of C4visual and, like C4visual, under the MIT license."
+  },
+  "ai": true,
+  "files": [
+    {
+      "name": "crm-basics-en.pptx",
+      "bytes": 53166,
+      "title": "CRM: Basics for field sales",
+      "version": "2026.1",
+      "edition": null,
+      "lost": [],
+      "pages": [
+        {"number":1,"kind":"slide","below":null,"title":"CRM: Basics for field sales","tables":0,"text":"Training material, version 2026.1 · Example CRM GmbH","lost":[]},
+        {"number":2,"kind":"slide","below":null,"title":"Find a customer account","tables":0,"text":"- Search at the top right: name, city or customer number\n- Three letters are enough, upper and lower case make no difference\n  - “mei han” finds Meier in Hanover\n- Nothing found: first search with fewer letters, then create a new one\n\n## Notizen / Notes\n\nThe most frequent cause of duplicate customers is a search that is too exact. Please show: leave out the legal form, so “Muster” instead of “Muster GmbH & Co. KG”. When a new account is saved, the CRM checks it for similar names.","lost":[{"code":"unseen-text","count":1}]},
+        {"number":3,"kind":"slide","below":null,"title":"Record a visit report","tables":0,"text":"- Open the account → Activity → Visit report\n- Required: date, contact person, result\n- Next step with a date, it becomes a task\n- Dictate with the microphone at the text field\n\n## Notizen / Notes\n\nThe report can be changed for seven days after saving. After that only by the head of sales. Photos of the visit are made smaller during the upload.","lost":[]},
+        {"number":4,"kind":"slide","below":null,"title":"Stages of a sales opportunity","tables":1,"text":"| Stage | Probability | What must be there |\n| --- | --- | --- |\n| 1 Contact | 10% | The need is known |\n| 2 Clarification | 30% | Technical data complete |\n| 3 Quotation | 50% | Quotation has been sent |\n| 4 Negotiation | 75% | Price and date discussed |\n| 5 Closing | 100% or 0% | Order, or rejection with a reason |\n\n## Notizen / Notes\n\nAn opportunity without activity for 60 days turns orange. It is not closed by itself. A lost opportunity needs a reason for the loss, otherwise it cannot be saved.","lost":[]},
+        {"number":5,"kind":"slide","below":null,"title":"Work on the road without a network","tables":0,"text":"- Before the trip: open the app → load the offline package\n- It contains your own accounts of the last twelve months\n- Changes go to the server by themselves with the next network\n\nThe package is valid for 14 days. After that the app asks you to sign in again.\n\n## Notizen / Notes\n\nIf you have no network in the customer's production hall, you can still write reports. If two people have changed the same field, the later change wins; the earlier one is in the history.","lost":[]},
+        {"number":6,"kind":"slide","below":null,"title":"When the synchronization gets stuck","tables":1,"text":"| Message | Meaning | Remedy |\n| --- | --- | --- |\n| CRM-E12 | Sign-in expired | Sign out in the app and sign in again |\n| CRM-E15 | Memory of the device full | Reduce the offline package to six months |\n| CRM-E19 | Version of the app too old | Update the app |\n| If the message stays, send the log with Menu → Help → Send log | If the message stays, send the log with Menu → Help → Send log | If the message stays, send the log with Menu → Help → Send log |\n\n## Notizen / Notes\n\nCRM-E15 occurs mainly on older phones. First transfer the photos, then reduce the package.","lost":[]},
+        {"number":7,"kind":"slide","below":null,"title":"Old stages until 2025","tables":0,"text":"- There used to be seven stages\n- Stages 6 and 7 were merged into stage 5\n\n## Notizen / Notes\n\nShow only if someone asks about the old reports.","lost":[{"code":"hidden-slide","count":1}]},
+        {"number":8,"kind":"slide","below":null,"title":null,"tables":0,"text":"![Screenshot of the setting](picture:892121a9d2e5744c4d1466856a7f2e8c6adb11b59868592e7211661a2e4fd67e)","lost":[{"code":"scanned","count":1}]}
+      ]
+    }
+  ]
+}

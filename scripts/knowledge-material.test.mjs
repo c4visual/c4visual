@@ -20,9 +20,10 @@ const files = readdirSync(fileURLToPath(url("")), { recursive: true, encoding: "
   .sort();
 const binaries = files.filter((name) => /\.(?:pdf|pptx)$/.test(name));
 
-test("the wiki has 40 English and 10 German pages, and every link in a page leads somewhere", () => {
+test("the wiki has 40 English and 10 German pages, these in English beside it, and every link in a page leads somewhere", () => {
   expect(files.filter((name) => name.startsWith("erp-wiki/en/"))).toHaveLength(40);
   expect(files.filter((name) => name.startsWith("erp-wiki/de/"))).toHaveLength(10);
+  expect(files.filter((name) => name.startsWith("erp-wiki-articles/"))).toHaveLength(10);
   expect(files.filter((name) => name.startsWith("names/"))).toHaveLength(20);
   const dead = files
     .filter((name) => name.endsWith(".md"))
@@ -157,7 +158,7 @@ function contents(name) {
 }
 
 test("the binary files are small and tell nothing about who made them where", () => {
-  expect(binaries).toHaveLength(14);
+  expect(binaries).toHaveLength(15);
   for (const name of binaries) {
     expect(statSync(url(name)).size, name).toBeLessThan(300_000);
     const text = contents(name);
@@ -180,7 +181,7 @@ test("the binary files are small and tell nothing about who made them where", ()
     ].map((match) => match[1].replace(/^(?:þÿ|\\376\\377)/, ""));
     for (const one of people)
       expect(one, name).toMatch(
-        /^$|^Beispiel |^Chromium$|^Skia\/PDF|^Writer$|^LibreOffice \d|^groff |^gropdf |^GPL Ghostscript|^PDFKit$|^python-pptx$|^pdf-lib|^\\?\(unspecified|^ReportLab|^Tesseract/,
+        /^$|^(?:Beispiel|Example) |^Chromium$|^Skia\/PDF|^Writer$|^LibreOffice \d|^groff |^gropdf |^GPL Ghostscript|^PDFKit$|^python-pptx$|^pdf-lib|^\\?\(unspecified|^ReportLab|^Tesseract/,
       );
   }
 });
