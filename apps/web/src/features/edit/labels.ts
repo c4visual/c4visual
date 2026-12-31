@@ -120,6 +120,7 @@ const KEY_LIST_PARAMS: ReadonlySet<string> = new Set([
   "reads",
   "recipients",
   "removeDocuments",
+  "stayingDocuments",
   "sites",
   "usedBy",
   "uses",

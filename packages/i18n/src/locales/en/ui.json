@@ -3261,7 +3261,11 @@
     },
     "since": {
       "deleted": "Deleting takes this away as well.",
+      "diagram": "The diagram has been changed meanwhile.",
+      "mapped": "This goes with the local declaration. Only fields that fit the target move there.",
+      "references": "References added meanwhile: {{names}}.",
       "replaces": "Your change replaces it.",
+      "text": "The text of “{{name}}” has been changed meanwhile.",
       "title": "Somebody has changed something here meanwhile"
     },
     "submit": {
@@ -3529,7 +3533,8 @@
     },
     "summaryDocuments": {
       "kept": "stays for the department: {{documents}}",
-      "removed": "is deleted: {{documents}}"
+      "removed": "is deleted: {{documents}}",
+      "stays": "stays, since it belongs elsewhere as well by now: {{documents}}"
     }
   },
   "editor": {

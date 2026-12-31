@@ -3261,7 +3261,11 @@
     },
     "since": {
       "deleted": "Beim Löschen geht auch das verloren.",
+      "diagram": "Das Diagramm wurde inzwischen geändert.",
+      "mapped": "Mit der lokalen Deklaration entfällt auch das. Nur Felder, die zum Ziel passen, ziehen um.",
+      "references": "Inzwischen hinzugekommene Verweise: {{names}}.",
       "replaces": "Ihre Änderung ersetzt das.",
+      "text": "Der Text von „{{name}}“ wurde inzwischen geändert.",
       "title": "Jemand hat hier inzwischen etwas geändert"
     },
     "submit": {
@@ -3529,7 +3533,8 @@
     },
     "summaryDocuments": {
       "kept": "bleibt für die Abteilung: {{documents}}",
-      "removed": "wird gelöscht: {{documents}}"
+      "removed": "wird gelöscht: {{documents}}",
+      "stays": "bleibt, weil es inzwischen auch anderswo steht: {{documents}}"
     }
   },
   "editor": {

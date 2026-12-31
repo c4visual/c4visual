@@ -56,6 +56,7 @@ import { settleInWorker, WorkerNotLoaded } from "../documents/parse-markdown";
 import { documentTextQuery } from "../documents/queries";
 import { TextDifference } from "../documents/text-difference-view";
 import { type SettledText, writeMarkdown } from "../documents/write-markdown";
+import { NOTHING_SINCE } from "../edit/since-note";
 import type { EditSubmitted } from "../edit/submit";
 import { editPreviewsKey } from "../edit/use-edit";
 import { Note } from "../editor/note";
@@ -87,13 +88,17 @@ import { insertPicture, insertTable } from "./commands";
 import { DetailsForm } from "./details-form";
 import {
   addOperation,
+  changedDetails,
   changeOperations,
+  type DetailField,
   type DocumentValue,
   lacksExpectedResults,
   missingIn,
   newValue,
   type Place,
+  replacedDetails,
   sameValue,
+  type TouchedDetails,
   valueOfDocument,
 } from "./document-change";
 import {
@@ -437,6 +442,12 @@ function KeptDraft(props: {
 const MARKDOWN_FIELD =
   "min-h-[420px] w-full resize-y rounded-lg border border-border-input bg-surface p-3 font-mono text-sm text-text leading-6";
 
+const DETAIL_LABELS = {
+  name: "documents.write.details.name",
+  kind: "documents.link.kind",
+  url: "documents.link.url",
+} as const satisfies Record<DetailField, string>;
+
 /** Who can answer for a new document: every department with something in it, and IT when it is about a system. */
 function placesOf(model: CompanyModel, start: NewDocumentStart, locale: string): Place[] {
   if (start.system !== undefined) return ["catalog"];
@@ -585,6 +596,7 @@ function Writer(
   const [value, setValue] = useState<DocumentValue>(
     () => found?.draft.value ?? { ...seed, ...detailsOf(ai) },
   );
+  const [touched, setTouched] = useState<TouchedDetails>(new Set());
   const writes = value.url === undefined && (document === undefined || from.text !== null);
   const [base, setBase] = useState(() => baseOf(from.text, from.settled));
   const [writing, setWriting] = useState<Writing>(() =>
@@ -680,6 +692,7 @@ function Writer(
       const next = fresh();
       setSeed(next);
       setValue(next);
+      setTouched(new Set());
       setBase(baseOf(stored, reading));
       start(stored ?? "", reading);
       setDraftNote(false);
@@ -797,18 +810,30 @@ function Writer(
       };
     }
     const inText = writes && written !== from.settled && written !== from.stored;
-    const operations = changeOperations(
-      document.key,
-      seed,
-      value,
-      declared && valueOfDocument(declared),
-    );
+    const inModel = (now: CompanyModel): DocumentValue => {
+      const there = findElement(now, document.key);
+      // Gone: the server says so.
+      return there?.kind === "document" ? valueOfDocument(there) : seed;
+    };
+    const operationsIn = (now: DocumentValue) =>
+      changeOperations(document.key, seed, value, now, touched);
+    const operations = operationsIn(inModel(model));
     if (!inText && operations.length === 0) return undefined;
     const file = declared?.file ?? "";
     return {
       name,
       document: document.key,
       operations,
+      against: (now) => {
+        const there = inModel(now);
+        const said = (field: DetailField, one: DocumentValue) =>
+          field === "kind" ? enumLabel(pt, "documentKind", one.kind) : (one[field] ?? "");
+        const replaced = replacedDetails(seed, value, there, touched).map((field) => ({
+          what: t(DETAIL_LABELS[field]),
+          ...{ before: said(field, seed), now: said(field, there) },
+        }));
+        return { operations: operationsIn(there), since: { ...NOTHING_SINCE, replaced } };
+      },
       text: inText ? { path: file, content: written } : undefined,
       base: from.stored,
       ...open,
@@ -1054,9 +1079,10 @@ function Writer(
           <DetailsForm
             compiled={compiled}
             value={offered}
-            onChange={(next) =>
-              setValue(isElsewhere && next.place === "" ? { ...next, place: value.place } : next)
-            }
+            onChange={(next) => {
+              setTouched(new Set([...touched, ...changedDetails(offered, next)]));
+              setValue(isElsewhere && next.place === "" ? { ...next, place: value.place } : next);
+            }}
             places={document === undefined ? places : undefined}
             disabled={locked}
             nameField={nameField}
@@ -1263,6 +1289,7 @@ function Writer(
           currentRef={currentRef}
           compiled={compiled}
           operation={{ op: "removeDocument", document: document.key }}
+          deletes={{ element: document.key }}
           title={t("documents.write.remove.title")}
           description={t("documents.write.remove.help")}
           changesTitle={t("explore.removeProcess.changes")}

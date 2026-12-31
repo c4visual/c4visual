@@ -132,6 +132,7 @@ export function StepLinkEdit(props: StepLinkEditProps) {
     primary: modes.primary,
     openForm: props.openForm,
     newest,
+    typed: JSON.stringify([value, [...touched]]),
   });
   const { text, names, problem, submitted } = edit;
   const textOptions = edit.options;

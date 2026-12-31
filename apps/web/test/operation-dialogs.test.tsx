@@ -315,7 +315,10 @@ describe.each(CASES)("the %s dialog", (_, dialogCase) => {
 
   test("off until the preview is there, on a new error and for a proposal without a title", async () => {
     const preview = deferred<Response>();
-    const waiting = await open(dialogCase, EXPERT, "main", { preview: () => preview.answer });
+    const waiting = await open(dialogCase, EXPERT, "main", {
+      // Asked again on the newest state, since the page has another commit.
+      preview: async () => (await preview.answer).clone(),
+    });
     const both = ["Als Vorschlag speichern", "Speichern"];
     const off = (dialog: HTMLElement) => both.map((name) => button(dialog, name).disabled);
     /** The reason each button that is off names (`aria-describedby`). */
