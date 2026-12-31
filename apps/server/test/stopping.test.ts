@@ -141,6 +141,26 @@ describe("a connection that wants nothing more", () => {
     expect(told).toEqual([]);
   });
 
+  test("is gone with everything it asked for when it breaks, also what waited behind another answer", async () => {
+    const { app, clock, told, stopping, listen } = await world();
+    stopping.complete();
+    await listen();
+    let asked = 0;
+    const all = new Promise<void>((there) => {
+      app.server.on("request", () => {
+        if (++asked === 20) there();
+      });
+    });
+    const socket = connect((app.server.address() as AddressInfo).port, "127.0.0.1");
+    socket.write("GET / HTTP/1.1\r\nHost: x\r\n\r\n".repeat(20));
+    await all;
+    const closed = app.close();
+    await clock.next(100);
+    socket.destroy();
+    await closed;
+    expect([clock.now(), told]).toEqual([100, []]);
+  });
+
   test("ends at once when it never asked for anything", async () => {
     const { app, clock, told, stopping, listen } = await world();
     stopping.complete();

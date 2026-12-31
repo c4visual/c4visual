@@ -1,4 +1,5 @@
 import type { ServerResponse } from "node:http";
+import type { Socket } from "node:net";
 import type { FastifyInstance } from "fastify";
 import { REPEAT_LIMITS, type RequestMemory } from "./routes/request-memory.ts";
 
@@ -51,8 +52,8 @@ export class Stopping {
   private began: number | undefined;
   private readonly ends: (() => void)[] = [];
   private callOffLook: () => void = () => {};
-  /** Requests that came before the stop and whose answer has not gone out whole. */
-  private readonly open = new Set<ServerResponse>();
+  /** By connection, the answers to requests from before the stop that have not gone out whole. */
+  private readonly open = new Map<Socket, Set<ServerResponse>>();
   private allAnswered: () => void = () => {};
 
   constructor(
@@ -73,13 +74,18 @@ export class Stopping {
       await Promise.all([this.waitForSaves("requests"), this.waitForRequests()]);
       this.endConnections();
     });
-    // What comes later is refused by Fastify at once.
-    app.server.on("request", (_request, answer) => {
+    // Answers that wait behind another one on the same connection never close when it breaks (Node), so its end counts for them all.
+    app.server.on("connection", (socket: Socket) => {
+      socket.once("close", () => this.answered(socket));
+    });
+    app.server.on("request", ({ socket }, answer) => {
+      // What comes later is refused by Fastify at once.
       if (this.began !== undefined) return;
-      this.open.add(answer);
+      const answers = this.open.get(socket) ?? new Set();
+      this.open.set(socket, answers.add(answer));
       answer.once("close", () => {
-        this.open.delete(answer);
-        if (this.open.size === 0) this.allAnswered();
+        answers.delete(answer);
+        if (answers.size === 0) this.answered(socket);
       });
     });
     // Close hooks run in the reverse order of their registration: registered first, this one runs last. The database closes in it, so whatever has begun until
@@ -124,6 +130,12 @@ export class Stopping {
       .catch((error: unknown) => {
         this.app.log.error({ err: error }, "open work was not ended at the stop");
       });
+  }
+
+  /** Nothing is on its way on this connection any more. */
+  private answered(socket: Socket): void {
+    this.open.delete(socket);
+    if (this.open.size === 0) this.allAnswered();
   }
 
   /**

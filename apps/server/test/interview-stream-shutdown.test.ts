@@ -105,7 +105,7 @@ test("actual app.close aborts an active SSE controller before HTTP draining and 
 test("an already authenticated request paused during real role SQL cannot enter generation after preClose", async () => {
   const authEntered = latch(),
     authRelease = latch(),
-    closeEntered = latch();
+    sweepEntered = latch();
   const actualAuth = authGrants.loadAuthContext;
   const auth = vi.spyOn(authGrants, "loadAuthContext").mockImplementationOnce(async (...args) => {
     const value = await actualAuth(...args);
@@ -113,14 +113,12 @@ test("an already authenticated request paused during real role SQL cannot enter 
     await authRelease.promise;
     return value;
   });
-  const server = s.server.app.server,
-    actualClose = server.close;
-  const close = vi.spyOn(server, "close").mockImplementation(function (
-    this: typeof server,
-    ...args
-  ) {
-    closeEntered.resolve();
-    return actualClose.apply(this, args);
+  // Ended together with the open interview turns. The server itself closes only once the requests are answered (#1060).
+  const jobs = s.server.app.knowledgeJobs,
+    actualEnd = jobs.close.bind(jobs);
+  const sweep = vi.spyOn(jobs, "close").mockImplementation(() => {
+    sweepEntered.resolve();
+    actualEnd();
   });
   const controller = new AbortController();
   let closing: Promise<void> | undefined;
@@ -129,7 +127,8 @@ test("an already authenticated request paused during real role SQL cannot enter 
     void response.catch(() => {});
     await authEntered.promise;
     closing = s.server.app.close();
-    await closeEntered.promise;
+    await sweepEntered.promise;
+    await new Promise((done) => setImmediate(done));
     authRelease.resolve();
     const ended = await response;
     const body = await ended.text();
@@ -142,7 +141,7 @@ test("an already authenticated request paused during real role SQL cannot enter 
     authRelease.resolve();
     controller.abort();
     await closing;
-    close.mockRestore();
+    sweep.mockRestore();
     auth.mockRestore();
   }
 });
