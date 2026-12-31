@@ -84,7 +84,7 @@ geöffnet hat. Die **Support-Datei** enthält nichts davon. Sie besteht aus Zahl
 Variablen, nie ein Wert), der Zustand der Teile und jede Warnung und jeder Fehler einmal, mit Anzahl und Zeit.
 
 **Was nicht darin steht:** Namen, Adressen, Texte und Dateien des Unternehmens, Passwörter und Schlüssel, Elemente und Szenarien und der Wortlaut von Fehlern, die nicht von C4visual selbst
-stammen. **Was sie verrät:** welche Teile von C4visual Sie nutzen, wie groß Festplatte und Speicher sind, wie viele E-Mails und Aufträge warten und wann etwas fehlgeschlagen ist. Lesen Sie sie, bevor Sie sie weitergeben. Von selbst wird sie nirgendwohin gesendet.
+stammen. **Was sie verrät:** welche Teile von C4visual Sie nutzen, wie groß Festplatte und Speicher sind, wie viele E-Mails und Lesevorgänge für Wissensquellen warten und wann etwas fehlgeschlagen ist. Lesen Sie sie, bevor Sie sie weitergeben. Von selbst wird sie nirgendwohin gesendet.
 
 **In der App:** „Administration“ · „Support-Datei“ stellt sie zusammen, zeigt sie ganz und lässt Sie sie herunterladen oder kopieren. Die Seite sehen nur Admins. Die Warnungen und Fehler reichen bis zum letzten Start des Servers zurück.
 Eine Zeile im Log des Servers sagt, wer eine zusammengestellt hat, außer `C4V_LOG_LEVEL` lässt die Stufe `info` weg.

@@ -80,7 +80,7 @@ export const SUPPORT_WORDS = [
     "refused variables",
     "settings",
     "search by meaning",
-    "jobs",
+    "reading jobs",
     "last self-test",
   ],
   ...[

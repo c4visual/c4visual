@@ -74,7 +74,7 @@ opened. The **support file** has none of it. It is made of numbers, times and fi
 the state of the parts, and each warning and error once, with how often and when.
 
 **What it does not have:** names, addresses, texts and files of the company, passwords and keys, elements and scenarios, and the wording of errors that are not C4visual's own. **What it does say:** which
-parts of C4visual you use, how large the disk and the memory are, how many emails and jobs wait, and when something failed. Read it before you pass it on. It is sent nowhere by itself.
+parts of C4visual you use, how large the disk and the memory are, how many emails and reading jobs for knowledge sources wait, and when something failed. Read it before you pass it on. It is sent nowhere by itself.
 
 **In the app:** Administration · „Support file“ („Support-Datei“) puts it together, shows all of it and lets you download or copy it. Only admins see the page. The warnings and errors go back to the last start of the server. A
 line in the server's log says who put one together, unless `C4V_LOG_LEVEL` leaves out the level `info`.

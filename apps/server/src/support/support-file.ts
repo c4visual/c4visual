@@ -185,12 +185,12 @@ export class SupportFile {
           row("search by meaning", [word(MEANING[meaning.state])]),
         ];
       }),
-      rowsOf("jobs", async () => {
+      rowsOf("reading jobs", async () => {
         const { jobs: open, selfTest } = await jobs.list();
         const running = open.filter(({ status }) => status === "running").length;
         return [
           row(
-            "jobs",
+            "reading jobs",
             [word("running"), Shown.count(running)],
             [word("waiting"), Shown.count(open.length - running)],
           ),

@@ -1419,7 +1419,7 @@
       },
       "note": "<b>Die Datei wird nirgendwohin gesendet.</b> Lesen Sie sie, laden Sie sie herunter und geben Sie sie weiter, wenn Sie möchten.",
       "restart": "Die Warnungen und Fehler reichen bis zum letzten Start des Servers zurück. Startet er nicht, hilft ein <guide>Befehl auf dem Server</guide>.",
-      "saysToo": "Die Datei sagt aber, welche Funktionen Sie nutzen, wie groß Festplatte und Speicher sind, wie viele E-Mails und Aufträge warten und wann etwas fehlgeschlagen ist.",
+      "saysToo": "Die Datei sagt aber, welche Funktionen Sie nutzen, wie groß Festplatte und Speicher sind, wie viele E-Mails und Lesevorgänge für Wissensquellen warten und wann etwas fehlgeschlagen ist.",
       "subtitle": "Was jemand braucht, der Ihnen bei einem Fehler hilft: Versionen, Zustände und die letzten Warnungen und Fehler",
       "title": "Support-Datei"
     },
