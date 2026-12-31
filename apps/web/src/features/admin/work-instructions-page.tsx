@@ -2,7 +2,7 @@ import type { SetInstructionWarningsRequest } from "@c4visual/api-contract";
 import { INSTRUCTION_WARNINGS, type InstructionWarnings, type OrgKey } from "@c4visual/model";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useBlocker } from "@tanstack/react-router";
-import { useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { useLocale } from "../../i18n/use-locale";
@@ -79,8 +79,12 @@ export function WorkInstructionsPage() {
           draft,
         );
   const changed = (changes?.count ?? 0) > 0;
-  // Nobody knew whether it came in, and what was loaded again says that it did.
-  const cameIn = !changed && isOutcomeUnknown(save.error);
+  // Nobody knew whether a save came in, and what was loaded again is what the page shows.
+  const isSame = !changed && isOutcomeUnknown(save.error);
+  // As after a save: a choice that stands there is no draft any more, or it would come back when somebody changes it.
+  useEffect(() => {
+    if (isSame) setDraft(NO_DRAFT);
+  }, [isSame]);
 
   const blocker = useBlocker({
     shouldBlockFn: ({ current, next }) => changed && current.pathname !== next.pathname,
@@ -193,13 +197,15 @@ export function WorkInstructionsPage() {
             <p role="status" className="min-w-0 text-[13px]">
               {changed ? (
                 <b>{t("admin.workInstructions.unsaved", { count: changes.count })}</b>
-              ) : saved || cameIn ? (
+              ) : saved ? (
                 t("admin.workInstructions.saved")
+              ) : isSame ? (
+                t("admin.colours.clean")
               ) : (
                 ""
               )}
             </p>
-            {save.isError && !cameIn && (
+            {save.isError && !isSame && (
               <p role="alert" className="min-w-0 text-error-text text-sm">
                 {t(saveProblemKey(save.error))}
               </p>

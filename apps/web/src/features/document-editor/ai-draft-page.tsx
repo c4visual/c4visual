@@ -561,6 +561,8 @@ function DraftForm(props: {
       setConfirmed(false);
     },
   });
+  /** After a lost answer to the start: what to do now. */
+  const [look, setLook] = useState<"again" | "page">("page");
   const send = useMutation({
     mutationFn: async () => {
       const id = await open();
@@ -581,14 +583,22 @@ function DraftForm(props: {
       props.onDraft(started.id);
     },
     onError: async (error) => {
+      let isSeen = false;
       // Other files or another version than this page showed, or it runs already: shown as it is now, and confirmed anew.
       if ((isConflict(error) || isOutcomeUnknown(error)) && opened.current !== undefined) {
         setConfirmed(false);
         await Promise.all([
-          refresh(opened.current).catch(() => undefined),
+          refresh(opened.current).then(
+            () => {
+              isSeen = true;
+            },
+            () => undefined,
+          ),
           queryClient.invalidateQueries({ queryKey: refQueryKey(currentRef) }),
         ]);
       }
+      // Only where it was seen that nothing runs: a second start would throw a finished draft away and pay for another one.
+      setLook(isSeen ? "again" : "page");
       // Made, but not started: the next click goes on with it.
       if (opened.current !== undefined && draft === undefined) props.onDraft(opened.current);
     },
@@ -830,10 +840,7 @@ function DraftForm(props: {
         onConfirm={setConfirmed}
       />
       {send.isError && (
-        <DialogNote role="alert">
-          {/* The draft was loaded again: where it runs, this form is gone. */}
-          {draftSaveProblem(t, send.error, "again")}
-        </DialogNote>
+        <DialogNote role="alert">{draftSaveProblem(t, send.error, look)}</DialogNote>
       )}
       <div className="flex flex-wrap items-center justify-end gap-3">
         {missing !== undefined && (

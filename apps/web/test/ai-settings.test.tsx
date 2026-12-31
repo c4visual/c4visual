@@ -740,10 +740,14 @@ describe("a newer recommended model (#549)", () => {
     ["the check", "check", "Die Einstellungen konnten nicht gespeichert werden."],
     ["the save", "save", "Ob das angekommen ist, ist nicht bekannt"],
   ] as const)("an answer to %s that got lost (#1020)", async (_, loses, text) => {
-    const { user, puts } = await open("ok", { loses });
+    const { user, checks, puts } = await open("ok", { loses });
     await user.click(button());
     expect((await screen.findByText(new RegExp(`^${text}`))).getAttribute("role")).toBe("alert");
     expect(puts()).toHaveLength(loses === "check" ? 0 : 1);
+    // The provider accepted the model already: the server would refuse to ask it again so soon, and the page would say that nothing was changed.
+    await user.click(button());
+    await waitFor(() => expect(puts()).toHaveLength(loses === "check" ? 0 : 2));
+    expect(checks).toHaveLength(loses === "check" ? 2 : 1);
   });
 
   test("without a key there is nothing to check: the model is saved for later", async () => {

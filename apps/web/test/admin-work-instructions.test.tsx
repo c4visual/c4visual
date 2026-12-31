@@ -226,10 +226,10 @@ describe("the choices", () => {
     expect(document.activeElement).toBe(bar());
   });
 
-  test("an answer that got lost: nobody knows, and once the list is read again it says that it is saved (#1020)", async () => {
+  test("an answer that got lost: nobody knows, and once the list is read again nothing is left to save (#1020)", async () => {
     const server = await serverOf(EMPTY);
     let arrives = false;
-    const { user } = await open(server, {
+    const { user, queryClient } = await open(server, {
       routes: async (request) => {
         if (request.method !== "PUT") return server.routes(request);
         if (arrives) await server.routes(request);
@@ -244,9 +244,13 @@ describe("the choices", () => {
     expect(button("Speichern").disabled).toBe(false);
     arrives = true;
     await user.click(button("Speichern"));
-    await screen.findByText("Gespeichert. Die Warnungen sind neu berechnet.");
+    await screen.findByText("Keine ungespeicherten Änderungen");
     expect(within(bar()).queryByRole("alert")).toBeNull();
     expect(chosen("Vertrieb")).toBe("Nie");
+    // It is no draft any more: what somebody else changes then is shown.
+    await server.push(EMPTY);
+    await queryClient.invalidateQueries();
+    await waitFor(() => expect(chosen("Vertrieb")).toMatch(/^Wie das Unternehmen/));
   });
 
   test("a choice made while it saves stays unsaved, and „Speichern“ sends nothing twice", async () => {

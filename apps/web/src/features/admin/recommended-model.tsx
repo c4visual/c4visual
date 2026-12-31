@@ -45,9 +45,11 @@ export function RecommendedModel({
     if (pending) return;
     setRefused(undefined);
     setFailed(undefined);
+    // Before the save that failed or got lost the provider had accepted the model; it is not asked again within seconds.
+    const isChecked = failed === "update";
     let step: typeof failed = "check";
     try {
-      if (data.keyConfigured) {
+      if (data.keyConfigured && !isChecked) {
         const answer = await check.mutateAsync({ model, effort: data.settings.effort });
         if (answer.outcome !== "ok") {
           setRefused(answer);

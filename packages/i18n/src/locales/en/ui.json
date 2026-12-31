@@ -254,6 +254,7 @@
         "save": "Save briefing",
         "saveError": "The project briefing could not be saved. Your input is kept.",
         "saveStale": "Another admin saved the project briefing meanwhile. Their changes are now included; check your input and save again.",
+        "saveStaleOwn": "The project briefing was saved meanwhile, maybe by yourself: the answer to your last save got lost. What is there is now included; check your input and save again.",
         "saved": "Project briefing saved.",
         "saving": "Saving …",
         "size_one": "{{bytes}} bytes, {{count}} note",

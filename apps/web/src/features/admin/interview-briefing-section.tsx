@@ -6,7 +6,6 @@ import {
   type InterviewBriefingAuthor,
   type InterviewBriefingResponse,
   type InterviewBriefingVersionSummary,
-  type UpdateInterviewBriefingRequest,
   utf8Bytes,
 } from "@c4visual/api-contract";
 import { useQuery } from "@tanstack/react-query";
@@ -74,10 +73,7 @@ export function InterviewBriefingSection(props: { readonly onForbidden: () => vo
         onRetryTree={org.retry}
         onForbidden={props.onForbidden}
         reloadFailed={query.isError}
-        onReload={async () => {
-          const read = await query.refetch();
-          return read.isError ? undefined : read.data;
-        }}
+        onRetry={() => void query.refetch()}
       />
     );
   if (query.isError)
@@ -112,8 +108,7 @@ function BriefingForm(props: {
   readonly onForbidden: () => void;
   /** A background reload failed; the form keeps the draft and offers another try. */
   readonly reloadFailed: boolean;
-  /** Reads the briefing again; `undefined` when that failed. */
-  readonly onReload: () => Promise<InterviewBriefingResponse | undefined>;
+  readonly onRetry: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const { data } = props;
@@ -127,8 +122,12 @@ function BriefingForm(props: {
   }
   const [errors, setErrors] = useState<BriefingErrors>({ notes: {} });
   const [done, setDone] = useState<Done>();
-  /** After a lost answer: somebody else has saved, too. */
-  const [overtaken, setOvertaken] = useState(false);
+  /**
+   * The answer to a write of one's own got lost, and what a later save was refused for may be that write (#1020). Nothing is loaded before the server has refused:
+   * the next save would start from what is there then, and what another admin saved meanwhile would be replaced without a word (#428).
+   */
+  const lost = useRef(false);
+  const [maybeOwn, setMaybeOwn] = useState(false);
   const [fileError, setFileError] = useState<BriefingFileError>();
   const [confirmReset, setConfirmReset] = useState(false);
   const [viewing, setViewing] = useState<number>();
@@ -156,7 +155,6 @@ function BriefingForm(props: {
   const touched = () => {
     setDone(undefined);
     setRemoved(undefined);
-    setOvertaken(false);
     if (write.isError) write.reset();
   };
   const changeBriefing = (briefing: string) => {
@@ -213,33 +211,24 @@ function BriefingForm(props: {
     input: Parameters<typeof write.mutateAsync>[0],
     after: Done,
   ): Promise<boolean> {
-    setOvertaken(false);
     try {
       const result = await write.mutateAsync(input);
       setDraft(briefingDraft(result.current));
       setErrors({ notes: {} });
       setFileError(undefined);
       setDone(after);
+      lost.current = false;
       return true;
     } catch (error) {
       if (isForbidden(error)) props.onForbidden();
       // Another admin saved meanwhile: the reload brings their texts into the untouched fields.
-      if (isStale(error)) void props.onReload();
-      else if (input.kind === "save" && isOutcomeUnknown(error)) await settleLost(input.body);
+      if (isStale(error)) {
+        setMaybeOwn(lost.current);
+        lost.current = false;
+        props.onRetry();
+      } else if (isOutcomeUnknown(error)) lost.current = true;
       return false;
     }
-  }
-  /**
-   * After a lost answer the version there says how the save ended (#1020). The next save starts from it, so what another admin saved meanwhile has to be said now:
-   * the server would not refuse it any more (#428).
-   */
-  async function settleLost({ baseVersion, ...sent }: UpdateInterviewBriefingRequest) {
-    const now = await props.onReload();
-    if (now === undefined || (now.current?.version ?? null) === baseVersion) return;
-    const there = briefingRequest(briefingDraft(now.current)).body;
-    if (JSON.stringify(there) !== JSON.stringify(sent)) return setOvertaken(true);
-    write.reset();
-    setDone("saved");
   }
   function save() {
     if (pending) return;
@@ -317,7 +306,7 @@ function BriefingForm(props: {
         {props.reloadFailed && (
           <div className="flex flex-col items-start gap-3 text-sm">
             <p role="alert">{t("admin.aiSettings.briefing.reloadError")}</p>
-            <Button onClick={() => void props.onReload()}>{t("admin.aiSettings.retry")}</Button>
+            <Button onClick={props.onRetry}>{t("admin.aiSettings.retry")}</Button>
           </div>
         )}
         <div className="flex flex-col gap-2 text-sm text-text-2">
@@ -497,11 +486,13 @@ function BriefingForm(props: {
                   : t("admin.aiSettings.briefing.restored", { version: done.restored })}
           </span>
         </div>
-        {(failed("save") || overtaken) && (
+        {failed("save") && (
           <p role="alert" className="text-error-text text-sm">
             {t(
-              overtaken || isStale(write.error)
-                ? "admin.aiSettings.briefing.saveStale"
+              isStale(write.error)
+                ? maybeOwn
+                  ? "admin.aiSettings.briefing.saveStaleOwn"
+                  : "admin.aiSettings.briefing.saveStale"
                 : orUnknown(write.error, "admin.aiSettings.briefing.saveError"),
             )}
           </p>

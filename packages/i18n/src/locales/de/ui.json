@@ -254,6 +254,7 @@
         "save": "Briefing speichern",
         "saveError": "Das Projektbriefing konnte nicht gespeichert werden. Ihre Eingaben bleiben erhalten.",
         "saveStale": "Ein anderer Admin hat das Projektbriefing inzwischen gespeichert. Seine Änderungen sind jetzt übernommen; prüfen Sie Ihre Eingaben und speichern Sie erneut.",
+        "saveStaleOwn": "Das Projektbriefing wurde inzwischen gespeichert, vielleicht von Ihnen selbst: Die Antwort auf Ihr letztes Speichern ging verloren. Was dort steht, ist jetzt übernommen; prüfen Sie Ihre Eingaben und speichern Sie erneut.",
         "saved": "Projektbriefing gespeichert.",
         "saving": "Wird gespeichert …",
         "size_one": "{{bytes}} Bytes, {{count}} Hinweis",

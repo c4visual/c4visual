@@ -142,7 +142,10 @@ function briefingServer(options: { readonly failWrite?: boolean } = {}) {
       if (request.method === "GET") return json(200, state());
       if (request.method === "PUT") {
         const body = request.body as UpdateInterviewBriefingRequest;
-        // As the server: a save edited from another version than the current one is refused.
+        // As the server: the same texts make no version, and a save edited from another version than the current one is refused.
+        const { baseVersion: _, ...texts } = body;
+        const now = { briefing: current?.briefing, departmentNotes: current?.departmentNotes };
+        if (JSON.stringify(texts) === JSON.stringify(now)) return json(200, state());
         if (body.baseVersion !== undefined && body.baseVersion !== (current?.version ?? null))
           return apiErrorResponse(409, "conflict");
         return add(body.briefing, body.departmentNotes, {});
@@ -178,8 +181,6 @@ async function openPage(
     readonly failWrite?: boolean;
     /** The writes come in, and a proxy answers in the server's place. */
     readonly losesAnswers?: boolean;
-    /** What happens on the server right after a write. */
-    readonly afterWrite?: (server: ReturnType<typeof briefingServer>) => void;
     role?: "admin" | "expert";
     /** `main` is the empty repository. */
     readonly noMain?: boolean;
@@ -188,11 +189,7 @@ async function openPage(
   } = {},
 ) {
   const server = briefingServer(options);
-  const routes: typeof server.routes = (request) => {
-    const answer = server.routes(request);
-    if (request.method === "PUT") options.afterWrite?.(server);
-    return answer;
-  };
+  let losesAnswers = options.losesAnswers === true;
   const app = await renderApp({
     url: URL,
     locale: options.locale,
@@ -202,10 +199,13 @@ async function openPage(
       : options.mainFails
         ? "internal_error"
         : { result: await compiledExample(), files: EXAMPLE_FILES, commit: EXAMPLE_COMMIT },
-    routes: options.losesAnswers ? withLostAnswers(routes) : routes,
+    routes: (request) => (losesAnswers ? withLostAnswers(server.routes) : server.routes)(request),
   });
   await queriesSettled(app.queryClient);
-  return { ...app, server };
+  const keepAnswers = () => {
+    losesAnswers = false;
+  };
+  return { ...app, server: { ...server, keepAnswers } };
 }
 
 function briefingField(name = "Briefing (Markdown oder Text)") {
@@ -220,59 +220,49 @@ function fileInput() {
 describe("the project briefing on Administration · KI-Assistent", () => {
   describe("a save whose answer got lost (#1020)", () => {
     const UNKNOWN = /^Ob das angekommen ist, ist nicht bekannt/;
-    const OVERTAKEN = /^Ein anderer Admin hat das Projektbriefing inzwischen gespeichert/;
-    const save = (user: Awaited<ReturnType<typeof openPage>>["user"]) =>
-      user.click(screen.getByRole("button", { name: "Briefing speichern" }));
-    const bases = (server: Awaited<ReturnType<typeof openPage>>["server"]) =>
-      server.writes().map(({ body }) => (body as UpdateInterviewBriefingRequest).baseVersion);
-
-    test("it came in: the page says so, and the next save starts from it", async () => {
-      const { user, server } = await openPage({ losesAnswers: true });
+    const STALE = /^Das Projektbriefing wurde inzwischen gespeichert, vielleicht von Ihnen selbst/;
+    const open = async () => {
+      const page = await openPage({ losesAnswers: true });
+      const { user, server } = page;
+      const reads = () =>
+        server.requests.filter(({ url, method }) => url === BRIEFING && method === "GET").length;
+      const bases = () =>
+        server.writes().map(({ body }) => (body as UpdateInterviewBriefingRequest).baseVersion);
+      const save = () => user.click(screen.getByRole("button", { name: "Briefing speichern" }));
       await user.type(briefingField(), " Eins.");
-      await save(user);
+      return { ...page, reads, bases, save };
+    };
+
+    test("nobody knows, and nothing is loaded: the server still sees what the next save starts from", async () => {
+      const { save, reads, bases, server } = await open();
+      await save();
+      expect(await screen.findByText(UNKNOWN)).toBeTruthy();
+      expect(reads()).toBe(1);
+      // The same once more is as good as once.
+      server.keepAnswers();
+      await save();
       expect(await screen.findByText("Projektbriefing gespeichert.")).toBeTruthy();
       expect(screen.queryByRole("alert")).toBeNull();
+      expect(bases()).toEqual([3, 3]);
+    });
+
+    test.each([
+      ["it came in, and more was typed", false],
+      ["another admin had been faster", true],
+    ])("the next save is refused, and that may be one's own: %s", async (_, elsewhere) => {
+      const { user, save, bases, server } = await open();
+      if (elsewhere) server.saveElsewhere("Von der Kollegin.", []);
+      await save();
+      expect(await screen.findByText(UNKNOWN)).toBeTruthy();
+      server.keepAnswers();
       await user.type(briefingField(), " Zwei.");
-      await save(user);
-      expect(await screen.findByText("Projektbriefing gespeichert.")).toBeTruthy();
-      expect(bases(server)).toEqual([3, 4]);
+      await save();
+      expect(await screen.findByText(STALE)).toBeTruthy();
       expect(briefingField().value).toBe(`${V3.briefing} Eins. Zwei.`);
-    });
-
-    test("it was refused, since another admin had been faster: that is said before the next save replaces it", async () => {
-      const { user, server } = await openPage({ losesAnswers: true });
-      server.saveElsewhere("Von der Kollegin.", []);
-      await user.type(briefingField(), " Eins.");
-      await save(user);
-      expect(await screen.findByText(OVERTAKEN)).toBeTruthy();
-      expect(briefingField().value).toBe(`${V3.briefing} Eins.`);
-      // Whoever goes on typing has read it.
-      await user.type(briefingField(), " Zwei.");
-      expect(screen.queryByText(OVERTAKEN)).toBeNull();
-    });
-
-    test("it came in, and another admin saved after it", async () => {
-      const { user, server } = await openPage({
-        losesAnswers: true,
-        afterWrite: (now) => now.saveElsewhere("Von der Kollegin.", []),
-      });
-      await user.type(briefingField(), " Eins.");
-      await save(user);
-      expect(await screen.findByText(OVERTAKEN)).toBeTruthy();
-      expect(server.writes()).toHaveLength(1);
-    });
-
-    test("it did not come in, or nothing can be read: nobody knows, and the server still guards the next save", async () => {
-      const { user, server, queryClient } = await openPage({ losesAnswers: true, failWrite: true });
-      await user.type(briefingField(), " Eins.");
-      await save(user);
-      expect(await screen.findByText(UNKNOWN)).toBeTruthy();
-      await queriesSettled(queryClient);
-      expect(screen.getByText(UNKNOWN)).toBeTruthy();
-      server.failing.read = true;
-      await save(user);
-      expect(await screen.findByText(UNKNOWN)).toBeTruthy();
-      expect(bases(server)).toEqual([3, 3]);
+      // Said, and then it starts from what is there.
+      await save();
+      expect(await screen.findByText("Projektbriefing gespeichert.")).toBeTruthy();
+      expect(bases()).toEqual([3, 3, 4]);
     });
   });
 
