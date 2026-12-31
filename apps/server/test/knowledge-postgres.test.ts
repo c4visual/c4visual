@@ -430,3 +430,81 @@ describe.skipIf(!adminUrl)("20,000 pages, while a view stays fast", () => {
     expect(await db.$count(knowledgePages)).toBe(0);
   });
 });
+
+describe.skipIf(!adminUrl)("an answer and an opening that come together (#997)", () => {
+  const PREPARED = { basis: "contract", text: "Wartungsvertrag 12", ai: true } as const;
+  const START = Date.now();
+
+  /** A source with „Ja“, and both services with a clock of their own: whoever is second has the earlier time. */
+  async function meeting(clocks: { readonly opening: number; readonly answer: number }) {
+    if (connection === undefined) throw new Error("no connection");
+    const { db } = connection;
+    const [user] = await db
+      .insert(users)
+      .values({
+        provider: "test",
+        subject: randomBytes(6).toString("hex"),
+        displayName: "Eva Beispiel",
+      })
+      .returning();
+    const [source] = await db
+      .insert(knowledgeSources)
+      .values({
+        ...{ element: "element:crm", kind: "dictionary", name: "Liste", publisher: "vendor" },
+        ...{ basis: "licence", basisText: "x", basisAt: new Date(START - 10_000) },
+        ...{ ai: true, aiAt: new Date(START - 10_000), createdAt: new Date(START) },
+      })
+      .returning();
+    const { id } = source as { id: string };
+    const principal = { ...expert, userId: (user as { id: string }).id } as Principal;
+    /** The first one stops at the end of its transaction, with its lock, until it may go on. */
+    const [reached, goOn] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
+    const stop = async () => {
+      reached.resolve();
+      await goOn.promise;
+    };
+    let isFirst = true;
+    const once = async () => {
+      if (!isFirst) return;
+      isFirst = false;
+      await stop();
+    };
+    const entrance = new KnowledgeEntrance({
+      ...{ db, pictures: { drop: async () => {} } as never, checker: undefined as never },
+      limits: { pages: 10, textBytes: 1000, pictureBytes: 0, dictionaryColumns: 10 },
+      ...{ recordAudit: async () => {}, now: () => new Date(START + clocks.opening) },
+    });
+    const sources = new KnowledgeSourceService({
+      ...{ db, model: undefined as never, hasRef: async () => true, pictures: {} as never },
+      ...{ recordAudit: once, now: () => new Date(START + clocks.answer) },
+    });
+    const by = { kind: "person", userId: principal.userId } as const;
+    const open = () => entrance.open(id, by, { uploaded: true, answers: PREPARED }, once);
+    const sayNo = () => sources.setAi(principal, "rest", id, false);
+    /** Both, the second one while the first has its lock; answers what holds then. */
+    const together = async (first: () => Promise<unknown>, second: () => Promise<unknown>) => {
+      const one = first();
+      await reached.promise;
+      let isDone = false;
+      const other = second().then(() => {
+        isDone = true;
+      });
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      expect(isDone).toBe(false);
+      goOn.resolve();
+      await Promise.all([one, other]);
+      return (await sources.openState({ principal }, id)).answers?.ai;
+    };
+    return { open, sayNo, together };
+  }
+
+  test("a „Nein“ that waited for the opening holds, though its clock is behind", async () => {
+    const { open, sayNo, together } = await meeting({ opening: 5000, answer: 0 });
+    expect(await together(open, sayNo)).toBe(false);
+  });
+
+  test("a state whose opening waited for the „Nein“ comes after it, though its clock is behind", async () => {
+    const { open, sayNo, together } = await meeting({ opening: 0, answer: 5000 });
+    expect(await together(sayNo, open)).toBe(true);
+  });
+});
