@@ -130,6 +130,8 @@ you show what changed since the end of the last quarter.
 
 ![Compare on the snapshot of Q3: the landscape with Show changes on and the list of changes with the new interface](../img/compare-snapshot-en.png "Today's state compared with the end of Q3.")
 
+The pictures on this page show the German demo company.
+
 The comparison stays in the address, so it follows you to the other pages, and a copied link opens
 the same comparison. Two versions without a shared history cannot be compared from a branch point;
 the list then asks for a direct comparison.

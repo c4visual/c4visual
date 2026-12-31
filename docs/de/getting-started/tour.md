@@ -11,6 +11,10 @@ Abteilungsinterview](../use/interview.md), [Prüfen und entscheiden](../use/revi
 
 ## Bevor Sie beginnen
 
+Das Beispielunternehmen gibt es auf Deutsch und auf Englisch. Dieser Rundgang nennt die Dinge wie das deutsche, der
+[englische](../../getting-started/tour.md) wie das englische. Wer es lädt, wählt die Sprache, und eine Installation behält sie
+([wie](../operate/demo.md#deutsch-oder-englisch)).
+
 Ihre IT nennt Ihnen die Adresse der Demo und sagt, welches Konto Sie nehmen. Öffnen Sie die Adresse im
 Browser; eine Kommandozeile brauchen Sie für diesen Rundgang nicht. Die benannten Konten unten gehören
 zur vorbereiteten Demo. In einer Testinstallation mit Ihrer Unternehmensanmeldung oder anderen lokalen

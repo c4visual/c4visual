@@ -136,8 +136,9 @@ when it reads the layer, after the patches. So neither the patches nor the files
 | `documents/…`, `documents.json` | The documents as whole files, below the paths of the German ones, and the hash of the German file each was made from |
 | `knowledge/` | The knowledge sources in English, see [below](#the-knowledge-sources) |
 | `comments.json` | Comments of the `.c4v` files that are German, and the first line of each drawing's comment, line by line |
+| `import/` | The import sample of the English company, made by `node scripts/demo-import-sample.mjs`; what each row does is the table of [the German one](import/README.md) |
 | `pictures/`, `knowledge/` | The pictures of the documents and the knowledge sources, each with the file name of the German one. `node scripts/demo-pictures.mjs --language en` draws the pictures from `pictures/pictures.html` and corrects their addresses in the documents |
-| `todo.json` | The pieces that are not translated yet, and `guides` as long as the guides do not know of the language. While there is one, nothing offers English; `[]` once all are. From the release after that on, a changed text here needs the public demo's step in the upgrade notes, as a changed German one does |
+| `todo.json` | The pieces that are not translated yet: none for English. A new language starts with all of them. While there is one, nothing offers English; `[]` once all are. From the release after that on, a changed text here needs the public demo's step in the upgrade notes, as a changed German one does |
 
 - **An entry is `"German text": "English text"`**, the whole text between the quotes. A description of several lines is one line here. The same German text is the same English one everywhere. Where a file needs another word, the entry says so:
   `"Wareneingang @departments/logistik/logistik.c4v"` is the role „Goods Receiving“, while the record is a „Goods receipt“.
