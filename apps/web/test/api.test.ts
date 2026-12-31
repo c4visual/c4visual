@@ -235,6 +235,18 @@ describe("a save whose answer gets lost (#939)", () => {
     },
   );
 
+  test("a second request of the browser gets no answer any more: the save came in, and that is no refusal (#1022)", async () => {
+    const answered = { code: "conflict", message: "answered", details: { reason: "answered" } };
+    const { result, requests } = await save(() => json(409, answered));
+    expect(result).toMatchObject({ code: "outcome_unknown" });
+    expect(isOutcomeUnknown(result)).toBe(true);
+    // The server has just said that it does not know the answer.
+    expect(requests).toHaveLength(1);
+    // Every other conflict is the save's own.
+    const other = await save(() => json(409, { ...answered, details: { reason: "changed" } }));
+    expect(other.result).toMatchObject({ code: "conflict", status: 409 });
+  });
+
   test("the question itself answered by a proxy is asked again (#1004)", async () => {
     const { result, requests } = await save(torn, () => json(200, {}), ended(200, COMMITTED));
     expect(result).toEqual(COMMITTED);

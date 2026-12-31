@@ -8,6 +8,14 @@ import { z } from "zod";
  */
 export const REPEAT_HEADER = "idempotency-key";
 
+/**
+ * `details` of the 409 `conflict` to the same id again when the save came in and its answer was too large to keep (#1022): no refusal, the client knows that
+ * it does not know the answer. A client that does not look at it takes it for a refusal, as it always did.
+ */
+export const AnsweredDetails = z.object({ reason: z.literal("answered") });
+
+export type AnsweredDetails = z.infer<typeof AnsweredDetails>;
+
 export const RepeatParams = z.strictObject({ id: z.uuid() });
 
 /**

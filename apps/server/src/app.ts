@@ -177,7 +177,7 @@ import { registerPreferenceRoutes } from "./routes/preferences.ts";
 import { registerProcessCommentRoutes } from "./routes/process-comments.ts";
 import { registerProposalRoutes } from "./routes/proposals.ts";
 import { registerReaderReportRoutes } from "./routes/reader-reports.ts";
-import { RequestMemory } from "./routes/request-memory.ts";
+import { REPEAT_LIMITS, RequestMemory } from "./routes/request-memory.ts";
 import { registerRequestOutcomeRoute } from "./routes/request-outcome.ts";
 import { registerRoleAssignmentRoutes } from "./routes/role-assignments.ts";
 import { registerRoleMappingRoutes } from "./routes/role-mappings.ts";
@@ -577,9 +577,20 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     // C4V_TRUST_PROXY: the proxies whose X-Forwarded-For names the client (`request.ip`).
     trustProxy: config.trustProxy.length === 0 ? false : [...config.trustProxy],
   });
-  // Close hooks run in reverse order of registration: registered first, this one runs last.
+  // The saves of the last minutes, each by the id its request names (`routes/request-memory.ts`).
+  const requestMemory = new RequestMemory(() => (deps.now?.() ?? new Date()).getTime());
+  const endSaves = async () => {
+    const running = await requestMemory.settled(REPEAT_LIMITS.stopMs);
+    if (running > 0) app.log.warn({ running }, "stopping although saves still run");
+  };
+  // Close hooks run in reverse order of registration: registered first, this one runs last. The database closes in it, so whatever has begun until here ends
+  // before, and nothing begins any more (#1022).
   const { afterClose } = deps;
-  if (afterClose !== undefined) app.addHook("onClose", () => afterClose());
+  app.addHook("onClose", async () => {
+    await endSaves();
+    requestMemory.close();
+    await afterClose?.();
+  });
   const { db } = deps;
   const secure = new URL(config.publicUrl).protocol === "https:";
   const cookie = sessionCookie(secure);
@@ -1043,7 +1054,6 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     knowledgeJobs.close();
   });
   app.addHook("onClose", () => knowledgeWatch.stop());
-  const requestMemory = new RequestMemory(() => (deps.now?.() ?? new Date()).getTime());
   app.decorate("requestMemory", requestMemory);
   // A save whose connection was torn has no open request the server would wait for.
   app.addHook("preClose", () => requestMemory.settled());
@@ -1829,5 +1839,8 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     );
   });
 
+  // Registered last, so it runs first, when no request is open any more: a save whose request was still on its way in when the server began to stop, and whose
+  // connection broke then, ends before anything it needs is closed (#1022).
+  app.addHook("onClose", endSaves);
   return app;
 }

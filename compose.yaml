@@ -25,6 +25,8 @@ services:
     logging:
       driver: local
     restart: unless-stopped
+    # The server lets the saves that run end before it stops; Docker would end it after 10 seconds.
+    stop_grace_period: 30s
     init: true
     depends_on:
       postgres:

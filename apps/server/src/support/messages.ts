@@ -185,6 +185,7 @@ export const SUPPORT_MESSAGES = [
   "shutdown failed",
   "somebody asks for jobs of the knowledge container with a wrong credential: if it is yours, C4V_KNOWLEDGE_TOKEN must be the same on both sides",
   "startup failed",
+  "stopping although saves still run",
   "summary mail dropped after 24 hours",
   "summary mail failed",
   "summary mails are late: what waits is not completely known yet",
