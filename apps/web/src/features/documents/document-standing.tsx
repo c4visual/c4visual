@@ -16,7 +16,7 @@ import type { CompanyModel, ModelDocument } from "@c4visual/model";
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { HistoryIcon } from "lucide-react";
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { useLocale } from "../../i18n/use-locale";
@@ -30,6 +30,7 @@ import { portfolioWord } from "../portfolio/portfolio";
 import { type Translate, usePlainT } from "../views/text";
 import { refreshWaiting } from "../waiting/queries";
 import { documentChangeOriginsQuery, documentStatesQuery, isStandingQuery } from "./queries";
+import { seesStanding } from "./seen-standing";
 
 type Answer = Pick<DocumentTextResponse, "approval" | "standing">;
 type Change = DocumentTextResponse["standing"]["changes"][number];
@@ -145,6 +146,8 @@ export function StandingNote(props: {
   readonly model: Pick<CompanyModel, "propertyScales">;
   readonly answer: Answer;
   readonly page?: boolean;
+  /** Whether the answer is no longer being asked for. */
+  readonly settled?: boolean;
 }) {
   const { t } = useTranslation();
   const pt = usePlainT();
@@ -161,6 +164,28 @@ export function StandingNote(props: {
   const lines = useMemo(() => changeLines(pt, props.model, changes), [pt, props.model, changes]);
   const box = useRef<HTMLDivElement>(null);
   const click = useConfirmation(currentRef, document, () => box.current?.focus());
+  const queryClient = useQueryClient();
+  // The page loads itself again, also with another text under the eyes of whoever reads it. „Gilt weiterhin“ is for the one they
+  // have seen: what the page showed first, also from the answer of an earlier visit, or what they say they have read since (#1046).
+  const { settled = true } = props;
+  const [seen, setSeen] = useState(confirm);
+  /** Once the page knows that its text is the one of now. */
+  const [isSettled, setIsSettled] = useState(settled);
+  if (settled && !isSettled) setIsSettled(true);
+  const isOther = confirm !== null && confirm !== seen;
+  /** The one the page has said to be another, and whether it was not the first. */
+  const [told, setTold] = useState<{ confirm: string; again: boolean }>();
+  if (isOther && told?.confirm !== confirm) setTold({ confirm, again: told !== undefined });
+  const hasSeen = page && confirm !== null && !isOther;
+  useEffect(() => {
+    if (hasSeen) seesStanding(queryClient, currentRef, document.key, confirm);
+  }, [hasSeen, queryClient, currentRef, document.key, confirm]);
+  const read = () => {
+    setSeen(confirm);
+    setTold(undefined);
+    click.reset();
+    box.current?.focus();
+  };
   if (approval === null) return null;
   const since = {
     at: (confirmation ?? approval).at,
@@ -188,6 +213,18 @@ export function StandingNote(props: {
       {page && !standing.comparable && (
         <p className="text-text-muted">{t("documents.standing.nothingToCompare")}</p>
       )}
+      {/* There from the start, or its text is not read out; before the button it speaks of. */}
+      {page && (
+        <p
+          role="status"
+          data-standing-newer=""
+          className={cn("font-semibold text-warning-text", !(offered && isOther) && "sr-only")}
+        >
+          {offered &&
+            isOther &&
+            t(told?.again ? "documents.standing.newerAgain" : "documents.standing.newer")}
+        </p>
+      )}
       {marked && (
         <div className="flex flex-col items-start gap-2.5 rounded-md border border-warning-card-border bg-warning-card px-3.5 py-3">
           <p className="flex items-start gap-1.5 font-semibold text-sm text-warning-text">
@@ -211,7 +248,7 @@ export function StandingNote(props: {
               </li>
             ))}
           </ul>
-          {offered && (
+          {offered && !isOther && (
             <p className="text-text-2">
               {t(
                 document.department === undefined
@@ -220,28 +257,42 @@ export function StandingNote(props: {
               )}
             </p>
           )}
-          {offered && <ConfirmButton click={click} confirm={confirm} />}
+          {offered && (
+            <ConfirmButton
+              click={click}
+              confirm={confirm}
+              isLoading={!isSettled}
+              read={isOther ? read : undefined}
+            />
+          )}
         </div>
       )}
       {!marked && offered && (
         <div className="space-y-2">
-          <p className="text-text-2">{t("documents.standing.checkText")}</p>
-          <ConfirmButton click={click} confirm={confirm} />
+          {!isOther && <p className="text-text-2">{t("documents.standing.checkText")}</p>}
+          <ConfirmButton
+            click={click}
+            confirm={confirm}
+            isLoading={!isSettled}
+            read={isOther ? read : undefined}
+          />
         </div>
       )}
       {/* Said also once the button is gone, since the text may not be confirmable any more. */}
-      <p role="status" className={cn("text-danger-text", !click.isError && "sr-only")}>
-        {click.isError
-          ? t(
-              isOutcomeUnknown(click.error)
-                ? "shell.unknown.page"
-                : isOutdated(click.error)
-                  ? "documents.standing.outdated"
-                  : "documents.standing.failed",
-            )
-          : click.isSuccess
-            ? t("documents.standing.done")
-            : ""}
+      <p role="status" className={cn("text-error-text", (!click.isError || isOther) && "sr-only")}>
+        {isOther
+          ? ""
+          : click.isError
+            ? t(
+                isOutcomeUnknown(click.error)
+                  ? "shell.unknown.page"
+                  : isOutdated(click.error)
+                    ? "documents.standing.outdated"
+                    : "documents.standing.failed",
+              )
+            : click.isSuccess
+              ? t("documents.standing.done")
+              : ""}
       </p>
     </div>
   );
@@ -332,15 +383,30 @@ function useConfirmation(currentRef: string, document: ModelDocument, done: () =
   });
 }
 
-function ConfirmButton(props: { readonly click: Click; readonly confirm: string }) {
+function ConfirmButton(props: {
+  readonly click: Click;
+  readonly confirm: string;
+  /** The page still asks whether its text is the one of now. */
+  readonly isLoading: boolean;
+  /** Another text than the one that was seen: that it has been read comes first. */
+  readonly read: (() => void) | undefined;
+}) {
   const { t } = useTranslation();
-  const { click, confirm } = props;
+  const { click, confirm, read } = props;
+  if (read !== undefined) {
+    return (
+      <Button type="button" onClick={read}>
+        {t("documents.standing.read")}
+      </Button>
+    );
+  }
   return (
     <Button
       type="button"
       variant="primary"
-      disabled={click.isPending}
-      onClick={() => click.mutate(confirm)}
+      disabled={click.isPending || props.isLoading}
+      // The second half of a double click on „read“ lands here.
+      onClick={(event) => event.detail < 2 && click.mutate(confirm)}
     >
       {t("documents.standing.confirm")}
     </Button>

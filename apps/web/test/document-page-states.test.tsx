@@ -3,7 +3,7 @@
 import type { DocumentTextResponse, RefInfo } from "@c4visual/api-contract";
 import type { Block, Inline } from "@c4visual/markdown";
 import { parseMarkdown } from "@c4visual/markdown/parse";
-import { screen, waitFor } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import { expect, test } from "vitest";
 import { BESTELLEN, DOCUMENT_WORKSPACE, documentRoutes, textAnswer } from "./document-fixtures";
 import { type ApiRequest, json, REFS, refInfo, renderApp, session } from "./helpers";
@@ -92,12 +92,9 @@ test("after a refusal „Gilt weiterhin“ sends the state the page shows by the
   });
   await user.click(await screen.findByRole("button", { name: "Gilt weiterhin" }));
   await screen.findByText(/haben sich geändert, während die Seite offen war/);
-  await waitFor(() =>
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Gilt weiterhin" }).disabled).toBe(
-      false,
-    ),
-  );
-  await user.click(screen.getByRole("button", { name: "Gilt weiterhin" }));
+  // Another text than the one that was seen: first it is read (#1046).
+  await user.click(await screen.findByRole("button", { name: "Neuen Stand gelesen" }));
+  await user.click(await screen.findByRole("button", { name: "Gilt weiterhin" }));
   await holds(() => sent.length === 2);
   expect(sent).toEqual([{ confirm: "seal" }, { confirm: "newer seal" }]);
 });

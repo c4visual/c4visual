@@ -1,6 +1,7 @@
 // An answer is given against what the person saw (#1015, #1016): what somebody else has said since is not taken back by an old window.
 import { type KnowledgeSeenAnswers, KnowledgeSourceFacts } from "@c4visual/api-contract";
 import { describe, expect, test } from "vitest";
+import { knowledgeSources } from "../src/db/schema.ts";
 import { factsToStore, requireSeen } from "../src/knowledge/seen.ts";
 import { sessionFor, useTestServer } from "./helpers.ts";
 import { batch, knowledgeWorld, page } from "./knowledge-world.ts";
@@ -139,6 +140,27 @@ describe("two people at one source", () => {
     // Again, because only the answer to it got lost.
     expect((await w.put(w.expert, "/ai", { ai: true, seen: false })).status).toBe(200);
     expect((await w.put(w.other, "/ai", { ai: false, seen: false })).json.ai).toBe(false);
+  });
+
+  test("a „Nein“ that was only preselected is one that nobody has said: it takes no „Ja“ back (#1059)", async () => {
+    const w = await two();
+    const untouched = { ai: false, seen: null, preselected: true };
+    // The question was open when the window was opened, and somebody has answered it since.
+    await w.put(w.other, "/ai", { ai: true });
+    const refused = await w.put(w.expert, "/ai", untouched);
+    expect([refused.status, refused.json.code]).toEqual([409, "knowledge_answers_changed"]);
+    expect((await w.source()).ai).toBe(true);
+    // Clicked it holds, whatever the window saw.
+    expect((await w.put(w.expert, "/ai", { ai: false, seen: null })).status).toBe(200);
+    expect((await w.source()).ai).toBe(false);
+  });
+
+  test("a preselected „Nein“ answers a question that is still open (#1059)", async () => {
+    const w = await two();
+    await w.server.db.update(knowledgeSources).set({ ai: false, aiAt: null });
+    const answer = await w.put(w.expert, "/ai", { ai: false, seen: null, preselected: true });
+    expect(answer.status).toBe(200);
+    expect((await w.source()).details.maintenance.aiAnswer).not.toBeNull();
   });
 
   test("the basis, and the facts nobody touched", async () => {

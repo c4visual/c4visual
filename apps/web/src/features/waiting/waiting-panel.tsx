@@ -16,7 +16,7 @@ import {
 import type { CompanyModel, OrgKey } from "@c4visual/model";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { useContentLocale, useLocale } from "../../i18n/use-locale";
@@ -26,6 +26,7 @@ import { useAudience } from "../../preferences/audience-provider";
 import { formatDate } from "../account/api-tokens";
 import { useIsAdmin } from "../admin/admin-page";
 import { refreshStandings } from "../documents/document-standing";
+import { seenStanding, seesStanding } from "../documents/seen-standing";
 import { HomelessSourceActions } from "../knowledge/homeless-source";
 import { formatIsoDate } from "../portfolio/portfolio";
 import { When } from "../proposals/proposal-line-text";
@@ -581,9 +582,16 @@ function RevisedRow({ entry, ...shared }: Shared & { readonly entry: Of<"revised
   const { t } = useTranslation();
   const { locale } = useLocale();
   const client = useQueryClient();
-  const { confirm } = entry;
   const about = entry.department === null ? "system" : "step";
   const { currentRef } = shared;
+  // Another text than the one that was read or named here before is no longer confirmed from the list: it looks the same (#1046).
+  const { document } = entry;
+  const seen = seenStanding(client, currentRef, document);
+  const isOther = entry.confirm !== null && seen !== undefined && seen !== entry.confirm;
+  const confirm = isOther ? null : entry.confirm;
+  useEffect(() => {
+    if (confirm !== null) seesStanding(client, currentRef, document, confirm);
+  }, [client, currentRef, document, confirm]);
   const click = useMutation({
     mutationFn: (seal: string) =>
       callApi(ROUTES.confirmDocument, {
@@ -616,7 +624,7 @@ function RevisedRow({ entry, ...shared }: Shared & { readonly entry: Of<"revised
       }
       after={
         click.isError && (
-          <p role="alert" className="m-0 text-[13px] text-danger-text">
+          <p role="alert" className="m-0 text-[13px] text-error-text">
             {t(
               isOutcomeUnknown(click.error)
                 ? "shell.unknown.page"
@@ -631,10 +639,12 @@ function RevisedRow({ entry, ...shared }: Shared & { readonly entry: Of<"revised
       {entry.person === null
         ? t(`waiting.revised.${about}.byUnnamed`, { date })
         : t(`waiting.revised.${about}.by`, { date, person: entry.person })}
-      {entry.changed && (
+      {(entry.changed || isOther) && (
         <>
           {" · "}
-          <span className="text-warning-text">{t(`waiting.revised.${about}.again`)}</span>
+          <span className="text-warning-text">
+            {t(entry.changed ? `waiting.revised.${about}.again` : "waiting.revised.other")}
+          </span>
         </>
       )}
     </Line>

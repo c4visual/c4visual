@@ -136,7 +136,15 @@ function server(
     }
     return undefined;
   };
-  return { routes, asked, confirmed };
+  return {
+    routes,
+    asked,
+    confirmed,
+    /** The same person has changed the text again: only its seal is another one. */
+    revise: (confirm: string) => {
+      entries = entries.map((entry) => (entry.kind === "revised" ? { ...entry, confirm } : entry));
+    },
+  };
 }
 
 const keyuser = (over: Partial<Session> = {}) =>
@@ -204,6 +212,71 @@ describe("Mein Bereich", () => {
     expect(list.getByRole("heading", { level: 2 }).textContent).toBe("Zu erledigen · 5");
     expect(document.activeElement).toBe(list.getByRole("heading", { level: 2 }));
     expect(await screen.findByRole("link", { name: "Mein Bereich, 5 zu erledigen" })).toBeTruthy();
+  });
+
+  describe("a text that became another one after it was seen here (#1046)", () => {
+    const REVISED = EVERYTHING.filter(({ kind }) => kind === "revised");
+    const OTHER = /hat sich geändert, seit Sie es zuletzt gesehen haben\. Lesen Sie es/;
+    const button = { name: "Gilt weiterhin: Ware scannen" } as const;
+
+    test("the row says so, and it is not confirmed from the list", async () => {
+      const given = server({ answer: { entries: REVISED } });
+      const { queryClient } = await open("/r/main/my-area", keyuser(), given);
+      const list = await panel();
+      await list.findByRole("button", button);
+      given.revise("another seal");
+      await queryClient.invalidateQueries();
+      expect(await list.findByText(OTHER)).toBeTruthy();
+      expect(list.queryByRole("button", button)).toBeNull();
+      expect(list.getByRole("link", { name: "Lesen: Ware scannen" })).toBeTruthy();
+      // Also not after some time, or once more loaded.
+      await queryClient.invalidateQueries();
+      expect(list.queryByRole("button", button)).toBeNull();
+      expect(given.confirmed).toEqual([]);
+    });
+
+    test("whoever has read it on its page confirms that one", async () => {
+      const given = server({ answer: { entries: REVISED } });
+      const routes = (request: ApiRequest) => {
+        if (
+          request.method !== "GET" ||
+          !/\/documents\/document(:|%3A)lager\.scan$/.test(request.url)
+        )
+          return given.routes(request);
+        const approval = {
+          state: "approved",
+          person: "Max",
+          at: AT,
+          commit: COMMIT,
+          channel: "rest",
+        };
+        return json(200, {
+          ...{ document: about.document, commit: COMMIT, text: "x\n", pictures: [], approval },
+          ...{ target: null, basis: [] },
+          standing: {
+            ...{ changes: [], confirmation: null, comparable: true, noKeyUser: false },
+            confirm: "another seal",
+          },
+        });
+      };
+      const { queryClient, router, user } = await open("/r/main/my-area", keyuser(), {
+        ...given,
+        routes,
+      } as typeof given);
+      await (await panel()).findByRole("button", button);
+      given.revise("another seal");
+      await queryClient.invalidateQueries();
+      await (await panel()).findByText(OTHER);
+      await user.click((await panel()).getByRole("link", { name: "Lesen: Ware scannen" }));
+      await waitFor(() => expect(router.state.location.pathname).toContain("documents"));
+      await screen.findByRole("heading", { level: 1, name: "Ware scannen" });
+      await waitFor(() =>
+        expect(document.querySelector("[data-document-standing]")).not.toBeNull(),
+      );
+      await router.navigate({ to: "/r/$ref/my-area", params: { ref: "main" } });
+      await user.click(await (await panel()).findByRole("button", button));
+      await waitFor(() => expect(given.confirmed).toEqual([{ confirm: "another seal" }]));
+    });
   });
 
   test("a text whose step changed once more has no click, only the way to the document", async () => {

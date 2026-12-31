@@ -2672,12 +2672,15 @@
       "goneProcess": "The process with this step is gone",
       "goneStep": "This step is gone",
       "newStep": "This step is new",
+      "newer": "The text or the step changed while this page was open. You now see the new state. Read it again and choose “I have read the new state”. After that you can choose “Still valid”.",
+      "newerAgain": "The text or the step has changed once more. You now see the latest state. Read it again and choose “I have read the new state”. After that you can choose “Still valid”.",
       "no": "no",
       "noKeyUser": "This department has no key user. Experts confirm the text instead, and it stays “Taken over”.",
       "nothing": "nothing",
       "nothingToCompare": "The document belongs to no step, process or system, so there is nothing C4visual can compare the text with.",
       "outdated": "The text or the step changed while this page was open. You now see the new state. Please check it again.",
       "proposal": "Proposal {{number}}",
+      "read": "I have read the new state",
       "since": "since {{date}}",
       "sinceApproval": "since the approval on {{date}}",
       "sinceConfirmation": "since the confirmation on {{date}}",
@@ -7654,6 +7657,7 @@
       "notRead": "Nothing has been read yet",
       "notSaved": "Not everything is saved yet",
       "notUsed": "Not used yet",
+      "nothingElse": "Nothing else has been saved yet.",
       "nothingRead": "Nothing new has been read yet.",
       "replaces": "What you enter here as the basis replaces the present one.",
       "saveAgain": "Your own changes are still here. If they are to hold, save again.",
@@ -8451,6 +8455,13 @@
         "confirm": "Save",
         "description": "Everyone who reads the proposal sees both texts. What the proposal changes stays the same.",
         "descriptionLabel": "Description",
+        "overtaken": {
+          "description": "Somebody has saved this description meanwhile:",
+          "empty": "(empty)",
+          "notYet": "Your change is not saved yet",
+          "then": "“Save” now replaces this with your input.",
+          "title": "Somebody has saved this title meanwhile:"
+        },
         "pending": "Saving …",
         "title": "Title and description of proposal #{{number}}",
         "titleEmpty": "Please enter a title.",
@@ -8609,6 +8620,8 @@
       "failed": "That did not work. The other proposals are still marked.",
       "forbidden": "You do not have the rights for this.",
       "mark": "Mark proposal #{{number}}",
+      "moved_one": "{{numbers}} has changed since you marked it and is not accepted with the others. Please look at it again.",
+      "moved_other": "{{numbers}} have changed since you marked them and are not accepted with the others. Please look at them again.",
       "network": "The connection to the server broke. The list shows what has been accepted; the other proposals are still marked.",
       "none": "Mark proposals to accept them together.",
       "origin": "Word import",
@@ -8629,6 +8642,7 @@
       "take_one": "Accept {{count}} proposal",
       "take_other": "Accept {{count}} proposals",
       "title": "Proposals of a Word import",
+      "understood": "Got it",
       "unknown": "The connection to the server broke off. It is not known which proposals were still merged; the list shows it once it has reloaded."
     },
     "interview": {
@@ -10920,6 +10934,7 @@
       "unnamedStep": "step without a name"
     },
     "revised": {
+      "other": "The document, or what it describes, has changed since you last saw it. Please read it again.",
       "outdated": "The document, or what it describes, has just changed. Read it again.",
       "step": {
         "again": "The step changed once more after that. The document says what changed.",

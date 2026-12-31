@@ -80,7 +80,11 @@ function isOther(one: KnowledgeSource, path: string, seen: unknown, said: object
   const text = (value: unknown) => JSON.stringify(value);
   const { basis } = one.details?.maintenance ?? {};
   // A „Nein“ is never refused.
-  if (path.endsWith("/ai")) return (said as { ai: boolean }).ai && !one.ai && one.ai !== seen;
+  if (path.endsWith("/ai")) {
+    const { ai, preselected } = said as { ai: boolean; preselected?: true };
+    const now = one.details?.maintenance?.aiAnswer == null ? null : one.ai;
+    return (ai || preselected === true) && now !== seen && now !== ai;
+  }
   if (path.endsWith("/basis")) {
     const now = basis == null ? null : { basis: basis.basis, text: basis.text };
     return text(now) !== text(seen) && text(now) !== text(said);
@@ -196,7 +200,8 @@ function server(
         const isAnswer = path.endsWith("/basis") || path.endsWith("/ai");
         const maintenance = { ...one.details.maintenance, ...(isAnswer ? next : {}) };
         const details = { ...one.details, ...(isAnswer ? {} : next), maintenance };
-        sources = [{ ...one, ai: ai ?? one.ai, details } as KnowledgeSource];
+        const { name = one.name } = isAnswer ? {} : (next as { name?: string });
+        sources = [{ ...one, name, ai: ai ?? one.ai, details } as KnowledgeSource];
       }
     }
     return json(method === "POST" && path === "" ? 201 : 200, sources[0]);
@@ -352,7 +357,7 @@ test("naming a source asks both questions, and trying again goes on where it fai
   });
   // Against what the window saw: nobody had answered.
   expect(api.asked[2]?.body).toEqual({ basis: "contract", text: "Vertrag 4711", seen: null });
-  expect(api.asked[3]?.body).toEqual({ ai: false, seen: null });
+  expect(api.asked[3]?.body).toEqual({ ai: false, seen: null, preselected: true });
 });
 
 test("naming a source says when its content comes, by its kind, and which fields have to be filled in", async () => {
@@ -543,6 +548,111 @@ describe("two people correct one source (#1015)", () => {
     expect(api.asked.map(({ url }) => url)).toEqual([`/${ID}/basis`]);
   });
 
+  const NO = "Ihr Nein bei der KI ist gespeichert und gilt schon.";
+
+  test.each(["Welche genau?", "Name"])(
+    "a clicked „Nein“ is saved while „%s“ is empty, and the window says what is saved and what is not (#1059)",
+    async (empty) => {
+      const api = server([{ ...source(), ai: true }]);
+      const { user } = await open(api);
+      const form = await edit(user);
+      api.asked.length = 0;
+      await user.click(form.getByRole("radio", { name: "Nein" }));
+      const field = form.getByLabelText<HTMLInputElement>(empty);
+      await user.clear(field);
+      await user.click(form.getByRole("button", { name: "Speichern" }));
+      expect((await form.findByRole("status")).textContent).toBe(
+        `${NO} Sonst ist noch nichts gespeichert.`,
+      );
+      expect(api.asked).toEqual([{ method: "PUT", url: `/${ID}/ai`, body: { ai: false } }]);
+      expect(form.getByText("Bitte ausfüllen")).toBeTruthy();
+      await waitFor(() => expect(document.activeElement).toBe(field));
+      // Filled in, the rest goes out and the window closes.
+      await user.type(field, "Vertrag 4711");
+      await user.click(form.getByRole("button", { name: "Speichern" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    },
+  );
+
+  test("without a click nothing is sent while a field is empty, and neither for a source that is not named yet (#1059)", async () => {
+    const api = server([source()]);
+    const { user, unmount } = await open(api);
+    const form = await edit(user);
+    await user.clear(form.getByLabelText("Welche genau?"));
+    await user.click(form.getByRole("button", { name: "Speichern" }));
+    expect(form.getByText("Bitte ausfüllen")).toBeTruthy();
+    unmount();
+    const none = server([]);
+    const fresh = await open(none);
+    const add = { name: "Wissensquelle anlegen" };
+    await fresh.user.click(within(await panel()).getByRole("button", add));
+    const dialog = within(await screen.findByRole("dialog"));
+    await fresh.user.click(dialog.getByRole("radio", { name: "Nein" }));
+    await fresh.user.click(dialog.getByRole("button", { name: "Speichern" }));
+    expect([api.asked, none.asked]).toEqual([[], []]);
+    expect(dialog.queryByRole("status")).toBeNull();
+  });
+
+  test("a „Nein“ nobody clicked takes no „Ja“ back that somebody has said since: it is shown (#1059)", async () => {
+    const api = server([source({ aiAnswer: null })]);
+    const { user } = await open(api);
+    const form = await edit(user);
+    await other(api, "/ai", { ai: true });
+    api.asked.length = 0;
+    await type(user, form.getByLabelText("Beschriebene Version"), "25");
+    const save = form.getByRole<HTMLButtonElement>("button", { name: "Speichern" });
+    await user.click(save);
+    expect((await form.findByRole("alert")).textContent).toContain(
+      "Auszüge an eine KI, vorher Noch nicht beantwortet, jetzt Ja.",
+    );
+    expect(form.getByRole<HTMLInputElement>("radio", { name: "Ja" }).checked).toBe(true);
+    expect(api.asked.at(-1)?.body).toEqual({ ai: false, seen: null, preselected: true });
+    // Saved again it is left as it is.
+    const { length } = api.asked;
+    await waitFor(() => expect(save.disabled).toBe(false), { timeout: 2000 });
+    await user.click(save);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(api.asked).toHaveLength(length);
+  });
+
+  test.each([
+    ["„Ja“, and then „Nein“", false, "Ja", "Nein"],
+    ["„Nein“, and then „Ja“", true, "Nein", "Ja"],
+  ])(
+    "the answer to a %s: what is clicked last is what goes out (#1059)",
+    async (_, was, first, last) => {
+      const api = server([{ ...source(), ai: was }]);
+      let isLost = false;
+      const lossy = async (request: ApiRequest) => {
+        const answer = await api.routes(request);
+        if (request.url.endsWith("/ai") && !isLost) {
+          isLost = true;
+          return new Response("<h1>504</h1>", { status: 504 });
+        }
+        return answer;
+      };
+      const { user } = await open({ ...api, routes: lossy });
+      const form = await edit(user);
+      api.asked.length = 0;
+      const save = form.getByRole<HTMLButtonElement>("button", { name: "Speichern" });
+      await user.click(form.getByRole("radio", { name: first }));
+      await user.click(save);
+      expect((await form.findByRole("alert")).textContent).toContain("ist nicht bekannt");
+      await user.click(form.getByRole("radio", { name: last }));
+      await user.click(save);
+      // A „Ja“ over the „Nein“ that did come in is asked once more.
+      if (last === "Ja") {
+        await waitFor(() =>
+          expect(form.getByRole("alert").textContent).toContain("vorher Ja, jetzt Nein."),
+        );
+        await waitFor(() => expect(save.disabled).toBe(false), { timeout: 2000 });
+        await user.click(save);
+      }
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(api.asked.at(-1)?.body).toMatchObject({ ai: last === "Ja" });
+    },
+  );
+
   test("an untouched „Nein“ takes over the „Ja“ of somebody else, and it is said", async () => {
     const api = server([source({ basis: null, aiAnswer: null })]);
     const { user } = await open(api);
@@ -571,7 +681,7 @@ describe("two people correct one source (#1015)", () => {
     await user.click(form.getByRole("button", { name: "Speichern" }));
     await form.findByRole("alert");
     expect(api.asked.map(({ url }) => url)).toEqual([`/${ID}/ai`, `/${ID}`, `/${ID}/basis`]);
-    expect(api.asked[0]?.body).toEqual({ ai: false, seen: null });
+    expect(api.asked[0]?.body).toEqual({ ai: false });
     expect(form.getByRole<HTMLInputElement>("radio", { name: "Nein" }).checked).toBe(true);
   });
 
