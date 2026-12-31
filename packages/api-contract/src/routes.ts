@@ -1416,7 +1416,7 @@ export const ROUTES = {
     status: 200,
     request: { body: UpdateAiSettingsRequest },
     response: AiSettingsResponse,
-    errors: [],
+    errors: ["changed_meanwhile"],
   },
   /**
    * "Verbindung prüfen": one token-count request to the provider with the configured key,

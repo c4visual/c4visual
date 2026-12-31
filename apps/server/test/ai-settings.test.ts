@@ -1,4 +1,4 @@
-import { AiSettingsResponse, ROUTES } from "@c4visual/api-contract";
+import { AI_SWITCHES, type AiSettings, AiSettingsResponse, ROUTES } from "@c4visual/api-contract";
 import { eq } from "drizzle-orm";
 import { describe, expect, test } from "vitest";
 import { defaultAiSettings } from "../src/ai/defaults.ts";
@@ -295,5 +295,94 @@ describe("session-only AI settings", () => {
         .set({ consumedTokens: -1 })
         .where(eq(aiMonthlyUsage.month, "2026-11")),
     ).rejects.toThrow();
+  });
+});
+
+describe("a save says what the person saw, and only what they changed is written (#1047)", () => {
+  const limits = { monthlyTokenLimit: 4_000_000 };
+  /** What A and B both loaded; `save` sends what somebody says against what they saw. */
+  const twoAdmins = async (loaded: Partial<AiSettings> = {}) => {
+    const server = await startServer();
+    const cookie = await login(server.app);
+    const seen: AiSettings = { ...defaultAiSettings(), ...loaded };
+    const put = async (payload: object) => {
+      const answer = await server.app.inject({ method: "PUT", url, headers: { cookie }, payload });
+      return { status: answer.statusCode, code: answer.json().code, now: answer.json().settings };
+    };
+    expect((await put(seen)).status).toBe(200);
+    const audit = async () =>
+      (
+        await server.app.inject({
+          method: "GET",
+          url: "/api/v1/admin/audit?kind=ai-settings",
+          headers: { cookie },
+        })
+      ).json().events[0];
+    return {
+      ...{ server, seen, audit, put },
+      save: (change: Partial<AiSettings>, saw: AiSettings = seen) =>
+        put({ ...saw, ...change, seen: saw }),
+      stored: () => readAiSettings(server.db),
+    };
+  };
+  const on = { enabled: true, documentDraftsEnabled: true, processDraftsEnabled: true };
+
+  test.each(AI_SWITCHES)(
+    "%s stays off when an old window saves a limit, and off is never refused",
+    async (name) => {
+      const { save, stored, seen } = await twoAdmins(on);
+      expect(await save({ [name]: false })).toMatchObject({ status: 200 });
+      expect(await save(limits)).toMatchObject({ status: 200 });
+      expect(await stored()).toEqual({ ...seen, ...limits, [name]: false });
+      // Off once more, by a window that has not heard of it.
+      expect(await save({ [name]: false })).toMatchObject({ status: 200 });
+    },
+  );
+
+  test("each value is one for itself, the days too, and a save tried again is none that clashes", async () => {
+    const { save, stored, seen } = await twoAdmins();
+    const retention = { ...seen.retention, closedProposalTranscriptDays: 7 };
+    await save({ retention });
+    for (const _ of [1, 2])
+      expect(await save({ model: "claude-other" })).toMatchObject({ status: 200 });
+    expect(await save({ retention: { ...seen.retention, invitationExpiryDays: 3 } })).toMatchObject(
+      { status: 200 },
+    );
+    expect(await stored()).toEqual({
+      ...{ ...seen, model: "claude-other" },
+      retention: { ...retention, invitationExpiryDays: 3 },
+    });
+  });
+
+  test("two different numbers for the same: nothing is written, and against what holds now it is", async () => {
+    const { save, stored, seen } = await twoAdmins();
+    await save({ monthlyTokenLimit: 9_000_000 });
+    expect(await save({ ...limits, model: "claude-other" })).toMatchObject({
+      ...{ status: 409, code: "changed_meanwhile" },
+    });
+    const now = await stored();
+    expect(now).toEqual({ ...seen, monthlyTokenLimit: 9_000_000 });
+    expect(await save(limits, now)).toMatchObject({ status: 200, now: { ...now, ...limits } });
+  });
+
+  test("two changes that do not fit together write nothing: the output allowance is above a limit", async () => {
+    const { save, stored } = await twoAdmins();
+    await save({ maxOutputTokens: 50_000 });
+    expect(await save({ interviewTokenLimit: 40_000 })).toMatchObject({
+      code: "changed_meanwhile",
+    });
+    expect(await stored()).toMatchObject({ maxOutputTokens: 50_000 });
+  });
+
+  test("a page from before says nothing of what it saw: it is saved as before, and the audit log names the switch", async () => {
+    const { save, put, seen, stored, audit } = await twoAdmins(on);
+    await save({ enabled: false });
+    expect((await audit()).aiSwitches).toEqual({ on: [], off: ["enabled"], unseen: false });
+    await save({ model: "claude-other" });
+    expect(await audit()).not.toHaveProperty("aiSwitches");
+    // Whatever somebody else has saved meanwhile, it is never refused.
+    expect(await put({ ...seen, ...limits })).toMatchObject({ status: 200 });
+    expect(await stored()).toEqual({ ...seen, ...limits });
+    expect((await audit()).aiSwitches).toEqual({ on: ["enabled"], off: [], unseen: true });
   });
 });

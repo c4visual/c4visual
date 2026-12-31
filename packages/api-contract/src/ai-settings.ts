@@ -80,6 +80,9 @@ const fitsLimits = (value: {
   value.maxOutputTokens <= value.interviewTokenLimit &&
   value.maxOutputTokens <= value.monthlyTokenLimit;
 const FITS_LIMITS = { message: "Output allowance must fit both token limits" };
+/** All switches: what each lets go on leaves the install, so switching off never depends on another value. */
+export const AI_SWITCHES = ["enabled", ...AI_USE_SWITCHES] as const;
+export type AiSwitch = (typeof AI_SWITCHES)[number];
 /** The stored settings: a row saved before a field existed reads its default, a switch as off. */
 export const AiSettings = z
   .strictObject({
@@ -94,11 +97,13 @@ export const AiSettings = z
   .refine(fitsLimits, FITS_LIMITS);
 export type AiSettings = z.infer<typeof AiSettings>;
 /**
- * All settings are replaced together; a missing or unknown field is rejected, also one that a
- * stored row may lack (#423: an older page's save would otherwise reset it to its default).
+ * All settings; a missing or unknown field is rejected, also one that a stored row may lack (#423:
+ * an older page's save would otherwise reset it to its default). With `seen`, the settings as the
+ * person saw them, only what they changed is written, each value for itself (#1047, `mergeSeen`):
+ * what somebody else has switched off stays off. Without it all are replaced together.
  */
 export const UpdateAiSettingsRequest = z
-  .strictObject(AI_SETTINGS_FIELDS)
+  .strictObject({ ...AI_SETTINGS_FIELDS, seen: AiSettings.optional() })
   .refine(fitsLimits, FITS_LIMITS);
 export type UpdateAiSettingsRequest = z.infer<typeof UpdateAiSettingsRequest>;
 export const AI_AVAILABILITY_STATES = ["disabled", "missing_key", "available"] as const;
