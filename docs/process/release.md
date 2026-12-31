@@ -142,6 +142,8 @@ everybody can download it, also when the owner waits with the tag or decides aga
    [SECURITY.md](../../SECURITY.md) and in the [roadmap](../product/roadmap.md): after the tag no file can change any more. Keep the version consistency tests green.
    Add the real `## [x.y.z] - YYYY-MM-DD` section to [CHANGELOG.md](../../CHANGELOG.md), with upgrade
    steps and language compatibility notes, in the form of [Release notes](#release-notes).
+   The date, here and in the README's status, is the day it comes out in Germany, never a day still to come: a release with tomorrow's date
+   reads as one that is not out. Look at it once more on the day itself: the tag keeps it for good.
    `scripts/version.test.mjs` holds the manifests, the default tags and the heading to the root
    version. A tag must be exactly `v<root-version>`; placeholder
    `0.0.0`, mismatches and empty notes are refused. Numeric prerelease identifiers obey SemVer
