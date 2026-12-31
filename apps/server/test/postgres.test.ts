@@ -132,6 +132,65 @@ test.skipIf(!adminUrl)("admins setting different default colour profiles at once
   }
 });
 
+test.skipIf(!adminUrl)(
+  "two admins saving at once against what both saw: none of it is lost, and the same is written once (#1047)",
+  async () => {
+    if (!app) throw new Error("no app");
+    const server = app;
+    const cookie = await login(server);
+    const send = async (method: "GET" | "POST" | "PUT", url: string, payload?: unknown) => {
+      const answer = await server.inject({
+        ...{ method, url },
+        headers: {
+          cookie,
+          ...(payload === undefined ? {} : { "content-type": "application/json" }),
+        },
+        ...(payload === undefined ? {} : { payload: JSON.stringify(payload) }),
+      });
+      return { status: answer.statusCode, body: answer.json() };
+    };
+    const AI = "/api/v1/admin/ai";
+    const HELP = "/api/v1/admin/reader-report-help";
+    const { id } = (
+      await send("POST", "/api/v1/admin/colour-profiles", { name: "Zugleich", colours: {} })
+    ).body;
+    const PROFILE = `/api/v1/admin/colour-profiles/${id}`;
+    for (let round = 0; round < 5; round++) {
+      const seen = (await send("GET", AI)).body.settings;
+      const model = `claude-round-${round}`;
+      // Off and a limit from an old window: whichever comes first, it is off.
+      const on = { ...seen, enabled: true, seen };
+      const { settings: isOn } = (await send("PUT", AI, on)).body;
+      const answers = await Promise.all([
+        send("PUT", AI, { ...isOn, enabled: false, seen: isOn }),
+        send("PUT", AI, { ...isOn, model, seen: isOn }),
+        send("PUT", AI, { ...isOn, draftTokenLimit: 400_000 + round, seen: isOn }),
+      ]);
+      expect(answers.map(({ status }) => status)).toEqual([200, 200, 200]);
+      expect((await send("GET", AI)).body.settings).toMatchObject({
+        ...{ enabled: false, model, draftTokenLimit: 400_000 + round },
+      });
+      // The very first help, too: there is no row to lock yet.
+      const help = (await send("GET", HELP)).body;
+      const both = ["Erste", "Zweite"].map((text) =>
+        send("PUT", HELP, { text: `${text} ${round}`, link: null, seen: help }),
+      );
+      expect((await Promise.all(both)).map(({ status }) => status).sort()).toEqual([200, 409]);
+      const name = { name: "Zugleich" };
+      const colours = [{ hosting: { saas: "red" } }, { criticality: { critical: "blue" } }];
+      const empty = { ...name, colours: {} };
+      await Promise.all(
+        colours.map((one) => send("PUT", PROFILE, { ...name, colours: one, seen: empty })),
+      );
+      const { profiles } = (await send("GET", "/api/v1/colour-profiles")).body;
+      expect(profiles.find((one: { id: string }) => one.id === id).colours).toEqual({
+        ...{ hosting: { saas: "red" }, criticality: { critical: "blue" } },
+      });
+      await send("PUT", PROFILE, empty);
+    }
+  },
+);
+
 // PGlite answers every query on one connection, so only a real pool lets the writes of one server
 // meet in the database: the numbers, the events' foreign keys and the closes of proposals.
 describe.skipIf(!adminUrl)("proposals written at once", () => {
