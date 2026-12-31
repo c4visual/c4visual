@@ -583,6 +583,33 @@ test("nothing is lost of what is typed quickly, and undo takes it back (#1074)",
   await expect(save).toBeDisabled();
 });
 
+test("one undo after a discard brings back all that was typed, one redo discards it again (#1078)", async ({
+  page,
+}) => {
+  await signIn(page, "expert", editorUrl(SYSTEMS, { line: 1, column: 1 }));
+  await expect(statusAt(page, 1, 1)).toBeVisible();
+  await source(page, SYSTEMS).focus();
+  await page.keyboard.type("// one two three ", { delay: 40 });
+  const save = page.getByRole("button", { name: t("editor.save.action"), exact: true });
+  await expect(save).toBeEnabled();
+
+  await page.getByRole("button", { name: t("editor.actions.discard"), exact: true }).click();
+  const dialog = page.getByRole("alertdialog").or(page.getByRole("dialog"));
+  await dialog.getByRole("button", { name: t("editor.leave.discard"), exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(viewLine(page, /\/\/\sone/)).toHaveCount(0);
+  await expect(save).toBeDisabled();
+
+  await source(page, SYSTEMS).focus();
+  await page.keyboard.press("Control+Z");
+  await expect(viewLine(page, /\/\/\sone\stwo\sthree/)).not.toHaveCount(0);
+  // It counts as the person's own change again, and says so.
+  await expect(save).toBeEnabled();
+  await page.keyboard.press("Control+Y");
+  await expect(viewLine(page, /\/\/\sone/)).toHaveCount(0);
+  await expect(save).toBeDisabled();
+});
+
 test("a commit id opens read-only", async ({ page }) => {
   await signIn(page, "expert", "/r/main/landscape");
   const { commit } = await workspace(page, "main");
