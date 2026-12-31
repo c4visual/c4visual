@@ -782,6 +782,31 @@ describe("a newer recommended model (#549)", () => {
     expect(checks).toHaveLength(2);
   });
 
+  test("the model somebody has typed before does not clash with their own click", async () => {
+    const api = server({
+      ...{ ...settings({ enabled: true, key: false }), recommendedModel: RECOMMENDED },
+    });
+    const { user } = await renderApp({
+      url: URL,
+      session: api.auth,
+      // The server recommends nothing any more once the model is the recommended one.
+      routes: async (request) => {
+        const answer = await api.routes(request)?.json();
+        if (answer === undefined) return undefined;
+        const isChosen = answer.settings?.model === RECOMMENDED.model;
+        return json(200, isChosen ? { ...answer, recommendedModel: undefined } : answer);
+      },
+    });
+    const model = await screen.findByRole("textbox", { name: "Modell" });
+    await user.clear(model);
+    await user.type(model, "claude-typed");
+    await user.click(button());
+    await screen.findByText("Auf claude-new-model umgestellt.");
+    await user.click(screen.getByRole("button", { name: "Einstellungen speichern" }));
+    await screen.findByText("Einstellungen gespeichert.");
+    expect(screen.queryByText(/Inzwischen geändert/)).toBeNull();
+  });
+
   test("a model another admin has chosen meanwhile stays, and the page says so", async () => {
     const initial = settings({ enabled: true, key: false });
     const api = server({ ...initial, recommendedModel: RECOMMENDED });
@@ -878,7 +903,7 @@ describe("two admins at the settings: only what somebody changed is written (#10
     await w.off(label);
     if (name === "enabled") await w.confirm();
     await screen.findByText("Das Ausschalten ist gespeichert, das Übrige noch nicht.");
-    expect(w.puts()).toEqual([{ ...w.before, [name]: false, seen: w.before }]);
+    expect(w.puts()).toEqual([{ ...w.before, [name]: false, seen: { ...w.before, [name]: true } }]);
     expect(field.value).toBe("0");
     expect(field.getAttribute("aria-invalid")).toBe("true");
     await waitFor(() => expect(document.activeElement).toBe(field));
@@ -898,7 +923,7 @@ describe("two admins at the settings: only what somebody changed is written (#10
     await w.off("KI-Assistent aktivieren");
     await w.confirm();
     const note = await screen.findByRole("alert");
-    expect(note.textContent).toContain("Noch nicht gespeichert");
+    expect(note.textContent).toContain("Noch nicht alles gespeichert");
     expect(note.textContent).toContain(
       "Inzwischen geändert: Monatsgrenze · Tokens, vorher 765.432, jetzt 5.000.000.",
     );
@@ -946,6 +971,70 @@ describe("two admins at the settings: only what somebody changed is written (#10
       "Jemand anderes hat inzwischen etwas geändert. Was jetzt gilt, konnte nicht geladen werden. Bitte versuchen Sie es noch einmal.",
     );
     screen.getByText("Das Ausschalten ist gespeichert, das Übrige noch nicht.");
+  });
+
+  const SWITCH = "KI-Assistent aktivieren";
+  const isOn = () => screen.getByRole<HTMLInputElement>("checkbox", { name: SWITCH }).checked;
+  const click = (w: Awaited<ReturnType<typeof open>>) =>
+    w.user.click(screen.getByRole("checkbox", { name: SWITCH }));
+  /** The page has heard of what is stored, and shows it. */
+  const load = async (w: Awaited<ReturnType<typeof open>>, shows: string) => {
+    await w.queryClient.refetchQueries({ queryKey: aiSettingsQuery.queryKey, exact: true });
+    await screen.findByText(shows);
+  };
+
+  test("off is written whatever has happened since: another admin off, loaded, and on again", async () => {
+    const w = await open();
+    await click(w);
+    w.other({ enabled: false });
+    await load(w, "Ausgeschaltet");
+    w.other({ enabled: true });
+    await w.save();
+    await screen.findByText("Einstellungen gespeichert.");
+    expect((await w.stored()).settings.enabled).toBe(false);
+    expect(isOn()).toBe(false);
+  });
+
+  test("a switch clicked to and fro is no change: what another admin has switched off stays off, and nobody is asked", async () => {
+    const w = await open();
+    await click(w);
+    await click(w);
+    await w.type(MONTH, "900000");
+    w.other({ enabled: false });
+    await w.save();
+    await screen.findByText("Einstellungen gespeichert.");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(isOn()).toBe(false);
+    expect((await w.stored()).settings).toMatchObject({
+      enabled: false,
+      monthlyTokenLimit: 900000,
+    });
+  });
+
+  test("clicked on and off again after another admin has switched on: it goes off, also with a wrong field", async () => {
+    const w = await open({ enabled: false });
+    await click(w);
+    w.other({ enabled: true });
+    await load(w, "Eingeschaltet");
+    await click(w);
+    await w.type(MONTH, "0");
+    await w.save();
+    await w.confirm();
+    await screen.findByText("Das Ausschalten ist gespeichert, das Übrige noch nicht.");
+    expect((await w.stored()).settings.enabled).toBe(false);
+  });
+
+  test("a number typed back while another one is saved: the box does not say that nothing is", async () => {
+    const w = await open();
+    await w.type(MONTH, "900000");
+    w.other({ monthlyTokenLimit: 5_000_000 });
+    await w.type(MONTH, "765432");
+    await w.type(DAYS, "60");
+    await w.save();
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Noch nicht alles gespeichert",
+    );
+    expect((await w.stored()).settings.retention.closedProposalTranscriptDays).toBe(60);
   });
 
   test("a number typed back to what it was does not give way without a word", async () => {

@@ -160,6 +160,8 @@ export function registerColourProfileRoutes(
     let row: ProfileRow | undefined;
     try {
       row = await db.transaction(async (tx) => {
+        // Before the row: a switch of the default takes the table and then rows, and the two would wait for each other.
+        await tx.execute(sql`lock table ${colourProfiles} in row exclusive mode`);
         const [now] = await tx
           .select(profileColumns)
           .from(colourProfiles)

@@ -10,6 +10,7 @@ export function AiSettingsChanged(props: {
   readonly before: AiSettings;
   readonly now: AiSettings;
   readonly changed: readonly SettingName[];
+  readonly isPartly: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const number = new Intl.NumberFormat(i18n.resolvedLanguage);
@@ -27,7 +28,11 @@ export function AiSettingsChanged(props: {
         ? t(`admin.aiSettings.uses.${name}.label`)
         : t(`admin.aiSettings.fields.${name}`);
   return (
-    <ChangedNote inline title={t("admin.aiSettings.since.title")} refusal={props.now}>
+    <ChangedNote
+      inline
+      title={t(props.isPartly ? "knowledge.since.notSaved" : "admin.aiSettings.since.title")}
+      refusal={props.now}
+    >
       <Changes
         all={props.changed.map((name) => ({
           ...{ what: nameOf(name), before: said(before[name]), now: said(now[name]) },

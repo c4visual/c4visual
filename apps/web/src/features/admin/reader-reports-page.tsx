@@ -1,6 +1,7 @@
 import {
   changedValues,
   HelpLink,
+  isSameValue,
   type ReaderReportHelp,
   ROUTES,
   type SetReaderReportHelpRequest,
@@ -61,7 +62,8 @@ export function ReaderReportsPage() {
   );
 }
 
-const isSame = (a: ReaderReportHelp, b: ReaderReportHelp) => changedValues(a, b).length === 0;
+const isSame = (a: ReaderReportHelp, b: ReaderReportHelp) =>
+  isSameValue(a.text, b.text) && isSameValue(a.link, b.link);
 
 function HelpForm(props: {
   readonly help: ReaderReportHelp;
@@ -88,7 +90,7 @@ function HelpForm(props: {
   const showSince = (now: ReaderReportHelp) => {
     setSince({ before: seen, now });
     // From here on they have seen it: saving again replaces it knowingly.
-    setDraft({ text, link, seen: now });
+    setDraft((was) => ({ ...(was ?? { text, link }), seen: now }));
   };
   const save = useMutation({
     mutationFn: (body: SetReaderReportHelpRequest) =>
@@ -103,13 +105,15 @@ function HelpForm(props: {
       stored(now);
       showSince(now);
     },
-    onSuccess: (saved, said) => {
+    onSuccess: (saved, { seen: _, ...said }) => {
       stored(saved);
       // Typed back to what it was, so the server kept what somebody else has changed.
-      if (isSame(saved, said)) {
-        setDraft(undefined);
+      if (!isSame(saved, said)) showSince(saved);
+      else {
         setSince(undefined);
-      } else showSince(saved);
+        // What was typed while it was being saved is still to be saved.
+        setDraft((was) => (was && !isSame(was, said) ? { ...was, seen: saved } : undefined));
+      }
       void client.invalidateQueries({ queryKey: AUDIT_QUERY_KEY });
       void reloadOpenReports(client);
     },

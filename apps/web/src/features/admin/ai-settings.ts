@@ -75,12 +75,41 @@ export const settingsForm = (settings: Settings): SettingsState => ({
  * The form once other settings are stored (a reload, another admin's save): what nobody touched shows them. What was touched stays, and with it what was seen of it then: so the server can
  * tell that somebody else has changed the same.
  */
-export function rebasedForm({ draft, touched, seen }: SettingsState, now: Settings): SettingsState {
+export function rebasedForm(
+  { draft, touched, seen }: SettingsState,
+  now: Settings,
+  /** The model this admin has just chosen beside the form: they know of it. */
+  ownModel?: string,
+): SettingsState {
   const kept = Object.fromEntries([...touched].map((name) => [name, draft[name]]));
+  const known = withValues(now, settingsDraft(seen), touched);
   return {
     draft: { ...settingsDraft(now), ...kept },
     touched,
-    seen: withValues(now, settingsDraft(seen), touched),
+    seen: now.model === ownModel ? { ...known, model: now.model } : known,
+  };
+}
+
+const isSwitch = (name: keyof SettingsDraft): name is AiSwitch =>
+  AI_SWITCHES.some((one) => one === name);
+
+/**
+ * The form after a click or a letter. A switch says what is wanted **against what the page shows as stored just now**: clicked to and fro it is no change any more, so that it does not turn
+ * on again what another admin has turned off. Of the others what was seen stays that of the first letter: a reload in between is not noticed by whoever is typing.
+ */
+export function editedForm<K extends keyof SettingsDraft>(
+  { draft, touched, seen }: SettingsState,
+  stored: Settings,
+  name: K,
+  value: SettingsDraft[K],
+): SettingsState {
+  const names = new Set([...touched, name]);
+  if (!isSwitch(name)) return { draft: { ...draft, [name]: value }, touched: names, seen };
+  if (value === stored[name]) names.delete(name);
+  return {
+    draft: { ...draft, [name]: value },
+    touched: names,
+    seen: { ...seen, [name]: stored[name] },
   };
 }
 
@@ -88,14 +117,14 @@ export function rebasedForm({ draft, touched, seen }: SettingsState, now: Settin
 export const switchedOff = ({ draft, touched, seen }: SettingsState): AiSwitch[] =>
   AI_SWITCHES.filter((name) => touched.has(name) && !draft[name] && seen[name]);
 
-/** Turns these off and leaves all the rest as it is stored: nothing in it can be refused. */
+/** Turns these off, whatever they are by now, and leaves all the rest as it is stored: nothing in it can be refused. */
 export const offRequest = (
   stored: Settings,
   names: readonly AiSwitch[],
 ): UpdateAiSettingsRequest => ({
-  ...stored,
-  ...Object.fromEntries(names.map((name) => [name, false])),
-  seen: stored,
+  ...{ ...stored, ...Object.fromEntries(names.map((name) => [name, false])) },
+  // Turned off is only what was on: said against that, it is written also when the page has heard since that it is off.
+  seen: { ...stored, ...Object.fromEntries(names.map((name) => [name, true])) },
 });
 
 /** One value by its name, the days as well. */

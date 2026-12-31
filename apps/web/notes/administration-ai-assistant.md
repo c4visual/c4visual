@@ -27,7 +27,7 @@ the reader's language (`de/operate/ai-assistant#einrichten` and
 stays: a failed background reload shows `reloadError` with „Erneut versuchen“ and keeps the draft;
 when the saved settings change under the form (a reload, a retry, another admin's save),
 `rebasedForm` gives untouched fields the new values and keeps the edited ones, **and with each what was seen when it was edited** (#1047): the save sends that along, and the server writes only
-what was changed. **What is switched off goes out first and by itself** (`offRequest`), also when another field is wrong or the rest is refused. After such a refusal (`ChangedMeanwhile` of
+what was changed. **What is switched off goes out first and by itself** (`offRequest`), also when another field is wrong or the rest is refused, and is written whatever has happened since. A switch clicked to and fro is no change (`editedForm`), so it turns nothing on again. After such a refusal (`ChangedMeanwhile` of
 `lib/changed-meanwhile.ts`) the note names what another admin has changed, from what to what, for the days after which conversations are deleted also what follows from them, and saving again replaces it. Usage shows actual UTC
 month, consumed and reserved tokens, with unknown/pending charges and the billing limitation, and,
 from a server that sends them, the month's value stream reviews (consumed plus reserved) beside their

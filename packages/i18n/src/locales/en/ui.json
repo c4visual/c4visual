@@ -7233,7 +7233,7 @@
       "emptyFile": "One of the files is empty.",
       "error": {
         "change": "The change was not saved. Perhaps a file is being read right now. Please try again.",
-        "changed": "Not saved: somebody else has changed these details since you opened this window. They now say:",
+        "changed": "Not saved: these details have been changed since you opened this window. They now say:",
         "full": "The change was not saved: with it the texts of all knowledge sources together would be over the limit. Until the new state is in use, the changed pages exist twice. It helps to delete a source nobody needs.",
         "open": "A new state is already prepared for this source. Please decide on that one first.",
         "other": "That did not work. Please try again.",

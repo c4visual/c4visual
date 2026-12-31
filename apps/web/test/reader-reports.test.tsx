@@ -920,6 +920,22 @@ describe("the help of the dialog in Administration", () => {
     expect(save.disabled).toBe(true);
   });
 
+  test("after a save the form is as untouched as before: it follows, and the next words are no change of somebody else", async () => {
+    const { user, text, other, save, stored } = await twoAdmins();
+    await user.type(text, "!");
+    await user.click(save);
+    await screen.findByText("Gespeichert.");
+    await other({ text: "Von B", link: null });
+    await waitFor(() => expect(text.value).toBe("Von B"));
+    expect(save.disabled).toBe(true);
+    await user.type(text, " und A");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(text.value).toBe("Von B und A");
+    await user.click(save);
+    await waitFor(() => expect(stored().text).toBe("Von B und A"));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   test.each([true, false])(
     "both changed it: the box says from what to what, and saving again replaces it (loaded again meanwhile: %s)",
     async (isLoaded) => {

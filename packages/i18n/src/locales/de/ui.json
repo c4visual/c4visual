@@ -7233,7 +7233,7 @@
       "emptyFile": "Eine der Dateien ist leer.",
       "error": {
         "change": "Die Änderung wurde nicht gespeichert. Vielleicht wird gerade eine Datei gelesen. Bitte versuchen Sie es noch einmal.",
-        "changed": "Nicht gespeichert: Jemand anders hat diese Angaben geändert, seit Sie das Fenster geöffnet haben. Jetzt steht da:",
+        "changed": "Nicht gespeichert: Diese Angaben wurden geändert, seit Sie das Fenster geöffnet haben. Jetzt steht da:",
         "full": "Die Änderung wurde nicht gespeichert: Mit ihr wären die Texte aller Wissensquellen zusammen über der Grenze. Bis zum neuen Stand gibt es die geänderten Seiten zweimal. Es hilft, eine Quelle zu löschen, die niemand braucht.",
         "open": "Für diese Quelle ist schon ein neuer Stand vorbereitet. Bitte entscheiden Sie erst über diesen.",
         "other": "Das hat nicht geklappt. Bitte versuchen Sie es noch einmal.",

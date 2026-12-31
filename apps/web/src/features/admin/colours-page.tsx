@@ -247,18 +247,8 @@ export function ColoursPage() {
             onDraft={(next) => {
               if (current !== undefined) setDraft({ id: current.id, changes: next });
             }}
-            onSaved={({ id, name }, sent) => {
-              // What was clicked while it was being saved is still to be saved.
-              setDraft((was) =>
-                was?.id !== id
-                  ? was
-                  : {
-                      id,
-                      changes: new Map(
-                        [...was.changes].filter(([value, change]) => sent.get(value) !== change),
-                      ),
-                    },
-              );
+            onSaved={({ name }) => {
+              setDraft(undefined);
               setStatus(t("admin.colours.saved", { name }));
             }}
             onDiscard={() => guarded(() => undefined, true)}
@@ -405,7 +395,7 @@ function ProfileEditor(props: {
   readonly standardName: string;
   readonly model: Parameters<typeof colourProperties>[0];
   readonly onDraft: (changes: ColourChanges) => void;
-  readonly onSaved: (stored: ColourProfile, sent: ColourChanges) => void;
+  readonly onSaved: (stored: ColourProfile) => void;
   readonly onDiscard: () => void;
   readonly onDuplicate: () => void;
 }) {
@@ -438,7 +428,7 @@ function ProfileEditor(props: {
       {
         onSuccess: (stored) => {
           setSince(undefined);
-          props.onSaved(stored, changes);
+          props.onSaved(stored);
         },
         onError: (error) => {
           if (!(error instanceof ChangedMeanwhile)) return;
@@ -458,7 +448,10 @@ function ProfileEditor(props: {
         hint={changed ? t("admin.colours.unsaved") : undefined}
         actions={
           readOnly ? undefined : (
-            <Button disabled={Object.keys(draft).length === 0} onClick={() => edit({})}>
+            <Button
+              disabled={update.isPending || Object.keys(draft).length === 0}
+              onClick={() => edit({})}
+            >
               {t("admin.colours.resetAll")}
             </Button>
           )
@@ -489,6 +482,8 @@ function ProfileEditor(props: {
                 : standardColours(property.key, property.values)
             }
             readOnly={readOnly}
+            // What is clicked while the save runs would be neither in it nor known as one's own afterwards.
+            isBusy={update.isPending}
             onChange={(value, colour) => edit(withColour(draft, property.key, value, colour))}
             onReset={() => edit(withoutProperty(draft, property.key))}
           />
@@ -603,6 +598,7 @@ function PropertySection(props: {
    */
   readonly defaults: Readonly<Record<string, string>>;
   readonly readOnly: boolean;
+  readonly isBusy: boolean;
   readonly onChange: (value: string, colour: PaletteColour | undefined) => void;
   readonly onReset: () => void;
 }) {
@@ -621,7 +617,7 @@ function PropertySection(props: {
           <button
             type="button"
             className={TEXT_BUTTON}
-            disabled={Object.keys(props.colours).length === 0}
+            disabled={props.isBusy || Object.keys(props.colours).length === 0}
             onClick={props.onReset}
           >
             {t("admin.colours.reset")}
@@ -640,6 +636,7 @@ function PropertySection(props: {
               colour={colourOf(props.colours, facet.value)}
               fallback={colourOf(props.defaults, facet.value)}
               readOnly={props.readOnly}
+              isBusy={props.isBusy}
               onChange={(colour) => props.onChange(facet.value ?? "", colour)}
             />
           ))}
@@ -679,6 +676,7 @@ function ValueRow(props: {
   /** Standard's default colour of the value. */
   readonly fallback: PaletteColour | undefined;
   readonly readOnly: boolean;
+  readonly isBusy: boolean;
   readonly onChange: (colour: PaletteColour | undefined) => void;
 }) {
   const { t } = useTranslation();
@@ -706,7 +704,7 @@ function ValueRow(props: {
           name={group}
           value={value ?? "standard"}
           checked={colour === value}
-          disabled={props.readOnly}
+          disabled={props.readOnly || props.isBusy}
           onChange={() => props.onChange(value)}
           aria-label={label}
           className="peer sr-only"

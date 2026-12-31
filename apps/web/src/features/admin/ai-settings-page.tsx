@@ -21,6 +21,7 @@ import { FieldError, fieldClass, LABEL } from "../edit/fields";
 import { Chip, Panel } from "../views/ui/panel";
 import { AdminPage, useIsAdmin, useReloadSessionWhenForbidden } from "./admin-page";
 import {
+  editedForm,
   type FieldErrors,
   isPassedOver,
   offRequest,
@@ -67,6 +68,8 @@ export function AiSettingsPage() {
   const admin = useIsAdmin();
   const query = useQuery({ ...aiSettingsQuery, enabled: admin });
   const [saveForbidden, setSaveForbidden] = useState(false);
+  /** The recommended model, once this admin has chosen it. */
+  const [ownModel, setOwnModel] = useState<string>();
   const markForbidden = useCallback(() => setSaveForbidden(true), []);
   const forbidden = isForbidden(query.error) || saveForbidden;
   useReloadSessionWhenForbidden(forbidden);
@@ -85,8 +88,16 @@ export function AiSettingsPage() {
               <Button onClick={() => void query.refetch()}>{t("admin.aiSettings.retry")}</Button>
             </div>
           )}
-          <RecommendedModel data={query.data} onForbidden={markForbidden} />
-          <SettingsForm data={query.data} onForbidden={() => setSaveForbidden(true)} />
+          <RecommendedModel
+            data={query.data}
+            onForbidden={markForbidden}
+            onSwitching={setOwnModel}
+          />
+          <SettingsForm
+            data={query.data}
+            ownModel={ownModel}
+            onForbidden={() => setSaveForbidden(true)}
+          />
         </>
       ) : query.isError ? (
         <div className="flex flex-col items-start gap-3">
@@ -102,9 +113,11 @@ export function AiSettingsPage() {
 }
 function SettingsForm({
   data,
+  ownModel,
   onForbidden,
 }: {
   readonly data: AiSettingsResponse;
+  readonly ownModel: string | undefined;
   readonly onForbidden: () => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -118,7 +131,7 @@ function SettingsForm({
   const [loaded, setLoaded] = useState(data.settings);
   if (loaded !== data.settings) {
     setLoaded(data.settings);
-    setState((old) => rebasedForm(old, data.settings));
+    setState((old) => rebasedForm(old, data.settings, ownModel));
   }
   const { draft } = state;
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -129,6 +142,8 @@ function SettingsForm({
     readonly before: AiSettings;
     readonly now: AiSettings;
     readonly changed: readonly SettingName[];
+    /** Something else of the same save is stored. */
+    readonly isPartly: boolean;
   }>();
   // „KI-Assistent deaktivieren?“ is open. It holds no copy of the request: confirming builds it
   // from the draft then, which a reload meanwhile may have brought up to date.
@@ -167,11 +182,7 @@ function SettingsForm({
     form.current?.querySelector<HTMLInputElement>("[aria-invalid=true]")?.focus();
   }, [errors]);
   function change<K extends keyof SettingsDraft>(key: K, value: SettingsDraft[K]) {
-    setState((old) => ({
-      ...old,
-      draft: { ...old.draft, [key]: value },
-      touched: new Set([...old.touched, key]),
-    }));
+    setState((old) => editedForm(old, data.settings, key, value));
     setErrors((old) => ({ ...old, [key]: undefined }));
     setSaved(undefined);
     mutation.reset();
@@ -219,18 +230,18 @@ function SettingsForm({
         return;
       }
       if (result !== undefined && isPassedOver(form, result.settings))
-        return showSince(form, result.settings);
+        return showSince(form, result.settings, true);
       if (result !== undefined) setState(settingsForm(result.settings));
       setSince(undefined);
       setSaved("all");
     } catch (error) {
       if (isForbidden(error)) onForbidden();
       if (!(error instanceof ChangedMeanwhile)) return;
-      showSince(form, (error.now as AiSettingsResponse).settings);
+      showSince(form, (error.now as AiSettingsResponse).settings, off.length > 0);
     }
   }
-  function showSince(form: SettingsState, now: AiSettings) {
-    setSince({ before: form.seen, now, changed: settingsChanged(form, now) });
+  function showSince(form: SettingsState, now: AiSettings, isPartly: boolean) {
+    setSince({ before: form.seen, now, changed: settingsChanged(form, now), isPartly });
     // From here on they have seen it: saving again replaces it knowingly.
     setState({ ...rebasedForm(form, now), seen: now });
   }

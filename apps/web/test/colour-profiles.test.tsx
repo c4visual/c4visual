@@ -30,6 +30,7 @@ import {
   session,
   withLostAnswers,
 } from "./helpers";
+import { holdRequest } from "./hold-request";
 import { queriesSettled, viewsSettled } from "./settle";
 
 const LIST = "/api/v1/colour-profiles";
@@ -707,6 +708,24 @@ describe("two admins at one profile: only what somebody changed is written (#104
     await screen.findByText("„Cloud-Strategie“ ist gespeichert.");
     expect(screen.queryByRole("alert")).toBeNull();
     expect((await stored()).colours).toEqual({ hosting: { saas: "blue" } });
+  });
+
+  test("while the save runs no colour takes a click, and afterwards the next one is a change of its own", async () => {
+    const { user, save, stored, fetchMock } = await open();
+    await user.click(radio("saas", "Blau"));
+    const held = holdRequest(fetchMock, `${ADMIN}/${CLOUD_ID}`, "PUT");
+    await save();
+    await waitFor(() => expect(radio("saas", "Rot").disabled).toBe(true));
+    held.release();
+    await screen.findByText("„Cloud-Strategie“ ist gespeichert.");
+    await user.click(radio("saas", "Bernstein"));
+    await save();
+    await waitFor(async () =>
+      expect((await stored()).colours).toEqual({
+        hosting: { saas: "amber", on_premises: "green" },
+      }),
+    );
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   test("a colour clicked back to what it was shows what holds, and is no change", async () => {

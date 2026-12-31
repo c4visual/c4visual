@@ -19,9 +19,12 @@ import { useCheckAiConnection, useUpdateAiSettings } from "./ai-settings-query";
 export function RecommendedModel({
   data,
   onForbidden,
+  onSwitching,
 }: {
   readonly data: AiSettingsResponse;
   readonly onForbidden: () => void;
+  /** Before it is saved: the form knows then whose choice it is. */
+  readonly onSwitching: (model: string) => void;
 }) {
   const { t } = useTranslation();
   const check = useCheckAiConnection();
@@ -81,6 +84,7 @@ export function RecommendedModel({
         accepted.current = { model, effort, at: performance.now() };
       }
       step = "update";
+      onSwitching(model);
       await update.mutateAsync({
         rest: () => ({ ...data.settings, model, seen: data.settings }),
       });

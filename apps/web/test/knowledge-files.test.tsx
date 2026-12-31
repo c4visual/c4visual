@@ -422,7 +422,7 @@ test("the words of a prepared file changed in another window stand in the dialog
   await user.type(dialog.getByLabelText(/^Titel/), " neu");
   await user.click(dialog.getByRole("button", { name: "Speichern" }));
   expect((await dialog.findByRole("alert")).textContent).toContain(
-    "Jemand anders hat diese Angaben geändert, seit Sie das Fenster geöffnet haben.",
+    "Diese Angaben wurden geändert, seit Sie das Fenster geöffnet haben.",
   );
   await user.click(dialog.getByRole("button", { name: "Speichern" }));
   await waitFor(() => expect(asked).toHaveLength(2));
@@ -880,7 +880,7 @@ test("what somebody else has written meanwhile is shown before it is replaced", 
   await user.type(dialog.getByLabelText("Version"), "9");
   await user.click(dialog.getByRole("button", { name: "Speichern" }));
   const note = await dialog.findByRole("alert");
-  expect(note.textContent).toContain("Jemand anders hat diese Angaben geändert");
+  expect(note.textContent).toContain("Diese Angaben wurden geändert");
   expect(note.textContent).toContain("Titel: Handbuch von Eva, Version 8");
   // What was typed stays, and saving again is about the words that stand there now.
   expect(dialog.getByLabelText<HTMLInputElement>("Version").value).toBe("9");

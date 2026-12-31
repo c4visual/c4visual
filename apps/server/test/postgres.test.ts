@@ -186,7 +186,13 @@ test.skipIf(!adminUrl)(
       expect(profiles.find((one: { id: string }) => one.id === id).colours).toEqual({
         ...{ hosting: { saas: "red" }, criticality: { critical: "blue" } },
       });
-      await send("PUT", PROFILE, empty);
+      // Saves beside switches of the default, which take the table and then rows: none waits for the other for ever.
+      const switches = [id, "standard", id].map((profile) =>
+        send("PUT", "/api/v1/admin/colour-profile-default", { profile }),
+      );
+      const saves = [1, 2, 3].map(() => send("PUT", PROFILE, empty));
+      for (const { status, body } of await Promise.all([...switches, ...saves]))
+        expect(status, JSON.stringify(body)).toBe(200);
     }
   },
 );
