@@ -1,4 +1,5 @@
 // Reading a site again, by a click or by a schedule (#663): when it begins, what it waits for, and when it goes live by itself.
+import type { SiteLicence } from "@c4visual/api-contract";
 import { and, eq } from "drizzle-orm";
 import { describe, expect, test } from "vitest";
 import { knowledgeSites, knowledgeSources, knowledgeStates } from "../src/db/schema.ts";
@@ -542,6 +543,69 @@ describe("a site that a person has read again by „Seiten aus dem Internet lese
       .set({ licence: null })
       .where(eq(knowledgeSites.state, live?.state as string));
     await use(w, false);
+  });
+
+  // Over its interface a MediaWiki names both, page by page only the address.
+  const [X, Y] = [BY, NC];
+  const licence = (name: string | null, address: string | null) => ({ name, address });
+  const licenceNow = async (w: Awaited<ReturnType<typeof world>>, now: SiteLicence | null) => {
+    const { id } = await w.state();
+    await w.server.db
+      .update(knowledgeSites)
+      .set({ licence: now })
+      .where(eq(knowledgeSites.state, id));
+  };
+  /** A wiki whose state in use names this one. */
+  const inUse = async (named: SiteLicence | null) => {
+    const w = await world();
+    await w.server.db.update(knowledgeSites).set({ licence: named });
+    return w;
+  };
+  const readUnder = async (w: Awaited<ReturnType<typeof world>>, now: SiteLicence | null) => {
+    await w.readAll(await w.start());
+    await licenceNow(w, now);
+  };
+
+  test.each([
+    ["the name is missing now", licence("A", X), licence(null, X), false],
+    ["the name was missing before", licence(null, X), licence("A", X), false],
+    ["two names at one address", licence("A", X), licence("B", X), true],
+    ["a name on one side, and another address", licence("A", X), licence(null, Y), true],
+    ["one name at two addresses", licence("A", X), licence("A", Y), true],
+    ["the address is missing now", licence("A", X), licence("A", null), true],
+    ["a name without an address, and none now", licence("A", null), licence(null, null), true],
+    ["two names without an address", licence("A", null), licence("B", null), true],
+    ["one name without an address", licence("A", null), licence("A", null), false],
+  ])("%s", async (_, before, now, isAsked) => {
+    const w = await inUse(before);
+    await readUnder(w, now);
+    await use(w, isAsked);
+  });
+
+  test("a name that comes back as another one is seen, however often it was missing between", async () => {
+    const w = await inUse(licence("A", X));
+    await readUnder(w, licence(null, X));
+    await use(w, false);
+    // Once more, by itself.
+    await w.click();
+    await w.readAll(await w.take("wiki"), ALL, { licence: X });
+    expect((await w.states()).at(-1)).toBe("live person");
+    await readUnder(w, licence("B", X));
+    expect((await use(w, true)).held).toMatchObject({ licenceBefore: licence("A", X) });
+    // Confirmed with the basis: from here on this one is the last.
+    await readUnder(w, licence("B", X));
+    await use(w, false);
+  });
+
+  test("a name goes along with no other licence, and not with a state that was refused", async () => {
+    const w = await inUse(licence("A", X));
+    await readUnder(w, licence(null, Y));
+    await use(w, true);
+    await readUnder(w, licence("B", Y));
+    const { id: state } = await w.state();
+    await w.call(w.expert, "POST", `${w.id}/state/refuse`, { state });
+    await readUnder(w, licence("C", Y));
+    expect((await use(w, false)).held).toBeNull();
   });
 
   test("one that was not told counts as none, also after a stop at a limit", async () => {

@@ -154,9 +154,16 @@ export const EMPTY_REPORT: KnowledgeReport = {
 export const pageKey = (reference: string) =>
   createHash("sha256").update(reference).digest("hex").slice(0, 32);
 
-/** One that was not told, and one that has neither name nor address, name nothing. */
-const isSameLicence = (a: SiteLicence | null, b: SiteLicence | null) =>
-  (a?.name ?? null) === (b?.name ?? null) && (a?.address ?? null) === (b?.address ?? null);
+/**
+ * One that was not told, and one that has neither name nor address, name nothing. Page by page a MediaWiki names only the address of its licence, over its interface the name as well: at the
+ * same address a missing name makes no other one, but two names do.
+ */
+const isSameLicence = (a: SiteLicence | null, b: SiteLicence | null) => {
+  const [name, other] = [a?.name ?? null, b?.name ?? null];
+  const address = a?.address ?? null;
+  if (address !== (b?.address ?? null)) return false;
+  return name === other || (address !== null && (name === null || other === null));
+};
 
 export interface Licences {
   readonly before: SiteLicence | null;
@@ -1001,6 +1008,17 @@ export class KnowledgeEntrance {
     answered: Partial<SourceRow>,
   ): Promise<void> {
     if (source.liveState !== null) {
+      const licences = await licencesOf(tx, state, source.liveState);
+      // The name told last stays, or another one that comes after a reading without a name would not be seen.
+      if (
+        licences?.isOther === false &&
+        licences.now?.name == null &&
+        licences.before?.name != null
+      )
+        await tx
+          .update(knowledgeSites)
+          .set({ licence: licences.before })
+          .where(eq(knowledgeSites.state, state));
       await tx
         .update(knowledgeStates)
         .set({ status: "gone" })
