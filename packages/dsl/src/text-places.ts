@@ -72,12 +72,19 @@ export function exchangeTexts(
   return parts.join("") + source.slice(from);
 }
 
-const inOne = (text: string) =>
-  text
-    .split(/\n\s*\n/)
-    .map((paragraph) => paragraph.replace(/\s+/g, " ").trim())
-    .filter((paragraph) => paragraph !== "")
+/** One line for each paragraph, with an empty one between two. */
+function inOne(text: string): string {
+  const paragraphs: string[][] = [[]];
+  for (const line of text.split("\n")) {
+    const words = line.split(/\s/).filter((word) => word !== "");
+    if (words.length === 0) paragraphs.push([]);
+    else paragraphs.at(-1)?.push(...words);
+  }
+  return paragraphs
+    .filter((words) => words.length > 0)
+    .map((words) => words.join(" "))
     .join("\n\n");
+}
 
 /** The spaces before the statement that begins at or before `offset` in its line. */
 const indentAt = (source: string, offset: number) =>
