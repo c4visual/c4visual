@@ -74,8 +74,9 @@ builder.
 
 ## Try it
 
-**[Open the public demo](https://demo.c4visual.de/?src=github)**: the demo company in your browser,
-read only, no sign-up.
+**[Open the public demo](https://demo-en.c4visual.de/?src=github)**: the demo company in your browser,
+read only, no sign-up, in English or
+[in German](https://demo.c4visual.de/?src=github).
 
 **[Read the documentation](https://c4visual.github.io/c4visual/)**: every guide, searchable, in English
 and [German](https://c4visual.github.io/c4visual/de/).
