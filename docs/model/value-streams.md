@@ -13,7 +13,8 @@ A **value stream** is a flow through the whole company, such as Order-to-Cash, c
 
 From these C4visual derives the [process map](../use/process-map.md), the process page's
 „Before / After“ and the hand-off hints. Nothing in the map is drawn by hand. The examples below
-come from the demo company Muster Antriebstechnik; the
+come from the demo company Muster Antriebstechnik, with the names of the German one (in the English one the
+Maschinenauftrag is the Machine Order, and its stages run from Inquiry to Invoicing); the
 [language specification](../reference/language-specification.md#value-streams-spec-13) states
 every rule.
 

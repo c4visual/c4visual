@@ -65,7 +65,8 @@ Docker, a DNS name and a reverse proxy with TLS.
    `C4V_GIT_HTTP`, `C4V_MCP_OAUTH` and `C4V_LOCAL_ACCOUNTS` empty.
 
 2. **Load the demo company.** Open `<C4V_PUBLIC_URL>/login?method=local`, sign in as the local
-   admin and press „Beispielunternehmen laden“ („Load the demo company“) on the empty landscape.
+   admin and press „Beispielunternehmen laden“ („Load the demo company“) on the empty landscape. Choose there whether it is English or
+   German: a public demo holds one language, and visitors cannot switch it ([the other one as well](#the-demo-in-the-other-language)).
    The address without `/login` shows the demo to visitors from this moment on.
 
 3. **Close the admin's door.** Empty `C4V_PUBLIC_DEMO_ADMIN_LOGIN` in `.env` and run
@@ -165,7 +166,7 @@ docker compose up -d        # with C4V_PUBLIC_DEMO_ADMIN_LOGIN=true, then steps 
 ```
 
 Going back needs the same: a demo loaded with 0.6.4 or later does not start with 0.6.3, because the demo company has brought four
-approvals since then.
+approvals since then. A demo loaded in English does not start with 0.6.6 or earlier, which know the German one only.
 
 A restart ends the visitors' sessions; their open pages get new ones by themselves.
 

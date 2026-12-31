@@ -6,6 +6,9 @@ the golden example and onto the demo's `main` and `scenario/soll-2027` alike: an
 row's effect, takes them over as one commit or proposes them. All companies and vendors are
 fictional.
 
+For the demo company in **German**. The English one has the same rows with English names in `../translations/en/import/`
+(`scripts/demo-import-sample.mjs`): these files would give its elements German names, and the row without an ID would find no system.
+
 | File | Content | Saved by |
 |---|---|---|
 | `systeminventar.xlsx` | The sheets „Systeme“, „Schnittstellen“ and „Stammdaten“, headers as in the German template | Excel for Microsoft 365 (de-DE), „Excel-Arbeitsmappe“ |

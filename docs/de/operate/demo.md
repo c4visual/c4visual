@@ -15,6 +15,21 @@ Bilder, Seiten und Tabellen in die Datenbank, ohne den Wissens-Container. Die sc
 Vier der Anweisungen sind freigegeben, damit Sie beides sehen: **Freigegeben von Einkauf (Beispielunternehmen)**. Hinter diesen Freigaben steht kein Mensch. Es gibt sie nur in einem
 Beispielunternehmen, das mit 0.6.4 oder später geladen wurde, und nie in der schreibgeschützten Demo neben echten Daten.
 
+## Deutsch oder Englisch
+
+Das Beispielunternehmen gibt es auf Deutsch und auf Englisch (ab 0.6.7). Es ist dasselbe Unternehmen: dieselben IDs, Verknüpfungen, Befunde und Zahlen, mit anderen
+Namen, Anleitungen, Bildern und Wissensquellen. Die Namen von Tabellen und Spalten sind in beiden deutsch, wie in der Datenbank eines deutschen
+Unternehmens. Wer es lädt, wählt:
+
+- *In einer leeren Installation:* **Beispielunternehmen laden** fragt nach der **Sprache des Beispielunternehmens**. Die Sprache der Oberfläche ist vorausgewählt.
+- *Neben den eigenen Daten:* **Beispielunternehmen daneben laden** unten in der Stand-Auswahl fragt dasselbe.
+- *Aus einem Checkout:* `pnpm demo up --language en`.
+
+Danach lässt sich die Sprache nicht mehr ändern; DE / EN oben schaltet nur die Oberfläche um. **Haben Sie das deutsche mit einer früheren Version geladen**,
+ändert ein Upgrade nichts daran. Das englische bekommen Sie, indem Sie es schreibgeschützt daneben laden: Klicken Sie oben links auf `main`, dann auf
+**Beispielunternehmen daneben laden** und **Englisch**. Eine Installation, die die schreibgeschützte Demo schon hat, behält diese. Für ein englisches zum
+Schreiben beginnen Sie mit einer leeren Installation.
+
 ## Eine eigene, vorbereitete Demo aus einem Checkout
 
 Diese Variante liefert die benannten Demonstrationskonten, vorbereitete Vorschläge und ein
@@ -23,8 +38,8 @@ Anmeldeseite von C4visual mit [lokalen Konten](sign-in.md) an (es ist kein
 Firmen-Login eingerichtet). Das vorbereitete Interview lief gegen einen Ersatz für das SDK, nicht
 gegen einen kostenpflichtigen KI-Aufruf; danach ist der KI-Assistent wieder aus.
 
-Das Beispielunternehmen kommt auf Deutsch. `pnpm demo up --language en` richtet es auf Englisch ein, mit seinen Vorschlägen und seinem
-Interview; das erste `up` entscheidet, und eine andere Sprache braucht ein Zurücksetzen.
+Ohne weitere Angabe kommt das Beispielunternehmen auf Deutsch: `pnpm demo up --language en` richtet es auf Englisch ein, mit seinen
+Vorschlägen und seinem Interview. Das erste `up` entscheidet, und eine andere Sprache braucht ein Zurücksetzen.
 
 Voraussetzungen: Docker mit Compose v2, Node 24 oder neuer, pnpm über `corepack enable` und ein
 Checkout dieser Quellversion. Führen Sie im Repository aus:
@@ -83,9 +98,9 @@ git-Clones und die Spiegelung lassen sie aus. Es gibt keine Aktion zum Entfernen
 [die Anleitung zur Anpassung](customization.md).
 
 Nutzen Sie diese Variante, um die Ansichten zu erklären. Die Schreibübungen des Rundgangs brauchen
-stattdessen eine schreibbare Wegwerf-Testinstallation. Geben Sie den Lesern die Adresse der
-Demo-Ref und erklären Sie, dass die deutschen Namen im Modell Beispieldaten sind, kein übersetzter
-Oberflächentext.
+stattdessen eine schreibbare Wegwerf-Testinstallation. Laden Sie die Sprache,
+die Ihre Leser brauchen, denn sie bleibt, und geben Sie ihnen die Adresse der Demo-Ref.
 
-Weiter: Geben Sie dem Team den [Rundgang](../getting-started/tour.md). Für Ihr eigenes Unternehmen
+Weiter: Geben Sie dem Team den [Rundgang](../getting-started/tour.md) oder seine [englische Fassung](../../getting-started/tour.md);
+jeder gehört zum Beispielunternehmen in seiner Sprache. Für Ihr eigenes Unternehmen
 nutzen Sie [die Prüfpunkte der Einführung](../getting-started/rollout.md).
