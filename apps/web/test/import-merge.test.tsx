@@ -307,6 +307,23 @@ describe("the proposals of one Word import", () => {
     expect(merges).toEqual([]);
   });
 
+  test("whoever looks at that one comes back to the marks of the others", async () => {
+    const list = [...LIST];
+    const { queryClient, router, user } = await app(() => json(500, {}), "expert", undefined, list);
+    await screen.findByRole("link", { name: "Dokumente 21" });
+    await user.click(screen.getByRole("checkbox", { name: /^Alle markieren/ }));
+    list[1] = item(22, { head: "f".repeat(40) });
+    await act(() => queryClient.invalidateQueries());
+    await shown(() => screen.queryByText(/^#22 hat sich geändert/));
+    const { href } = router.state.location;
+    await user.click(screen.getByRole("link", { name: "Dokumente 22" }));
+    await waitFor(() => expect(screen.queryByRole("checkbox")).toBeNull());
+    await act(() => router.navigate({ href }));
+    await screen.findByRole("link", { name: "Dokumente 21" });
+    expect([21, 22, 23].map(isMarked)).toEqual([true, false, true]);
+    expect(screen.getByText(/^#22 hat sich geändert/)).toBeDefined();
+  });
+
   test("a marked one that holds more than documents by now is named as well", async () => {
     const list = [...LIST];
     const { queryClient, user } = await app(() => json(500, {}), "expert", undefined, list);

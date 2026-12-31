@@ -270,7 +270,7 @@ export function StandingNote(props: {
         className={cn("text-danger-text", !click.isError && !(offered && isOther) && "sr-only")}
       >
         {offered && isOther
-          ? t(told?.again ? "documents.standing.outdatedAgain" : "documents.standing.outdated")
+          ? t(told?.again ? "documents.standing.newerAgain" : "documents.standing.newer")
           : click.isError
             ? t(
                 isOutcomeUnknown(click.error)

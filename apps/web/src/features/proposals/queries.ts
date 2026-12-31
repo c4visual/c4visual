@@ -27,6 +27,9 @@ import { type ListFilters, type ListViewer, listQuery } from "./proposal-list-se
  */
 export const PROPOSALS_QUERY_KEY = ["proposals"] as const;
 
+/** Which proposals of a Word import are marked; not under the key above, whose answers are asked for again. */
+export const IMPORT_MARKS = ["import-marks"] as const;
+
 /** First wait for an answer the server works out in the background, then a little longer each time. */
 const CHECK_AGAIN_MS = 1500;
 const CHECK_AGAIN_MAX_MS = 10_000;

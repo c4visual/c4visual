@@ -12,7 +12,7 @@ import {
   roleAllows,
 } from "@c4visual/api-contract";
 import type { OrgKey } from "@c4visual/model";
-import { useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -31,7 +31,7 @@ import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
 import { notApproved } from "./document-review";
 import { TakenOverNote } from "./proposal-action-dialogs";
-import { PROPOSALS_QUERY_KEY } from "./queries";
+import { IMPORT_MARKS, PROPOSALS_QUERY_KEY } from "./queries";
 
 export interface ImportMarks {
   /** The proposals that can be marked. */
@@ -57,6 +57,25 @@ export interface ImportMergeOutcome {
   readonly broken?: "network" | "forbidden" | "unknown" | "failed" | undefined;
 }
 
+/** By number, with the head the list showed at the mark. */
+type Chosen = ReadonlyMap<number, string>;
+const NONE: Chosen = new Map();
+
+/**
+ * Changes the marks of one import. They stay while the page of the browser is open: the note on one that has moved on sends people
+ * to its page, and they come back to the others (#1046).
+ */
+const choose = (
+  client: QueryClient,
+  wordImport: string,
+  change: (chosen: Map<number, string>) => void,
+) =>
+  client.setQueryData<Chosen>([...IMPORT_MARKS, wordImport], (before) => {
+    const next = new Map(before);
+    change(next);
+    return next;
+  });
+
 export function useImportMerge(
   wordImport: string | undefined,
   proposals: readonly ProposalListItem[],
@@ -65,8 +84,10 @@ export function useImportMerge(
   const { audience } = useAudience();
   const session = useSession().data;
   const role = session?.role;
-  /** By number, with the head the list showed at the mark. */
-  const [chosen, setChosen] = useState<ReadonlyMap<number, string>>(new Map());
+  const { data: chosen = NONE } = useQuery<Chosen>({
+    queryKey: [...IMPORT_MARKS, wordImport ?? ""],
+    queryFn: skipToken,
+  });
   const [pending, setPending] = useState<ImportMarks["pending"]>();
   const [outcome, setOutcome] = useState<{ of: string; outcome: ImportMergeOutcome }>();
   const may =
@@ -98,15 +119,16 @@ export function useImportMerge(
     [may, wordImport, proposals, chosen],
   );
   const mark = (numbers: readonly number[], on: boolean) => {
-    const next = new Map(chosen);
-    for (const { number, head } of offers)
-      if (numbers.includes(number)) {
-        if (on) next.set(number, head);
-        else next.delete(number);
-      }
-    // None is marked any more, so there is none left to be named either.
-    if (!on && numbers.length === offers.length) next.clear();
-    setChosen(next);
+    if (wordImport === undefined) return;
+    choose(queryClient, wordImport, (next) => {
+      for (const { number, head } of offers)
+        if (numbers.includes(number)) {
+          if (on) next.set(number, head);
+          else next.delete(number);
+        }
+      // None is marked any more, so there is none left to be named either.
+      if (!on && numbers.length === offers.length) next.clear();
+    });
   };
 
   const run = async () => {
@@ -146,7 +168,10 @@ export function useImportMerge(
             ? "forbidden"
             : "failed";
     }
-    setChosen(new Map(left.map(({ number, expectedHead }) => [number, expectedHead])));
+    choose(queryClient, wordImport, (next) => {
+      next.clear();
+      for (const { number, expectedHead } of left) next.set(number, expectedHead);
+    });
     setOutcome({ of: wordImport, outcome: { merged, refused, broken } });
     setPending(undefined);
     await Promise.all([

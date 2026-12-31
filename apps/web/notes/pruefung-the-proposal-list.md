@@ -85,4 +85,4 @@ shared `time` section.
 item with `documentsOnly` in Expert mode, asks once, and sends the marked ones until none is `waiting`. The origin reads
 „Word-Import“ (`originLabel`); the filter and the audit log know only `import`, „Import“. A mark keeps the head the list showed
 then (#1046): one that has moved on is not taken along, the bar and the question name it, and it can be marked anew as long as it holds nothing but documents.
-Without a mark left the question closes for good.
+Without a mark left the question closes for good. The marks stay while the page of the browser is open (`IMPORT_MARKS`), so whoever looks at one of the proposals comes back to them.
