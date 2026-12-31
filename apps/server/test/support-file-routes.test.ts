@@ -4,6 +4,7 @@ import { GitCommandError } from "@c4visual/workspace";
 import { expect, test, vi } from "vitest";
 import { createApiToken } from "../src/auth/api-tokens.ts";
 import { auditEvents } from "../src/db/schema.ts";
+import { ApiProblem } from "../src/errors.ts";
 import { sessionFor, type TestServer, useTestServer } from "./helpers.ts";
 
 const startServer = useTestServer({ warm: true });
@@ -71,6 +72,20 @@ test("the file names the level of the log, without which nobody would know why w
   const text = await make();
   expect(text).toMatch(/log level +error\n/);
   expect(text).toMatch(/\(kinds 1, lines 1, newest first\)\n.*fatal {2}1 x {2}startup failed\n$/);
+});
+
+test("a code that a route does not declare names an address in its text: the file has the code and the pattern of the route", async () => {
+  const server = await startServer({ config: { undeclaredErrors: "log" } });
+  const { cookie, make } = await admin(server);
+  const problem = new ApiProblem("rate_limited", "Verkauf");
+  vi.spyOn(server.app.waiting, "list").mockRejectedValue(problem);
+  const url = "/api/v1/refs/scenario%2Fverkauf/waiting?for=experts";
+  await server.app.inject({ method: "GET", url, headers: { cookie } });
+  const text = await make();
+  expect(text).toMatch(
+    /warning {2}1 x {2}\(a message that is not listed\)\n {6}rate_limited, GET \/api\/v1\/refs\/:ref\/waiting\n/,
+  );
+  expect(text).not.toMatch(/verkauf/i);
 });
 
 test("has the server's own warnings and errors: ours in full, of a failed request the pattern of its route", async () => {

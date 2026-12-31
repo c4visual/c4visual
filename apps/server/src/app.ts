@@ -1,9 +1,8 @@
 import { ROUTES as API, type PublicDemoLinks } from "@c4visual/api-contract";
-import { type GitRunner, type GitWorkspace, WorkspaceError } from "@c4visual/workspace";
+import type { GitRunner, GitWorkspace } from "@c4visual/workspace";
 import { fastifyCompress } from "@fastify/compress";
 import { fastifyCookie } from "@fastify/cookie";
-import { DrizzleQueryError } from "drizzle-orm";
-import { type FastifyInstance, fastify } from "fastify";
+import { type FastifyInstance, type FastifyRequest, fastify } from "fastify";
 import { expireBudgetReservations } from "./ai/budget.ts";
 import { scheduleBudgetExpiry } from "./ai/budget-expiry.ts";
 import {
@@ -62,7 +61,6 @@ import { scheduleTokenPrune, TOKEN_PRUNE_INTERVAL_MS } from "./auth/token-prune.
 import { ProcessCommentService } from "./comments/service.ts";
 import type { Config } from "./config.ts";
 import type { Database } from "./db/client.ts";
-import { isDatabaseUnavailableError } from "./db/errors.ts";
 import { readDemoTexts } from "./demo/demo-approvals.ts";
 import { readDemoKnowledge } from "./demo/demo-knowledge.ts";
 import { readDemoPictures } from "./demo/demo-pictures.ts";
@@ -75,7 +73,8 @@ import { approvedAudit, DocumentApprovals } from "./documents/approvals.ts";
 import { ChangeOrigins } from "./documents/change-origins.ts";
 import { DocumentConfirmations } from "./documents/confirmations.ts";
 import { DocumentSearch } from "./documents/search.ts";
-import { ApiProblem, apiError, codeForStatus, unreadableFileDetails } from "./errors.ts";
+import { errorAnswerOf } from "./error-answer.ts";
+import { ApiProblem, apiError } from "./errors.ts";
 import { defaultGitHooks, type GitHooks } from "./git/receive.ts";
 import { KnowledgeAnchors } from "./knowledge/anchors.ts";
 import { KnowledgeEntrance } from "./knowledge/entrance.ts";
@@ -111,8 +110,7 @@ import { COMPILE_CACHE_PRUNE_INTERVAL_MS, scheduleCachePrune } from "./model/cac
 import type { CompareDiagramsFunction } from "./model/compare-diagrams.ts";
 import { CompileCache } from "./model/compile-cache.ts";
 import { CompileCallers } from "./model/compile-callers.ts";
-import { CompilePool, CompilePoolError } from "./model/compile-pool.ts";
-import { compilePoolProblem } from "./model/compile-pool-problem.ts";
+import { CompilePool } from "./model/compile-pool.ts";
 import type { DiagramBranchesFunction, DiagramNodesFunction } from "./model/diagram-nodes.ts";
 import { DirectCommitIntents } from "./model/direct-commit-intents.ts";
 import { engineVersion } from "./model/engine-version.ts";
@@ -147,7 +145,6 @@ import { registerColourProfileRoutes } from "./routes/colour-profiles.ts";
 import { registerCommitRoutes } from "./routes/commits.ts";
 import { registerCompareRoutes } from "./routes/compare.ts";
 import { registerDemoRoutes } from "./routes/demo.ts";
-import { undeclaredProblem } from "./routes/descriptors.ts";
 import { registerDocumentDraftRoutes } from "./routes/document-drafts.ts";
 import { registerDocumentRoutes } from "./routes/documents.ts";
 import { registerEditRoutes } from "./routes/edits.ts";
@@ -529,14 +526,6 @@ function serializeRequest(request: LoggedRequest) {
     remoteAddress: request.ip,
     remotePort: request.socket?.remotePort,
   };
-}
-
-function statusOf(error: unknown): number {
-  if (typeof error === "object" && error !== null && "statusCode" in error) {
-    const { statusCode } = error;
-    if (typeof statusCode === "number") return statusCode;
-  }
-  return 500;
 }
 
 /**
@@ -1066,69 +1055,21 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     }),
   });
 
+  app.decorate("errorAnswer", (error: unknown, request: FastifyRequest) =>
+    errorAnswerOf(error, request, config.undeclaredErrors),
+  );
   app.setErrorHandler((error, request, reply) => {
-    // The request's own log is silent there and holds the user id.
-    const log = request.routeOptions.config.anonymous === true ? app.log : request.log;
-    // The pattern of the route, for the support file: never the address, which names what somebody opened.
-    const { url } = request.routeOptions;
-    const route = url === undefined ? {} : { route: `${request.method} ${url}` };
-    // Deliberate answers; whoever throws a 5xx one has logged its cause.
-    if (error instanceof ApiProblem) {
-      // A code the contract route does not declare: a 500 in tests and `pnpm dev`.
-      const undeclared = undeclaredProblem(request, error, config.undeclaredErrors);
-      if (undeclared !== null) return reply.code(500).send(undeclared);
-      return reply.code(error.statusCode).send(error.body);
+    const { status, body, log } = errorAnswerOf(error, request, config.undeclaredErrors);
+    if (log !== undefined) {
+      // The request's own log is silent there and holds the user id.
+      const isSilent = request.routeOptions.config.anonymous === true;
+      const logger = isSilent && !(error instanceof ApiProblem) ? app.log : request.log;
+      // The pattern of the route, for the support file: never the address, which names what somebody opened.
+      const { url } = request.routeOptions;
+      const route = url === undefined ? {} : { route: `${request.method} ${url}` };
+      logger[log.level]({ ...log.fields, ...route }, log.message);
     }
-    if (error instanceof CompilePoolError) {
-      return reply.code(503).send(compilePoolProblem(error));
-    }
-    if (
-      error instanceof DrizzleQueryError &&
-      ["/api/v1/interviews", "/api/v1/interview-invitations", "/api/v1/interview-proposals"].some(
-        (prefix) =>
-          request.routeOptions.url === prefix || request.routeOptions.url?.startsWith(`${prefix}/`),
-      )
-    ) {
-      // Management/cancellation helpers also touch retained sessions outside the store facade.
-      // Never attach the original SQL error: its parameters or constraint detail can be private.
-      log.error({ dependency: "interview_storage", ...route }, "Interview SQL operation failed");
-      return reply.code(503).send(
-        apiError("service_unavailable", "Interview state storage is unavailable", {
-          dependency: "interview_storage",
-        }),
-      );
-    }
-    const status = statusOf(error);
-    // A request error of Fastify itself (4xx) is the client's, whatever code it carries: a client
-    // that hangs up inside its body is `ECONNRESET` "aborted" with status 400, not a database.
-    const requestError = status >= 400 && status < 500;
-    // A database that does not answer: refused, lost or timed-out connections, a
-    // statement cancelled for its timeout. "Unavailable, retry", not an internal error.
-    if (!requestError && isDatabaseUnavailableError(error)) {
-      log.error({ err: error, ...route }, "database unavailable");
-      return reply
-        .code(503)
-        .send(apiError("service_unavailable", "Database unavailable", { dependency: "database" }));
-    }
-    if (error instanceof WorkspaceError && error.code === "git-failed") {
-      log.error({ err: error, ...route }, "git failed");
-      return reply.code(503).send(apiError("service_unavailable", "Repository unavailable"));
-    }
-    if (!requestError || !(error instanceof Error)) {
-      log.error({ err: error, ...route }, "request failed");
-      // A workspace file the server cannot read (#354): the answer names it, for whoever passed
-      // a route's role check and may read the ref. Never for a public route or the public
-      // demo's visitor. No retry helps: the file is renamed in the repository itself.
-      const unreadable =
-        request.auth !== null && request.auth.visitor !== true
-          ? unreadableFileDetails(error)
-          : null;
-      return reply
-        .code(500)
-        .send(apiError("internal_error", "Internal server error", unreadable ?? undefined));
-    }
-    // 4xx errors raised by Fastify itself, e.g. an unparsable JSON body.
-    return reply.code(status).send(apiError(codeForStatus(status), error.message));
+    return reply.code(status).send(body);
   });
   // The built web app; `null` (logged) if it is missing. Its shell answers what no route matched.
   const spa = await registerSpa(app, config.webDir, {

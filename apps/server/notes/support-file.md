@@ -8,7 +8,8 @@
   the object, as the log wants it anyway. **`codes.ts`** has the codes and classes. A code that is missing there appears as "not listed", which costs whoever helps a question and nobody a secret.
 - **`log.ts`** (`SupportLog`): `heard` gets every line pino writes (`hooks.streamWrite` in `app.ts`) and looks at one character of those that are no warning. It never throws and never logs. The same
   warnings and errors are one entry with a counter. At most 100: the oldest warning goes first, then the oldest error, and a new warning never costs an error its place.
-- **Routes:** `app.ts` adds `route`, the pattern, to the lines of its error handler. `ONLY_THE_DAY` names the routes of ADR-0052: their time is rounded to the day when the line is read, so the order says nothing either.
+- **Routes:** `app.ts` adds `route`, the pattern, to the lines of its error handler. Their messages come from `error-answer.ts`, where `SupportMessage` is the type of the text, as wherever a log call takes one from
+  elsewhere: what is not listed does not compile. An undeclared error code names a route in its text, so it is "not listed", with the code and the route beside it. `ONLY_THE_DAY` names the routes of ADR-0052: their time is rounded to the day when the line is read, so the order says nothing either.
 - **`checks.ts`** is what the server and the command both ask. It changes nothing and makes no repository. Each part has `SUPPORT_WAIT_MS`, the database five times as long in the command; one that hangs or fails says so in its own row (`rowsOf`).
 - **The command** has no parts and no start time. With `--log` it reads the container's log: whatever stands before the first `{` of a line is passed over, a line that is none of ours is only counted.
 - **No audit entry,** or an older version would not start on the database any more. The log says `support file put together` with the user id.
