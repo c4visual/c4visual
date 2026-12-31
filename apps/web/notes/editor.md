@@ -268,7 +268,7 @@ the DSL path), as the designs' breadcrumb does.
   "Der Editor konnte nicht geladen werden." (`editor.panel.failed`, `role="alert"`) with
   "Neu laden" (the language note's reload, which stashes the unsaved work), and a later mount
   tries again; `editor-session.ts` owns the editor and one model
-  per file (`syncFiles`: an outside change, such as Verwerfen, is one undoable edit; `open` keeps
+  per file (`syncFiles`: an outside change, such as Verwerfen, is one undo step of its own, #1078; `open` keeps
   each file's view state and reveals `line`/`column`; with an `end` after it, it selects the range
   up to there and the cursor ends at the end, as VS Code's problems panel does; a new
   `reveal`, the location's history state from `useRevealRequest`, reveals again also when the URL

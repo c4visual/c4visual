@@ -305,8 +305,10 @@ export function createEditorSession(
         if (model === undefined) {
           createModel(path, text);
         } else if (isNew && model.getValue() !== text) {
-          // One edit over the whole text, so Ctrl+Z brings the replaced text back.
+          // One edit over the whole text and an undo step of its own, so one Ctrl+Z brings the replaced text back: Monaco joins an edit to an open step, here the last letters typed.
+          model.pushStackElement();
           model.pushEditOperations([], [{ range: model.getFullModelRange(), text }], () => null);
+          model.pushStackElement();
         }
       }
     },

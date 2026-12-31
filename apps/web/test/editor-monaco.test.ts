@@ -581,6 +581,8 @@ interface FakeModel {
   eol?: number;
   options?: unknown;
   edits: number;
+  /** Each edit made in the program, and each end of an undo step, in their order. */
+  steps: ("edit" | "end")[];
   disposed: boolean;
   listeners: (() => void)[];
 }
@@ -654,9 +656,11 @@ function fakeMonaco() {
     getFullModelRange: () => "all",
     pushEditOperations(_: unknown, edits: { text: string }[]) {
       model.edits += 1;
+      model.steps.push("edit");
       model.value = edits[0]?.text ?? model.value;
       for (const listener of model.listeners) listener();
     },
+    pushStackElement: () => model.steps.push("end"),
     onDidChangeContent(listener: () => void) {
       model.listeners.push(listener);
       return { dispose: () => model.listeners.splice(model.listeners.indexOf(listener), 1) };
@@ -760,6 +764,7 @@ function fakeMonaco() {
           language,
           uri: uri.toString(),
           edits: 0,
+          steps: [],
           disposed: false,
           listeners: [],
         };
@@ -863,6 +868,8 @@ describe("editor session", () => {
     expect(typed.edits).toBe(1);
     expect(typed.value).toBe("{}\n");
     expect(changes.at(-1)).toEqual(["c4visual.json", "{}\n"]);
+    // A step of its own: joined to the last letters typed, undo would take back both (#1078).
+    expect(typed.steps).toEqual(["end", "edit", "end"]);
 
     // A file that is gone loses its model.
     session.syncFiles(new Map([["c4visual.json", "{}\n"]]), undefined);
