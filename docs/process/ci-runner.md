@@ -103,6 +103,10 @@ four processors. On a slow runner the job was stopped by its 15 minutes, with ev
 - **The required check** keeps its name, **Lint, typecheck, test, licenses**, and is the job `verified`: green only when `verify`
   and `web` both succeeded. It works like **Server tests** below, with `always()` and another name on a draft. `verify` itself is
   shown as "Lint, typecheck, package tests, licenses", which is no required check.
+- **What makes it red:** every outcome of either job but success: failed, cancelled, stopped by its limit or never started. A job that the
+  scope leaves out is not one of these: it runs, skips its steps and succeeds. The step "A new version is published before it is
+  merged" ([release.md](release.md)) is in `verify`, so this check holds a release pull request back. The release's own gate (`REQUIRED_CI`)
+  asks for this name too.
 - **A red check:** open the one of the two that failed, and re-run only the failed jobs.
 - **The web app's typecheck** stays in `verify`. So do the builds of the extension and the command line on `main`, which wait
   neither for the web app's tests nor for the server's.

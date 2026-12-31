@@ -458,6 +458,44 @@ test("the required check Lint, typecheck, test, licenses is green only when veri
   }
 });
 
+/** What GitHub says of a finished job, and the empty text of a job that is not there. */
+const OUTCOMES = ["success", "failure", "cancelled", "skipped", ""];
+
+// The deciding steps themselves, run by the shell of the runners. A job that the scope leaves out is no case of its own:
+// it runs, skips its steps and ends with success. `skipped` is a job that never ran, so it is red.
+// Windows: only where `bash` is Git's (a Git Bash, and the job `windows`), not that of WSL.
+test.skipIf(process.platform === "win32" && !("MSYSTEM" in process.env)).each([
+  [SERVER_CHECK, "Both halves passed", OUTCOMES.map((outcome) => ({ HALVES: outcome }))],
+  [
+    VERIFY_CHECK,
+    "Both jobs passed",
+    OUTCOMES.flatMap((VERIFY) => OUTCOMES.map((WEB) => ({ VERIFY, WEB }))),
+  ],
+])("the required check of %s is red for every outcome but success", async (id, name, cases) => {
+  const script = step(job(id), name)
+    .split("        run: |\n")[1]
+    .split("\n")
+    .map((line) => line.slice(10))
+    .join("\n");
+  const green = await Promise.all(
+    cases.map((results) =>
+      promisify(execFile)("bash", ["-e", "-c", script], {
+        env: { ...process.env, ...results },
+      }).then(
+        () => true,
+        (error) => {
+          // Red because the step says so, not because it could not run.
+          expect(error.code, JSON.stringify(results)).toBe(1);
+          return false;
+        },
+      ),
+    ),
+  );
+  expect(cases.filter((_, at) => green[at])).toEqual([
+    Object.fromEntries(Object.keys(cases[0]).map((key) => [key, "success"])),
+  ]);
+});
+
 test("every test step stays within one runner's share of the machine's threads", () => {
   // The machine's threads (an i9-13900K, docs/process/ci-runner.md, ADR-0020) and the runners that
   // share them. The doc is not read here: a change to it alone stays in the scope docs.
