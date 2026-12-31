@@ -66,6 +66,8 @@
   [Update 2026-12-27 (texts)](#update-2026-12-27-texts)).
 - **Updated:** 2026-12-28: an interview that starts from documents may add `describes` lines to them, and nothing else about a
   document (see [Update 2026-12-28](#update-2026-12-28-documents-in-the-interview)).
+- **Updated:** 2026-12-31: a direct commit also compares what the overwritten files held before (see
+  [Update 2026-12-31](#update-2026-12-31-what-stood-there-before)).
 
 ## Current decision
 
@@ -189,8 +191,9 @@ traceable across a key change, and how `mcp` reaches the schemas.
   summaries.
 - At submit the server **re-plans the operations on the current head**; a client never sends text
   edits for these routes.
-- **A direct commit** (`commitEdits`, Experts) lands only if the re-plan's `planHash` equals the
-  previewed one. Otherwise it answers `409 ref_changed` with the new preview, so an Expert commits
+- **A direct commit** (`commitEdits`, Experts) lands only if the re-plan's hash equals the
+  previewed one; it covers what the overwritten files become and what they held before
+  ([Update 2026-12-31](#update-2026-12-31-what-stood-there-before)). Otherwise it answers `409 ref_changed` with the new preview, so an Expert commits
   only what they saw. A CAS retry re-runs the same plan.
 - **An operation proposal** (`proposeOperations`, KeyUsers, "Als Vorschlag senden", the interview)
   is created from the re-plan on the target head without the hash check, because an Expert reviews
@@ -790,6 +793,16 @@ This extends the vocabulary (story #727): `setProperty` also addresses a process
 - **Who may:** by path, as every operation. A KeyUser proposes it for the processes of the own department; there is no exception to the write path.
 - **The interview and AI drafts do not get it:** `setProperty` stays a catalog operation, which neither may send.
 
+## Update 2026-12-31 (what stood there before)
+
+Update 2026-12-31 (#1047; the owner's decision of 2026-12-31): a direct commit, also of a spreadsheet import, compares what the
+overwritten files held before as well as what they become. Until then an Expert who set a value that a colleague had set since the
+preview got the very same file, so the commit landed and took the colleague's value back unasked. Now it answers `ref_changed` with the new preview; nothing else is refused more often.
+
+The hash of a direct commit is the server's own (`commitHashOf`), on top of the engine's `planHash`. What is stored
+for longer keeps the engine's, unchanged: the plans of interviews and of drafts from a report's idea, which are planned again on their base and
+have to give the hash they were stored with. A proposal is still the re-plan on the current head, which its reviewer sees.
+
 ## Consequences
 
 - One contract for every UI-driven change: new features add variants instead of new shapes.
@@ -802,7 +815,7 @@ This extends the vocabulary (story #727): `setProperty` also addresses a process
   gate and the Expert's review. Two schemas (`EditOperationSchema`, `InterviewOperationSchema`)
   keep the fallback away from every other channel.
 - An Expert has to confirm a preview again whenever a commit since the preview changed one of the
-  planned files (the `planHash` covers the full resulting contents); commits to other files do not
+  planned files, also when the result is the same file; commits to other files do not
   matter. That is intended.
 - Promote and map keep history, comments and diffs traceable across the key change through
   `C4visual-Renamed-Key`.
