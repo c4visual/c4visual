@@ -85,7 +85,7 @@ docker compose logs --no-log-prefix --no-color c4visual | docker compose run --r
 - **The log** is the one Docker keeps for this container, over restarts. A container that was made anew, as after a change in `.env`, begins with an empty one.
 - **Database and repository** are checked at that moment, from a second container with the same settings. If the settings are wrong, the file names the variables.
 - **What only the running server knows** is missing: the state of the knowledge container, email, the mirror and the AI assistant.
-- **"not listed"** stands for a message or a code that the file does not know. The line of the log with the same time has it.
+- **`not listed`** stands for a message or a code that the file does not know. The line of the log with the same time has it.
 - **In PowerShell** the same line works. On [Kubernetes](kubernetes.md#run-it-on-kubernetes) it has another form.
 - Without `--log` it does not read a log, and you can leave out the first command and the `|`.
 
