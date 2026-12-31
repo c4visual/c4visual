@@ -100,6 +100,7 @@ docker compose logs --no-log-prefix --no-color c4visual | docker compose run --r
 - **`support.txt` bleibt leer,** wenn ein Wert fehlt, ohne den Compose gar nichts startet: ein Passwort, das Sitzungsgeheimnis oder die Adresse. Seine eigene Meldung nennt dann die Variable. Setzen Sie sie in `.env` und führen Sie den Befehl noch einmal aus.
 - **Was nur der laufende Server weiß,** fehlt: der Zustand von Wissens-Container, E-Mail, Spiegelung und KI-Assistent.
 - **`not listed`** steht für eine Meldung oder einen Code, den die Datei nicht kennt. Die Zeile des Logs mit derselben Zeit hat ihn.
+- **Auf einem [Schnellstart](../getting-started/quick-start.md)** schreiben Sie an beiden Stellen `docker compose -f compose.quickstart.yaml`. Eine `compose.quickstart.yaml` von 0.6.6 oder älter ersetzen Sie vorher durch die neue.
 - **In PowerShell** gilt dieselbe Zeile. Unter [Kubernetes](kubernetes.md#auf-kubernetes-betreiben) sieht sie anders aus.
 - Ohne `--log` liest er kein Log, und der erste Befehl und das `|` können entfallen.
 

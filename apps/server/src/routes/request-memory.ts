@@ -20,8 +20,8 @@ export const REPEAT_LIMITS = {
   /** How long `requestOutcome` waits for a running save: below the limit of any usual proxy. */
   waitMs: 5000,
   /**
-   * How long a server that stops waits for the saves that began last, twice: together below the 30 seconds that our Compose files and Kubernetes give it, and
-   * once below the 10 seconds of a Compose file without `stop_grace_period`, so that the other hooks still run there.
+   * How long a server that stops waits at most for the saves that began last, twice (`stopping.ts`): once below the 10 seconds of a Compose file without
+   * `stop_grace_period`, so that the other hooks still run there.
    */
   stopMs: 7000,
 } as const;
@@ -77,7 +77,7 @@ interface Running {
  * in twice and a server that stops would not wait for it. Only the answers have a limit.
  */
 export class RequestMemory {
-  private readonly running = new Map<string, Running>();
+  private readonly runs = new Map<string, Running>();
   /** In the order in which they ended. */
   private readonly kept = new Map<string, Kept>();
   private readonly now: () => number;
@@ -103,7 +103,7 @@ export class RequestMemory {
     // Nothing begins any more that nobody would wait for.
     if (this.isClosed) throw new ApiProblem("service_unavailable", "The server is stopping");
     const name = nameOf(key);
-    const running = this.running.get(name);
+    const running = this.runs.get(name);
     const known = running ?? this.keptOf(name);
     if (known !== undefined && !isSame(known.key, key)) {
       cache?.say("no-store");
@@ -131,7 +131,7 @@ export class RequestMemory {
       (body) => this.end(key, { state: "ended", status, body: small(body) }, cache?.said()),
       (error: unknown) => this.end(key, failedOf(error, answerTo), cache?.said()),
     );
-    this.running.set(name, { key, answer, end });
+    this.runs.set(name, { key, answer, end });
     await end;
     return answer;
   }
@@ -142,7 +142,7 @@ export class RequestMemory {
     waitMs: number = REPEAT_LIMITS.waitMs,
   ): Promise<RequestOutcome | undefined> {
     const name = nameOf(key);
-    const running = this.running.get(name);
+    const running = this.runs.get(name);
     const known = running ?? this.keptOf(name);
     if (known === undefined || known.key.rights !== key.rights) return undefined;
     const kept = running === undefined ? this.keptOf(name) : await inTime(running.end, waitMs);
@@ -155,12 +155,17 @@ export class RequestMemory {
    */
   async settled(withinMs?: number): Promise<number> {
     const ends = async () => {
-      while (this.running.size > 0) {
-        await Promise.all([...this.running.values()].map(({ end }) => end));
+      while (this.runs.size > 0) {
+        await Promise.all([...this.runs.values()].map(({ end }) => end));
       }
     };
     await (withinMs === undefined ? ends() : inTime(ends(), withinMs));
-    return this.running.size;
+    return this.runs.size;
+  }
+
+  /** How many saves run now. */
+  get running(): number {
+    return this.runs.size;
   }
 
   /** The server has stopped: no save begins any more, and nothing is kept. */
@@ -174,7 +179,7 @@ export class RequestMemory {
   private end(key: RepeatKey, outcome: Ended, cache: string | undefined): Kept {
     const name = nameOf(key);
     const kept = { key, at: this.now(), outcome, cache };
-    this.running.delete(name);
+    this.runs.delete(name);
     this.kept.set(name, kept);
     const own = [...this.kept].filter(([, one]) => one.key.userId === key.userId);
     this.forget(own, REPEAT_LIMITS.perPerson);

@@ -272,9 +272,11 @@ test("the server has the time to let its saves end when it is stopped (#1022)", 
     const own = server.slice(0, server.search(/^ {2}postgres:$/m));
     expect(seconds(own, /^ {4}stop_grace_period: (\d+)s$/m), name).toBe(30);
   }
-  // As on Kubernetes, and longer than the server itself waits, twice, for what began last.
+  // As on Kubernetes, and longer than the server itself takes, whatever hangs (#1060).
   const kubernetes = read("deploy/kubernetes/base/c4visual.yaml");
   expect(seconds(kubernetes, /terminationGracePeriodSeconds: (\d+)/)).toBe(30);
+  const last = read("apps/server/src/stopping.ts").match(/^ {2}database: (\d+)_000,$/m)?.[1];
+  expect(Number(last)).toBeLessThanOrEqual(27);
   const memory = read("apps/server/src/routes/request-memory.ts");
   const waits = seconds(memory, /stopMs: (\d+)000,/);
   expect(waits * 2).toBeLessThan(30);

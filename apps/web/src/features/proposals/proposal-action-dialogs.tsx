@@ -12,7 +12,6 @@ import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
 import { callApi, useSession } from "../../lib/api";
-import { cn } from "../../lib/utils";
 import { INPUT } from "../scenarios/create-ref-dialogs";
 import { hasOpenChangesRequest, openChangesRequest } from "./my-proposals";
 import {

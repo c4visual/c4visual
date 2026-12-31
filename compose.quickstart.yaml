@@ -76,14 +76,18 @@ services:
       postgres:
         condition: service_healthy
     # The image's own command, after the secrets of the volume became its environment.
-    entrypoint: ["/bin/sh", "-c"]
-    command:
+    # Another command than the server's gets the same secrets, such as `run --rm c4visual node support.mjs`.
+    entrypoint:
+      - /bin/sh
+      - -c
       - |
         set -eu
         export C4V_SESSION_SECRET="$$(cat /run/c4visual/session-secret)"
         export C4V_ADMIN_PASSWORD="$$(cat /run/c4visual/admin-password)"
         export DATABASE_URL="postgres://c4visual:$$(cat /run/c4visual/postgres-password)@postgres:5432/c4visual"
-        exec node server.mjs
+        exec "$$@"
+      - c4visual
+    command: ["node", "server.mjs"]
     environment:
       C4V_PUBLIC_URL: http://127.0.0.1:${C4V_HTTP_PORT:-3000}
       C4V_ADMIN_USERNAME: admin
