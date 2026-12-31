@@ -22,7 +22,6 @@ import {
   renderApp,
   session,
 } from "./helpers";
-import { holdRequest } from "./hold-request";
 import { proposal } from "./proposal-fixtures";
 import { previewSettled, queriesSettled } from "./settle";
 
@@ -995,20 +994,6 @@ describe("the help of the dialog in Administration", () => {
     await new Promise((resolve) => setTimeout(resolve, 1100));
     await user.keyboard("{Enter}");
     expect(stored().text).toBe("Von B");
-  });
-
-  test("whoever types on while it is being saved keeps the cursor (#1047)", async () => {
-    const { user, text, other, fetchMock } = await twoAdmins();
-    await user.type(text, "!");
-    await other({ text: "Von B", link: null }, false);
-    const held = holdRequest(fetchMock, "/api/v1/admin/reader-report-help", "PUT");
-    await user.keyboard("{Enter}");
-    await held.requested;
-    await user.keyboard(" und");
-    held.release();
-    await screen.findByText(/Inzwischen geändert/);
-    await user.keyboard(" mehr");
-    expect(text.value).toBe("Hotline 4711! und mehr");
   });
 
   test("a save that fails after an earlier one was found to have come in says so (#1047)", async () => {

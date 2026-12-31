@@ -6,7 +6,7 @@ import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { orUnknown } from "../../lib/api";
-import { ChangedMeanwhile, leaveField, whySaveFailed } from "../../lib/changed-meanwhile";
+import { ChangedMeanwhile, whySaveFailed } from "../../lib/changed-meanwhile";
 import { Label } from "../views/ui/panel";
 import {
   copyName,
@@ -103,7 +103,6 @@ function NameForm(props: Parameters<typeof ProfileNameDialog>[0]) {
     const done = (saved: ColourProfile) => props.onDone(saved, mode);
     if (mode === "rename" && profile !== undefined) {
       const show = (before: string, { name: now, colours }: ColourProfile) => {
-        if (input.current?.value === name) leaveField();
         setSince({ before, now });
         setSeen({ name: now, colours });
       };

@@ -17,7 +17,6 @@ import { isForbidden } from "../../lib/auth";
 import {
   ChangedMeanwhile,
   type LostSave,
-  leaveField,
   mergedLost,
   whySaveFailed,
 } from "../../lib/changed-meanwhile";
@@ -271,8 +270,6 @@ function SettingsForm({
     }
   }
   function showSince(form: SettingsState, now: AiSettings, isPartly: boolean) {
-    // The fields wait while it is being saved, so nobody has typed on; not every browser takes the cursor out of one that waits.
-    leaveField();
     setSince({ before: form.seen, now, changed: settingsChanged(form, now), isPartly });
     // From here on they have seen it: saving again replaces it knowingly.
     setState({ ...rebasedForm(form, now), seen: now });
