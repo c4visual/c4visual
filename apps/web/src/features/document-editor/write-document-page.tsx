@@ -442,13 +442,13 @@ function KeptDraft(props: {
 const MARKDOWN_FIELD =
   "min-h-[420px] w-full resize-y rounded-lg border border-border-input bg-surface p-3 font-mono text-sm text-text leading-6";
 
-/** Who can answer for a new document: every department with something in it, and IT when it is about a system. */
 const DETAIL_LABELS = {
   name: "documents.write.details.name",
   kind: "documents.link.kind",
   url: "documents.link.url",
 } as const satisfies Record<DetailField, string>;
 
+/** Who can answer for a new document: every department with something in it, and IT when it is about a system. */
 function placesOf(model: CompanyModel, start: NewDocumentStart, locale: string): Place[] {
   if (start.system !== undefined) return ["catalog"];
   const departments = departmentChoices(model, () => true, locale).map(({ key }) => key);
