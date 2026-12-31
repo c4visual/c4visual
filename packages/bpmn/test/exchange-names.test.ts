@@ -19,7 +19,8 @@ const XML = `<?xml version="1.0" encoding="UTF-8"?>
 
 test("names, notes and descriptions are exchanged, by their place", async () => {
   const seen: string[] = [];
-  const next = exchangeNames(XML, (words) => {
+  const next = exchangeNames(XML, (words, place) => {
+    if (place === "comment") return undefined;
     seen.push(words);
     return `<${words}>`;
   });
@@ -39,4 +40,35 @@ test("names, notes and descriptions are exchanged, by their place", async () => 
 test("what has no other words stays byte for byte", () => {
   expect(exchangeNames(XML, () => undefined)).toBe(XML);
   expect(exchangeNames(XML, (words) => words)).toBe(XML);
+});
+
+test("a name inside another attribute's value is none, and words behind a comment or in CDATA are words", () => {
+  const seen: string[] = [];
+  const mark = (xml: string) =>
+    exchangeNames(xml, (words) => {
+      seen.push(words);
+      return `${words}!`;
+    });
+  expect(mark(`<t d='say name="Foo" now' name="Bar"/>`)).toBe(
+    `<t d='say name="Foo" now' name="Bar!"/>`,
+  );
+  expect(mark(`<t x="a name='Foo'" name="Bar"/>`)).toBe(`<t x="a name='Foo'" name="Bar!"/>`);
+  expect(mark("<text><![CDATA[Zettel </b> & mehr]]></text><t/>")).toBe(
+    "<text>Zettel &#60;/b&#62; &amp; mehr!</text><t/>",
+  );
+  expect(mark("<text>Eins<!-- c --> zwei</text>")).toBe("<text>Eins zwei!</text>");
+  expect(seen).toEqual(["Bar", "Bar", "Zettel </b> & mehr", "Eins zwei"]);
+});
+
+test("a comment is handed over line by line, as one", () => {
+  const xml = "<!-- Eins, zwei\r\n     drei -->\n<t/>";
+  const seen: string[] = [];
+  const next = exchangeNames(xml, (words, place) => {
+    seen.push(`${place}: ${words}`);
+    return words === "drei" ? "three" : undefined;
+  });
+  expect(seen).toEqual(["comment: Eins, zwei", "comment: drei"]);
+  expect(next).toBe("<!-- Eins, zwei\r\n     three -->\n<t/>");
+  // Two hyphens would end the comment for a strict reader.
+  expect(() => exchangeNames(xml, () => "a -- b")).toThrow('"a -- b" cannot stand in a comment');
 });

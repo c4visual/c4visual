@@ -3,18 +3,14 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { type CompileResult, compile } from "@c4visual/engine";
+import { type CompileResult, compile, exchangeTexts } from "@c4visual/engine";
 import { documentFileOf, documentList, isDocumentPath } from "@c4visual/model";
 import type { FileSet } from "@c4visual/workspace";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { hashOf, type TranslatedDemo, translateDemo } from "../src/demo/demo-exchange.ts";
 import { type DemoCommit, type DemoStep, readDemoLayer } from "../src/demo/demo-layer.ts";
-import {
-  type DemoTranslation,
-  hashOf,
-  readDemoTranslation,
-  type TranslatedDemo,
-  translateDemo,
-} from "../src/demo/demo-texts.ts";
+import { type DemoTranslation, readDemoTranslation } from "../src/demo/demo-texts.ts";
+import { CompilePool } from "../src/model/compile-pool.ts";
 
 const LAYER = fileURLToPath(new URL("../../../examples/demo-company-layer/", import.meta.url));
 const TRANSLATIONS = join(LAYER, "translations", "en");
@@ -73,12 +69,23 @@ describe("the lists", () => {
       ...[...translation.documents.values()].map(({ text }) => text),
     ];
     // Comments that quote a word of the German company, as an example of what a finding calls it, are English around it.
-    const comments = commits(english.steps).flatMap(({ files }) =>
-      [...files]
-        .filter(([path]) => path.endsWith(".c4v"))
-        .flatMap(([, text]) => text.match(/^\s*\/\/.*$/gm) ?? []),
+    const comments = new Set<string>();
+    for (const { files } of commits(english.steps)) {
+      exchangeTexts(files, (text, _, place) => {
+        if (place === "comment") comments.add(text);
+        return undefined;
+      });
+      // Such a comment is handed over to nobody.
+      for (const [path, text] of files) if (path.endsWith(".c4v")) expect(text).not.toContain("/*");
+    }
+    // Of the drawings, too: they begin with the name of their process.
+    expect(comments).toContain(
+      "Issue an invoice, Muster Antriebstechnik GmbH (fictional example).",
     );
-    expect([...all, ...new Set(comments)].filter((text) => GERMAN.test(text))).toEqual([]);
+    const names = [...translation.texts.keys()].filter((text) => / /.test(text));
+    const isGerman = (text: string) =>
+      GERMAN.test(text) || names.some((name) => text.startsWith(`${name}, `));
+    expect([...all, ...comments].filter(isGerman)).toEqual([]);
   });
 });
 
@@ -161,7 +168,13 @@ describe("a layer that does not have a language completely", () => {
     const steps = [{ kind: "commit", ref: "main", message: "Laden" }];
     await file("layer/demo.json", JSON.stringify({ example: "../company", steps }));
   });
-  afterAll(() => rm(dir, { recursive: true, force: true }));
+  // As on the server: the texts are exchanged in the compile worker.
+  const pool = new CompilePool({ size: 1 });
+  const english = { language: "en", translate: pool.translateDemo } as const;
+  afterAll(async () => {
+    await pool.close();
+    await rm(dir, { recursive: true, force: true });
+  });
   const layer = () => join(dir, "layer");
   const write = async (name: string, value: unknown) => {
     const path = join(layer(), "translations", "en", name);
@@ -170,11 +183,11 @@ describe("a layer that does not have a language completely", () => {
   };
 
   test("is refused as a whole, with what is missing, and German stays as it is", async () => {
-    await expect(readDemoLayer(layer(), "en")).rejects.toThrow(
+    await expect(readDemoLayer(layer(), english)).rejects.toThrow(
       'This demo company has no texts in "en"',
     );
     await write("a.json", { Laden: "Shop" });
-    await expect(readDemoLayer(layer(), "en")).rejects.toThrow(
+    await expect(readDemoLayer(layer(), english)).rejects.toThrow(
       'No text in "en" for "Kasse" (catalog/a.c4v), and 1 more',
     );
     expect(commits(await readDemoLayer(layer()))[0]?.message).toBe("Laden");
@@ -188,7 +201,7 @@ describe("a layer that does not have a language completely", () => {
     });
     await write("documents/departments/x/kasse.md", "Open the till.\n");
     await write("documents.json", { "departments/x/kasse.md": hashOf("Kasse öffnen.\n") });
-    const [step] = commits(await readDemoLayer(layer(), "en"));
+    const [step] = commits(await readDemoLayer(layer(), english));
     expect(step?.message).toBe("Shop");
     expect(Object.fromEntries(step?.files ?? [])).toEqual({
       "c4visual.json": '{ "dslVersion": "0", "defaultLocale": "en" }\n',
@@ -207,6 +220,17 @@ describe("a layer that does not have a language completely", () => {
         changed: true,
       }),
     ]);
+  });
+
+  test("a text that stays may have another one in one file", async () => {
+    await write("a.json", { Laden: "Shop", "Kasse @catalog/a.c4v": "Till" });
+    await write("kept.json", ["Kasse"]);
+    const lists = (await readDemoTranslation(layer(), "en")) as DemoTranslation;
+    const { steps, unused } = await translateDemo(await readDemoLayer(layer()), lists);
+    const files = commits(steps)[0]?.files;
+    expect(files?.get("catalog/a.c4v")).toContain('system erp "Till"');
+    expect(files?.get("departments/x/x.c4v")).toContain('document kasse "Kasse"');
+    expect(unused).toEqual([]);
   });
 
   test("two lists with one text are a mistake", async () => {

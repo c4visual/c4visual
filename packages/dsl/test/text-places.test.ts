@@ -91,6 +91,14 @@ test("a text of several lines is one text, and is written in lines again", () =>
   });
 });
 
+test("however the lines of the other text are parted, a text block has whole lines and paragraphs", () => {
+  const source = 'system a "A" {\n  description """\n    B\n    """\n}\n';
+  for (const text of ["one\ntwo\n\n\nthree", " one two \n \n three\n"])
+    expect(exchangeTexts("catalog/a.c4v", source, (one) => (one === "A" ? undefined : text))).toBe(
+      'system a "A" {\n  description """\n    one two\n\n    three\n    """\n}\n',
+    );
+});
+
 test("signs of a literal are written as such, and nothing else of the file changes", () => {
   const source = 'system a "A" {\r\n  // x\r\n  category erp }\r\n';
   expect(exchangeTexts("catalog/a.c4v", source, () => 'A "b" \\')).toBe(

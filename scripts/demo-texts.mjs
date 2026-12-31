@@ -17,9 +17,8 @@ const LAYER = fileURLToPath(new URL("../examples/demo-company-layer/", import.me
 export async function translatedDemo(language = "en") {
   // The server's code is TypeScript.
   await import("../apps/server/src/resolve-hooks.ts");
-  const { readDemoTranslation, translateDemo, hashOf } = await import(
-    "../apps/server/src/demo/demo-texts.ts"
-  );
+  const { readDemoTranslation } = await import("../apps/server/src/demo/demo-texts.ts");
+  const { translateDemo, hashOf } = await import("../apps/server/src/demo/demo-exchange.ts");
   const { readDemoLayer } = await import("../apps/server/src/demo/demo-layer.ts");
   const translation = await readDemoTranslation(LAYER, language);
   if (translation === null) throw new Error(`There is no folder translations/${language}`);

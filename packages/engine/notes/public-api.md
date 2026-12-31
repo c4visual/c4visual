@@ -110,8 +110,8 @@ the shared `@c4visual/dsl/source-files` folder rule; do not import the DSL root 
   (`catalog/organization.c4v`; its id from `suggestId`), which compile without a diagnostic. The
   server lays them under the first spreadsheet import of an empty `main`.
 - **`exchangeTexts(files, exchange) → FileSet`** (from `exchange-texts.ts`, #1027): the same workspace with other words. `exchange(text, file, place)` gets each text that people read in a `.c4v` file, told by
-  its place in the syntax tree (`exchangeTexts` and `OTHER_STRINGS` of `dsl`), each name in a drawing (`drawing`) and each comment line (`comment`); `undefined` leaves it. Ids, codes, files, addresses and physical
-  names are never handed over, so keys, links and findings stay. Throws for a `.c4v` file with a syntax error. The server's demo company in another language uses it.
+  its place in the syntax tree (`exchangeTexts` and `OTHER_STRINGS` of `dsl`), each name in a drawing (`drawing`) and each comment line of both (`comment`); `undefined` leaves it. Ids, codes, files, addresses and physical
+  names are never handed over, so keys and links stay. The value of a property (`approved`) and a technology (`Microsoft SQL Server`) are, and some mean something to the rules: the caller leaves those, or findings change. Throws for a `.c4v` file with a syntax error. The server's demo company in another language uses it.
 - **`scaffoldFiles({ company, locale, texts, fallbackName }) → Promise<FileSet>`** (from
   `apps/cli/src/scaffold.ts`): the four files of a new workspace in path order (`c4visual.json`,
   the company in `catalog/organization.c4v`, a commented example in `catalog/systems.c4v`, the

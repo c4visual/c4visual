@@ -134,8 +134,8 @@ when it reads the layer, after the patches. So neither the patches nor the files
 | `catalog.json`, `departments.json`, `drawings.json`, `layer.json` | The other texts of `catalog/`, of `departments/`, the names in the `.bpmn` files, and the messages of `demo.json` |
 | `kept.json` | What stays as it is, because it is no word of a language: `active`, `ERP`, a company's name |
 | `documents/…`, `documents.json` | The documents as whole files, below the paths of the German ones, and the hash of the German file each was made from |
-| `comments.json` | Comments of the `.c4v` files that are German, line by line |
-| `todo.json` | The pieces that are not translated yet. While there is one, nothing offers English |
+| `comments.json` | Comments of the `.c4v` files that are German, and the first line of each drawing's comment, line by line |
+| `todo.json` | The pieces that are not translated yet. While there is one, nothing offers English; `[]` once all are. From the release after that on, a changed text here needs the public demo's step in the upgrade notes, as a changed German one does |
 
 - **An entry is `"German text": "English text"`**, the whole text between the quotes. A description of several lines is one line here. The same German text is the same English one everywhere. Where a file needs another word, the entry says so:
   `"Wareneingang @departments/logistik/logistik.c4v"` is the role „Goods Receiving“, while the record is a „Goods receipt“.

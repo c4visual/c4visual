@@ -20,7 +20,7 @@ export {
   bpmnUnlistedChanges,
   diffBpmn,
 } from "./diff";
-export { exchangeNames } from "./exchange-names";
+export { exchangeNames, type NamePlace } from "./exchange-names";
 export { flowGraph } from "./flow";
 export { type BpmnGenerationResult, generateBpmn } from "./generate";
 export { type BpmnLinkResult, bpmnLinkRules, checkBpmnLinks } from "./links";

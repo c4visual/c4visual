@@ -10,7 +10,8 @@ import {
 } from "@c4visual/api-contract";
 import { type FileSet, FolderWorkspace } from "@c4visual/workspace";
 import { z } from "zod";
-import { type DemoLanguage, readDemoTranslation, translateDemo } from "./demo-texts.ts";
+import type { TranslateDemoFunction } from "./demo-exchange.ts";
+import { type DemoLanguage, readDemoTranslation } from "./demo-texts.ts";
 
 // The demo layer `examples/demo-company-layer`: a manifest
 // (`demo.json`) whose steps build the demo's refs on top of the demo company, and the unified
@@ -76,19 +77,24 @@ export type DemoStep = DemoCommit | DemoSnapshot | DemoScenario;
  * its documents (`*.md` below `catalog/` and `departments/<id>/`, so its README stays out), with the
  * step's patch applied. Everything is read and checked here, before a loader writes anything.
  *
- * In another `language` than German every text has to have a translation: half a demo company in each of two languages would look like a mistake of the model, so it is refused as a whole.
+ * With `other` in that language: there every text has to have a translation: half a demo company in each of two languages would look like a mistake of the model, so it is refused as a whole.
  *
  * @throws Error for a missing or invalid manifest, example or patch, or a language the layer does not have completely (a broken install)
  */
 export async function readDemoLayer(
   dir: string,
-  language: DemoLanguage = "de",
+  other?: {
+    readonly language: Exclude<DemoLanguage, "de">;
+    /** `CompilePool.translateDemo` on the server. */
+    readonly translate: TranslateDemoFunction;
+  },
 ): Promise<readonly DemoStep[]> {
   const german = await readGermanLayer(dir);
-  if (language === "de") return german;
+  if (other === undefined) return german;
+  const { language, translate } = other;
   const translation = await readDemoTranslation(dir, language);
   if (translation === null) throw new Error(`This demo company has no texts in "${language}"`);
-  const { steps, missing } = await translateDemo(german, translation);
+  const { steps, missing } = await translate(german, translation);
   const [first] = missing;
   if (first !== undefined) {
     const more = missing.length > 1 ? `, and ${missing.length - 1} more` : "";

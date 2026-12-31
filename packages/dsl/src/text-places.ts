@@ -76,6 +76,7 @@ const inOne = (text: string) =>
   text
     .split(/\n\s*\n/)
     .map((paragraph) => paragraph.replace(/\s+/g, " ").trim())
+    .filter((paragraph) => paragraph !== "")
     .join("\n\n");
 
 /** The spaces before the statement that begins at or before `offset` in its line. */
@@ -87,17 +88,19 @@ const WIDTH = 90;
 /** A text block with lines of a readable length, one level deeper than its statement, as people write one here. */
 function textBlock(text: string, indent: string): string {
   if (text.includes('"""')) return stringLiteral(text);
-  const lines = text.split("\n\n").flatMap((paragraph, at) => {
-    const wrapped: string[] = at === 0 ? [] : [""];
-    let line = "";
-    for (const word of paragraph.split(" ")) {
-      if (line !== "" && line.length + word.length >= WIDTH) {
-        wrapped.push(line);
-        line = word;
-      } else line = line === "" ? word : `${line} ${word}`;
-    }
-    return [...wrapped, line];
-  });
+  const lines = inOne(text)
+    .split("\n\n")
+    .flatMap((paragraph, at) => {
+      const wrapped: string[] = at === 0 ? [] : [""];
+      let line = "";
+      for (const word of paragraph.split(" ")) {
+        if (line !== "" && line.length + word.length >= WIDTH) {
+          wrapped.push(line);
+          line = word;
+        } else line = line === "" ? word : `${line} ${word}`;
+      }
+      return [...wrapped, line];
+    });
   const written = lines.map((line) => (line === "" ? "" : `${indent}  ${line}`));
   return `"""\n${written.join("\n")}\n${indent}  """`;
 }

@@ -1017,7 +1017,8 @@ test("the real CHANGELOG names the public demo's step when the demo company chan
 });
 
 describe("whether the demo company changed since the last release", () => {
-  /** Each on the one before it: a release, two READMEs of the demo company, a change of it, and the next release. */
+  /** Each on the one before it: a release, two READMEs of the demo company, a change of it, the next release, and its texts in another language. */
+  const EN = "examples/demo-company-layer/translations/en";
   const COMMITS = [
     ["released", ["package.json", '{ "version": "1.0.0" }']],
     [
@@ -1027,6 +1028,9 @@ describe("whether the demo company changed since the last release", () => {
     ],
     ["changed", ["examples/demo-company/catalog/systems.c4v", "system erp {}"]],
     ["next", ["package.json", '{ "version": "1.1.0" }']],
+    ["begun", [`${EN}/todo.json`, '["catalog"]'], [`${EN}/names.json`, '{ "Einkauf": "Buying" }']],
+    ["complete", [`${EN}/todo.json`, "[]"]],
+    ["reworded", [`${EN}/names.json`, '{ "Einkauf": "Purchasing" }']],
   ];
   /** One repository for all cases, made by two git processes: each of them can take a second on Windows (#984). */
   let dir;
@@ -1079,6 +1083,18 @@ describe("whether the demo company changed since the last release", () => {
     expect(demoCompanyChangedSinceLastTag(dir)).toBe(false);
     at(tags, "changed", "1.0.0");
     expect(demoCompanyChangedSinceLastTag(dir)).toBe(true);
+  });
+
+  test("texts in another language count once a release could load them (#1027)", () => {
+    const changed = (tag, name) => {
+      at({ "v1.1.0": tag }, name, "1.1.0");
+      return demoCompanyChangedSinceLastTag(dir);
+    };
+    expect(changed("next", "begun")).toBe(false);
+    expect(changed("next", "reworded")).toBe(false);
+    expect(changed("begun", "reworded")).toBe(false);
+    expect(changed("complete", "reworded")).toBe(true);
+    expect(changed("reworded", "reworded")).toBe(false);
   });
 
   test("the commit of the next release still counts the change", () => {

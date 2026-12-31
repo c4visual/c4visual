@@ -1007,7 +1007,7 @@ describe("examples/demo-company-layer: manifest", () => {
     }
   });
 
-  test("the layer holds only the README, the manifest, its patches, the approvals, pictures, knowledge sources and import samples", () => {
+  test("the layer holds only the README, the manifest, its patches, the approvals, pictures, knowledge sources, translations and import samples", () => {
     const patches = manifest.steps.flatMap((step) =>
       step.kind === "commit" && step.patch !== undefined ? [step.patch] : [],
     );
@@ -1016,6 +1016,7 @@ describe("examples/demo-company-layer: manifest", () => {
         !["README.md", "demo.json", "approvals.json", ...patches].includes(path) &&
         !path.startsWith("import/") &&
         !path.startsWith("knowledge/") &&
+        !path.startsWith("translations/") &&
         !path.startsWith("pictures/"),
     );
     expect(unexpected).toEqual([]);
