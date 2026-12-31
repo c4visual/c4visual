@@ -18,7 +18,16 @@ import {
 import { processGitRunner } from "@c4visual/workspace";
 import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { afterAll, beforeAll, describe, expect, onTestFinished, test, vi } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  onTestFinished,
+  test,
+  vi,
+} from "vitest";
 import {
   PUBLIC_DEMO_PROVIDER,
   RateLimit,
@@ -434,7 +443,8 @@ describe("start-up", () => {
     );
   });
 
-  test("starts with the approvals a demo company brings, also when this image approves others, and with nobody's word (#853)", async () => {
+  /** The approvals the demo company brings, and a start on a database that holds `rows`. */
+  async function approvals() {
     const { shared } = demo();
     const commit = (await shared.workspace.resolve("main")) as string;
     const own = (await readDemoApprovals(DEMO_DIR)).map((one) => ({
@@ -451,8 +461,22 @@ describe("start-up", () => {
       await server.db.insert(documentConfirmations).values([...rows]);
       return server.app.ready();
     };
+    return { own, start };
+  }
+
+  test("starts with the approvals a demo company brings, and with nobody's word (#853)", async () => {
+    const { own, start } = await approvals();
     const refusal = "the database holds confirmations of documents";
     await expect(start(own)).resolves.toBeDefined();
+    const [first, ...rest] = own;
+    if (first === undefined) throw new Error("no approval");
+    // A person's, whose account is gone; and one for a text that somebody has changed.
+    await expect(start([...own, { ...first, personName: "Kai Keyuser" }])).rejects.toThrow(refusal);
+    await expect(start([...rest, { ...first, content: "0".repeat(64) }])).rejects.toThrow(refusal);
+  });
+
+  test("starts with them also when this image approves others, but not when it has another text (#853)", async () => {
+    const { own, start } = await approvals();
     // The image after an upgrade: the same company, and a list that approves none of the four any more.
     const folder = await mkdtemp(join(tmpdir(), "c4v-demo-"));
     onTestFinished(() => rm(folder, { recursive: true, force: true }));
@@ -461,11 +485,6 @@ describe("start-up", () => {
     await cp(COMPANY_DIR, join(folder, "demo-company"), { recursive: true });
     await writeFile(join(next, "approvals.json"), "[]\n");
     await expect(start(own, next)).resolves.toBeDefined();
-    const [first, ...rest] = own;
-    if (first === undefined) throw new Error("no approval");
-    // A person's, whose account is gone; and one for a text that somebody has changed.
-    await expect(start([...own, { ...first, personName: "Kai Keyuser" }])).rejects.toThrow(refusal);
-    await expect(start([...rest, { ...first, content: "0".repeat(64) }])).rejects.toThrow(refusal);
     // Another text in the image is another demo company: the repository says so first, as ever, and the way is to start over.
     const text = join(
       folder,
@@ -738,33 +757,48 @@ describe("the visitor session", () => {
     ]).toEqual([401, 401, 429, 401]);
   });
 
-  test("the searches of visitors, who are one user, wait in a queue for each address", async () => {
-    const { app } = await demoServer();
-    const { cookie } = await visit(app);
-    const inTurn = vi.spyOn(app.documentSearch, "inTurn");
-    const knowledge = vi.spyOn(app.knowledgeSearch, "search");
-    for (const remoteAddress of ["203.0.113.7", "2001:db8:1:2::1", "2001:db8:1:2::2"]) {
-      const answer = await app.inject({
+  describe("a search", () => {
+    let app: FastifyInstance;
+    let cookie: string;
+    const searchDocuments = (remoteAddress: string) =>
+      app.inject({
         method: "POST",
         url: API.searchDocuments.path.replace(":ref", "main"),
         headers: { cookie },
         payload: { query: "Bestellung" },
         remoteAddress,
       });
-      expect(answer.statusCode, answer.body).toBe(200);
+    const searchKnowledge = (remoteAddress: string) => {
       const { method, path: url } = API.searchKnowledge;
       const payload = { queries: ["Bestellung"] };
-      const found = await app.inject({ method, url, headers: { cookie }, payload, remoteAddress });
-      expect(found.statusCode, found.body).toBe(200);
-    }
-    expect(knowledge.mock.calls.map(([, , queue]) => queue)).toEqual(
-      inTurn.mock.calls.map(([queue]) => queue),
-    );
-    expect(inTurn.mock.calls.map(([queue]) => queue)).toEqual([
-      "visitor:203.0.113.7",
-      "visitor:2001:db8:1:2::/64",
-      "visitor:2001:db8:1:2::/64",
-    ]);
+      return app.inject({ method, url, headers: { cookie }, payload, remoteAddress });
+    };
+    // The first search of each reads every text of the company: before the test, in the hook's own time.
+    beforeEach(async () => {
+      ({ app } = await demoServer());
+      ({ cookie } = await visit(app));
+      await searchDocuments("203.0.113.1");
+      await searchKnowledge("203.0.113.1");
+    });
+
+    test("the searches of visitors, who are one user, wait in a queue for each address", async () => {
+      const inTurn = vi.spyOn(app.documentSearch, "inTurn");
+      const knowledge = vi.spyOn(app.knowledgeSearch, "search");
+      for (const remoteAddress of ["203.0.113.7", "2001:db8:1:2::1", "2001:db8:1:2::2"]) {
+        const answer = await searchDocuments(remoteAddress);
+        expect(answer.statusCode, answer.body).toBe(200);
+        const found = await searchKnowledge(remoteAddress);
+        expect(found.statusCode, found.body).toBe(200);
+      }
+      expect(knowledge.mock.calls.map(([, , queue]) => queue)).toEqual(
+        inTurn.mock.calls.map(([queue]) => queue),
+      );
+      expect(inTurn.mock.calls.map(([queue]) => queue)).toEqual([
+        "visitor:203.0.113.7",
+        "visitor:2001:db8:1:2::/64",
+        "visitor:2001:db8:1:2::/64",
+      ]);
+    });
   });
 
   test("a visitor's requests are limited per address", async () => {

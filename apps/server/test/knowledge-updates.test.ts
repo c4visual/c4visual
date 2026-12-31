@@ -1,8 +1,8 @@
 // The knowledge sources somebody has to look after, in „Zu erledigen“ of the Experts (#663).
-import { GitWorkspace } from "@c4visual/workspace";
 import { eq } from "drizzle-orm";
-import { expect, test } from "vitest";
+import { beforeEach, expect, test } from "vitest";
 import { areasOff, knowledgeSources } from "../src/db/schema.ts";
+import { writeCommits } from "./git-seed.ts";
 import { useTestServer } from "./helpers.ts";
 import { batch, knowledgeWorld, page } from "./knowledge-world.ts";
 
@@ -27,8 +27,14 @@ async function world() {
   return { w, clock, list, waiting, inUse };
 }
 
+// The install of a test starts in a hook, with the hook's own time: of a test that was half of it.
+let its: Awaited<ReturnType<typeof world>>;
+beforeEach(async () => {
+  its = await world();
+});
+
 test("a source is named once its last update is longer ago than it allows, whatever the edition of its files is", async () => {
-  const { w, clock, waiting, inUse, list } = await world();
+  const { w, clock, waiting, inUse, list } = its;
   const { id: files } = await w.source("Handbuch", "element:erp", "files");
   const original = { kind: "file" as const, file: "h.pdf", page: 1 };
   await w.prepare(files, [batch([page("a", { original, date: "2014-05-01" })])]);
@@ -53,7 +59,7 @@ test("a source is named once its last update is longer ago than it allows, whate
 });
 
 test("a state nobody has decided on waits, a failed one goes before it, and what somebody uploaded is theirs", async () => {
-  const { w, clock, waiting, inUse } = await world();
+  const { w, clock, waiting, inUse } = its;
   const id = await inUse("Wiki");
   const filling = await w.entrance.open(id, { kind: "schedule" }, { uploaded: false });
   await w.entrance.addBatch(filling, 1, batch([page("a")]));
@@ -82,7 +88,7 @@ test("a state nobody has decided on waits, a failed one goes before it, and what
 });
 
 test("the weekly mail and the departments do not count it, and a source without a system is named once", async () => {
-  const { w, clock, list, waiting, inUse } = await world();
+  const { w, clock, list, waiting, inUse } = its;
   const id = await inUse("Wiki");
   clock.now = new Date("2025-06-10T09:00:00.000Z");
   expect(await waiting()).toHaveLength(1);
@@ -99,7 +105,7 @@ test("the weekly mail and the departments do not count it, and a source without 
 });
 
 test("whoever maintains sources sees a failed update at its system, and says once that it was seen", async () => {
-  const { w, waiting, inUse } = await world();
+  const { w, waiting, inUse } = its;
   const id = await inUse("Wiki");
   const failing = await w.entrance.open(id, { kind: "schedule" }, { uploaded: false });
   await w.entrance.end(failing, "failed", "reader");
@@ -137,26 +143,21 @@ test("whoever maintains sources sees a failed update at its system, and says onc
 });
 
 test("an entry names a version that has the system, first the open one", async () => {
-  const { w, clock, inUse } = await world();
+  const { w, clock, inUse } = its;
   await inUse("Wiki");
   const scenario = await w.call(w.expert, "POST", "/api/v1/scenarios", {
     name: "neu",
     from: "main",
   });
   expect(scenario.status).toBe(201);
-  const workspace = await GitWorkspace.open(w.server.repoPath);
-  const without = async () => {
-    const parent = (await workspace.resolve("main")) as string;
-    await workspace.commit({
-      ref: "main",
-      expectedParent: parent,
-      changes: {
-        upsert: new Map([["catalog/systems.c4v", 'system mes "MES" { category mes }\n']]),
+  const without = () =>
+    writeCommits(w.server.repoPath, [
+      {
+        ref: "main",
+        parent: scenario.json.commit,
+        files: { "catalog/systems.c4v": 'system mes "MES" { category mes }\n' },
       },
-      author: { name: "Jörg", email: "joerg@example.invalid" },
-      message: "x",
-    });
-  };
+    ]);
   clock.now = new Date("2025-06-10T09:00:00.000Z");
   const versionIn = async (ref: string) =>
     (
@@ -171,7 +172,7 @@ test("an entry names a version that has the system, first the open one", async (
 });
 
 test("with „Wissen zu Systemen“ switched off no source waits for anybody, in the list and for the mail (ADR-0055)", async () => {
-  const { w, clock, list, waiting, inUse } = await world();
+  const { w, clock, list, waiting, inUse } = its;
   await inUse("Wiki");
   await inUse("Ohne System");
   await w.server.db

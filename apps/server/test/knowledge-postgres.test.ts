@@ -362,22 +362,28 @@ describe.skipIf(!adminUrl)("20,000 pages, while a view stays fast", () => {
     await sources.delete(person, "rest", id);
   });
 
-  test("a file in use is corrected beside the tidying up: neither waits for the other for ever", async () => {
-    const { db, entrance, tidy, sources } = its();
-    const files = new KnowledgeFiles({
-      ...{ db, entrance, recordAudit: async () => {}, held: async () => new Set<string>() },
-      ...{ pictures: { drop: async () => {} } },
-      limits: { files: 10, fileBytes: 1, textBytes: 2 ** 40, pictureBytes: 2 ** 30 },
-    });
-    const [first] = await db.select().from(knowledgeSources);
-    const { id: _, liveState: __, ...facts } = first as NonNullable<typeof first>;
-    const [made] = await db
-      .insert(knowledgeSources)
-      .values({ ...facts, kind: "files" })
-      .returning();
-    const { id } = made as { id: string };
-    const live = await entrance.open(id, { kind: "schedule" }, { uploaded: false });
-    await db.execute(sql`
+  // Three moments each: six in one test took half of its time.
+  test.each([
+    ["at once or soon", [0, 15, 30]],
+    ["a moment later", [45, 60, 75]],
+  ])(
+    "a file in use is corrected and tidied up %s: neither waits for the other for ever",
+    async (_when, moments) => {
+      const { db, entrance, tidy, sources } = its();
+      const files = new KnowledgeFiles({
+        ...{ db, entrance, recordAudit: async () => {}, held: async () => new Set<string>() },
+        ...{ pictures: { drop: async () => {} } },
+        limits: { files: 10, fileBytes: 1, textBytes: 2 ** 40, pictureBytes: 2 ** 30 },
+      });
+      const [first] = await db.select().from(knowledgeSources);
+      const { id: _, liveState: __, ...facts } = first as NonNullable<typeof first>;
+      const [made] = await db
+        .insert(knowledgeSources)
+        .values({ ...facts, kind: "files" })
+        .returning();
+      const { id } = made as { id: string };
+      const live = await entrance.open(id, { kind: "schedule" }, { uploaded: false });
+      await db.execute(sql`
       with made as (
         insert into knowledge_pages (source, reference, title, text, bytes, original, lost, pictures, fingerprint)
         select ${id}, case n when 0 then 'a.pdf' else 'a.pdf#' || n end, 'Seite ' || n, '', 0,
@@ -387,40 +393,41 @@ describe.skipIf(!adminUrl)("20,000 pages, while a view stays fast", () => {
       insert into knowledge_state_pages (state, key, address, page, position, read_at)
       select ${live}, place, place, id, 0, now()
       from made, lateral (select left(encode(sha256(reference::bytea), 'hex'), 32) as place) placed`);
-    await db.execute(sql`update knowledge_states set status = 'live' where id = ${live}`);
-    await db.execute(sql`update knowledge_sources set live_state = ${live} where id = ${id}`);
-    const [file] = await db
-      .insert(knowledgeStateFiles)
-      .values({
-        ...{ state: live, position: 0, name: "a.pdf", bytes: 1, title: "a", pictures: true },
-        ...{ status: "read", pages: 1999 },
-      })
-      .returning();
-    let was = { title: "a", version: null as string | null, edition: null };
-    for (let round = 0; round < 6; round++) {
-      // The state before it goes and has the same pages, as after every use with a file that stays.
-      const gone = await entrance.open(id, { kind: "schedule" }, { uploaded: false });
-      await db.execute(sql`insert into knowledge_state_pages (state, key, address, page, position, read_at)
+      await db.execute(sql`update knowledge_states set status = 'live' where id = ${live}`);
+      await db.execute(sql`update knowledge_sources set live_state = ${live} where id = ${id}`);
+      const [file] = await db
+        .insert(knowledgeStateFiles)
+        .values({
+          ...{ state: live, position: 0, name: "a.pdf", bytes: 1, title: "a", pictures: true },
+          ...{ status: "read", pages: 1999 },
+        })
+        .returning();
+      let was = { title: "a", version: null as string | null, edition: null };
+      for (const [round, moment] of moments.entries()) {
+        // The state before it goes and has the same pages, as after every use with a file that stays.
+        const gone = await entrance.open(id, { kind: "schedule" }, { uploaded: false });
+        await db.execute(sql`insert into knowledge_state_pages (state, key, address, page, position, read_at)
         select ${gone}, key, address, page, position, now() from knowledge_state_pages where state = ${live}`);
-      await db.execute(sql`update knowledge_states set status = 'gone' where id = ${gone}`);
-      const words = { ...was, title: `Titel ${round}`, version: String(round) };
-      await Promise.all([
-        files.correct(expert, "rest", id, (file as { id: string }).id, {
-          ...{ ...words, leftOut: false, was },
-        }),
-        // At another moment of the correction each time.
-        new Promise((resolve) => setTimeout(resolve, 15 * round)).then(() => tidy.run()),
-      ]);
-      was = words;
-    }
-    const versions = await db
-      .selectDistinct({ version: knowledgePages.version })
-      .from(knowledgeStatePages)
-      .innerJoin(knowledgePages, eq(knowledgePages.id, knowledgeStatePages.page))
-      .where(eq(knowledgeStatePages.state, live));
-    expect(versions).toEqual([{ version: "5" }]);
-    await sources.delete(expert, "rest", id);
-  });
+        await db.execute(sql`update knowledge_states set status = 'gone' where id = ${gone}`);
+        const words = { ...was, title: `Titel ${round}`, version: String(round) };
+        await Promise.all([
+          files.correct(expert, "rest", id, (file as { id: string }).id, {
+            ...{ ...words, leftOut: false, was },
+          }),
+          // At another moment of the correction each time.
+          new Promise((resolve) => setTimeout(resolve, moment)).then(() => tidy.run()),
+        ]);
+        was = words;
+      }
+      const versions = await db
+        .selectDistinct({ version: knowledgePages.version })
+        .from(knowledgeStatePages)
+        .innerJoin(knowledgePages, eq(knowledgePages.id, knowledgeStatePages.page))
+        .where(eq(knowledgeStatePages.state, live));
+      expect(versions).toEqual([{ version: "2" }]);
+      await sources.delete(expert, "rest", id);
+    },
+  );
 
   test("a deleted source is gone at once, and its rows after it", async () => {
     const { db, id, sources, tidy } = its();
