@@ -448,7 +448,7 @@ describe("the app's compiles", () => {
     const answer = await preview;
     expect(answer.statusCode).toBe(200);
     expect(EditPreview.parse(answer.json())).toMatchObject({
-      planHash: applied.planHash,
+      summaries: [...applied.summaries],
       files: [{ path: "departments/vertrieb/vertrieb.c4v", change: "modified" }],
       canSubmit: true,
     });
