@@ -9,9 +9,8 @@ const SECTIONS = [
   ["<?", "?>"],
 ] as const;
 
-/** Each is asked for at one place only. */
+/** Asked for at one place only. */
 const NAME = /[^\s=<>"'/]+/y;
-const IS = /\s*=\s*/y;
 
 /** Where words of a drawing stand: in a name, a note or a description, or in a comment, whose lines are handed over one by one. */
 export type NamePlace = "name" | "comment";
@@ -85,32 +84,39 @@ function sectionAt(xml: string, at: number) {
   return { start, end, after: end + signs[1].length };
 }
 
-const matchAt = (pattern: RegExp, text: string, at: number): string => {
-  pattern.lastIndex = at;
-  return pattern.exec(text)?.[0] ?? "";
-};
+function nameAt(xml: string, at: number): string {
+  NAME.lastIndex = at;
+  return NAME.exec(xml)?.[0] ?? "";
+}
+
+/** Where the spaces that begin at `at` end. */
+function afterSpaces(xml: string, at: number): number {
+  let next = at;
+  while (/\s/.test(xml.charAt(next))) next += 1;
+  return next;
+}
 
 /**
  * The tag that begins at `at`, up to its `>` or to the next `<`, which no tag holds outside a value. `name`: where the value of that attribute stands, with its quotes. `undefined` when a value never
  * ends.
  */
 function tagAt(xml: string, at: number) {
-  const written = matchAt(NAME, xml, at + 1);
+  const written = nameAt(xml, at + 1);
   const element = written.slice(written.lastIndexOf(":") + 1);
   let name: { start: number; end: number } | undefined;
   let next = at + 1 + written.length;
   while (next < xml.length && xml[next] !== ">" && xml[next] !== "<") {
-    const attribute = matchAt(NAME, xml, next);
-    next += attribute.length;
-    const is = attribute === "" ? "" : matchAt(IS, xml, next);
-    next += is.length;
+    const attribute = nameAt(xml, next);
+    next = afterSpaces(xml, next + attribute.length);
+    const isGiven = attribute !== "" && xml[next] === "=";
+    if (isGiven) next = afterSpaces(xml, next + 1);
     const quote = xml[next];
     if (quote === '"' || quote === "'") {
       const close = xml.indexOf(quote, next + 1);
       if (close === -1) return undefined;
-      if (attribute === "name" && is !== "") name ??= { start: next, end: close + 1 };
+      if (attribute === "name" && isGiven) name ??= { start: next, end: close + 1 };
       next = close + 1;
-    } else if (attribute === "") next += 1;
+    } else if (xml[next] === "/" || xml[next] === "=") next += 1;
   }
   const holdsMore = xml[next] === ">" && xml[next - 1] !== "/";
   return { element, name, holdsMore, end: next };
