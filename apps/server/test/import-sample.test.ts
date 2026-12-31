@@ -11,6 +11,7 @@ import { type ImportRows, type ImportWorkbook, importRows, readImportFile } from
 import type { FileSet } from "@c4visual/model";
 import { beforeAll, describe, expect, test } from "vitest";
 import type { UploadConfig } from "../src/config.ts";
+import { translateDemo } from "../src/demo/demo-exchange.ts";
 import { readDemoLayer } from "../src/demo/demo-layer.ts";
 
 // The import samples of the demo company: `examples/demo-company-layer/
@@ -180,3 +181,44 @@ describe.each(["main", "scenario/soll-2027"])("the samples on %s of the demo", (
     expect(csv.operations).toEqual(rows.operations.slice(0, csv.operations.length));
   });
 });
+
+// The English demo company has a sample of its own (`scripts/demo-import-sample.mjs`): the same rows with English names do the same there.
+describe.each(["main", "scenario/soll-2027"])(
+  "the English samples on %s of the English demo",
+  (ref) => {
+    const read = async (name: string) =>
+      readImportFile(
+        { name, data: await readFile(new URL(`../translations/en/import/${name}`, IMPORT_DIR)) },
+        LIMITS,
+      );
+    let files: FileSet;
+    beforeAll(async () => {
+      const steps = await readDemoLayer(DEMO_DIR, { language: "en", translate: translateDemo });
+      for (const step of steps) if (step.kind === "commit" && step.ref === ref) files = step.files;
+    });
+
+    test("each row does what the German one does, and again it changes nothing", async () => {
+      const base = await compile(files);
+      const rows = rowsOf(base.model, await read("system-inventory.xlsx"));
+      const sheets = {
+        Systems: "Systeme",
+        "Master data": "Stammdaten",
+        Interfaces: "Schnittstellen",
+      };
+      expect(
+        actions(rows).map(([sheet, ...rest]) => [sheets[sheet as keyof typeof sheets], ...rest]),
+      ).toEqual(XLSX_ROWS);
+      expect(rows.operations).toHaveLength(12);
+      const applied = await applyOperations(files, rows.operations, { base });
+      if (!applied.ok) throw new Error(`Operation ${applied.index} refused`);
+      expect(applied.introduced.map(({ code, target }) => [code, target])).toEqual([
+        ["C4V-SYS-002", "element:pmv"],
+        ["C4V-SYS-002", "element:caq"],
+      ]);
+      const csv = rowsOf(base.model, await read("systems.csv"));
+      expect(csv.operations).toEqual(rows.operations.slice(0, csv.operations.length));
+      for (const name of ["system-inventory.xlsx", "systems.csv"])
+        expect(rowsOf(applied.result.model, await read(name)).operations, name).toEqual([]);
+    });
+  },
+);

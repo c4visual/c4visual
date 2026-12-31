@@ -4,7 +4,7 @@
  * preview; everything else is previewed as in the other forms (`features/edit`).
  */
 import type { FileChanges, Session } from "@c4visual/api-contract";
-import type { DocumentKey, EditOperation, OrgKey } from "@c4visual/model";
+import type { CompanyModel, DocumentKey, EditOperation, OrgKey } from "@c4visual/model";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -17,9 +17,17 @@ import { useAudience } from "../../preferences/audience-provider";
 import { documentTextQuery } from "../documents/queries";
 import { type EditProblem, editProblem, editProblemText } from "../edit/errors";
 import type { EditTextOptions } from "../edit/labels";
+import { useNewest } from "../edit/newest";
 import { editPreviewText, MAX_PANEL_SUMMARIES, shownSummaries } from "../edit/preview-text";
+import { NOTHING_SINCE, type Since, SinceNote, useSincePause } from "../edit/since-note";
 import type { EditSubmitKind, EditSubmitModes, EditSubmitted } from "../edit/submit";
-import { type EditContext, useEditPreview, useEditSubmit, useRequestIds } from "../edit/use-edit";
+import {
+  type EditContext,
+  shownFailure,
+  useEditPreview,
+  useEditSubmit,
+  useRequestIds,
+} from "../edit/use-edit";
 import { PROPOSAL_TITLE_MAX, proposalTitle } from "../editor/save";
 import { sameGrants } from "../process-edit/held-session";
 import { Findings, Gate } from "../proposals/promote-local-dialog";
@@ -33,7 +41,7 @@ import {
   reviewSubmitRequest,
   sendsProposal,
 } from "../proposals/review-submit";
-import { type Compiled, compiledQuery } from "../views/compiled";
+import type { Compiled } from "../views/compiled";
 import { nameOf } from "../views/text";
 import { type AskedProposal, saveText, TextChangedError } from "./save-text";
 
@@ -43,6 +51,11 @@ export interface DocumentChange {
   /** The document that is there already; a new one has none. */
   readonly document: DocumentKey | undefined;
   readonly operations: readonly EditOperation[];
+  /** The same on the document as it is by now, and what of somebody else's changes that replaces (`useNewest`). */
+  readonly against?: (now: CompanyModel) => {
+    readonly operations: readonly EditOperation[];
+    readonly since: Since;
+  };
   /** The text to write, `base` the one it takes the place of; it goes into the document's file as it is by then. */
   readonly text: { readonly path: string; readonly content: string } | undefined;
   readonly base: string | null;
@@ -86,8 +99,16 @@ export function SaveDocumentDialog(props: {
   const { currentRef, compiled, change, approves, onChanged, onSaved } = props;
   const modes: EditSubmitModes =
     approves === undefined ? props.modes : { primary: "approve", alternative: "propose" };
-  const { operations, text, more, base, document } = change;
-  const alone = operations.length === 0;
+  const { text, more, base, document } = change;
+  const newest = useNewest(compiled);
+  const compared = useMemo(() => change.against?.(newest.now.model), [change, newest.now]);
+  const operations = compared?.operations ?? change.operations;
+  const since = compared?.since ?? NOTHING_SINCE;
+  const isPaused = useSincePause(newest, since);
+  // Somebody else has made the very same change: nothing is left to save.
+  const nothing = operations.length === 0 && text === undefined;
+  const alone = operations.length === 0 && !nothing;
+  const against = document === undefined ? undefined : newest;
   const context: EditContext = useMemo(
     () => ({ role: props.writer?.role ?? null, technical: audience === "expert" }),
     [props.writer?.role, audience],
@@ -108,9 +129,10 @@ export function SaveDocumentDialog(props: {
     operations,
     ...(extraChanges === undefined ? {} : { extraChanges }),
     context,
+    newest: against,
   });
   const preview = state.status === "ready" ? state.preview : undefined;
-  const submit = useEditSubmit({ ref: currentRef, context });
+  const submit = useEditSubmit({ ref: currentRef, context, newest: against });
   // The plan is made on the newest version, which the page may not know yet: the text it replaces there has to be the
   // one the work started from, and the new one goes into the file that version names.
   const replaces =
@@ -119,19 +141,16 @@ export function SaveDocumentDialog(props: {
     text !== undefined &&
     preview !== undefined &&
     submit.submitted === undefined;
-  const newest = preview?.baseCommit ?? "";
+  const planned = preview?.baseCommit ?? "";
   const there = useQuery({
-    ...documentTextQuery(newest, document ?? "document:none"),
+    ...documentTextQuery(planned, document ?? "document:none"),
     enabled: replaces,
   });
-  const isUnknown = replaces && newest !== compiled.commit;
-  const newer = useQuery({ ...compiledQuery(newest), enabled: isUnknown });
-  const model = isUnknown ? newer.data?.model : compiled.model;
-  const declared = document === undefined ? undefined : model?.elements[document];
+  const declared = document === undefined ? undefined : newest.now.model.elements[document];
   const file = declared?.kind === "document" ? declared.file : undefined;
   const changed = replaces && there.data !== undefined && there.data.text !== base;
   const checking = replaces && (there.data === undefined || file !== path);
-  const unread = there.isError ? there : newer.isError ? newer : undefined;
+  const unread = there.isError ? there : undefined;
   useEffect(() => {
     if (!changed || document === undefined) return;
     // The page compares with what it has of this text.
@@ -196,13 +215,14 @@ export function SaveDocumentDialog(props: {
   const busy = waiting || submit.submitting || save.isPending;
   const problemOf = (error: unknown) =>
     editProblem(error, { ...context, ref: currentRef, operations: [] });
+  const failure = shownFailure(submit.problem, state);
   const failed = alone
     ? save.error === null || save.error instanceof TextChangedError
       ? undefined
       : problemOf(save.error)
     : unread !== undefined
       ? { ...problemOf(unread.error), retry: true }
-      : (submit.problem ?? (state.status === "failed" ? state.problem : undefined));
+      : failure.problem;
   const problem = typeof unsent === "object" ? unsent : failed;
   /** Whether the writer is still the one signed in; else the dialog says why nothing goes out. */
   const isWriter = async () => {
@@ -321,6 +341,7 @@ export function SaveDocumentDialog(props: {
                   hint={t("documents.write.save.titleHint", { max: PROPOSAL_TITLE_MAX })}
                   onTitle={(next) => {
                     submit.reset();
+                    newest.typed();
                     save.reset();
                     setTitle(next);
                   }}
@@ -328,6 +349,7 @@ export function SaveDocumentDialog(props: {
                 />
               )}
             </div>
+            <SinceNote newest={newest} since={since} />
             {(unsent !== undefined || problem !== undefined) && (
               <DialogAnswer>
                 {typeof unsent === "string" ? (
@@ -340,7 +362,7 @@ export function SaveDocumentDialog(props: {
                           ? undefined
                           : unsent === undefined && unread !== undefined
                             ? () => void unread.refetch()
-                            : alone || unsent !== undefined || submit.problem !== undefined
+                            : alone || unsent !== undefined || !failure.isOfPreview
                               ? () => void send(sending)
                               : retry
                       }
@@ -358,11 +380,16 @@ export function SaveDocumentDialog(props: {
                   : reviewBlockers(
                       state,
                       shownTitle,
-                      checking || changed ? "edit.submit.waitForPreview" : undefined,
+                      nothing
+                        ? "edit.submit.changeFirst"
+                        : checking || changed
+                          ? "edit.submit.waitForPreview"
+                          : undefined,
                     )
               }
               modes={modes}
               submitting={busy ? sending : undefined}
+              isPaused={isPaused}
               onCancel={close}
               onSubmit={(kind) => void send(kind)}
             />

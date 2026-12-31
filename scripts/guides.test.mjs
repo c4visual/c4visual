@@ -187,7 +187,7 @@ describe("the tour", () => {
 
   test.each([
     ["de", "Als Key-User Vertrieb", "Als Expert: Prüfung und Editor"],
-    ["en", "As the Vertrieb key user", "As Expert: review and editor"],
+    ["en", "As the key user of Sales", "As Expert: review and editor"],
   ])(
     "(%s) its KeyUser part links the KeyUser guide, its Expert part the review guide",
     (locale, keyuserPart, expertPart) => {
@@ -227,7 +227,7 @@ describe("README", () => {
     [
       "Key users",
       [
-        "getting-started/tour.md#as-the-vertrieb-key-user",
+        "getting-started/tour.md#as-the-key-user-of-sales",
         "de/getting-started/tour.md#als-key-user-vertrieb",
       ],
     ],

@@ -116,36 +116,71 @@ export function missingIn(value: DocumentValue, hasText: boolean): Missing | und
 const sameTarget = (a: DocumentTarget) => (b: DocumentTarget) =>
   a.target === b.target && a.step === b.step;
 
+/** The details that are one value, not a list. */
+export const DETAIL_FIELDS = ["name", "kind", "url"] as const;
+export type DetailField = (typeof DETAIL_FIELDS)[number];
+/** The details somebody has typed or chosen something in, whatever they say now. */
+export type TouchedDetails = ReadonlySet<DetailField>;
+
+export const changedDetails = (a: DocumentValue, b: DocumentValue): DetailField[] =>
+  DETAIL_FIELDS.filter((field) => a[field]?.trim() !== b[field]?.trim());
+
+/** Of what the person has changed, what is not there yet. */
+function toSend(
+  seed: DocumentValue,
+  value: DocumentValue,
+  now: DocumentValue,
+  touched: TouchedDetails,
+) {
+  const missing = new Set(changedDetails(now, value));
+  const mine = new Set([...changedDetails(seed, value), ...touched]);
+  return (field: DetailField) => mine.has(field) && missing.has(field);
+}
+
+/** The details that both have changed, to something else: the ones the save replaces. */
+export function replacedDetails(
+  seed: DocumentValue,
+  value: DocumentValue,
+  now: DocumentValue,
+  touched: TouchedDetails,
+): DetailField[] {
+  return changedDetails(seed, now).filter(toSend(seed, value, now, touched));
+}
+
 /**
  * The operations that bring what was changed from `seed` to `value` onto the document as it is `now`; none for a change
- * of its text alone. A place somebody else added meanwhile stays, and one they took away does not come back.
+ * of its text alone. A place somebody else added meanwhile stays, one they took away does not come back, and theirs keep their order.
  */
 export function changeOperations(
   document: DocumentKey,
   seed: DocumentValue,
   value: DocumentValue,
   now: DocumentValue = seed,
+  touched: TouchedDetails = new Set(),
 ): EditOperation[] {
   const [before, after] = [describesOf(seed.targets), describesOf(value.targets)];
   const there = describesOf(now.targets);
-  const others = there.filter((target) => !before.some(sameTarget(target)));
-  const gone = before.filter((target) => !there.some(sameTarget(target)));
-  const describes = [
-    ...after.filter((target) => !gone.some(sameTarget(target))),
-    ...others.filter((target) => !after.some(sameTarget(target))),
-  ];
+  const isIn = (all: readonly DocumentTarget[]) => (target: DocumentTarget) =>
+    all.some(sameTarget(target));
+  const same = (a: readonly DocumentTarget[], b: readonly DocumentTarget[]) =>
+    JSON.stringify(a) === JSON.stringify(b);
+  const describes = same(before, there)
+    ? after
+    : [
+        ...there.filter((target) => !isIn(before)(target) || isIn(after)(target)),
+        ...after.filter((target) => !isIn(before)(target) && !isIn(there)(target)),
+      ];
+  const isSent = toSend(seed, value, now, touched);
   const address = value.url === undefined ? undefined : documentAddress(value.url);
   return [
-    ...(value.name.trim() === seed.name.trim()
+    ...(!isSent("name")
       ? []
       : [{ op: "renameDocument", document, name: value.name.trim() } as const]),
-    ...(value.kind === seed.kind
-      ? []
-      : [{ op: "setDocumentField", document, kind: value.kind } as const]),
-    ...(address === undefined || address === seed.url
+    ...(!isSent("kind") ? [] : [{ op: "setDocumentField", document, kind: value.kind } as const]),
+    ...(address === undefined || !isSent("url") || address === now.url
       ? []
       : [{ op: "setDocumentField", document, url: address } as const]),
-    ...(JSON.stringify(before) === JSON.stringify(after)
+    ...(same(before, after) || same(describes, there)
       ? []
       : [{ op: "setDocumentField", document, describes } as const]),
   ];

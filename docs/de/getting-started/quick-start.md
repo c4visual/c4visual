@@ -75,8 +75,9 @@ Setzen Sie für beide Befehle einen anderen Port, etwa `C4V_HTTP_PORT=3100` (Pow
 1. Öffnen Sie <http://127.0.0.1:3000>. Lädt die Seite noch nicht, startet der Server noch:
    `docker compose -f compose.quickstart.yaml ps` zeigt nach einigen Sekunden `healthy`.
 2. Melden Sie sich als `admin` mit dem Passwort aus dem Log an.
-3. Die Landschaft ist leer. Drücken Sie unter ihrem Text **Beispielunternehmen laden** und bestätigen
-   Sie.
+3. Die Landschaft ist leer. Drücken Sie unter ihrem Text **Beispielunternehmen laden**, wählen Sie **Deutsch** oder **Englisch** und
+   bestätigen Sie. Namen, Prozesse und Anleitungen sind dann in dieser Sprache, und sie lässt sich später nicht ändern. Diese Seite nennt
+   die Dinge wie das deutsche.
 
 Ein paar Sekunden später zeigt die Landschaft Muster Antriebstechnik, einen erfundenen Hersteller von
 Getrieben, Getriebemotoren und Servoantrieben mit etwa 600 Beschäftigten: 20 Abteilungen entlang

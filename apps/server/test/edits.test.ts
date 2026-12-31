@@ -448,6 +448,28 @@ describe("edit routes", () => {
   );
 
   test(
+    "a preview from before the upgrade is asked for once more, and its answer commits (#1047)",
+    async () => {
+      const { server, main } = await setup();
+      const { cookie } = await sessionFor(server, [{ role: "expert" }]);
+      // What a server up to 0.6.6 gave: the engine's hash. Nobody has changed anything since.
+      const { planHash } = editPreviewOf(
+        await planEdits(server.app.models, main, [addAussendienst]),
+      );
+      const asked = await commitOf(server.app, cookie, "main", [addAussendienst], {
+        ...{ baseCommit: main, planHash },
+      });
+      expect([asked.status, asked.body.code]).toEqual([409, "ref_changed"]);
+      const { preview } = EditsChangedDetails.parse(asked.body.details);
+      expect(preview.baseCommit).toBe(main);
+      expect((await commitOf(server.app, cookie, "main", [addAussendienst], preview)).status).toBe(
+        200,
+      );
+    },
+    UPLOAD_TIMEOUT,
+  );
+
+  test(
     "what interviews and drafts store of a plan is the engine's hash, whatever stood in its files (#1047)",
     async () => {
       const { server, main } = await setup();

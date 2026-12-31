@@ -1,12 +1,12 @@
 // A server for one page whose `main` a colleague can move (#1047): it plans with the engine, as the real one does, and answers each commit with its own model.
-import type { EditPreview } from "@c4visual/api-contract";
+import type { EditPreview, FileChanges } from "@c4visual/api-contract";
 import {
   type AppliedOperations,
   applyOperations,
   type CompileResult,
   compile,
 } from "@c4visual/engine";
-import { contentIdOf, diff, type EditOperation } from "@c4visual/model";
+import { contentIdOf, diff, documentFileOf, type EditOperation } from "@c4visual/model";
 import { type ApiRequest, apiErrorResponse, json, refInfo } from "./helpers";
 import { proposal } from "./proposal-fixtures";
 
@@ -20,6 +20,12 @@ export interface Sent {
 const was = (applied: AppliedOperations, files: Files) =>
   [...applied.files.keys()].map((path) => contentIdOf(files.get(path) ?? "").slice(0, 8)).join("");
 
+/** The texts of documents are no input of the compile, only whether they are there. */
+const isText = (path: string) => path.endsWith(".md");
+const sourcesOf = (files: Files) => new Map([...files].filter(([path]) => !isText(path)));
+const documentsOf = (files: Files) =>
+  [...files].filter(([path]) => isText(path)).map(([path, text]) => documentFileOf(path, text));
+
 /** `files` is the first commit, the one the page opens with. */
 export async function twoPeople(files: Files) {
   const commits = new Map<string, { readonly files: Files; readonly result: CompileResult }>();
@@ -31,7 +37,7 @@ export async function twoPeople(files: Files) {
     made++;
     head = String(made).padStart(40, "0");
     main.commit = head;
-    commits.set(head, { files: next, result: await compile(next) });
+    commits.set(head, { files: next, result: await compile(sourcesOf(next), documentsOf(next)) });
     return head;
   };
   await add(files);
@@ -40,9 +46,12 @@ export async function twoPeople(files: Files) {
     if (found === undefined) throw new Error(`No commit ${commit}`);
     return found;
   };
-  const plan = async (operations: readonly EditOperation[]) => {
+  const plan = async (operations: readonly EditOperation[], extra?: FileChanges) => {
     const [baseCommit, base] = [head, at(head)];
-    const applied = await applyOperations(base.files, operations, { base: base.result });
+    const applied = await applyOperations(sourcesOf(base.files), operations, {
+      ...{ base: base.result, documents: documentsOf(base.files) },
+      ...(extra === undefined ? {} : { extraChanges: { upsert: extra.upsert ?? [], delete: [] } }),
+    });
     if (!applied.ok) return { refused: applied };
     const preview: EditPreview = {
       // As the server's (`commitHashOf`): with what the overwritten files held before.
@@ -69,6 +78,7 @@ export async function twoPeople(files: Files) {
   const asked: string[] = [];
   let beforePreview: (() => Promise<unknown>) | undefined;
   let isModelAway = false;
+  let isTextAway = false;
 
   const routes = async ({ method, url, body }: ApiRequest): Promise<Response | undefined> => {
     const read = /^\/api\/v1\/refs\/([^/?]+)\/(model|diagnostics)/.exec(url);
@@ -81,21 +91,43 @@ export async function twoPeople(files: Files) {
         ? json(200, { ...result, diagnostics: undefined, commit })
         : json(200, { commit, diagnostics: result.diagnostics });
     }
+    const text = /^\/api\/v1\/refs\/([^/]+)\/(documents|files)\/([^/?]+)$/.exec(url);
+    if (method === "GET" && text !== null) {
+      const commit = text[1] === "main" ? head : (text[1] ?? "");
+      const [key, { files: there, result }] = [decodeURIComponent(text[3] ?? ""), at(commit)];
+      if (isTextAway && text[1] !== "main") return apiErrorResponse(503, "service_unavailable");
+      if (text[2] === "files")
+        return json(200, { commit, path: key, content: there.get(key) ?? "" });
+      const document = Object.values(result.model.elements).find((one) => one.key === key);
+      const path = document?.kind === "document" ? (document.file ?? "") : "";
+      return json(200, {
+        ...{ document: key, commit, text: there.get(path) ?? null, pictures: [], approval: null },
+        ...{ target: null, basis: [] },
+        standing: {
+          ...{ changes: [], confirmation: null, comparable: true, noKeyUser: false, confirm: null },
+        },
+      });
+    }
     if (method !== "POST") return undefined;
-    const { operations = [], planHash } = body as {
+    const {
+      operations = [],
+      extraChanges,
+      planHash,
+    } = body as {
+      extraChanges?: FileChanges;
       operations?: EditOperation[];
       planHash?: string;
     };
     if (url.endsWith("/edits/preview")) {
       await beforePreview?.();
-      const { refused, preview } = await plan(operations);
+      const { refused, preview } = await plan(operations, extraChanges);
       if (refused === undefined) return json(200, preview);
       const { reason, params } = refused.failure;
       return apiErrorResponse(422, "invalid_edit", { index: refused.index, reason, params });
     }
     if (url.endsWith("/refs/main/edits")) {
       const parent = head;
-      const { preview, after } = await plan(operations);
+      const { preview, after } = await plan(operations, extraChanges);
       if (preview === undefined || preview.planHash !== planHash)
         return apiErrorResponse(409, "ref_changed", { preview });
       sent.push({ kind: "commit", operations });
@@ -108,7 +140,10 @@ export async function twoPeople(files: Files) {
   return {
     routes,
     refs: [main],
-    workspace: { result: at(head).result, files, commit: head },
+    workspace: {
+      ...{ result: at(head).result, files: sourcesOf(files), commit: head },
+      documents: new Map([...files].filter(([path]) => isText(path))),
+    },
     /** What was saved or sent. */
     sent,
     /** The refs and commits whose model was read. */
@@ -128,6 +163,10 @@ export async function twoPeople(files: Files) {
     /** The model of a commit cannot be read. */
     modelAway: (is: boolean) => {
       isModelAway = is;
+    },
+    /** The texts and diagrams of a commit cannot be read. */
+    textAway: (is: boolean) => {
+      isTextAway = is;
     },
     text: () => [...at(head).files.values()].join("\n"),
   };

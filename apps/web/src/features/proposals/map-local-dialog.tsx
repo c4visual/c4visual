@@ -21,14 +21,17 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../com
 import { useLocale } from "../../i18n/use-locale";
 import { useSession } from "../../lib/api";
 import { cn } from "../../lib/utils";
+import { useDeletedSince } from "../edit/deleted-since";
 import { type EditProblem, editProblemText } from "../edit/errors";
 import { type EditTextOptions, interpolate, NO_NAMES, plannedLabels } from "../edit/labels";
+import { useNewest } from "../edit/newest";
+import { NOTHING_SINCE, type Since, SinceNote, useSincePause } from "../edit/since-note";
 import type { EditSubmitKind } from "../edit/submit";
-import { type EditContext, useEditPreview, useEditSubmit } from "../edit/use-edit";
+import { type EditContext, shownFailure, useEditPreview, useEditSubmit } from "../edit/use-edit";
 import { dslPath, nameOf } from "../views/names";
 import { enumLabel, usePlainT } from "../views/text";
 import { Chip } from "../views/ui/panel";
-import type { LocalElement } from "./local-elements";
+import { type LocalElement, referencesTo } from "./local-elements";
 import {
   initialMapTarget,
   localReferenceText,
@@ -98,6 +101,9 @@ function problemText(
   });
 }
 
+const referenceId = ({ element, path }: RewrittenReference): string =>
+  `${element.key} ${path.join(".")}`;
+
 /** The dialog, kept on what it was opened on (the element leaves the list after the commit). */
 export function MapDialog(props: {
   readonly currentRef: string;
@@ -117,7 +123,24 @@ export function MapDialog(props: {
   const [target, setTarget] = useState<ElementKey | undefined>(() =>
     initialMapTarget(item, targets),
   );
-  const references = useMemo(() => rewrittenReferences(item, target), [item, target]);
+  // What refers to it by now, and what goes with it that somebody else has added since.
+  const newest = useNewest(props.target);
+  const references = useMemo(() => {
+    const there = referencesTo(newest.now.model, element.key);
+    return rewrittenReferences({ ...item, references: there }, target);
+  }, [newest.now, item, element.key, target]);
+  const known = new Set(rewrittenReferences(item, target).map(referenceId));
+  const deleted = useMemo(() => [element.key], [element.key]);
+  const gone = useDeletedSince(newest, deleted, [
+    ...new Set(
+      references.filter((one) => !known.has(referenceId(one))).map((one) => one.element.name),
+    ),
+  ]);
+  const since: Since =
+    gone.note === undefined
+      ? NOTHING_SINCE
+      : { ...NOTHING_SINCE, element: gone.note, isMapped: true };
+  const isPaused = useSincePause(newest, since);
   // The typed proposal title; until one is typed, the preview's suggestion.
   const [title, setTitle] = useState<string | undefined>(undefined);
   const [sending, setSending] = useState<EditSubmitKind>("commit");
@@ -130,12 +153,17 @@ export function MapDialog(props: {
     ref: currentRef,
     operations: target === undefined ? [] : [mapOperation(element.key, target)],
     context,
+    newest,
   });
-  const submit = useEditSubmit({ ref: currentRef, context });
+  const submit = useEditSubmit({ ref: currentRef, context, newest });
   const preview = state.status === "ready" ? state.preview : undefined;
   const textOptions: EditTextOptions = { t, locale, audience: "expert", model };
-  const problem: EditProblem | undefined =
-    submit.problem ?? (state.status === "failed" ? state.problem : undefined);
+  const { problem, isOfPreview } = shownFailure(submit.problem, state);
+  /** The person does something: a refused save is over with it. */
+  const changed = () => {
+    submit.reset();
+    newest.typed();
+  };
   const targetError = problem?.fields.some((issue) => issue.field === "target") ?? false;
 
   const close = () => {
@@ -151,7 +179,7 @@ export function MapDialog(props: {
     submit.submit(reviewSubmitRequest(kind, state, shownTitle, suggestedTitle));
   };
   const retry = () => {
-    if (submit.problem === undefined) retryPreview();
+    if (isOfPreview || submit.problem === undefined) retryPreview();
     else if (sending === "propose") submit.retryProposal();
     else send(sending);
   };
@@ -190,7 +218,7 @@ export function MapDialog(props: {
                   aria-invalid={targetError}
                   onChange={(event) => {
                     const value = event.currentTarget.value;
-                    submit.reset();
+                    changed();
                     setTarget(value === NONE ? undefined : (value as ElementKey));
                   }}
                   className="box-border min-h-10 rounded-lg border border-border-input bg-surface px-2.5 text-sm text-text aria-[invalid=true]:border-error-line"
@@ -228,7 +256,7 @@ export function MapDialog(props: {
                   <ul className="flex flex-col gap-1.5">
                     {references.map((reference) => (
                       <ReferenceRow
-                        key={`${reference.element.key} ${reference.path.join(".")}`}
+                        key={referenceId(reference)}
                         reference={reference}
                         local={element}
                         target={target}
@@ -271,7 +299,7 @@ export function MapDialog(props: {
                 <ReviewProposalSection
                   title={shownTitle}
                   onTitle={(next) => {
-                    submit.reset();
+                    changed();
                     setTitle(next);
                   }}
                   disabled={submit.submitting}
@@ -279,6 +307,7 @@ export function MapDialog(props: {
               )}
               <DialogNote>{t("proposals.local.map.note")}</DialogNote>
             </div>
+            <SinceNote newest={newest} since={since} />
             {problem !== undefined && (
               <DialogAnswer>
                 <ReviewProblem retry={problem.retry === true ? retry : undefined}>
@@ -290,6 +319,7 @@ export function MapDialog(props: {
               blockers={blockers}
               modes={modes}
               submitting={submit.submitting ? sending : undefined}
+              isPaused={isPaused}
               labels={{
                 commit: {
                   idle: "proposals.local.map.submit",

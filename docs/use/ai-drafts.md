@@ -105,7 +105,7 @@ person reads it. Whoever reviews it sees **Drafted with AI**.
 
 ## An example: purchasing gets a new ERP
 
-In the scenario `scenario/soll-2027` of the demo company, purchasing creates its orders in a new ERP. The instruction *Bestellung anlegen* and its
+In the scenario `scenario/soll-2027` of the demo company, purchasing creates its orders in a new ERP. The instruction *Bestellung anlegen* (*Create a purchase order* in the English demo company) and its
 test case still describe the old one. A key user of purchasing has both revised, without a file. The AI takes from the model that the new ERP passes
 each order on to today's ERP. It leaves the rest open:
 

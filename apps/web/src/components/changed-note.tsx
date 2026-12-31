@@ -31,6 +31,8 @@ export function Changes(props: { readonly all: readonly Change[]; readonly child
   );
 }
 
+const FIELDS = "input:not([type=radio], [type=checkbox]), textarea, select, [contenteditable=true]";
+
 /** Long enough for the second half of a double click, short enough for whoever has read the note. */
 const PAUSE_MS = 1000;
 
@@ -51,7 +53,8 @@ export function usePause(since: unknown): boolean {
 /**
  * The box of what somebody else has changed, in the look of a document whose step has changed: something has just happened, unlike what the grey notes of the same window say. `title`: what did not happen.
  * `isInPage`: in a form on a page, which has its own margins, and not above the buttons of a dialog.
- * `refusal`: with each one it gets the focus, since the button that was pressed does something else from now on. Without one it leaves the focus with whoever is typing.
+ * `refusal`: with each one it gets the focus, since the button that was pressed does something else from now on. Without one it leaves the focus where it is, and never takes it out of a field:
+ * what somebody types on would go nowhere.
  */
 export function ChangedNote(props: {
   readonly title: string;
@@ -62,7 +65,8 @@ export function ChangedNote(props: {
   const { refusal } = props;
   const note = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (refusal) note.current?.focus();
+    const isInField = document.activeElement?.matches(FIELDS) === true;
+    if (refusal && !isInField) note.current?.focus();
   }, [refusal]);
   const Around = props.isInPage === true ? Fragment : DialogAnswer;
   return (
