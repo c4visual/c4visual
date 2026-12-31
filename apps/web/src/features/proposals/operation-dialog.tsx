@@ -8,7 +8,7 @@
  * and what they show above the gate.
  */
 
-import type { DocumentKey, EditOperation } from "@c4visual/model";
+import type { CompanyModel, DocumentKey, EditOperation } from "@c4visual/model";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DialogAnswer, DialogSection } from "../../components/dialog-parts";
@@ -19,7 +19,9 @@ import { useAudience } from "../../preferences/audience-provider";
 import { LastDocumentsQuestion, useLastDocuments } from "../documents/last-documents";
 import { type EditProblem, editProblemText } from "../edit/errors";
 import type { EditTextOptions } from "../edit/labels";
+import { useNewest } from "../edit/newest";
 import { editPreviewText, MAX_PANEL_SUMMARIES, shownSummaries } from "../edit/preview-text";
+import { NOTHING_SINCE, type Since, SinceNote, useSincePause } from "../edit/since-note";
 import type { EditSubmitKind, EditSubmitModes, EditSubmitted } from "../edit/submit";
 import { type EditContext, useEditPreview, useEditSubmit } from "../edit/use-edit";
 import type { Compiled } from "../views/compiled";
@@ -47,8 +49,16 @@ function unansweredDocuments(problem: EditProblem): readonly DocumentKey[] | und
 export function OperationDialog(props: {
   readonly currentRef: string;
   readonly compiled: Compiled;
-  /** The change, or `undefined` while what it needs is not filled in. */
-  readonly operation: EditOperation | undefined;
+  /**
+   * The change, or `undefined` while what it needs is not filled in; a function where it depends on what somebody else
+   * has changed since the dialog was opened (`now`: the newest model, `useNewest`).
+   */
+  readonly operation:
+    | EditOperation
+    | undefined
+    | ((now: CompanyModel) => EditOperation | undefined);
+  /** What of somebody else's changes goes with it, said before the save. */
+  readonly since?: (now: CompanyModel) => Since;
   /** The fields are filled in and say what is there already; otherwise something is missing in them. */
   readonly unchanged?: boolean;
   readonly title: string;
@@ -84,19 +94,27 @@ export function OperationDialog(props: {
   // The documents the server asks about: they would lose their last `describes` line (#562). The operation carries the
   // answer once every one of them has it; until then it is refused and names them.
   const { asked, answers, answer, ask, onAnswer } = useLastDocuments();
+  const newest = useNewest(compiled);
+  const operation =
+    typeof props.operation === "function" ? props.operation(newest.now.model) : props.operation;
+  const compared =
+    typeof props.operation === "function" || props.since !== undefined ? newest : undefined;
   const { state, retry } = useEditPreview({
     ref: currentRef,
     operations:
-      props.operation === undefined
+      operation === undefined
         ? []
-        : [answer === undefined ? props.operation : { ...props.operation, ...answer }],
+        : [answer === undefined ? operation : { ...operation, ...answer }],
     context,
+    newest: compared,
   });
   const refused = state.status === "failed" ? unansweredDocuments(state.problem) : undefined;
   useEffect(() => {
     if (refused !== undefined) ask(refused.map((key) => ({ key })));
   }, [refused, ask]);
-  const submit = useEditSubmit({ ref: currentRef, context });
+  const submit = useEditSubmit({ ref: currentRef, context, newest: compared });
+  const since = props.since?.(newest.now.model) ?? NOTHING_SINCE;
+  const isPaused = useSincePause(newest, since);
   // The typed proposal title; until one is typed, the preview's suggestion.
   const [title, setTitle] = useState<string | undefined>(undefined);
   const [sending, setSending] = useState<EditSubmitKind>(modes.primary);
@@ -196,6 +214,7 @@ export function OperationDialog(props: {
                 />
               )}
             </div>
+            <SinceNote newest={newest} since={since} />
             {problem !== undefined && (
               <DialogAnswer>
                 <ReviewProblem retry={problem.retry === true ? retry : undefined}>
@@ -207,7 +226,7 @@ export function OperationDialog(props: {
               blockers={reviewBlockers(
                 state,
                 shownTitle,
-                props.operation === undefined
+                operation === undefined
                   ? props.unchanged === true
                     ? "edit.submit.changeFirst"
                     : "edit.submit.fillFields"
@@ -217,6 +236,7 @@ export function OperationDialog(props: {
               )}
               modes={modes}
               submitting={busy ? sending : undefined}
+              isPaused={isPaused}
               onCancel={close}
               onSubmit={send}
             />

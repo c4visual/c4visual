@@ -316,6 +316,36 @@ describe("import routes", () => {
   );
 
   test(
+    "a value that somebody else has changed since the preview is not replaced unasked (#1047)",
+    async () => {
+      const { server, main } = await serverOn();
+      const { cookie } = await sessionFor(server, [{ role: "expert" }]);
+      const file = xlsx([
+        {
+          name: "Systeme",
+          data: table([
+            ["ID", "Name", "Hersteller"],
+            ["erp", "ERP", "Muster AG"],
+          ]),
+        },
+      ]);
+      const vendor = (name: string) => (BASE[SYSTEMS] ?? "").replace("Alt AG", name);
+      const seen = ImportPreview.parse((await preview(server.app, { cookie }, "main", file)).body);
+      expect(seen.operations).toBe(1);
+      await writeCommit(server.repoPath, {
+        ref: "main",
+        parent: main,
+        files: { [SYSTEMS]: vendor("Neu AG") },
+      });
+      const answer = await commit(server.app, { cookie }, "main", seen, file);
+      expect([answer.status, answer.body.code]).toEqual([409, "ref_changed"]);
+      const { preview: fresh } = ImportChangedDetails.parse(answer.body.details);
+      expect((await commit(server.app, { cookie }, "main", fresh, file)).status).toBe(200);
+    },
+    UPLOAD_TIMEOUT,
+  );
+
+  test(
     "more than 500 operations: the preview counts them, the submit is 413 naming the limit",
     async () => {
       const { server, main } = await serverOn();

@@ -2989,6 +2989,7 @@
       "proposalChanged": "The proposal {{ref}} has changed in the meantime. Check the preview again.",
       "proposalNotOpen": "{{ref}} is closed and takes no more changes.",
       "refChanged": "{{ref}} has changed in the meantime. Check the new preview and confirm again.",
+      "refMoves": "{{ref}} keeps changing at the moment. Wait a little, then try again.",
       "refNotFound": "The version {{ref}} does not exist.",
       "tooLarge": "The change is too large.",
       "tooMany": "At most {{max}} changes at once. Send part of them, then the rest.",
@@ -3144,6 +3145,7 @@
         "name": "Name",
         "newRole": "New role",
         "noMoreSystems": "All systems are listed already.",
+        "none": "not given",
         "ownerHint": "IT records ownership in the catalog.",
         "remove": "Remove role",
         "removed": "will be removed",
@@ -3259,6 +3261,11 @@
       "committedDescription": "{{ref}} is now at {{commit}}.",
       "proposal": "Proposal sent",
       "proposalDescription": "#{{number}} “{{title}}” waits for review. You find it under “My proposals”. Until it is accepted, My area shows {{ref}}."
+    },
+    "since": {
+      "deleted": "Deleting takes this away as well.",
+      "replaces": "Your change replaces it.",
+      "title": "Somebody has changed something here meanwhile"
     },
     "submit": {
       "answerDocuments": "Decide about the documents first",

@@ -29,6 +29,7 @@ import type { EditFormDefinition } from "./edit-form";
 import { blocker, ErrorNote, fieldId, ProblemNote, place } from "./edit-panel";
 import { type EditProblem, editProblemText } from "./errors";
 import { type EditTextOptions, NO_NAMES, plannedLabels } from "./labels";
+import type { Newest } from "./newest";
 import { type OpenFormEntry, useOpenForm } from "./one-form";
 import { PreviewStatus } from "./preview-status";
 import {
@@ -71,6 +72,8 @@ export interface SectionEditInput {
    * operations.
    */
   readonly changed?: boolean;
+  /** The states the form compares (`useNewest`), for one that says what somebody else has changed. */
+  readonly newest?: Newest;
 }
 
 /**
@@ -111,13 +114,14 @@ export function useSectionEdit(input: SectionEditInput): SectionEditState {
   const { t } = useTranslation();
   const { locale } = useLocale();
   const { audience } = useAudience();
-  const { ref, operations, context, model } = input;
-  const submit = useEditSubmit({ ref, context });
+  const { ref, operations, context, model, newest } = input;
+  const submit = useEditSubmit({ ref, context, newest });
   const preview = useEditPreview({
     ref,
     operations,
     context,
     enabled: input.open && submit.submitted === undefined,
+    newest,
   });
   const [sending, setSending] = useState<EditSubmitKind>(input.primary ?? "propose");
   const { openForm } = input;
@@ -327,6 +331,8 @@ export function SectionEditFooter(props: {
   readonly edit: SectionEditState;
   /** The form's own line for the delta, instead of `sectionDeltaLine`. */
   readonly sentence?: string | undefined;
+  /** What somebody else has changed was said a moment ago (`usePause`). */
+  readonly isPaused?: boolean;
   readonly onCancel: () => void;
 }) {
   const { t } = useTranslation();
@@ -334,7 +340,8 @@ export function SectionEditFooter(props: {
   const { text } = edit;
   const reason = blocker(edit.state, edit.problem, false);
   const busy = edit.submitting !== undefined;
-  const disabled = edit.state.status !== "ready" || reason !== undefined || busy;
+  const disabled =
+    edit.state.status !== "ready" || reason !== undefined || busy || props.isPaused === true;
   const primary = SUBMIT_LABELS[modes.primary];
   const line =
     text === undefined ? undefined : (props.sentence ?? sectionDeltaLine(text, edit.options));
