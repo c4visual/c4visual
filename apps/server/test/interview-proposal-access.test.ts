@@ -4,6 +4,7 @@ import {
   ProposalDetail,
   ProposalReview,
   ProposalsResponse,
+  REPEAT_HEADER,
   ROUTES,
 } from "@c4visual/api-contract";
 import { eq } from "drizzle-orm";
@@ -133,6 +134,25 @@ async function setup() {
     },
   };
 }
+
+test("a comment told again by the memory of saves, and the question how it ended, stay out of every cache (#1002)", async () => {
+  const f = await setup();
+  const id = await f.bind(2, f.expert);
+  const key = randomUUID();
+  const send = () =>
+    f.server.app.inject({
+      method: "POST",
+      url: route(id, "/comments"),
+      headers: { cookie: f.expert.cookie, [REPEAT_HEADER]: key },
+      payload: { body: "Test comment" },
+    });
+  const [first, again] = [await send(), await send()];
+  const asked = await f.get(`/api/v1/requests/${key}`, f.expert.cookie);
+  expect([first, again, asked].map((one) => one.statusCode)).toEqual([201, 201, 200]);
+  expect(again.json()).toEqual(first.json());
+  expect(asked.json().body).toEqual(first.json());
+  for (const one of [first, again, asked]) expect(one.headers["cache-control"]).toBe("no-store");
+});
 
 test("role-less invitee reads only the canonical submitted open proposal, with no workspace grant or AI requirement", async () => {
   const f = await setup();

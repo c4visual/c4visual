@@ -124,7 +124,7 @@ describe("the memory of saves", () => {
     const [others, extra] = [gate<string>(), gate<string>()];
     const many = REPEAT_LIMITS.all + 1;
     const running = Array.from({ length: many }, (_, at) =>
-      memory.run(keyOf(at, { userId: `person ${at % 7}` }), 200, () => others.promise),
+      memory.run(keyOf(at), 200, () => others.promise),
     );
     let runs = 0;
     const save = () =>
@@ -154,10 +154,12 @@ describe("the memory of saves", () => {
     const memory = new RequestMemory();
     const long = gate<string>();
     const first = memory.run(keyOf(0), 200, () => long.promise);
-    for (let at = 1; at <= REPEAT_LIMITS.perPerson; at++)
+    for (let at = 1; at < REPEAT_LIMITS.perPerson; at++)
       await memory.run(keyOf(at), 200, async () => at);
     long.resolve("the long one");
     await first;
+    // One more than there is room for.
+    await memory.run(keyOf(REPEAT_LIMITS.perPerson), 200, async () => "one more");
     expect(await memory.outcome(keyOf(0))).toMatchObject({ body: "the long one" });
     expect(await memory.outcome(keyOf(1))).toBeUndefined();
     expect(await memory.outcome(keyOf(2))).toMatchObject({ body: 2 });
