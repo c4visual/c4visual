@@ -144,6 +144,8 @@ test("every workflow job asks for these runners only while CI_RUNNER is self-hos
   // hosted runners can run.
   const expected = {
     "ci.yml verify": runner,
+    "ci.yml web": runner,
+    "ci.yml verified": runner,
     "ci.yml server": runner,
     "ci.yml server-tests": runner,
     "ci.yml docker": runner,

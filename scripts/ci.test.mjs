@@ -8,15 +8,17 @@
 //   system packages;
 // - on pull requests to the public repository only, the job `dco` checks that every commit is
 //   signed off by its author (scripts/dco.mjs, CONTRIBUTING.md);
-// - on `main`, the jobs `verify` and `server` together run what `pnpm typecheck` and `pnpm test`
-//   run: the server's tests in a job of their own, everything else in `verify`;
+// - on `main`, the jobs `verify`, `web` and `server` together run what `pnpm typecheck` and `pnpm test`
+//   run: the web app's and the server's tests in jobs of their own, everything else in `verify`;
+// - `verified`, the required check "Lint, typecheck, test, licenses", is green only when `verify` and
+//   `web` are;
 // - `server` runs its test files in two halves, each file in exactly one, and `server-tests`, the
 //   required check "Server tests", is green only when both halves are;
 // - every test step is capped at one runner's share of the machine: turbo's `--concurrency`
 //   times Vitest's `--maxWorkers` stays within its 32 threads divided by the runners;
 // - a pull request runs what scripts/ci-scope.mjs decides: the affected packages through
 //   `turbo --affected` against its base, the packages whose turbo.json names a changed file outside
-//   them through the scope's `filter`, and no server, docker and e2e when it changes only
+//   them through the scope's `filter`, and no web, server, docker and e2e when it changes only
 //   docs;
 // - the jobs `docker` and `e2e` build the image themselves through the root scripts `docker-smoke`
 //   and `e2e`, with each runner's Docker daemon keeping the layer cache, which their last step
@@ -72,10 +74,13 @@ const jobIds = block("jobs")
   .filter(Boolean);
 
 /** The jobs that test the scope of a run on Linux; `windows` and `dco` are extra checks. */
-const LINUX_JOBS = ["verify", "server", "docker", "e2e", "kubernetes", "extension"];
+const LINUX_JOBS = ["verify", "web", "server", "docker", "e2e", "kubernetes", "extension"];
 
 /** The required check "Server tests": it judges the two halves of `server` and tests nothing itself. */
 const SERVER_CHECK = "server-tests";
+
+/** The required check "Lint, typecheck, test, licenses": it judges `verify` and `web` and tests nothing itself. */
+const VERIFY_CHECK = "verified";
 
 /** The lines of one job: from its key up to the next job or comment. */
 function job(id) {
@@ -138,6 +143,7 @@ test("a draft pull request runs no job until it is marked ready for review", () 
     ...Object.fromEntries(LINUX_JOBS.map((id) => [id, DRAFT_SKIP])),
     // Also after a failed or cancelled half, but not on a draft.
     [SERVER_CHECK]: `always() && (${DRAFT_SKIP})`,
+    [VERIFY_CHECK]: `always() && (${DRAFT_SKIP})`,
     // Only on GitHub-hosted runners.
     windows: `vars.CI_RUNNER != 'self-hosted' && (${DRAFT_SKIP})`,
     // Only on a ready pull request to the public repository.
@@ -146,8 +152,10 @@ test("a draft pull request runs no job until it is marked ready for review", () 
 });
 
 test("every Linux job runs where CI_RUNNER says: the self-hosted runners or ubuntu-latest", () => {
-  expect(jobIds.toSorted()).toEqual([...LINUX_JOBS, SERVER_CHECK, "windows", "dco"].sort());
-  for (const id of [...LINUX_JOBS, SERVER_CHECK, "dco"]) {
+  expect(jobIds.toSorted()).toEqual(
+    [...LINUX_JOBS, SERVER_CHECK, VERIFY_CHECK, "windows", "dco"].sort(),
+  );
+  for (const id of [...LINUX_JOBS, SERVER_CHECK, VERIFY_CHECK, "dco"]) {
     expect(/^ {4}runs-on: (.+)$/m.exec(job(id))?.[1], id).toBe(RUNNER);
   }
   // The Windows check needs a Windows machine, which only GitHub hosts.
@@ -218,19 +226,23 @@ const NOT_DOCS = "steps.scope.outputs.scope != 'docs'";
 /** The scope's filter selects the packages that read a changed file outside them. */
 const FILTERED = `${AFFECTED} && steps.scope.outputs.filter != ''`;
 const SERVER_READS = "contains(steps.scope.outputs.filter, '--filter=@c4visual/server')";
+const WEB_READS = "contains(steps.scope.outputs.filter, '--filter=@c4visual/web')";
 
-/** The CI test commands: everything but the server in `verify`, the server in `server`. */
-const TEST = "pnpm turbo run test --concurrency=2 --filter=!@c4visual/server -- --maxWorkers=2";
+/** The CI test commands: the web app in `web`, the server in `server`, everything else in `verify`. */
+const TEST =
+  "pnpm turbo run test --concurrency=2 --filter=!@c4visual/server --filter=!@c4visual/web -- --maxWorkers=2";
 const TEST_AFFECTED =
-  "pnpm turbo run test --affected --concurrency=2 --filter=!@c4visual/server -- --maxWorkers=2";
+  "pnpm turbo run test --affected --concurrency=2 --filter=!@c4visual/server --filter=!@c4visual/web -- --maxWorkers=2";
 const TEST_READS =
-  "pnpm turbo run test $FILTER --concurrency=2 --filter=!@c4visual/server -- --maxWorkers=2";
+  "pnpm turbo run test $FILTER --concurrency=2 --filter=!@c4visual/server --filter=!@c4visual/web -- --maxWorkers=2";
 const TEST_SCRIPTS = "pnpm exec vitest run --dir scripts --maxWorkers=4";
 const TEST_CLI_WINDOWS = "pnpm --filter @c4visual/cli exec vitest run --maxWorkers=4";
 const TEST_SERVER =
   "pnpm turbo run test --filter=@c4visual/server -- --maxWorkers=4 --shard=$SHARD";
 const TEST_SERVER_AFFECTED =
   "pnpm turbo run test --affected --filter=@c4visual/server -- --maxWorkers=4 --shard=$SHARD";
+const TEST_WEB = "pnpm turbo run test --filter=@c4visual/web -- --maxWorkers=4";
+const TEST_WEB_AFFECTED = "pnpm turbo run test --affected --filter=@c4visual/web -- --maxWorkers=4";
 
 test("main runs what `pnpm typecheck` and `pnpm test` run, also when the scope is missing", () => {
   const verify = job("verify");
@@ -246,10 +258,13 @@ test("main runs what `pnpm typecheck` and `pnpm test` run, also when the scope i
   expect(step(verify, "Test scripts")).toContain(
     `C4V_RELEASE_HISTORY: ${expression("github.repository == 'c4visual/c4visual' && 'required' || ''")}`,
   );
-  // The server's tests, the one package `verify` leaves out.
+  // The server's and the web app's tests, the two packages `verify` leaves out.
   const server = job("server");
   expect(run(server, "Test the server")).toBe(TEST_SERVER);
   expect(condition(server, "Test the server")).toBe(FULL);
+  const web = job("web");
+  expect(run(web, "Test the web app")).toBe(TEST_WEB);
+  expect(condition(web, "Test the web app")).toBe(FULL);
   expect(root.scripts.typecheck).toBe("turbo run typecheck");
   expect(root.scripts.test).toBe("turbo run test && vitest run --dir scripts");
 });
@@ -265,6 +280,12 @@ test("a pull request tests the affected packages against its base, and always th
       "Test the server if the pull request affects it",
       TEST_SERVER_AFFECTED,
       `${AFFECTED} && !${SERVER_READS}`,
+    ],
+    [
+      job("web"),
+      "Test the web app if the pull request affects it",
+      TEST_WEB_AFFECTED,
+      `${AFFECTED} && !${WEB_READS}`,
     ],
   ];
   for (const [text, name, command, when] of steps) {
@@ -293,17 +314,30 @@ test("a pull request also tests the packages that read a changed file outside th
   const serverName = "Test the server if the pull request changes a file its tests read";
   expect(run(server, serverName)).toBe(TEST_SERVER);
   expect(condition(server, serverName)).toBe(`${AFFECTED} && ${SERVER_READS}`);
+  // The web app the same way.
+  const web = job("web");
+  const webName = "Test the web app if the pull request changes a file its tests read";
+  expect(run(web, webName)).toBe(TEST_WEB);
+  expect(condition(web, webName)).toBe(`${AFFECTED} && ${WEB_READS}`);
 });
 
-test("verify and server split the package tests: the server's in server, every other in verify", () => {
+test("verify, web and server split the package tests: each package's run in exactly one of them", () => {
   // turbo's filters: `!` leaves a package out, `--affected` narrows both to what the PR changes.
   for (const command of [TEST, TEST_AFFECTED, TEST_READS]) {
-    expect(command.match(/--filter=\S+/g), command).toEqual(["--filter=!@c4visual/server"]);
+    expect(command.match(/--filter=\S+/g), command).toEqual([
+      "--filter=!@c4visual/server",
+      "--filter=!@c4visual/web",
+    ]);
+  }
+  for (const command of [TEST_WEB, TEST_WEB_AFFECTED]) {
+    expect(command.match(/--filter=\S+/g), command).toEqual(["--filter=@c4visual/web"]);
   }
   for (const command of [TEST_SERVER, TEST_SERVER_AFFECTED]) {
     expect(command.match(/--filter=\S+/g), command).toEqual(["--filter=@c4visual/server"]);
   }
-  expect(JSON.parse(read("apps/server/package.json")).name).toBe("@c4visual/server");
+  // A name that no package has would leave nothing out, or test nothing.
+  for (const app of ["server", "web"])
+    expect(JSON.parse(read(`apps/${app}/package.json`)).name).toBe(`@c4visual/${app}`);
   // No other step runs a package's tests.
   const testSteps = [...ci.matchAll(/^ {8}run: (.*\b(?:turbo run [^-]*\btest\b|vitest run).*)$/gm)];
   expect(testSteps.map((match) => match[1]).sort()).toEqual(
@@ -318,6 +352,9 @@ test("verify and server split the package tests: the server's in server, every o
       TEST_SERVER,
       TEST_SERVER,
       TEST_SERVER_AFFECTED,
+      TEST_WEB,
+      TEST_WEB,
+      TEST_WEB_AFFECTED,
     ].sort(),
   );
 });
@@ -395,6 +432,32 @@ test("the required check Server tests is green only when both halves are", () =>
   expect(job("server")).toMatch(/^ {4}timeout-minutes: 15$/m);
 });
 
+test("the required check Lint, typecheck, test, licenses is green only when verify and web are", () => {
+  const check = job(VERIFY_CHECK);
+  // The name branch protection and the release's gate know, on a draft another one (see "Server tests").
+  expect(/^ {4}name: (.+)$/m.exec(check)?.[1]).toBe(
+    expression(
+      "github.event.pull_request.draft && 'Lint, typecheck, test, licenses (draft)' || 'Lint, typecheck, test, licenses'",
+    ),
+  );
+  expect(job("verify")).toMatch(/^ {4}name: Lint, typecheck, package tests, licenses$/m);
+  expect(job("web")).toMatch(/^ {4}name: Web tests$/m);
+  expect(check).toMatch(/^ {4}needs: \[verify, web\]$/m);
+  const judge = step(check, "Both jobs passed");
+  for (const [name, id] of [
+    ["VERIFY", "verify"],
+    ["WEB", "web"],
+  ])
+    expect(judge).toContain(`          ${name}: ${expression(`needs.${id}.result`)}\n`);
+  expect(judge).toMatch(/\n {10}test "\$VERIFY" = success && test "\$WEB" = success\n*$/);
+  expect(check).not.toMatch(/continue-on-error|^ {8}if:/m);
+  for (const id of ["verify", "web"]) {
+    expect(job(id), id).not.toContain("continue-on-error");
+    // The limit is not raised, and nothing is tried again.
+    expect(job(id), id).toMatch(/^ {4}timeout-minutes: 15$/m);
+  }
+});
+
 test("every test step stays within one runner's share of the machine's threads", () => {
   // The machine's threads (an i9-13900K, docs/process/ci-runner.md, ADR-0020) and the runners that
   // share them. The doc is not read here: a change to it alone stays in the scope docs.
@@ -409,6 +472,8 @@ test("every test step stays within one runner's share of the machine's threads",
     TEST_SCRIPTS,
     TEST_SERVER,
     TEST_SERVER_AFFECTED,
+    TEST_WEB,
+    TEST_WEB_AFFECTED,
   ]) {
     const workers = Number(/--maxWorkers=(\d+)\b/.exec(command)?.[1]);
     expect(workers, command).toBeGreaterThan(0);
@@ -439,12 +504,11 @@ test("every Linux job computes the scope itself and sees the PR's base: two comm
   }
 });
 
-test("docs-only pull requests skip the steps of server, docker and e2e, which then report success", () => {
-  const server = job("server");
-  for (const name of ["Enable corepack (pnpm version from package.json)", "Install"]) {
-    expect(condition(server, name), name).toBe(NOT_DOCS);
-  }
-  // Its three test steps run in the scopes `full` and `affected` only (checked above).
+test("docs-only pull requests skip the steps of web, server, docker and e2e, which then report success", () => {
+  for (const id of ["web", "server"])
+    for (const name of ["Enable corepack (pnpm version from package.json)", "Install"])
+      expect(condition(job(id), name), `${id}: ${name}`).toBe(NOT_DOCS);
+  // Their three test steps run in the scopes `full` and `affected` only (checked above).
   const docker = job("docker");
   expect(condition(docker, "Build the image and smoke-test compose.yaml")).toBe(NOT_DOCS);
   expect(condition(docker, "Parse the dbt fixture project")).toBe(NOT_DOCS);
@@ -460,7 +524,7 @@ test("docs-only pull requests skip the steps of server, docker and e2e, which th
   expect(condition(e2e, "Upload the Playwright report")).toBe("failure()");
   // The jobs themselves always run once the PR is ready: the only job-level condition is the draft
   // skip (a skipped job counts as passed, so a draft never blocks anything either).
-  for (const id of ["server", "docker", "e2e"]) {
+  for (const id of ["web", "server", "docker", "e2e"]) {
     const conditions = job(id).match(/^ {4}if: .*$/gm) ?? [];
     expect(conditions, id).toEqual([
       "    if: github.event_name != 'pull_request' || !github.event.pull_request.draft",

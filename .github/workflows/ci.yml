@@ -39,10 +39,13 @@ concurrency:
 # or `docs`). Its checkout is GitHub's merge commit; two commits deep, it has the PR's base too.
 # Every test job computes the scope itself in its first step, so no job waits for another one: on
 # a docs-only PR, server, docker and e2e end green after that step, and the PR stays mergeable.
-# Only `server-tests` waits: it is the required check for the two halves of `server`.
+# Only two wait, the required checks for work done in several jobs: `verified` for `verify` and `web`,
+# `server-tests` for the two halves of `server`.
 jobs:
+  # Everything but the tests of the web app (`web`) and the server (`server`). Its name is not the required
+  # one: that is `verified`, below.
   verify:
-    name: Lint, typecheck, test, licenses
+    name: Lint, typecheck, package tests, licenses
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ${{ vars.CI_RUNNER == 'self-hosted' && fromJSON('["self-hosted", "c4visual"]') || 'ubuntu-latest' }}
     timeout-minutes: 15
@@ -88,7 +91,7 @@ jobs:
         run: pnpm lint
 
       # Scope `full` (and whenever the scope is missing): what `pnpm typecheck` and `pnpm test` run
-      # locally, except the server's tests, which have the job `server`. The test steps are
+      # locally, except the web app's and the server's tests (jobs `web`, `server`). The test steps are
       # capped at one runner's share of the machine (docs/process/ci-runner.md): four runners
       # share its 32 threads, so at most 2 packages at a time with at most 4 Vitest workers each.
       - name: Typecheck
@@ -97,7 +100,7 @@ jobs:
 
       - name: Test
         if: steps.scope.outputs.scope != 'affected' && steps.scope.outputs.scope != 'docs'
-        run: pnpm turbo run test --concurrency=2 --filter=!@c4visual/server -- --maxWorkers=2
+        run: pnpm turbo run test --concurrency=2 --filter=!@c4visual/server --filter=!@c4visual/web -- --maxWorkers=2
 
       # Scope `affected`: the packages the PR changes and their dependents, against its base. Lint is
       # `biome check .` at the root (no package has a lint task), so it runs in its own step above.
@@ -111,7 +114,7 @@ jobs:
         if: steps.scope.outputs.scope == 'affected'
         env:
           TURBO_SCM_BASE: ${{ steps.scope.outputs.base }}
-        run: pnpm turbo run test --affected --concurrency=2 --filter=!@c4visual/server -- --maxWorkers=2
+        run: pnpm turbo run test --affected --concurrency=2 --filter=!@c4visual/server --filter=!@c4visual/web -- --maxWorkers=2
 
       # Scope `affected` with a filter: the packages whose own turbo.json names a changed file
       # outside them (the language specification and the glossary for i18n ...), which
@@ -120,7 +123,7 @@ jobs:
         if: steps.scope.outputs.scope == 'affected' && steps.scope.outputs.filter != ''
         env:
           FILTER: ${{ steps.scope.outputs.filter }}
-        run: pnpm turbo run test $FILTER --concurrency=2 --filter=!@c4visual/server -- --maxWorkers=2
+        run: pnpm turbo run test $FILTER --concurrency=2 --filter=!@c4visual/server --filter=!@c4visual/web -- --maxWorkers=2
 
       # Every scope: the tests in scripts/ (they pin docs and configs), the rest of `pnpm test`.
       # C4V_RELEASE_HISTORY: here the last release's tag has to be in the history, so the check of
@@ -180,7 +183,73 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # The server's tests in a job of their own: the longest package test, which also starts
+  # The web app's tests in a job of their own (#994). In `verify` they took more than half of the step
+  # `Test`: they started after three to five minutes, ran on alone with half of the processors, and on a slow
+  # runner the job was stopped by its 15 minutes with every test passed. The web app's typecheck stays in
+  # `verify`.
+  web:
+    name: Web tests
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ${{ vars.CI_RUNNER == 'self-hosted' && fromJSON('["self-hosted", "c4visual"]') || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    env:
+      COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+
+      # A docs-only pull request skips the steps below; the job then reports success.
+      - name: Scope
+        id: scope
+        run: node scripts/ci-scope.mjs "$GITHUB_EVENT_NAME" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Enable corepack (pnpm version from package.json)
+        if: steps.scope.outputs.scope != 'docs'
+        run: corepack enable
+
+      - name: Install
+        if: steps.scope.outputs.scope != 'docs'
+        run: pnpm install --frozen-lockfile
+
+      # The three steps are those of the job `server`, which explains them.
+      - name: Test the web app
+        if: steps.scope.outputs.scope != 'affected' && steps.scope.outputs.scope != 'docs'
+        run: pnpm turbo run test --filter=@c4visual/web -- --maxWorkers=4
+
+      - name: Test the web app if the pull request affects it
+        if: steps.scope.outputs.scope == 'affected' && !contains(steps.scope.outputs.filter, '--filter=@c4visual/web')
+        env:
+          TURBO_SCM_BASE: ${{ steps.scope.outputs.base }}
+        run: pnpm turbo run test --affected --filter=@c4visual/web -- --maxWorkers=4
+
+      - name: Test the web app if the pull request changes a file its tests read
+        if: steps.scope.outputs.scope == 'affected' && contains(steps.scope.outputs.filter, '--filter=@c4visual/web')
+        run: pnpm turbo run test --filter=@c4visual/web -- --maxWorkers=4
+
+  # The required check for `verify` and `web` (branch protection, REQUIRED_CI in scripts/release.mjs), under the
+  # name the two had as one job. `always()` and the other name on a draft: see `server-tests`.
+  verified:
+    name: ${{ github.event.pull_request.draft && 'Lint, typecheck, test, licenses (draft)' || 'Lint, typecheck, test, licenses' }}
+    needs: [verify, web]
+    if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
+    runs-on: ${{ vars.CI_RUNNER == 'self-hosted' && fromJSON('["self-hosted", "c4visual"]') || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    steps:
+      - name: Both jobs passed
+        env:
+          VERIFY: ${{ needs.verify.result }}
+          WEB: ${{ needs.web.result }}
+        run: |
+          echo "Lint, typecheck, package tests, licenses: $VERIFY"
+          echo "Web tests: $WEB"
+          test "$VERIFY" = success && test "$WEB" = success
+
+  # The server's tests in a job of their own: the longest package test, which also started
   # last in `verify` (@c4visual/server#test sits deepest in the task graph). At most 8 Vitest
   # workers, the limit of apps/server/vitest.config.ts and one runner's share of the
   # machine. The server's typecheck stays in `verify`. On the self-hosted runners the job costs no

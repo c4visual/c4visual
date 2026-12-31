@@ -48,14 +48,14 @@ A pull request checks what its changes can break, and `main` keeps checking ever
 (the merge commit's first parent; the jobs that need it check out two commits deep) and picks one
 of three scopes:
 
-| Scope | The PR changes | `verify` runs | `server` runs | `docker`, `e2e` |
+| Scope | The PR changes | `verify` runs | `web`, `server` run | `docker`, `e2e` |
 |---|---|---|---|---|
 | `docs` | only Markdown (`**/*.md`) and `docs/**` that no test reads | lint, generated code, the tests in `scripts/`, the documentation site's build, licenses | green after the `Scope` step | green after the `Scope` step |
-| `affected` | only files in `packages/*`, `apps/*`, `scripts/`, `.github/` and docs, and files a package's own `turbo.json` names (`docs/reference/language-specification.md`, `docs/reference/glossary.md` …) | lint, generated code, `turbo run typecheck --affected` and `turbo run test --affected` without the server against the base, the tests of the packages that name a changed file, the tests in `scripts/`, the documentation site's build, licenses | the server's tests when the PR affects the server or changes a file the server's `turbo.json` names | run |
-| `full` | anything else: `examples/`, root configuration, the lockfile, the Dockerfile, or a file the root `turbo.json` names | everything but the server's tests, as on `main` | the server's tests | run |
+| `affected` | only files in `packages/*`, `apps/*`, `scripts/`, `.github/` and docs, and files a package's own `turbo.json` names (`docs/reference/language-specification.md`, `docs/reference/glossary.md` …) | lint, generated code, `turbo run typecheck --affected` and `turbo run test --affected` without the web app and the server against the base, the tests of the packages that name a changed file, the tests in `scripts/`, the documentation site's build, licenses | the tests of the web app, or the server, when the PR affects it or changes a file its `turbo.json` names | run |
+| `full` | anything else: `examples/`, root configuration, the lockfile, the Dockerfile, or a file the root `turbo.json` names | everything but the tests of the web app and the server, as on `main` | their tests | run |
 
 - **`main` and "Run workflow"** always run the scope `full`: what `pnpm typecheck` and `pnpm test`
-  run (split between `verify` and `server`) and the jobs `docker` and `e2e`. Whatever a PR's scope
+  run (split between `verify`, `web` and `server`) and the jobs `docker` and `e2e`. Whatever a PR's scope
   missed shows up there right after the merge.
 - **`turbo --affected`** takes the packages with a changed file plus everything that depends on
   them. It maps a file only to the package it lies in, so a test that reads a file elsewhere names
@@ -67,8 +67,8 @@ of three scopes:
   `docs/model/tutorial.md` the CLI. A root file outside them stays `full`, also when a
   package names it (`LICENSE` for the VS Code extension). `verify` tests the
   filter's packages in the step "Test the packages that read a changed file outside them" (a package
-  the `--affected` step tested already comes from turbo's cache), `server` runs all the server's
-  tests when the filter names it. Only the package that names the file reads it, so the filter
+  the `--affected` step tested already comes from turbo's cache), `web` and `server` run all their
+  tests when the filter names them. Only the package that names the file reads it, so the filter
   leaves out its dependents and dependencies; `docker` and `e2e` run as in every scope
   `affected`.
 - **Docs a test reads are not docs only.** The files the tests in `scripts/` name (the root
@@ -79,14 +79,34 @@ of three scopes:
   `scripts/quick-start-smoke.mjs` open (`/help/operate/accessibility` →
   `docs/operate/accessibility.md`, `${prefix}use/faq` → both FAQ pages). A file counts when the
   checkout or the PR's base has it, so deleting or renaming one is not docs only either.
-- **Skipped steps report success.** Every job (`verify`, `server`, `docker`, `e2e`) computes the
+- **Skipped steps report success.** Every job (`verify`, `web`, `server`, `docker`, `e2e`) computes the
   scope in its own first step `Scope`, so no job waits for another one in the runner queue (but
-  `server-tests`, which judges the halves of `server`). On a
-  docs-only PR, server, docker and e2e skip their other steps and end green after a few seconds;
+  `server-tests`, which judges the halves of `server`, and `verified`, which judges `verify` and `web`). On a
+  docs-only PR, web, server, docker and e2e skip their other steps and end green after a few seconds;
   the PR stays mergeable. If `ci-scope.mjs` fails, the scope stays empty and every job runs
   everything.
 - Lint (`biome check .`), the generated-code check and the license check cover the whole
   repository in every scope; they take seconds. The documentation site is built in every scope too.
+
+## The job `web`
+
+**The web app's tests have a job of their own** since 2026-12-31 (#994), "Web tests". In `verify` they took more than half of the
+step `Test`: with two packages at a time they started after three to five minutes and then ran on alone, with two workers on
+four processors. On a slow runner the job was stopped by its 15 minutes, with every test passed. In 16 full runs up to that day, and the stopped one:
+
+| Seconds | Median | Longest green | The stopped run |
+|---|---|---|---|
+| Step `Test` of `verify` | 520 | 676 | 802 |
+| ... the web app's tests | 315 | 420 | 499 |
+| ... the longest other package (`views`) | 86 | 120 | 128 |
+
+- **The required check** keeps its name, **Lint, typecheck, test, licenses**, and is the job `verified`: green only when `verify`
+  and `web` both succeeded. It works like **Server tests** below, with `always()` and another name on a draft. `verify` itself is
+  shown as "Lint, typecheck, package tests, licenses", which is no required check.
+- **A red check:** open the one of the two that failed, and re-run only the failed jobs.
+- **The web app's typecheck** stays in `verify`. So do the builds of the extension and the command line on `main`, which wait
+  neither for the web app's tests nor for the server's.
+- **Cost:** one more install, about 20 seconds, and one more runner.
 
 ## The job `server` and the test caps
 
@@ -119,8 +139,8 @@ package test (159 files; 179 s of the 189 s step `Test` in run 43498037040) and 
 turbo's task graph, so with a concurrency cap it starts last. The job `server` installs on
 its own runner and runs only `turbo run test --filter=@c4visual/server` with its shard (on a pull request with
 `--affected`, so it runs only when the PR changes the server or a package it depends on);
-`verify` runs every other package's tests with `--filter=!@c4visual/server`, and typechecks every
-package, the server among them. The PostgreSQL service and `C4V_TEST_DATABASE_URL` moved to
+`verify` runs the other packages' tests with `--filter=!@c4visual/server --filter=!@c4visual/web`, and typechecks every
+package, those two among them. The PostgreSQL service and `C4V_TEST_DATABASE_URL` moved to
 `server`. On the archive's self-hosted runners the second job
 costs no paid minutes (ADR-0020), only runner capacity: a run there asks for more than the four runners, so a
 second PR's run queues until one is free. That is accepted: `e2e` sets a run's wall time (216-555
@@ -130,7 +150,7 @@ and neither test job has to share its runner's share of the machine with the oth
 **Every test step is capped at one runner's CPUs**: a GitHub-hosted Linux runner has 4, so 4
 Vitest workers per job. `verify` runs at most 2 packages at a time (`--concurrency=2`) with at
 most 2 workers each (`-- --maxWorkers=2`, which overrides each package's `vitest.config.ts`), the
-tests in `scripts/` with 4; `server` runs one package with 4. On the four self-hosted runners of
+tests in `scripts/` with 4; `web` and `server` run one package with 4. On the four self-hosted runners of
 one 32-thread machine the share was 8 workers per job. Before, `pnpm test` started up to 10 packages at
 once, each with up to "cores - 1" workers (31 on the archive's machine) unless its config set fewer (server
 8, web 6, diagram-ui 4): with four jobs on the machine, the tests ran 20 to 80 times slower than on
@@ -154,9 +174,7 @@ own worktrees, so most of the load came from outside CI. Under that load the cap
 tests up nor slowed them down: `verify` ended 8 s earlier, and in both runs the server test
 "500 operations are previewed and committed as one commit" (`apps/server/test/import-limit.test.ts`)
 ran out of its 30 s; the branch's run also timed out the interview persona
-runner's mock path (15 s). In `verify`, web waits its turn behind the smaller packages at
-`--concurrency=2` and runs with 4 workers instead of 6; it no longer shares the job with the
-server's 8. What the caps change is CI's own share: before, one `verify` could start 10 packages
+runner's mock path (15 s). What the caps change is CI's own share: before, one `verify` could start 10 packages
 with up to 31 workers each, so four jobs at once asked for several hundred processes; now a run
 asks for at most 8 test workers per job. `e2e` still sets a run's wall time.
 
