@@ -97,6 +97,7 @@ docker compose logs --no-log-prefix --no-color c4visual | docker compose run --r
 
 - **Das Log** ist das, das Docker für diesen Container aufbewahrt, über Neustarts hinweg. Ein neu angelegter Container, etwa nach einer Änderung in `.env`, beginnt mit einem leeren.
 - **Datenbank und Repository** werden in diesem Moment geprüft, von einem zweiten Container mit denselben Einstellungen. Sind die Einstellungen falsch, nennt die Datei die Variablen.
+- **`support.txt` bleibt leer,** wenn ein Wert fehlt, ohne den Compose gar nichts startet: ein Passwort, das Sitzungsgeheimnis oder die Adresse. Seine eigene Meldung nennt dann die Variable. Setzen Sie sie in `.env` und führen Sie den Befehl noch einmal aus.
 - **Was nur der laufende Server weiß,** fehlt: der Zustand von Wissens-Container, E-Mail, Spiegelung und KI-Assistent.
 - **`not listed`** steht für eine Meldung oder einen Code, den die Datei nicht kennt. Die Zeile des Logs mit derselben Zeit hat ihn.
 - **In PowerShell** gilt dieselbe Zeile. Unter [Kubernetes](kubernetes.md#auf-kubernetes-betreiben) sieht sie anders aus.

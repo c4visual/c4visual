@@ -268,7 +268,8 @@ Sicherung und Wiederherstellung unten, OIDC und der Push-Spiegel auf Kubernetes.
   `kubectl --namespace c4visual exec -it deployment/c4visual -- node hash-password.mjs`.
 - **[Support-Datei](running.md#support-datei)** für jemanden, der bei einem Fehler hilft, solange der Pod läuft:
   `kubectl --namespace c4visual logs deployment/c4visual | kubectl --namespace c4visual exec -i deployment/c4visual -- node support.mjs --log > support.txt`.
-  Startet er nicht, nennt `kubectl --namespace c4visual logs --previous deployment/c4visual` den Grund.
+  Das ist ein zweites Programm innerhalb der Speichergrenze des Pods, für einen Moment etwa 100 MB. Ist der Server nahe an seiner Grenze, nehmen Sie stattdessen die Seite in der Administration: Sie braucht keines und weiß mehr.
+  Startet der Server nicht, nennt `kubectl --namespace c4visual logs --previous deployment/c4visual` den Grund.
 - **Sicherung:** dasselbe zusammengehörige Paar wie unter
   [Sichern und wiederherstellen](backup.md): Mit dem Server auf null skaliert schreibt ein
   einmaliger Pod des C4visual-Images, der `c4visual-repo` schreibgeschützt unter `/data`

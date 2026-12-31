@@ -8,6 +8,7 @@ import { connectDatabase } from "../db/client.ts";
 import {
   areasSection,
   databaseSection,
+  Parts,
   programRow,
   repositorySection,
   row,
@@ -61,12 +62,13 @@ const { config, refused } = readConfig();
 const database = config === null ? null : connectDatabase(config.databaseUrl);
 database?.onError(() => {});
 const db = database?.db ?? null;
+const parts = new Parts();
 const sections = await Promise.all([
   serverSection(),
-  databaseSection(db, SUPPORT_COMMAND_WAIT_MS),
-  repositorySection(config?.repoPath ?? null),
+  databaseSection(parts, db, SUPPORT_COMMAND_WAIT_MS),
+  repositorySection(parts, config?.repoPath ?? null),
   setUpSection(process.env, config, refused),
-  areasSection(db, SUPPORT_COMMAND_WAIT_MS),
+  areasSection(parts, db, SUPPORT_COMMAND_WAIT_MS),
 ]);
 // A full disk or a pipe that is gone: whoever runs it must not take half a file for the whole.
 const failed = () => {
