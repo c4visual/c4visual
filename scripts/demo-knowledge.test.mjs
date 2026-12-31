@@ -181,11 +181,12 @@ describe("the English ones say what the German ones say", () => {
       ),
     );
     expect(Object.keys(listed).sort()).toEqual([...phrases].sort());
+    expect(Object.keys(listed).filter((one) => listed[one] === one)).toEqual(["Material", "Name"]);
   });
 
   test("no German is left but the names of tables and columns", () => {
     const GERMAN =
-      /[äöüßÄÖÜ„]|\bBeispiel\b|\b(?:und|oder|der|das|den|dem|des|ein|eine|einen|einer|für|mit|nicht|wird|werden|ist|sind|auf|aus|bei|beim|nach|von|vom|zu|zum|zur|im|je|ab|über|ohne|durch|wenn|noch|nur|auch|Sie)\b/;
+      /[äöüßÄÖÜ„]|\bBeispiel\b|\b(?:und|oder|der|das|den|dem|des|ein|eine|einen|einer|für|mit|nicht|wird|werden|ist|sind|auf|aus|bei|beim|nach|von|vom|zu|zum|zur|im|je|ab|über|ohne|durch|wenn|noch|nur|auch|Sie)\b/i;
     const texts = Object.values(en.sources).flatMap(
       ({ facts, basis, pages = [], files = [], tables = [] }) => [
         ...[facts.name, facts.rightsHolder, facts.licence ?? "", basis.text],
