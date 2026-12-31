@@ -95,7 +95,8 @@ export const MOST_RUNNING = 60;
 
 /**
  * Calls a route and validates the answer against the route's response schema. A save (`once` route) whose answer gets
- * lost is never sent again: the page asks the server how it ended (#939).
+ * lost is never sent again: the page asks the server how it ended (#939). Lost is also a success this page cannot use
+ * (#1004): a proxy may have answered, or a server that was updated since the page was opened.
  *
  * @throws ApiRequestError with the API's error code, `network_error`, `invalid_response` or, for a save,
  *   `outcome_unknown`.
@@ -112,11 +113,16 @@ export async function callApi<R extends RouteDescriptor>(
     if (!(error instanceof ApiRequestError && error.answerLost)) throw error;
     const { message, sentAt } = error;
     const end = await endOfSave(id, input?.signal);
-    // Also when it came in and its answer was too large to keep.
-    if (end === undefined || (end.status < 300 && end.status !== 204 && end.body === undefined)) {
-      throw new ApiRequestError("outcome_unknown", 0, message, undefined, sentAt);
+    if (end !== undefined) {
+      try {
+        return answerOf(route, end.status, end.body, message, sentAt);
+      } catch (told) {
+        // The save's own refusal. Anything else says no more than the first answer did: it came in and its answer was too
+        // large to keep, or it stands there in a form this page does not know.
+        if (!(told instanceof ApiRequestError && told.code === "invalid_response")) throw told;
+      }
     }
-    return answerOf(route, end.status, end.body, message, sentAt);
+    throw new ApiRequestError("outcome_unknown", 0, message, undefined, sentAt);
   }
 }
 
@@ -204,7 +210,10 @@ function answerOf<R extends RouteDescriptor>(
   }
   const parsed = route.response.safeParse(payload);
   if (!parsed.success) {
-    throw new ApiRequestError("invalid_response", status, call, undefined, undefined, lost);
+    // Of a save, or of the question how it ended, it says nothing: neither that it came in nor that it failed.
+    const saysNothing = route.once === true || route.path === ROUTES.requestOutcome.path;
+    const isLost = lost || saysNothing;
+    throw new ApiRequestError("invalid_response", status, call, undefined, sentAt, isLost);
   }
   return parsed.data as RouteResponse<R>;
 }

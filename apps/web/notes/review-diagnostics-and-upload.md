@@ -155,8 +155,8 @@
   its `Content-Disposition`; a refusal is the route's `ApiRequestError`) and previews it as a
   picked `.xlsx`; from there it is any import ("Übernehmen", "Als Vorschlag speichern"). A failure
   is step 1's note and the picker stays; a file picked meanwhile wins (`pickSeq`). `open` clears
-  `start`. **A lost answer** (#939): the saves are `once` routes, which `callApi` never sends twice. When the connection breaks or
-  a proxy answers in the server's place, it asks `requestOutcome` how the save ended (`ASK_PAUSES_MS`, about 20 seconds
+  `start`. **A lost answer** (#939): the saves are `once` routes, which `callApi` never sends twice. When the connection breaks, a proxy
+  answers in the server's place, or a success comes that the page cannot use (#1004), it asks `requestOutcome` how the save ended (`ASK_PAUSES_MS`, about 20 seconds
   while the asking fails too, and at most `MOST_RUNNING` answers `running`, about 5 minutes), so the dialog shows the true end, also a refusal.
   This holds for every `once` route
   (#961; `isOutcomeUnknown`, the shared words `shell.unknown.*`; every place that saves is in `test/outcome-unknown.test.ts`): never
