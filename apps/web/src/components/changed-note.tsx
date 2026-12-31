@@ -53,21 +53,22 @@ export function usePause(since: unknown): boolean {
 /**
  * The box of what somebody else has changed, in the look of a document whose step has changed: something has just happened, unlike what the grey notes of the same window say. `title`: what did not happen.
  * `isInPage`: in a form on a page, which has its own margins, and not above the buttons of a dialog.
- * `refusal`: with each one it gets the focus, since the button that was pressed does something else from now on. Without one it leaves the focus where it is, and never takes it out of a field:
- * what somebody types on would go nowhere.
+ * `refusal`: with each one it gets the focus, since the button that was pressed does something else from now on. Without one it leaves the focus where it is. It takes it out of a field as well,
+ * where Enter has saved: a second Enter would replace what nobody has read. `leavesFields`: for a form where Enter saves nothing and the note can come while somebody types on.
  */
 export function ChangedNote(props: {
   readonly title: string;
   readonly refusal: unknown;
   readonly isInPage?: boolean;
+  readonly leavesFields?: boolean;
   readonly children: ReactNode;
 }) {
-  const { refusal } = props;
+  const { refusal, leavesFields = false } = props;
   const note = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const isInField = document.activeElement?.matches(FIELDS) === true;
+    const isInField = leavesFields && document.activeElement?.matches(FIELDS) === true;
     if (refusal && !isInField) note.current?.focus();
-  }, [refusal]);
+  }, [refusal, leavesFields]);
   const Around = props.isInPage === true ? Fragment : DialogAnswer;
   return (
     <Around>

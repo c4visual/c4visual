@@ -24,12 +24,12 @@ import { shortCommit } from "../../lib/refs";
 import { cn } from "../../lib/utils";
 import { DeltaTable, deltaRows, MAX_DELTA_ROWS } from "../diagnostics/delta-table";
 import { diagnosticLabels } from "../diagnostics/render";
-import { type EditProblem, editProblemText } from "../edit/errors";
+import { editProblemText } from "../edit/errors";
 import type { EditTextOptions } from "../edit/labels";
 import type { EditFieldIssue } from "../edit/operations";
 import { type EditPreviewChip, editPreviewText } from "../edit/preview-text";
 import type { EditSubmitKind } from "../edit/submit";
-import { type EditContext, useEditPreview, useEditSubmit } from "../edit/use-edit";
+import { type EditContext, shownFailure, useEditPreview, useEditSubmit } from "../edit/use-edit";
 import { useWorkspaceFile } from "../views/compiled";
 import { nameOf } from "../views/names";
 import { Chip } from "../views/ui/panel";
@@ -136,8 +136,7 @@ export function PromoteDialog(props: {
   const textOptions: EditTextOptions = { t, locale, audience: "expert", model };
   const text =
     preview === undefined ? undefined : editPreviewText(preview, currentRef, textOptions);
-  const problem: EditProblem | undefined =
-    submit.problem ?? (state.status === "failed" ? state.problem : undefined);
+  const { problem, isOfPreview } = shownFailure(submit.problem, state);
   const issues = [...(state.status === "invalid" ? state.fields : []), ...(problem?.fields ?? [])];
   const idError = idState.status !== "free" || fieldIssue(issues, batch.index, "id");
   const fileError = fileInvalid || fieldIssue(issues, batch.index, "file");
@@ -163,7 +162,7 @@ export function PromoteDialog(props: {
     submit.submit(reviewSubmitRequest(kind, state, shownTitle, suggestedTitle));
   };
   const retry = () => {
-    if (submit.problem === undefined) retryPreview();
+    if (isOfPreview || submit.problem === undefined) retryPreview();
     else if (sending === "propose") submit.retryProposal();
     else send(sending);
   };

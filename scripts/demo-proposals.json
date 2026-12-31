@@ -18,17 +18,17 @@
     },
     {
       "author": "einkauf",
-      "title": "Einkäufer/in: 8 Personen, nutzt EDI-Konverter",
-      "note": "Seit Oktober sind wir zu acht und prüfen den Bestellstatus der Lieferanten direkt im EDI-Konverter.",
+      "title": "Einkaufsleitung: 2 Personen, nutzt EDI-Konverter",
+      "note": "Seit Oktober leiten wir den Einkauf zu zweit und prüfen den Bestellstatus der Lieferanten direkt im EDI-Konverter.",
       "operations": [
         {
           "op": "updateRole",
-          "role": "role:einkauf.einkaeufer",
-          "count": 8
+          "role": "role:einkauf.einkaufsleitung",
+          "count": 2
         },
         {
           "op": "addUsage",
-          "by": "role:einkauf.einkaeufer",
+          "by": "role:einkauf.einkaufsleitung",
           "target": "element:edi",
           "purpose": "Bestellstatus der Lieferanten prüfen"
         }

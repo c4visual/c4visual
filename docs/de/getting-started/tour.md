@@ -66,7 +66,7 @@ das Beispielunternehmen in der App lädt, bekommt Modell, Snapshot und Szenario 
   - #1 von Julia Schneider,
     `Eigenes Werkzeug „Angebotskalkulation.xlsx“ für Vertrieb erfassen, genutzt von Vertriebsinnendienst`,
     mit einer Rückfrage von Thomas Wagner;
-  - #2 von Markus Becker, `Einkäufer/in: 8 Personen, nutzt EDI-Konverter`;
+  - #2 von Markus Becker, `Einkaufsleitung: 2 Personen, nutzt EDI-Konverter`;
   - #3, `Interview: Einkauf`, aus Markus Beckers Interview zum Einkauf: der Prozess Lieferanten
     bewerten mit seinem Diagramm und einem offenen Punkt.
 
@@ -193,8 +193,8 @@ selbst freigeben.
    **Von** ERP, **Nach** ERP Montagewerk und der Kundenauftrag unter **Daten** sind ausgefüllt; unter
    **Wie kommen die Daten hinüber?** wählen Sie **automatisch**. Die Vorschau zeigt den Medienbruch
    als **behoben**. **Vorschlag senden**.
-4. *Rollen*: Bei **Wer nutzt was** auf **Bearbeiten** klicken, die Zahl der **Personen** des
-   Vertriebsinnendiensts ändern oder **System hinzufügen**. **Vorschlag senden**.
+4. *Rollen*: Bei **Wer nutzt was** auf **Bearbeiten** klicken, die Zahl der **Personen** der
+   Vertriebsleitung ändern oder **System hinzufügen**. **Vorschlag senden**.
 5. *Der Prozess-Editor*: Order-to-Cash öffnen, **BPMN bearbeiten**. Mit **Aufgabe anlegen** eine
    Aufgabe ins Diagramm setzen, sie anklicken und unter **Verknüpfung** ein **System** wählen.
    **Speichern** zeigt, was sich ändert; einen **Titel des Vorschlags** eingeben und **Vorschlag
@@ -208,9 +208,10 @@ selbst freigeben.
 Die Vorschläge dieses Teils bekommen in der Reihenfolge des Sendens die Nummern #4 bis #8.
 
 Wahlweise: Melden Sie sich als `einkauf` an. Markus Becker sieht den Einkauf in **Mein Bereich** mit
-seiner Schatten-IT (der Lieferantenbewertung in Excel) und seinem Vorschlag #2. Unter seinen
-Initialen listet **Meine Interviews** sein Interview als **Gesendet**; geöffnet zeigt es **Vorschlag
-gesendet** und den Vorschlag #3 in Prüfung ([Das Abteilungsinterview](../use/interview.md#nach-dem-senden)).
+seiner Schatten-IT (der Lieferantenbewertung in Excel) und, unter **Meine Vorschläge**, #2 und den
+Vorschlag aus seinem Interview, #3. Öffnen Sie #3: Er ist **in Prüfung** und trägt den Chip **aus
+dem Interview**, und der Bereich **Aus dem Interview** zeigt, was er dem Assistenten erzählt hat
+([Das Abteilungsinterview](../use/interview.md#nach-dem-senden)).
 
 ### Eine Anweisung für das neue ERP überarbeiten
 
@@ -253,9 +254,11 @@ hier sind die Schritte am Beispielunternehmen.
    der Medienbruch geht also mit, und eine Schnittstelle ins alte ERP würde die Aktualisierung des
    Szenarios später sperren. Also **Ablehnen** mit einem **Grund**, etwa dass Soll 2027 das alte ERP
    ablöst.
-4. *Die anderen übernehmen*: Übernehmen Sie #2 von Markus Becker und den Rollen-Vorschlag.
+4. *Die anderen übernehmen*: Übernehmen Sie #2 von Markus Becker und den Rollen-Vorschlag (#6). Die
+   Preisliste Ersatzteile (#4) sagt danach **Konflikt in 1 Datei**, weil es auch darin um die
+   Vertriebsleitung geht. Lassen Sie sie offen, wie den Rest aus dem Key-User-Teil.
 5. *Der Editor*: Öffnen Sie im Modus **Expert** den **Editor** und ändern Sie etwa die Beschreibung
-   eines Systems in `catalog/systems.c4v`. Die Befunde rechnen beim Tippen mit; **Speichern** zeigt
+   des CRM in `catalog/systems.c4v`. Die Befunde rechnen beim Tippen mit; **Speichern** zeigt
    die **Änderungen am Modell** und schreibt einen Commit nach `main`, **Als Vorschlag speichern**
    schickt sie stattdessen in die Prüfung.
 6. *Ein Interview-Vorschlag*: Öffnen Sie #3, Herkunft **Interview**, mit dem Chip **aus dem

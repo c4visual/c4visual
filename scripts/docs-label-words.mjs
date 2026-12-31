@@ -33,7 +33,7 @@ export const GERMAN_WORDS = {
   Import: "Übernehmen",
   "In review": [
     "In Abstimmung",
-    { "in Prüfung": { "use/interview": 1, "use/review-and-decide": 2 } },
+    { "in Prüfung": { "getting-started/tour": 1, "use/interview": 1, "use/review-and-decide": 2 } },
   ],
   Info: ["Hinweise", { Hinweis: { "use/read-the-architecture": 1 } }],
   Link: "Verknüpfung",

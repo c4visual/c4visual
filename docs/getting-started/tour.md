@@ -63,7 +63,7 @@ app gives the model, the snapshot and the scenario without them.
   - #1 by Julia Schneider,
     `Record the local tool “Quotation costing.xlsx” for Sales, used by Inside Sales`,
     with a Rückfrage (a request for changes) by Thomas Wagner;
-  - #2 by Markus Becker, `Buyer: 8 people, uses EDI Converter`;
+  - #2 by Markus Becker, `Head of Purchasing: 2 people, uses EDI Converter`;
   - #3, `Interview: Purchasing`, from Markus Becker's interview on Purchasing: the process Rate
     suppliers with its diagram and one open point.
 
@@ -183,8 +183,8 @@ review status, and the instructions of your own department, which you approve yo
    **From** ERP, **To** Assembly Plant ERP and the Sales order under **Data** are filled in; under
    **How does the data get there?** choose **automatically**. The preview shows the Medienbruch as
    **resolved**. **Send proposal**.
-4. *Roles*: at **Who uses what** click **Edit**, change Inside Sales' number of
-   **People** or **Add system**. **Send proposal**.
+4. *Roles*: at **Who uses what** click **Edit**, change the Head of Sales' number of **People** or
+   **Add system**. **Send proposal**.
 5. *The process editor*: open Order-to-Cash, **Edit BPMN**. Put a task into the diagram with
    **Create task**, click it and choose a **System** under **Link**. **Save** shows what changes;
    enter a **Proposal title** and **Send proposal**.
@@ -197,9 +197,10 @@ review status, and the instructions of your own department, which you approve yo
 The proposals of this part get the numbers #4 to #8, in the order sent.
 
 Optional: sign in as `einkauf`. Markus Becker sees Purchasing in **My area** with its shadow IT (the
-supplier rating in Excel) and his proposal #2. Under his initials, **My Interviews** lists his
-interview as **Submitted**; opened, it shows **Proposal sent** and the proposal #3, in review
-([The department interview](../use/interview.md#after-sending)).
+supplier rating in Excel) and, under **My proposals**, #2 and the proposal from his interview, #3.
+Open #3: it is **In review** and carries the chip **from the interview**, and the panel **From the
+interview** shows what he told the assistant ([The department
+interview](../use/interview.md#after-sending)).
 
 ### Revise an instruction for the new ERP
 
@@ -240,8 +241,10 @@ demo company.
    retires the Assembly Plant ERP, so the Medienbruch goes with it, and an interface into the old ERP
    would block the scenario's update later. So **Decline** with a **Reason**, for example that the
    target for 2027 retires the old ERP.
-4. *Merge the others*: merge #2 by Markus Becker and the roles proposal.
-5. *The editor*: in **Expert** mode open **Editor** and change, say, a system's description in
+4. *Merge the others*: merge #2 by Markus Becker and the roles proposal (#6). The spare parts price
+   list (#4) then says **Conflict in 1 file**, since it is about the Head of Sales as well. Leave it
+   open, with the rest of the key user part.
+5. *The editor*: in **Expert** mode open **Editor** and change, say, the CRM's description in
    `catalog/systems.c4v`. The findings keep up as you type; **Save** shows the **Changes to the
    model** and writes one commit to `main`, **Save as proposal** sends it to review instead.
 6. *An interview proposal*: open #3, origin **Interview**, with the chip **from the interview**. The
