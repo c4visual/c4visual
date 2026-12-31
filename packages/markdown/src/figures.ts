@@ -184,8 +184,9 @@ function sentencesOf(lines: readonly Line[], isGerman: boolean): Sentence[] {
   const all = lines.flatMap(({ text: line, isHeading }) => {
     const isOpen = OPEN.test(line);
     let isRule = false;
-    return partsOf(line).map((text) => {
-      const said = read(text, isGerman);
+    return partsOf(line).map((text, at) => {
+      const begin = isHeading && at === 0 ? text.replace(HEADING_MINUS, "-") : text;
+      const said = read(begin, isGerman);
       isRule = said.figures.length > 0 || (isRule && HANGS_ON.test(text));
       return { ...said, text: text.replaceAll(CELL, "–"), isRule, isOpen, isHeading };
     });
@@ -346,6 +347,11 @@ const MINUS = new RegExp(
   ].join(""),
   "gu",
 );
+/**
+ * „## - 18 °C lagern“: at the beginning of a heading a dash before degrees is a minus, since no word stands before it that it could part from them. A line of the text may begin with one
+ * as the sign of a list.
+ */
+const HEADING_MINUS = /^\s*[–—-]\s+(?=\d+(?:[.,]\d+)?\s?(?:°\s?[cf]|℃|℉|grad)(?!\p{L}))/iu;
 /** ½, also behind a whole number: 1½, 1 ½. */
 const FRACTION = /(?:(\d)\s?)?([¼-¾⅐-⅞])/g;
 /** A sign that begins or ends a word and is none of it; the sign of a number and of a unit is. */
