@@ -37,12 +37,12 @@ const ofState = (state: string, file: string, also: SQL) =>
       where p.state = ${state} and k.original ->> 'file' = ${file}))`,
   );
 
-/** Sets the pages of a file aside, and answers the bytes of texts and pictures that only they have. */
+/** Sets the pages of a file aside, and answers the bytes of the pictures that only they show. */
 export async function setAside(
   tx: Database,
   state: string,
   file: string,
-): Promise<{ readonly textBytes: number; readonly pictureBytes: number }> {
+): Promise<{ readonly pictureBytes: number }> {
   const marked = (column: AnyPgColumn) => sql`${MARK} || ${column}`;
   await tx
     .update(knowledgeStatePages)
@@ -51,14 +51,6 @@ export async function setAside(
       ...{ parent: marked(parent), below: marked(below) },
     })
     .where(ofState(state, file, notAside));
-  const [texts] = await tx
-    .select({ bytes: sql<number>`coalesce(sum(${knowledgePages.bytes}), 0)`.mapWith(Number) })
-    .from(knowledgePages)
-    .where(
-      sql`${knowledgePages.id} = any(array(
-        select p.page from ${knowledgeStatePages} p where p.state = ${state} and starts_with(p.key, ${MARK})
-          and not exists (select 1 from ${knowledgeStatePages} o where o.page = p.page and o.state <> ${state})))`,
-    );
   const [shown] = await tx
     .select({ bytes: sql<number>`coalesce(sum(${pictures.bytes}), 0)`.mapWith(Number) })
     .from(pictures)
@@ -79,7 +71,21 @@ export async function setAside(
             where p.state = ${state} and not starts_with(p.key, ${MARK})))`,
       ),
     );
-  return { textBytes: texts?.bytes ?? 0, pictureBytes: shown?.bytes ?? 0 };
+  return { pictureBytes: shown?.bytes ?? 0 };
+}
+
+/** The bytes of the texts that go with the pages that are set aside now: those that stand nowhere else, neither in another state nor in this one. Asked for each time, since a page may be taken out for good meanwhile (#1001). */
+export async function textsSetAside(tx: Database, state: string): Promise<number> {
+  const [texts] = await tx
+    .select({ bytes: sql<number>`coalesce(sum(${knowledgePages.bytes}), 0)`.mapWith(Number) })
+    .from(knowledgePages)
+    .where(
+      sql`${knowledgePages.id} = any(array(
+        select p.page from ${knowledgeStatePages} p where p.state = ${state} and starts_with(p.key, ${MARK})
+          and not exists (select 1 from ${knowledgeStatePages} o
+            where o.page = p.page and (o.state <> ${state} or not starts_with(o.key, ${MARK})))))`,
+    );
+  return texts?.bytes ?? 0;
 }
 
 /** The pages that were set aside stand where they stood. Nothing else of their file may be there. */

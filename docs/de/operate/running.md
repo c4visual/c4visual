@@ -98,7 +98,7 @@ docker compose logs --no-log-prefix --no-color c4visual | docker compose run --r
 - **Das Log** ist das, das Docker für diesen Container aufbewahrt, über Neustarts hinweg. Ein neu angelegter Container, etwa nach einer Änderung in `.env`, beginnt mit einem leeren.
 - **Datenbank und Repository** werden in diesem Moment geprüft, von einem zweiten Container mit denselben Einstellungen. Sind die Einstellungen falsch, nennt die Datei die Variablen.
 - **Was nur der laufende Server weiß,** fehlt: der Zustand von Wissens-Container, E-Mail, Spiegelung und KI-Assistent.
-- **„not listed“** steht für eine Meldung oder einen Code, den die Datei nicht kennt. Die Zeile des Logs mit derselben Zeit hat ihn.
+- **`not listed`** steht für eine Meldung oder einen Code, den die Datei nicht kennt. Die Zeile des Logs mit derselben Zeit hat ihn.
 - **In PowerShell** gilt dieselbe Zeile. Unter [Kubernetes](kubernetes.md#auf-kubernetes-betreiben) sieht sie anders aus.
 - Ohne `--log` liest er kein Log, und der erste Befehl und das `|` können entfallen.
 

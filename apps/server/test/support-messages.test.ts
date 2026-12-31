@@ -9,10 +9,10 @@ import { SUPPORT_MESSAGES } from "../src/support/messages.ts";
 const SOURCE = fileURLToPath(new URL("../src", import.meta.url));
 /** Places whose message is no text of their own, and where it comes from. `SupportMessage` is the type of those that are fixed all the same. */
 const FROM_ELSEWHERE = {
+  "app.ts": 1, // what `error-answer.ts` says of a failed request: a `SupportMessage`, or an undeclared code with its route
   "mail/delivery.ts": 1, // `failedMessage` of the kind of mail, a `SupportMessage`
   "main.ts": 1, // "startup failed" with a hint that names the host: such a server has no page either
   "proposals/recovery.ts": 1, // the warning its caller names, a `SupportMessage`
-  "routes/descriptors.ts": 2, // names an address when there is no route
   "routes/health.ts": 1, // the database or the repository
 };
 

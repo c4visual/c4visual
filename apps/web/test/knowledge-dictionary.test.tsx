@@ -215,6 +215,29 @@ async function choose({ user, region }: Awaited<ReturnType<typeof open>>) {
   return { dialog, file };
 }
 
+test("a list is not used while its details are those of a newer one", async () => {
+  let isApart = true;
+  const { region, queryClient } = await open([dictionary({ open: OPEN })], {
+    answer: ({ url }) =>
+      isApart && url === `${LIST}/state`
+        ? json(200, {
+            ...{ ...OPEN, changedAt: "2027-01-01T08:00:00.000Z", pages: 5, live: STATE },
+            ...{ dictionary: REPORT, answers: { basis: "own-database", text: "x", ai: true } },
+            report: {
+              ...{ added: 0, changed: 0, same: 0, gone: 0, lost: {}, unread: {}, removed: 0 },
+              unreadExamples: [],
+            },
+          })
+        : undefined,
+  });
+  await waitFor(() => expect(region.textContent).toContain("Eva Beispiel"));
+  const use = () => within(region).queryByRole("button", { name: "Neuen Stand verwenden" });
+  expect(use()).toBeNull();
+  isApart = false;
+  await queryClient.invalidateQueries();
+  await waitFor(() => expect(use()).not.toBeNull());
+});
+
 test("a new list confirms the last answers and is sent again when it broke off", async () => {
   let sent = 0;
   const world = await open([dictionary()], {

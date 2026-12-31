@@ -42,6 +42,7 @@ const UNITS = group({
   v: "v volt",
   ampere: "ᴀ ampere",
   kw: "kw kilowatt",
+  time: "mal male times",
   turn: "umdrehung umdrehungen",
   // In small letters it is a nanometre.
   newtonmetre: "ɴm",
@@ -61,6 +62,13 @@ export function unitNamed(word: string | undefined): string | undefined {
   const parts = word.split("/").map((part) => (part === "" ? undefined : unitNamed(part)));
   return parts.includes(undefined) ? undefined : parts.join("/");
 }
+
+/** Whether a word is the sign of a unit, „kg“ and „l/min“, and no word that says something else as well: „Tag“, „min.“, „Größe M“. */
+export const isSign = (word: string) =>
+  unitNamed(word) !== undefined &&
+  (/[^\p{L}]/u.test(word) ||
+    (word.length > 1 &&
+      (SYMBOLS.has(word) || /^(?:kg|[mck]m|ml|kw|bar|eur|usd|chf|gbp)$/.test(word))));
 
 /** Small letters that no text has: what stood there as a capital still differs once all is in small letters. */
 const CAPITAL: Readonly<Record<string, string>> = {
