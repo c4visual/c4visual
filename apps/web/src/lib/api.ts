@@ -220,7 +220,7 @@ function answerOf<R extends RouteDescriptor>(
   const parsed = route.response.safeParse(payload);
   if (!parsed.success) {
     // Of a save, or of the question how it ended, it says nothing: neither that it came in nor that it failed.
-    const saysNothing = route.once === true || route.path === ROUTES.requestOutcome.path;
+    const saysNothing = route.method !== "GET" || route.path === ROUTES.requestOutcome.path;
     const isLost = lost || saysNothing;
     throw new ApiRequestError("invalid_response", status, call, undefined, sentAt, isLost);
   }
@@ -233,6 +233,18 @@ function answerOf<R extends RouteDescriptor>(
  */
 export function isOutcomeUnknown(error: unknown): boolean {
   return error instanceof ApiRequestError && (error.code === "outcome_unknown" || error.answerLost);
+}
+
+/**
+ * The text for a save that did not end well: `failed`, or that nobody knows and what to do then. `again`: doing it twice is as good as once; `list` and
+ * `page`: look there first. Not for something that is only read: `isOutcomeUnknown` is true for that as well.
+ */
+export function orUnknown<K extends string, T extends "again" | "list" | "page" = "again">(
+  error: unknown,
+  failed: K,
+  then?: T,
+): K | `shell.unknown.${T}` {
+  return isOutcomeUnknown(error) ? `shell.unknown.${then ?? ("again" as T)}` : failed;
 }
 
 /** True for answers that will not change on retry (4xx), so queries do not repeat them. */

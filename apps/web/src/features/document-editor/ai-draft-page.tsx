@@ -30,7 +30,7 @@ import { DialogNote } from "../../components/dialog-parts";
 import { PageHeader } from "../../components/shell/page-header";
 import { Button } from "../../components/ui/button";
 import { useContentLocale, useLocale } from "../../i18n/use-locale";
-import { callApi, refQueryKey, useSession } from "../../lib/api";
+import { callApi, isOutcomeUnknown, refQueryKey, useSession } from "../../lib/api";
 import { refDisplayName } from "../../lib/refs";
 import { fullTime } from "../../lib/relative-time";
 import { useOffersAiDrafts } from "../documents/ai-draft-links";
@@ -48,6 +48,7 @@ import {
   documentDraftsQuery,
   draftPictureUrl,
   draftProblem,
+  draftSaveProblem,
   failureText,
   isConflict,
   isDraftGone,
@@ -156,7 +157,8 @@ export function AiDraftPage(props: {
         </div>
       </>
     );
-  if (draft.isError)
+  // One that was read before stays when it cannot be read again: its form holds what the person typed, and says itself what did not work (#1020).
+  if (draft.isError && (draft.data === undefined || isDraftGone(draft.error)))
     return message(
       isDraftGone(draft.error) ? t("documents.aiDraft.errors.gone") : draftProblem(t, draft.error),
       <Button onClick={() => props.onDraft(undefined)}>{t("documents.aiDraft.newDraft")}</Button>,
@@ -248,7 +250,9 @@ function Running(props: { readonly draft: DocumentDraft; readonly onStopped: () 
       >
         {t("documents.aiDraft.running.stop")}
       </Button>
-      {discard.isError && <DialogNote role="alert">{draftProblem(t, discard.error)}</DialogNote>}
+      {discard.isError && (
+        <DialogNote role="alert">{draftSaveProblem(t, discard.error, "again")}</DialogNote>
+      )}
     </Panel>
   );
 }
@@ -319,7 +323,9 @@ function OwnDrafts(props: {
           );
         })}
       </ul>
-      {discard.isError && <DialogNote role="alert">{draftProblem(t, discard.error)}</DialogNote>}
+      {discard.isError && (
+        <DialogNote role="alert">{draftSaveProblem(t, discard.error, "again")}</DialogNote>
+      )}
       <DiscardDialog
         open={asked !== undefined}
         onDiscard={() => {
@@ -529,7 +535,8 @@ function DraftForm(props: {
           },
         });
       } catch (error) {
-        said.push(draftProblem(t, error, file.name));
+        // The list below is loaded again; a draft of which nobody knows stands among one's own.
+        said.push(draftSaveProblem(t, error, id === undefined ? "page" : "list", file.name));
       }
     }
     if (id !== undefined) await refresh(id).catch(() => undefined);
@@ -545,12 +552,18 @@ function DraftForm(props: {
       await callApi(ROUTES.removeDocumentDraftFile, { params: { id, file } });
       await refresh(id);
     },
-    onError: (error) => setProblems([draftProblem(t, error)]),
+    onError: async (error) => {
+      setProblems([draftSaveProblem(t, error, "list")]);
+      if (isOutcomeUnknown(error) && opened.current !== undefined)
+        await refresh(opened.current).catch(() => undefined);
+    },
     onSuccess: () => {
       setProblems([]);
       setConfirmed(false);
     },
   });
+  /** After a lost answer to the start: what to do now. */
+  const [look, setLook] = useState<"again" | "page">("page");
   const send = useMutation({
     mutationFn: async () => {
       const id = await open();
@@ -571,14 +584,22 @@ function DraftForm(props: {
       props.onDraft(started.id);
     },
     onError: async (error) => {
+      let isSeen = false;
       // Other files or another version than this page showed, or it runs already: shown as it is now, and confirmed anew.
-      if (isConflict(error) && opened.current !== undefined) {
+      if ((isConflict(error) || isOutcomeUnknown(error)) && opened.current !== undefined) {
         setConfirmed(false);
         await Promise.all([
-          refresh(opened.current).catch(() => undefined),
+          refresh(opened.current).then(
+            () => {
+              isSeen = true;
+            },
+            () => undefined,
+          ),
           queryClient.invalidateQueries({ queryKey: refQueryKey(currentRef) }),
         ]);
       }
+      // Only where it was seen that nothing runs: a second start would throw a finished draft away and pay for another one.
+      setLook(isSeen ? "again" : "page");
       // Made, but not started: the next click goes on with it.
       if (opened.current !== undefined && draft === undefined) props.onDraft(opened.current);
     },
@@ -819,7 +840,9 @@ function DraftForm(props: {
         disabled={busy}
         onConfirm={setConfirmed}
       />
-      {send.isError && <DialogNote role="alert">{draftProblem(t, send.error)}</DialogNote>}
+      {send.isError && (
+        <DialogNote role="alert">{draftSaveProblem(t, send.error, look)}</DialogNote>
+      )}
       <div className="flex flex-wrap items-center justify-end gap-3">
         {missing !== undefined && (
           <span id={`${noteId}-missing`} className="text-[13px] text-text-3">

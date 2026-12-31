@@ -172,6 +172,13 @@
   and search index kept in the tables). A case of two gated
   writes is two tests: the Expert's amendment and the merge in `test/interview-review.test.ts`,
   the write gate and the submit of in `test/interview-drafts.test.ts`.
+- **The start of a test's install in a hook:** where every test needs one of its own, `beforeEach` starts it and brings in
+  what all of them begin with (`test/knowledge-updates.test.ts`, `test/demo-questions.test.ts`). A hook has 10 seconds of its own, and the
+  test keeps its 5 for what it checks. Vitest's report adds both: `--testTimeout=500` shows which tests need longer themselves.
+- **Git beside the server of `knowledgeWorld`** (`test/knowledge-world.ts`): the server asks git for its refs once and then follows
+  its own moves (`refsFollowed`); before, each request started two processes. Whoever moves a ref beside it opens the
+  repository with `besideTheServer(w.server)`, uses `writeCommits`, or calls `refsMovedOutside(repoPath)` after a `git` of its own.
+  Otherwise the server goes on with the old ref.
 
 ## Load, timeouts and concurrency
 

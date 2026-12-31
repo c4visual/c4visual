@@ -4,7 +4,7 @@ import {
   type ProposalRedactableField,
   type ProposalSummary,
 } from "@c4visual/api-contract";
-import { ApiRequestError } from "../../lib/api";
+import { ApiRequestError, orUnknown } from "../../lib/api";
 import type { ConversationViewer } from "./proposal-conversation";
 
 // Redacting a closed proposal's own texts for a data-protection request: the rules behind
@@ -58,7 +58,8 @@ export type RedactErrorKey =
   | "proposals.redact.error.forbidden"
   | "proposals.redact.error.open"
   | "proposals.redact.error.gone"
-  | "proposals.redact.error.generic";
+  | "proposals.redact.error.generic"
+  | "shell.unknown.again";
 
 export function redactErrorKey(error: unknown): RedactErrorKey {
   const code = error instanceof ApiRequestError ? error.code : undefined;
@@ -71,6 +72,6 @@ export function redactErrorKey(error: unknown): RedactErrorKey {
     case "proposal_not_found":
       return "proposals.redact.error.gone";
     default:
-      return "proposals.redact.error.generic";
+      return orUnknown(error, "proposals.redact.error.generic");
   }
 }

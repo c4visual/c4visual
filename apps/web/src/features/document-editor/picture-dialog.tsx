@@ -17,7 +17,7 @@ import { useTranslation } from "react-i18next";
 import { DialogAnswer, DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
-import { ApiRequestError, callApi } from "../../lib/api";
+import { ApiRequestError, callApi, orUnknown } from "../../lib/api";
 import { fieldClass, LABEL } from "../edit/fields";
 import type { PictureValue } from "./commands";
 
@@ -54,7 +54,7 @@ export function pictureProblem(error: unknown, t: TFunction): string {
   }
   if (error.code === "picture_refused") return t("documents.write.picture.errors.refused");
   if (error.code === "picture_store_full") return t("documents.write.picture.errors.full");
-  return t("documents.write.picture.errors.failed");
+  return t(orUnknown(error, "documents.write.picture.errors.failed"));
 }
 
 export function PictureDialog(props: {

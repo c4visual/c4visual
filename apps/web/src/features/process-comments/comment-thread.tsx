@@ -16,7 +16,13 @@ import { Button } from "../../components/ui/button";
 import { When } from "../proposals/proposal-line-text";
 import { Chip } from "../views/ui/panel";
 import { COMMENT_SELECT, COMMENT_TEXTAREA } from "./comment-entry";
-import { COMMENT_BODY_MAX, commentProblem, isCommentBody, useCommentWrites } from "./comments-data";
+import {
+  COMMENT_BODY_MAX,
+  commentProblem,
+  commentWriteProblem,
+  isCommentBody,
+  useCommentWrites,
+} from "./comments-data";
 
 const STATE_TONE = { open: "accent", done: "ok", rejected: "neutral" } as const satisfies Record<
   ProcessCommentState,
@@ -62,7 +68,7 @@ export function CommentThread(props: {
   const failed =
     writes.setState.isError || writes.remove.isError || writes.reply.isError ? (
       <p role="alert" className="m-0 text-[13px] text-error-text leading-[19px]">
-        {t(commentProblem(writes.reply.error))}
+        {t(writes.reply.isError ? commentProblem(writes.reply.error) : commentWriteProblem(writes))}
       </p>
     ) : null;
 

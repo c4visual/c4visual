@@ -1029,6 +1029,12 @@ const envSchema = z
 
 type Env = z.output<typeof envSchema>;
 
+/** Every variable the server reads, for the support file, which names those that are set (ADR-0056). */
+export const CONFIG_VARIABLES: readonly string[] = [
+  ...Object.keys(envSchema.shape).filter((name) => name !== "NODE_ENV"),
+  ...["ANTHROPIC_API_KEY", "ANTHROPIC_API_KEY_FILE", "C4V_VERSION", "C4V_COMMIT"],
+];
+
 function oidcConfig(env: Env, publicUrl: string): OidcConfig | null {
   const provider = env.C4V_OIDC_PROVIDER;
   if (provider === undefined) return null;

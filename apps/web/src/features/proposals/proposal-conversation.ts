@@ -7,7 +7,7 @@ import {
   type Session,
 } from "@c4visual/api-contract";
 import type { ElementKey } from "@c4visual/model";
-import { ApiRequestError } from "../../lib/api";
+import { ApiRequestError, isOutcomeUnknown } from "../../lib/api";
 import { hasOpenChangesRequest } from "./my-proposals";
 import { HEAD_MISSING_KEY } from "./proposal-text";
 
@@ -140,9 +140,16 @@ export type CommentErrorKey =
   | "proposals.review.conversation.error.invalid"
   | "proposals.review.conversation.error.generic"
   | "shell.unknown.comment"
+  | "shell.unknown.again"
+  | "shell.unknown.page"
   | typeof HEAD_MISSING_KEY;
 
-export function commentErrorKey(error: unknown): CommentErrorKey {
+/** `then`: what to do when nobody knows whether it came in. */
+export function commentErrorKey(
+  error: unknown,
+  then: "comment" | "again" | "page" = "comment",
+): CommentErrorKey {
+  if (isOutcomeUnknown(error)) return `shell.unknown.${then}`;
   const code = error instanceof ApiRequestError ? error.code : undefined;
   switch (code) {
     case "forbidden":
@@ -160,8 +167,6 @@ export function commentErrorKey(error: unknown): CommentErrorKey {
       // An anchored comment needs the head commit to check the element: gone after a
       // partial restore, an admin must restore the backup.
       return HEAD_MISSING_KEY;
-    case "outcome_unknown":
-      return "shell.unknown.comment";
     default:
       return "proposals.review.conversation.error.generic";
   }

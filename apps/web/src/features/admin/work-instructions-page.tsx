@@ -2,10 +2,11 @@ import type { SetInstructionWarningsRequest } from "@c4visual/api-contract";
 import { INSTRUCTION_WARNINGS, type InstructionWarnings, type OrgKey } from "@c4visual/model";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useBlocker } from "@tanstack/react-router";
-import { useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { useLocale } from "../../i18n/use-locale";
+import { isOutcomeUnknown } from "../../lib/api";
 import { isForbidden } from "../../lib/auth";
 import { DEFAULT_REF } from "../../lib/refs";
 import { cn } from "../../lib/utils";
@@ -78,6 +79,12 @@ export function WorkInstructionsPage() {
           draft,
         );
   const changed = (changes?.count ?? 0) > 0;
+  // Nobody knew whether a save came in, and what was loaded again is what the page shows.
+  const isSame = !changed && isOutcomeUnknown(save.error);
+  // As after a save: a choice that stands there is no draft any more, or it would come back when somebody changes it.
+  useEffect(() => {
+    if (isSame) setDraft(NO_DRAFT);
+  }, [isSame]);
 
   const blocker = useBlocker({
     shouldBlockFn: ({ current, next }) => changed && current.pathname !== next.pathname,
@@ -192,11 +199,13 @@ export function WorkInstructionsPage() {
                 <b>{t("admin.workInstructions.unsaved", { count: changes.count })}</b>
               ) : saved ? (
                 t("admin.workInstructions.saved")
+              ) : isSame ? (
+                t("admin.colours.clean")
               ) : (
                 ""
               )}
             </p>
-            {save.isError && (
+            {save.isError && !isSame && (
               <p role="alert" className="min-w-0 text-error-text text-sm">
                 {t(saveProblemKey(save.error))}
               </p>

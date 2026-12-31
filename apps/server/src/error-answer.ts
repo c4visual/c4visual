@@ -13,6 +13,11 @@ import {
 } from "./errors.ts";
 import { CompilePoolError } from "./model/compile-pool.ts";
 import { compilePoolProblem } from "./model/compile-pool-problem.ts";
+import type { SupportMessage } from "./support/messages.ts";
+
+/** Has a route in it, so it stands in no list: the support file shows the code and the route beside it. */
+type UndeclaredCode =
+  `${string} answered the error code ${string}, which its contract does not declare`;
 
 /** What a request is answered whose handler threw, and what the log says of it. */
 export interface ErrorAnswer {
@@ -22,7 +27,8 @@ export interface ErrorAnswer {
   readonly log?: {
     readonly level: "warn" | "error";
     readonly fields: Readonly<Record<string, unknown>>;
-    readonly message: string;
+    /** Of the list, or the support file would only say that there was an error (ADR-0056). */
+    readonly message: SupportMessage | UndeclaredCode;
   };
   /** `body.message` is the text of an error that is not the server's own: told once, never kept. */
   readonly isForeign?: true;
@@ -59,7 +65,7 @@ export function errorAnswerOf(
       log: { level: "error", fields: { dependency }, message: "Interview SQL operation failed" },
     };
   }
-  const failed = (message: string) => ({
+  const failed = (message: SupportMessage) => ({
     log: { level: "error" as const, fields: { err: error }, message },
   });
   const status = statusOf(error);
@@ -119,7 +125,7 @@ function declared(
   const { declaredErrors } = request.routeOptions.config;
   if (declaredErrors === undefined || declaredErrors.includes(problem.code)) return answer;
   const route = `${request.method} ${request.routeOptions.url ?? request.url}`;
-  const message = `${route} answered the error code ${problem.code}, which its contract does not declare`;
+  const message: UndeclaredCode = `${route} answered the error code ${problem.code}, which its contract does not declare`;
   const fields = { code: problem.code, route };
   if (mode === "log") return { ...answer, log: { level: "warn", fields, message } };
   return {

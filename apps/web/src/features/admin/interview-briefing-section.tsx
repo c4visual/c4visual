@@ -15,7 +15,7 @@ import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
-import { ApiRequestError } from "../../lib/api";
+import { ApiRequestError, isOutcomeUnknown, orUnknown } from "../../lib/api";
 import { isForbidden } from "../../lib/auth";
 import { briefingOrgGuide } from "../../lib/help";
 import { cn } from "../../lib/utils";
@@ -122,6 +122,12 @@ function BriefingForm(props: {
   }
   const [errors, setErrors] = useState<BriefingErrors>({ notes: {} });
   const [done, setDone] = useState<Done>();
+  /**
+   * The answer to a write of one's own got lost, and what a later save was refused for may be that write (#1020). Nothing is loaded before the server has refused:
+   * the next save would start from what is there then, and what another admin saved meanwhile would be replaced without a word (#428).
+   */
+  const lost = useRef(false);
+  const [maybeOwn, setMaybeOwn] = useState(false);
   const [fileError, setFileError] = useState<BriefingFileError>();
   const [confirmReset, setConfirmReset] = useState(false);
   const [viewing, setViewing] = useState<number>();
@@ -211,11 +217,16 @@ function BriefingForm(props: {
       setErrors({ notes: {} });
       setFileError(undefined);
       setDone(after);
+      lost.current = false;
       return true;
     } catch (error) {
       if (isForbidden(error)) props.onForbidden();
       // Another admin saved meanwhile: the reload brings their texts into the untouched fields.
-      if (isStale(error)) props.onRetry();
+      if (isStale(error)) {
+        setMaybeOwn(lost.current);
+        lost.current = false;
+        props.onRetry();
+      } else if (isOutcomeUnknown(error)) lost.current = true;
       return false;
     }
   }
@@ -479,8 +490,10 @@ function BriefingForm(props: {
           <p role="alert" className="text-error-text text-sm">
             {t(
               isStale(write.error)
-                ? "admin.aiSettings.briefing.saveStale"
-                : "admin.aiSettings.briefing.saveError",
+                ? maybeOwn
+                  ? "admin.aiSettings.briefing.saveStaleOwn"
+                  : "admin.aiSettings.briefing.saveStale"
+                : orUnknown(write.error, "admin.aiSettings.briefing.saveError"),
             )}
           </p>
         )}
@@ -530,7 +543,9 @@ function BriefingForm(props: {
           </div>
           {failed("reset") && (
             <div className="px-[18px] py-4">
-              <DialogNote role="alert">{t("admin.aiSettings.briefing.saveError")}</DialogNote>
+              <DialogNote role="alert">
+                {t(orUnknown(write.error, "admin.aiSettings.briefing.saveError"))}
+              </DialogNote>
             </div>
           )}
           <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
@@ -558,7 +573,7 @@ function BriefingForm(props: {
         summary={data.versions.find((version) => version.version === viewing)}
         current={data.current?.version === viewing}
         pending={pending}
-        failed={failed("restore")}
+        failed={failed("restore") ? write.error : null}
         onClose={() => {
           if (!pending) {
             if (failed("restore")) write.reset();
@@ -809,7 +824,7 @@ function VersionDialog(props: {
   readonly summary: InterviewBriefingVersionSummary | undefined;
   readonly current: boolean;
   readonly pending: boolean;
-  readonly failed: boolean;
+  readonly failed: Error | null;
   readonly onClose: () => void;
   readonly onRestore: (version: number) => void;
 }) {
@@ -850,7 +865,7 @@ function VersionBody(props: {
   readonly summary: InterviewBriefingVersionSummary | undefined;
   readonly current: boolean;
   readonly pending: boolean;
-  readonly failed: boolean;
+  readonly failed: Error | null;
   readonly onClose: () => void;
   readonly onRestore: (version: number) => void;
 }) {
@@ -925,8 +940,10 @@ function VersionBody(props: {
       </div>
       <div className="flex flex-col gap-4 px-[18px] py-4">
         {body}
-        {props.failed && (
-          <DialogNote role="alert">{t("admin.aiSettings.briefing.restoreError")}</DialogNote>
+        {props.failed !== null && (
+          <DialogNote role="alert">
+            {t(orUnknown(props.failed, "admin.aiSettings.briefing.restoreError"))}
+          </DialogNote>
         )}
       </div>
       <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">

@@ -13,6 +13,7 @@ import {
   json,
   renderApp,
   session,
+  withLostAnswers,
 } from "./helpers";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -421,6 +422,21 @@ describe("API token page", () => {
       expiresInDays: 7,
       scopes: ["read"],
     });
+  });
+
+  test("a token whose answer got lost: look first, and it stands in the list (#1020)", async () => {
+    const server = tokenServer([]);
+    const { user } = await openPage({
+      server: { ...server, routes: withLostAnswers(server.routes) },
+    });
+    const dialog = await openCreate(user);
+    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Laptop");
+    await user.click(within(dialog).getByRole("button", { name: "Token anlegen" }));
+    const note = (await within(dialog).findByRole("alert")).textContent;
+    expect(note).toMatch(/^Ob das Token angelegt wurde, ist nicht bekannt/);
+    expect(note).toContain("widerrufen Sie es");
+    await user.click(within(dialog).getByRole("button", { name: "Abbrechen" }));
+    await waitFor(() => expect(rows().map(([name]) => name)).toEqual(["Laptop"]));
   });
 
   test("maps the server's refusals into the open dialog", async () => {

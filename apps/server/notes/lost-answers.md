@@ -34,6 +34,10 @@ sends a save again, so none can stop it: that is why the server has to remember.
 - **Never `once`:** the report of a reader (the memory would tie a person to it for 10 minutes, ADR-0052), an API token and the
   password of a local account (their answers are secrets), an interview invitation and one's own interview (the answer names the
   person; #979). A report or a token that comes twice can be deleted; a second invitation is refused, and only one mail goes out.
+- **What the page says of a save that is not `once`** (#1020), also `PUT`, `PATCH` and `DELETE`: never that it failed, but that nobody knows, and what to do then
+  (`orUnknown` of the web's `lib/api.ts`). `shell.unknown.again` where the same button does the same again and a second time is as good as one, else `list` or `page`; words of its own where these do not help: a password, a
+  token and an account (shown once), a reader's report (nobody can look). A new save takes one of them. A page whose saves name the version they start from (the project briefing) loads nothing after a lost answer: only the server's refusal says that somebody saved meanwhile, and a newer version read before it would replace that without a word. The refusal then says that it may have been one's own save. A refusal after it may be the answer to the browser's own second request, and the page cannot tell:
+  "the current password is wrong", "the one-time password is no longer valid" and "this username is taken" therefore name that case, too. The server's check of a password knows nothing of this.
 - **Merge and refresh** need nothing more: they are fenced by the heads in their request, so a second one without an id is refused
   (`proposal_not_open`, `proposal_changed`), as before.
 - **Stopping:** the server waits for these saves (`preClose`), also when their connection is gone. Without the header it does not. One whose request was accepted before and whose body came in after that begins later: so it waits twice more, 7 seconds at

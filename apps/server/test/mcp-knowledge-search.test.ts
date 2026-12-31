@@ -1,13 +1,19 @@
 // `search_knowledge` over /mcp (#667): documents of the version that is read, tables and pages of today, and nothing of a source with a "no" (ADR-0053 §6).
 // How an answer looks: packages/mcp/test/search-knowledge.test.ts. Every text is invented.
 import { execFileSync } from "node:child_process";
-import { GitWorkspace } from "@c4visual/workspace";
 import { DrizzleQueryError, sql } from "drizzle-orm";
 import { describe, expect, onTestFinished, test, vi } from "vitest";
 import { DocumentApprovals } from "../src/documents/approvals.ts";
 import { KnowledgeSourceService } from "../src/knowledge/sources.ts";
+import { refsMovedOutside } from "./git-seed.ts";
 import { useTestServer } from "./helpers.ts";
-import { batch, type KnowledgeWorld, page, useArrangedWorld } from "./knowledge-world.ts";
+import {
+  batch,
+  besideTheServer,
+  type KnowledgeWorld,
+  page,
+  useArrangedWorld,
+} from "./knowledge-world.ts";
 
 const startServer = useTestServer({ warm: true, compiles: true });
 
@@ -64,7 +70,7 @@ const arranged = useArrangedWorld(startServer, { files: FILES }, async (w) => {
   await w.entrance.end(state, "complete");
   await w.use(list.id);
 
-  const git = await GitWorkspace.open(w.server.repoPath);
+  const git = await besideTheServer(w.server);
   const made = await git.createBranch("scenario/neu", "main");
   if (made.status !== "created") throw new Error(made.status);
   await git.commit({
@@ -251,6 +257,7 @@ test.each(["its ref", "its commit"])(
     const person = ["-c", "user.name=Demo", "-c", "user.email=demo@example.invalid"];
     const demo = git(...person, "commit-tree", "refs/heads/main^{tree}", "-m", "Demo");
     git("update-ref", "refs/demo/main", demo);
+    refsMovedOutside(w.server.repoPath);
     const ref = by === "its ref" ? "demo/main" : demo;
     const { json } = await w.search(w.viewer, { ...QUERY, ref });
     expect(json).toMatchObject({ documents: [{}], tables: [], pages: [] });
@@ -321,7 +328,7 @@ describe("a version that moves between its compile and the answer", () => {
       await w.prepare(id, [batch(pages)]);
       await w.use(id);
       await w.call(w.expert, "PUT", `${id}/ai`, { ai: true });
-      const git = await GitWorkspace.open(w.server.repoPath);
+      const git = await besideTheServer(w.server);
       const main = (await git.resolve("main")) as string;
       await git.createBranch("scenario/neu", main);
       await searchOver(w, w.viewer, QUERY);
@@ -335,7 +342,7 @@ describe("a version that moves between its compile and the answer", () => {
   ) => {
     const w = await arranged();
     const { main } = w;
-    const git = await GitWorkspace.open(w.server.repoPath);
+    const git = await besideTheServer(w.server);
     const moved = ref === "commit" ? "main" : ref;
     const move = async () => {
       await git.commit({

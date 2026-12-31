@@ -13,7 +13,7 @@ import {
 import type { CompanyModel, DocumentTarget, ProcessKey } from "@c4visual/model";
 import { queryOptions } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
-import { ApiRequestError, callApi } from "../../lib/api";
+import { ApiRequestError, callApi, isOutcomeUnknown } from "../../lib/api";
 import { stepChoices } from "../documents/link-document";
 import type { Compiled } from "../views/compiled";
 import { findElement, nameOf } from "../views/text";
@@ -99,6 +99,14 @@ export function failureText(
 }
 
 const MIB = 1024 * 1024;
+
+/** The same for a save; {@link draftProblem} is also about what is only read. */
+export const draftSaveProblem = (
+  t: TFunction,
+  error: unknown,
+  then: "again" | "list" | "page",
+  name?: string,
+): string => (isOutcomeUnknown(error) ? t(`shell.unknown.${then}`) : draftProblem(t, error, name));
 
 /** Why a file was not taken or a draft did not start. `name`: the file it is about. */
 export function draftProblem(t: TFunction, error: unknown, name = ""): string {

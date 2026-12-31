@@ -11,6 +11,7 @@ import { type ReactNode, useId, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { useLocale } from "../../i18n/use-locale";
+import { orUnknown } from "../../lib/api";
 import { isForbidden } from "../../lib/auth";
 import { cn } from "../../lib/utils";
 import { formatDate, formatDateTime } from "../account/api-tokens";
@@ -250,7 +251,7 @@ function PersonPanels(props: {
         onStatus(
           isGone(error)
             ? t("admin.allTokens.alreadyRemoved", named(token))
-            : t("admin.errors.failed"),
+            : t(orUnknown(error, "admin.errors.failed")),
         ),
     );
 

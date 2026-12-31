@@ -954,6 +954,7 @@ test("the package exports exactly the documented runtime API", () => {
     "StepNames",
     "StepSequencesSchema",
     "SubmitInterviewRequest",
+    "SupportFileResponse",
     "SwitchAreaRequest",
     "TABLE_SHEET_COLUMNS",
     "TEST_CASE_DRAFT_LIMITS",

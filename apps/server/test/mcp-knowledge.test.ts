@@ -1,11 +1,11 @@
 // Knowledge sources and dictionaries over /mcp (ADR-0053 §6, #667): the answer "no" counts for a token and for a session, from the next call on, and a version
 // decides which systems there are. What the tools make of it: packages/mcp/test/knowledge-tools.test.ts. Every name is invented.
 import { execFileSync } from "node:child_process";
-import { GitWorkspace } from "@c4visual/workspace";
 import { expect, test } from "vitest";
 import { pageKey } from "../src/knowledge/entrance.ts";
+import { refsMovedOutside } from "./git-seed.ts";
 import { useTestServer } from "./helpers.ts";
-import { batch, KNOWLEDGE_URL, knowledgeWorld, page } from "./knowledge-world.ts";
+import { batch, besideTheServer, KNOWLEDGE_URL, knowledgeWorld, page } from "./knowledge-world.ts";
 
 const startServer = useTestServer({ warm: true, compiles: true });
 
@@ -133,7 +133,7 @@ test("a prepared state is never seen over MCP, not even by who made it", async (
 
 test("a manual of a system that only a scenario has is found there and not on main", async () => {
   const w = await world();
-  const workspace = await GitWorkspace.open(w.server.repoPath);
+  const workspace = await besideTheServer(w.server);
   const made = await workspace.createBranch("scenario/neu", "main");
   if (made.status !== "created") throw new Error(made.status);
   await workspace.commit({
@@ -167,6 +167,7 @@ test("the demo company has none of the install's sources, by its name and by its
   // The same files, so the same keys, in a history of its own.
   const demo = git(...person, "commit-tree", "refs/heads/main^{tree}", "-m", "Demo");
   git("update-ref", "refs/demo/main", demo);
+  refsMovedOutside(w.server.repoPath);
   const main = git("rev-parse", "refs/heads/main");
   const page = await w.addressOf(w.manual, "start");
   for (const [ref, count, code] of [

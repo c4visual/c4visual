@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useOtherRefSearch } from "../../features/scenarios/ref-search";
-import { useSession } from "../../lib/api";
+import { isOutcomeUnknown, useSession } from "../../lib/api";
 import { useLogout } from "../../lib/auth";
 import { DEFAULT_REF } from "../../lib/refs";
 import { usePageTitle } from "../../theme/page-title";
@@ -106,7 +106,11 @@ export function NoAccessPage() {
       </Button>
       {logout.isError && (
         <p role="alert" className="text-[13px] text-text-2">
-          {t("shell.account.signOutFailed")}
+          {t(
+            isOutcomeUnknown(logout.error)
+              ? "shell.account.signOutUnknown"
+              : "shell.account.signOutFailed",
+          )}
         </p>
       )}
     </StatusPanel>

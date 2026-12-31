@@ -2,6 +2,7 @@
  * The reports of a place for those who answer for them (ADR-0052 §4): the open ones first, the closed ones behind a button, each with the ways
  * to the correction and what can be done with it. Everybody else gets nothing here, not even a heading.
  */
+
 import type { ReaderReport } from "@c4visual/api-contract";
 import type { DocumentTarget, OrgKey } from "@c4visual/model";
 import { elementsOfKind, isElementKey } from "@c4visual/model";
@@ -19,6 +20,7 @@ import {
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import { useContentLocale, useLocale } from "../../i18n/use-locale";
+import { orUnknown } from "../../lib/api";
 import { refDisplayName, shortCommit } from "../../lib/refs";
 import { cn } from "../../lib/utils";
 import { showsEditEntries } from "../../preferences/audience";
@@ -283,7 +285,9 @@ function ReportCard(props: {
         </div>
       )}
       {writes.setState.isError && (
-        <DialogNote role="alert">{t("readerReports.problem.write")}</DialogNote>
+        <DialogNote role="alert">
+          {t(orUnknown(writes.setState.error, "readerReports.problem.write", "list"))}
+        </DialogNote>
       )}
       <PassDialog
         open={asking === "pass"}
@@ -462,7 +466,9 @@ function PassDialog({ open, report, writes, onClose, back }: AskProps) {
             ))}
           </select>
           {writes.pass.isError && (
-            <DialogNote role="alert">{t("readerReports.problem.write")}</DialogNote>
+            <DialogNote role="alert">
+              {t(orUnknown(writes.pass.error, "readerReports.problem.write"))}
+            </DialogNote>
           )}
         </div>
         <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
@@ -510,7 +516,9 @@ function DeleteDialog({ open, report, writes, onClose, back }: AskProps) {
           <DialogTitle>{t("readerReports.delete.title")}</DialogTitle>
           <DialogDescription>{t("readerReports.delete.help")}</DialogDescription>
           {writes.remove.isError && (
-            <DialogNote role="alert">{t("readerReports.problem.write")}</DialogNote>
+            <DialogNote role="alert">
+              {t(orUnknown(writes.remove.error, "readerReports.problem.write", "list"))}
+            </DialogNote>
           )}
         </div>
         <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">

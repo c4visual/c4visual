@@ -1142,6 +1142,7 @@ export {
   snapshotRef,
   snapshotTagMessage,
 } from "./snapshots";
+export { SupportFileResponse } from "./support-file";
 export {
   ProposedTestCase,
   StartTestCaseDraftRequest,
