@@ -1,4 +1,4 @@
-import { ROUTES as API, type PublicDemoLinks } from "@c4visual/api-contract";
+import { ROUTES as API, type DemoLanguage, type PublicDemoLinks } from "@c4visual/api-contract";
 import type { GitRunner, GitWorkspace } from "@c4visual/workspace";
 import { fastifyCompress } from "@fastify/compress";
 import { fastifyCookie } from "@fastify/cookie";
@@ -527,15 +527,23 @@ function serializeRequest(request: LoggedRequest) {
 }
 
 /**
- * The public demo's legal pages for its banner (ADR-0037 amendment 2026-12-20): only those the
- * operator set; `null` without a public demo or without either.
+ * What the public demo's banner links (ADR-0037 amendment 2026-12-20): only what the operator set; `null` without a public demo or without any. The demo in the other language is named
+ * once this one holds a demo company, whose `language` says which is the other.
  */
-function publicDemoLinksOf(demo: Config["publicDemo"]): PublicDemoLinks | null {
-  if (demo === null || (demo.imprintUrl === null && demo.privacyUrl === null)) return null;
-  return {
-    ...(demo.imprintUrl === null ? {} : { imprint: demo.imprintUrl }),
-    ...(demo.privacyUrl === null ? {} : { privacy: demo.privacyUrl }),
+function publicDemoLinksOf(
+  demo: Config["publicDemo"],
+  language: DemoLanguage | null,
+): PublicDemoLinks | null {
+  if (demo === null) return null;
+  const { imprintUrl, privacyUrl, otherLanguageUrl } = demo;
+  const links: PublicDemoLinks = {
+    ...(imprintUrl === null ? {} : { imprint: imprintUrl }),
+    ...(privacyUrl === null ? {} : { privacy: privacyUrl }),
+    ...(otherLanguageUrl === null || language === null
+      ? {}
+      : { other: { url: otherLanguageUrl, language: language === "de" ? "en" : "de" } }),
   };
+  return Object.keys(links).length === 0 ? null : links;
 }
 
 /**
@@ -1354,7 +1362,8 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     workspaceLocale: workspaceLocaleReader(models, app.log),
     publicUrl: config.publicUrl,
     publicDemo,
-    publicDemoLinks: publicDemoLinksOf(config.publicDemo),
+    publicDemoLinks: () =>
+      publicDemoLinksOf(config.publicDemo, publicDemoCommits?.language ?? null),
     secureCookie: secure,
     ...(deps.failedLoginAuditMs === undefined
       ? {}

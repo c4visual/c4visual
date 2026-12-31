@@ -10065,6 +10065,10 @@
       "imprint": "Impressum",
       "label": "Hinweis zur öffentlichen Demo",
       "lead": "Öffentliche Demo:",
+      "other": {
+        "de": "Demo auf Deutsch",
+        "en": "Demo in English"
+      },
       "privacy": "Datenschutz",
       "repository": "C4visual auf GitHub",
       "text": "Beispielunternehmen, nur lesen",

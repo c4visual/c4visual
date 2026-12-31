@@ -170,7 +170,8 @@ has to be started over with empty volumes. Every other install can go back.
 ## Update 2026-12-31 — one language each
 
 The demo company exists in German and in English (#1027). A public demo holds one of the two. Whoever wants both online runs two installs at
-two addresses. A visitor has no switch for it.
+two addresses. A visitor has no switch for it. The operator can set the address of the demo in the other language; the banner links it, as
+the legal pages.
 
 **Why:** the start check admits the demo company and nothing else. It compares with exactly one of the two, the one the install holds, and
 stays as strict as it is. Two demo companies in one install would weaken it.

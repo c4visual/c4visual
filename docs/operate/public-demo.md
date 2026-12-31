@@ -132,6 +132,19 @@ serve that path at your reverse proxy, in front of the app. Set one, both or nei
 refuses other schemes, `//host` addresses and either variable outside a public demo. What the
 pages say is your responsibility as the demo's operator.
 
+## The demo in the other language
+
+A public demo holds one language, and a visitor has no switch for it. If you run the other one as well, as an
+install of its own at its own address, link the two:
+
+```sh
+C4V_PUBLIC_DEMO_OTHER_LANGUAGE_URL=https://demo.example.com/
+```
+
+The banner then shows „Demo in English“ or „Demo auf Deutsch“, whichever is the other one. The value is a whole
+`http(s)` address; the server refuses anything else, and the variable outside a public demo. It loads nothing
+until a visitor clicks, and the check at the start does not look at it.
+
 ## Logs and personal data
 
 The database holds nothing about a visitor. The request log carries each request's client

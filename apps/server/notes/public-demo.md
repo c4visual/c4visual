@@ -86,3 +86,5 @@ details *following invariant 8*.
   `C4V_PUBLIC_DEMO_PRIVACY_URL` (`isLegalPageUrl`: http(s) URL or a `/path`, never `//host`; refused
   without the mode) become `publicDemoLinks` on `Session` and `AuthMethods` (`publicDemoLinksOf` in
   `app.ts`), only the ones set.
+- **The demo in the other language** (ADR-0037 update 2026-12-31): `C4V_PUBLIC_DEMO_OTHER_LANGUAGE_URL`, a whole http(s) address, becomes `publicDemoLinks.other` with the language it leads to, which is the one
+  this demo does not have (`PublicDemoCommits.language`; none while no demo company is loaded). The content check does not know of it.

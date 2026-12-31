@@ -10065,6 +10065,10 @@
       "imprint": "Legal notice",
       "label": "Public demo notice",
       "lead": "Public demo:",
+      "other": {
+        "de": "Demo auf Deutsch",
+        "en": "Demo in English"
+      },
       "privacy": "Privacy",
       "repository": "C4visual on GitHub",
       "text": "sample company, read-only",

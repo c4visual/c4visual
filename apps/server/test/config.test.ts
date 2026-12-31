@@ -179,12 +179,14 @@ describe("loadConfig", () => {
       noindex: true,
       imprintUrl: null,
       privacyUrl: null,
+      otherLanguageUrl: null,
     });
     expect(loadConfig({ ...DEMO, C4V_PUBLIC_DEMO_NOINDEX: "false" }).publicDemo).toEqual({
       adminLogin: false,
       noindex: false,
       imprintUrl: null,
       privacyUrl: null,
+      otherLanguageUrl: null,
     });
     expect(issuesOf({ ...REQUIRED, C4V_PUBLIC_DEMO: "yes" })).toEqual([
       "C4V_PUBLIC_DEMO: must be true or false",
@@ -238,6 +240,26 @@ describe("loadConfig", () => {
       "C4V_PUBLIC_DEMO_IMPRINT_URL: applies only to a public demo (C4V_PUBLIC_DEMO=true)",
       "C4V_PUBLIC_DEMO_PRIVACY_URL: applies only to a public demo (C4V_PUBLIC_DEMO=true)",
     ]);
+  });
+
+  test("the demo in the other language is a whole http(s) address, and only a public demo has one (#1027)", () => {
+    const name = "C4V_PUBLIC_DEMO_OTHER_LANGUAGE_URL";
+    const DEMO = { ...REQUIRED, C4V_PUBLIC_DEMO: "true" };
+    for (const url of ["https://demo.example.com/", "http://127.0.0.1:3000"])
+      expect(loadConfig({ ...DEMO, [name]: url }).publicDemo?.otherLanguageUrl).toBe(url);
+    expect(loadConfig({ ...DEMO, [name]: "" }).publicDemo?.otherLanguageUrl).toBeNull();
+    for (const bad of [
+      "/en",
+      "//demo.example.com",
+      "demo.example.com",
+      "javascript:alert(1)",
+      "https://user:pw@example.com/",
+    ])
+      expect(issuesOf({ ...DEMO, [name]: bad })).toEqual([`${name}: must be an http(s) URL`]);
+    expect(issuesOf({ ...REQUIRED, [name]: "https://demo.example.com/" })).toEqual([
+      `${name}: applies only to a public demo (C4V_PUBLIC_DEMO=true)`,
+    ]);
+    expect(loadConfig({ ...REQUIRED, [name]: "" }).publicDemo).toBeNull();
   });
 
   test("a public demo has git over HTTP and MCP sign-in off, and refuses them on", () => {
@@ -309,6 +331,7 @@ describe("loadConfig", () => {
       noindex: true,
       imprintUrl: null,
       privacyUrl: null,
+      otherLanguageUrl: null,
     });
     expect(allowed.localAdmin).toEqual({
       username: "admin",

@@ -83,10 +83,10 @@ export interface AuthRouteDependencies {
   /** The public demo (ADR-0037): its visitor and the limits of new visitor sessions. Absent: off. */
   readonly publicDemo?: PublicDemoAccess | null;
   /**
-   * The public demo's legal pages (ADR-0037 amendment 2026-12-20), the session's and the sign-in
-   * methods' `publicDemoLinks`. Absent: none.
+   * What the public demo's banner links (ADR-0037 amendment 2026-12-20), the session's and the sign-in
+   * methods' `publicDemoLinks`. Absent: nothing.
    */
-  readonly publicDemoLinks?: PublicDemoLinks | null;
+  readonly publicDemoLinks?: () => PublicDemoLinks | null;
   /** The audit port of the sign-ins: `login`, and `login-failed` once a minute. */
   readonly recordAudit: RecordAudit;
   /**
@@ -104,6 +104,11 @@ export interface AuthRouteDependencies {
 }
 
 type SessionAi = Pick<Session, "aiAvailable" | "aiUses">;
+
+const linksOf = (deps: Pick<AuthRouteDependencies, "publicDemo" | "publicDemoLinks">) => {
+  const publicDemoLinks = deps.publicDemo ? deps.publicDemoLinks?.() : undefined;
+  return publicDemoLinks ? { publicDemoLinks } : {};
+};
 
 /**
  * The API's `Session`: departments as org keys (`einkauf` → `org:einkauf`). The workspace
@@ -150,7 +155,7 @@ async function describeSession(
       : { publicUrl: new URL(deps.publicUrl).origin }),
     ...(auth.visitor === true ? { visitor: true } : {}),
     ...(deps.publicDemo ? { publicDemo: true } : {}),
-    ...(deps.publicDemo && deps.publicDemoLinks ? { publicDemoLinks: deps.publicDemoLinks } : {}),
+    ...linksOf(deps),
     // Only a local account changes its password in the app (Konto · Passwort ändern).
     ...(user?.provider === LOCAL_ACCOUNT_PROVIDER ? { localAccount: true } : {}),
     ...(areasOff.length === 0 ? {} : { areasOff: [...areasOff] }),
@@ -276,7 +281,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthRouteDependen
     oidc: oidc === null ? null : { provider: oidc.provider, loginUrl: API.oidcLogin.path },
     // ADR-0037: the app then asks for a visitor session instead of opening the sign-in.
     ...(deps.publicDemo ? { publicDemo: true } : {}),
-    ...(deps.publicDemo && deps.publicDemoLinks ? { publicDemoLinks: deps.publicDemoLinks } : {}),
+    ...linksOf(deps),
   }));
 
   const refused = (request: FastifyRequest) => {

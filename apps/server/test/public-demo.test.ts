@@ -124,6 +124,7 @@ const VISITORS_ONLY: PublicDemoConfig = {
   noindex: true,
   imprintUrl: null,
   privacyUrl: null,
+  otherLanguageUrl: null,
 };
 const WITH_ADMIN: PublicDemoConfig = { ...VISITORS_ONLY, adminLogin: true };
 
@@ -1380,6 +1381,27 @@ describe("what the app is told", () => {
       imprint: "https://example.com/impressum",
       privacy: "/datenschutz",
     });
+  });
+
+  test("the demo in the other language is named with its language, once a demo company is there (#1027)", async () => {
+    const otherLanguageUrl = "https://demo-en.example.com/";
+    const linksOf = async (app: FastifyInstance) =>
+      AuthMethods.parse((await app.inject({ method: "GET", url: API.authMethods.path })).json())
+        .publicDemoLinks;
+    const server = await demoServer({ ...VISITORS_ONLY, otherLanguageUrl });
+    const other = { url: otherLanguageUrl, language: "en" };
+    expect(await linksOf(server.app)).toEqual({ other });
+    const { cookie } = await visit(server.app);
+    const url = API.session.path;
+    const session = await server.app.inject({ method: "GET", url, headers: { cookie } });
+    expect(Session.parse(session.json()).publicDemoLinks).toEqual({ other });
+    const { shared } = empty();
+    const waiting = await startServer({
+      config: { publicDemo: { ...WITH_ADMIN, otherLanguageUrl }, repoPath: shared.repoPath },
+      deps: { workspace: shared.workspace },
+    });
+    await waiting.app.ready();
+    expect(await linksOf(waiting.app)).toBeUndefined();
   });
 
   test("one legal page set is carried alone", async () => {

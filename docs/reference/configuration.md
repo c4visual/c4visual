@@ -194,6 +194,7 @@ demo](../operate/public-demo.md).
 | `C4V_PUBLIC_DEMO_NOINDEX` | `true` | `false`: search engines may index the demo. |
 | `C4V_PUBLIC_DEMO_IMPRINT_URL` | – | The operator's Impressum (legal notice), linked from the demo's banner: an http(s) URL or a path starting with `/`. Only with `C4V_PUBLIC_DEMO=true`. |
 | `C4V_PUBLIC_DEMO_PRIVACY_URL` | – | The operator's privacy notice, linked from the demo's banner, like `C4V_PUBLIC_DEMO_IMPRINT_URL`. |
+| `C4V_PUBLIC_DEMO_OTHER_LANGUAGE_URL` | – | Where the demo runs in the other language, as an install of its own: an http(s) URL, linked from the banner as „Demo in English“ or „Demo auf Deutsch“. Only with `C4V_PUBLIC_DEMO=true` |
 
 ## Knowledge container
 

@@ -236,6 +236,8 @@ export interface VerifiedDemo {
  */
 export class PublicDemoCommits {
   private demo: VerifiedDemo | null = null;
+  /** The language of the demo company the repository holds; `null` while it holds none. */
+  language: DemoLanguage | null = null;
 
   /** The verified commits and roots, or `null` before the demo company is loaded. */
   verified(): VerifiedDemo | null {
@@ -244,6 +246,7 @@ export class PublicDemoCommits {
 
   /** Takes a content check's answer: the demo's commits; none for anything but an empty one. */
   update(content: PublicDemoContent): void {
+    this.language = content.kind === "demo" ? content.language : null;
     this.demo =
       content.kind === "demo"
         ? { commits: content.commits, roots: content.roots }

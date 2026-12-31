@@ -20,8 +20,8 @@ export function usePublicDemo(): boolean {
 }
 
 /**
- * The operator's legal pages for the banner (`C4V_PUBLIC_DEMO_IMPRINT_URL`,
- * `C4V_PUBLIC_DEMO_PRIVACY_URL`, ADR-0037 amendment 2026-12-20): from the session, or before there
+ * The operator's links for the banner (`C4V_PUBLIC_DEMO_IMPRINT_URL`, `C4V_PUBLIC_DEMO_PRIVACY_URL`,
+ * `C4V_PUBLIC_DEMO_OTHER_LANGUAGE_URL`, ADR-0037 amendment 2026-12-20): from the session, or before there
  * is one from the login methods. Empty when the operator set none.
  */
 export function usePublicDemoLinks(): PublicDemoLinks {
@@ -42,7 +42,7 @@ function BannerLink(props: { readonly href: string; readonly children: ReactNode
 
 /**
  * The public demo's banner, on every page: „Öffentliche Demo: Beispielunternehmen, nur lesen“, a
- * link to the repository and, where the operator set them, „Impressum“ and „Datenschutz“. The read-only note's neutral look across the page's top
+ * link to the repository and, where the operator set them, „Impressum“, „Datenschutz“ and the demo in the other language. The read-only note's neutral look across the page's top
  * (`surface-subtle`, 1px `border`, `text-2`, a bold lead-in): a note, never a finding colour.
  */
 export function PublicDemoBanner() {
@@ -67,6 +67,14 @@ export function PublicDemoBanner() {
       )}
       {links.privacy === undefined ? null : (
         <BannerLink href={links.privacy}>{t("shell.publicDemo.privacy")}</BannerLink>
+      )}
+      {/* In the language it leads to, whatever the page speaks: it is for those who read that one. */}
+      {links.other === undefined ? null : (
+        <span lang={links.other.language}>
+          <BannerLink href={links.other.url}>
+            {t(`shell.publicDemo.other.${links.other.language}`)}
+          </BannerLink>
+        </span>
       )}
     </aside>
   );
