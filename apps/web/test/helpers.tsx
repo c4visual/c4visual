@@ -59,6 +59,18 @@ export function json(status: number, body: unknown): Response {
   });
 }
 
+/** The server does what a save asks, and a proxy answers in its place: nobody here knows how it ended. */
+export function withLostAnswers<A>(
+  routes: (request: ApiRequest) => A | undefined,
+): (request: ApiRequest) => A | Response | undefined {
+  return (request) => {
+    const answer = routes(request);
+    return answer === undefined || request.method === "GET"
+      ? answer
+      : new Response("<h1>504 Gateway Time-out</h1>", { status: 504 });
+  };
+}
+
 export function apiErrorResponse(status: number, code: ApiErrorCode, details?: unknown): Response {
   return json(
     status,

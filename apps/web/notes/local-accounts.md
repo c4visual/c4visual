@@ -37,7 +37,7 @@ token page's shown-once dialog, no look of its own.
   `NewPasswordForm` ("Neues Passwort festlegen"), which keeps the typed user name and one-time
   password in its state only, checks the new password with `newPasswordProblems`, and signs in
   with `useLoginWithNewPassword` (`lib/auth.ts`, `gcTime: 0`). `invalid_password` marks the field
-  with the server's rule, `invalid_credentials` says the one-time password no longer counts.
+  with the server's rule, `invalid_credentials` says the one-time password no longer counts, and to sign in with the new one if it was set just now.
 - **Konto · Passwort ändern** (`features/account/password-page.tsx`, `routes/account.password.tsx`):
   the form only for `session.localAccount`; anyone else reads that the password is not managed
   here. `features/account/password.ts` has the form rules (`newPasswordProblems`: the contract's
@@ -52,6 +52,9 @@ token page's shown-once dialog, no look of its own.
   The parent `requireIdentity` guard admits any signed-in identity, independent of interview grants;
   `/account` keeps its role guard. No palette, company navigation, ref/model or grant lookup is
   added to the participant shell. A nonlocal direct visit reads the existing explanation.
+- **A lost answer** (#1020, [lost answers](../../server/notes/lost-answers.md)): a password may be changed, an account created or a password reset although the page got no answer, and the browser may have sent the request
+  twice by itself. So it says that nobody knows and what to try first (`account.password.unknown`, `shell.signIn.newPassword.unknown`, `admin.localAccounts.create.unknown`, `…confirm.reset.unknown`), and `wrongCurrent`, `expired` and
+  `usernameTaken` name the case that it was done just now.
 - **Protokoll:** ART "Lokale Konten" (`local-accounts`); `auditWhat` reads a `local-account`
   event by its action (`localAccountCreated`, `…PasswordReset`, `…Disabled`, `…Enabled`,
   `…Deleted`, `…PasswordChanged`, and `…PasswordChangedOwn` when the actor is the account).

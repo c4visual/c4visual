@@ -7,7 +7,7 @@ import {
   ownInstructionWarnings,
 } from "@c4visual/model";
 import { type QueryClient, useMutation, useQueryClient } from "@tanstack/react-query";
-import { ApiRequestError, callApi, refQueryKey, refsQuery } from "../../lib/api";
+import { ApiRequestError, callApi, orUnknown, refQueryKey, refsQuery } from "../../lib/api";
 import { DEFAULT_REF } from "../../lib/refs";
 import { type Compiled, compiledQuery } from "../views/compiled";
 import { AUDIT_QUERY_KEY } from "./queries";
@@ -121,7 +121,7 @@ export function saveProblemKey(error: unknown) {
   if (hasCode(error, "element_not_found")) return "admin.workInstructions.departmentGone" as const;
   if (hasCode(error, "conflict")) return "admin.workInstructions.unusable" as const;
   if (isMissingMain(error)) return "admin.workInstructions.noMain" as const;
-  return "admin.errors.failed";
+  return orUnknown(error, "admin.errors.failed");
 }
 
 /** Reads `main` again and everything that follows its commits; `false` when it could not be read. */

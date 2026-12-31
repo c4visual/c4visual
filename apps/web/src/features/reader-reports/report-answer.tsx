@@ -2,11 +2,13 @@
  * What becomes of a report (ADR-0052 §6): the writing page shows the report a text is written from, the server remembers the proposal or commit
  * made of it, and once that is in, the app offers to close the report. It never closes one by itself.
  */
+
 import { type ReaderReport, refKind } from "@c4visual/api-contract";
 import { useTranslation } from "react-i18next";
 import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
+import { orUnknown } from "../../lib/api";
 import { showsEditEntries } from "../../preferences/audience";
 import { useAudience } from "../../preferences/audience-provider";
 import type { EditSubmitted } from "../edit/submit";
@@ -69,7 +71,9 @@ export function CloseReportDialog(props: {
             <p className="m-0 whitespace-pre-wrap break-words text-sm">{report.text}</p>
           )}
           {setState.isError && (
-            <DialogNote role="alert">{t("readerReports.problem.write")}</DialogNote>
+            <DialogNote role="alert">
+              {t(orUnknown(setState.error, "readerReports.problem.write"))}
+            </DialogNote>
           )}
         </div>
         <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
@@ -117,7 +121,7 @@ export function AnsweredReports(props: { readonly proposal: number; readonly mer
       <span className="whitespace-pre-wrap break-words">{report.text}</span>
       {setState.isError && setState.variables.id === report.id && (
         <b role="alert" className="mt-1 block text-text">
-          {t("readerReports.problem.write")}
+          {t(orUnknown(setState.error, "readerReports.problem.write"))}
         </b>
       )}
     </Note>

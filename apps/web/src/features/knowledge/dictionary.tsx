@@ -20,7 +20,7 @@ import { ApiRequestError } from "../../lib/api";
 import { cn } from "../../lib/utils";
 import { formatDate } from "../account/api-tokens";
 import { FieldError, fieldClass } from "../edit/fields";
-import { FileLost, useDictionaryUpload } from "./knowledge-data";
+import { FileLost, FileUnsure, useDictionaryUpload } from "./knowledge-data";
 import { answersOf, Field, givenAnswers, KnowledgeQuestions } from "./questions";
 
 const FILES = ".csv,.gz,.tsv,.txt,.xlsx,.xls,.ods";
@@ -115,6 +115,7 @@ function UploadProblem({ error }: { readonly error: Error }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
   if (error instanceof FileLost) return t("knowledge.dictionary.error.lost");
+  if (error instanceof FileUnsure) return t("knowledge.dictionary.error.unsure");
   if (!(error instanceof ApiRequestError)) return t("knowledge.dictionary.error.other");
   switch (error.code) {
     case "knowledge_no_container":

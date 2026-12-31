@@ -13,7 +13,7 @@ import {
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocale } from "../../i18n/use-locale";
-import { useSession } from "../../lib/api";
+import { isOutcomeUnknown, useSession } from "../../lib/api";
 import { useLogout } from "../../lib/auth";
 import { audienceGuide } from "../../lib/help";
 import { useAudience } from "../../preferences/audience-provider";
@@ -198,7 +198,13 @@ export function UserAvatar({
             </DropdownMenuItem>
           )}
           {!visitor && logout.isError && (
-            <DropdownMenuLabel role="alert">{t("shell.account.signOutFailed")}</DropdownMenuLabel>
+            <DropdownMenuLabel role="alert">
+              {t(
+                isOutcomeUnknown(logout.error)
+                  ? "shell.account.signOutUnknown"
+                  : "shell.account.signOutFailed",
+              )}
+            </DropdownMenuLabel>
           )}
           <DropdownMenuSeparator />
           <DropdownMenuLabel className="font-normal text-text-muted text-xs">

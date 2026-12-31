@@ -130,7 +130,9 @@ function TokenForm(props: {
   const note =
     server === undefined || ["name", "days", "scopes"].includes(server.kind)
       ? undefined
-      : problemText(create.error);
+      : server.kind === "unknown"
+        ? t("account.create.unknown")
+        : problemText(create.error);
 
   // An edit answers a refused request: the server's verdict no longer applies.
   const edited = () => {

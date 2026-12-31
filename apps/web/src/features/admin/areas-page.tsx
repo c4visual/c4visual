@@ -8,6 +8,7 @@ import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
+import { orUnknown } from "../../lib/api";
 import { isForbidden } from "../../lib/auth";
 import { cn } from "../../lib/utils";
 import { formatDateTime } from "../account/api-tokens";
@@ -70,7 +71,9 @@ export function AreasPage() {
         )}
         {change.isError && asked === undefined && (
           <div className="px-[18px] pb-4">
-            <DialogNote role="alert">{t("admin.errors.failed")}</DialogNote>
+            <DialogNote role="alert">
+              {t(orUnknown(change.error, "admin.errors.failed", "list"))}
+            </DialogNote>
           </div>
         )}
         <p role="status" className="sr-only">
@@ -95,7 +98,7 @@ export function AreasPage() {
             <SwitchOffQuestion
               state={asked}
               isPending={change.isPending}
-              isFailed={change.isError}
+              error={change.error}
               onCancel={() => setAsked(undefined)}
               onConfirm={() =>
                 change.mutate(
@@ -188,7 +191,7 @@ function AreaRow(props: {
 function SwitchOffQuestion(props: {
   readonly state: AreaState;
   readonly isPending: boolean;
-  readonly isFailed: boolean;
+  readonly error: Error | null;
   readonly onCancel: () => void;
   readonly onConfirm: () => void;
 }) {
@@ -216,7 +219,9 @@ function SwitchOffQuestion(props: {
           ))}
         </ul>
         <p className="m-0">{t("admin.areas.ask.back")}</p>
-        {props.isFailed && <DialogNote role="alert">{t("admin.errors.failed")}</DialogNote>}
+        {props.error !== null && (
+          <DialogNote role="alert">{t(orUnknown(props.error, "admin.errors.failed"))}</DialogNote>
+        )}
       </div>
       <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
         <Button disabled={props.isPending} onClick={props.onCancel}>

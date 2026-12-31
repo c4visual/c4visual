@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { DialogNote } from "../../components/dialog-parts";
 import { PageHeader } from "../../components/shell/page-header";
 import { Button } from "../../components/ui/button";
-import { ApiRequestError, callApi, useSession } from "../../lib/api";
+import { ApiRequestError, callApi, isOutcomeUnknown, useSession } from "../../lib/api";
 import { cn } from "../../lib/utils";
 import { NewPasswordFields } from "./new-password-fields";
 import { newPasswordProblems, serverPasswordProblem } from "./password";
@@ -97,7 +97,7 @@ function PasswordForm() {
           ? t("account.password.notLocal")
           : code === "too_many_attempts"
             ? t("account.password.tooManyAttempts", { count: waitMinutes(error) })
-            : t("account.password.failed");
+            : t(isOutcomeUnknown(error) ? "account.password.unknown" : "account.password.failed");
 
   // An edit answers a refused request: the server's verdict no longer applies.
   const edited = () => {

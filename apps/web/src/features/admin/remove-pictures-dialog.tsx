@@ -5,6 +5,7 @@ import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
+import { orUnknown } from "../../lib/api";
 import { type PicturesSearch, pictureSize, textsOf, useRemovePictures } from "./pictures";
 
 /** One picture for good, or the unused ones of the page. */
@@ -106,7 +107,9 @@ export function RemovePicturesDialog(props: {
             </div>
             {remove.isError && (
               <div className="px-[18px] pt-4">
-                <DialogNote role="alert">{t("admin.errors.failed")}</DialogNote>
+                <DialogNote role="alert">
+                  {t(orUnknown(remove.error, "admin.errors.failed"))}
+                </DialogNote>
               </div>
             )}
             <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">

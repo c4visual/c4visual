@@ -53,7 +53,12 @@ import { dslPath, nameOf, usePlainT } from "../views/text";
 import { Chip, PanelMessage } from "../views/ui/panel";
 import { StateMessage } from "../views/view-frame";
 import { COMMENT_SELECT } from "./comment-entry";
-import { COMMENTS_REF, processCommentsQuery, useCommentWrites } from "./comments-data";
+import {
+  COMMENTS_REF,
+  commentWriteProblem,
+  processCommentsQuery,
+  useCommentWrites,
+} from "./comments-data";
 import { type CommentsSearch, commentsFilter, commentsSearch } from "./comments-search";
 
 /** Whether the session may see the overview: Experts and admins. */
@@ -369,7 +374,7 @@ function RemovedProcessActions(props: { readonly comment: ProcessComment | undef
       )}
       {(writes.setState.isError || writes.remove.isError) && (
         <span role="alert" className="text-error-text">
-          {t("explore.comments.error")}
+          {t(commentWriteProblem(writes))}
         </span>
       )}
     </div>

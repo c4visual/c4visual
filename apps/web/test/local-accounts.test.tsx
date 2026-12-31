@@ -12,6 +12,7 @@ import {
   OIDC_ONLY,
   renderApp,
   session,
+  withLostAnswers,
 } from "./helpers";
 
 // Local accounts in the web app (ADR-0038): Administration · Lokale Konten, the sign-in of
@@ -251,11 +252,35 @@ describe("Administration · Lokale Konten", () => {
     await app.user.type(dialog.getByLabelText("Benutzername"), "anna.weber");
     await app.user.type(dialog.getByLabelText("Name"), "Andere Anna");
     await app.user.click(dialog.getByRole("button", { name: "Konto anlegen" }));
-    expect(await dialog.findByText("Diesen Benutzernamen gibt es schon.")).toBeTruthy();
+    expect(await dialog.findByText(/^Diesen Benutzernamen gibt es schon\. Falls Sie/)).toBeTruthy();
     expect(dialog.getByLabelText("Benutzername").getAttribute("aria-invalid")).toBe("true");
     // An edit answers the refusal.
     await app.user.type(dialog.getByLabelText("Benutzername"), "2");
-    expect(dialog.queryByText("Diesen Benutzernamen gibt es schon.")).toBeNull();
+    expect(dialog.queryByText(/^Diesen Benutzernamen gibt es schon/)).toBeNull();
+  });
+
+  test("an account whose answer got lost: look first, and a new password can be had (#1020)", async () => {
+    const server = accountServer([]);
+    const app = await openPage({ server: { ...server, routes: withLostAnswers(server.routes) } });
+    await app.user.click(await screen.findByRole("button", { name: "Konto anlegen" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    await app.user.type(dialog.getByLabelText("Benutzername"), "kai.berg");
+    await app.user.type(dialog.getByLabelText("Name"), "Kai Berg");
+    await app.user.click(dialog.getByRole("button", { name: "Konto anlegen" }));
+    const note = await dialog.findByRole("alert");
+    expect(note.textContent).toMatch(/^Ob das Konto angelegt wurde, ist nicht bekannt/);
+    expect(note.textContent).toContain("setzen Sie sein Passwort zurück");
+    // The second try, also one the browser makes by itself, is refused: that text names the case, too.
+    await app.user.click(dialog.getByRole("button", { name: "Konto anlegen" }));
+    await app.user.click(dialog.getByRole("button", { name: "Abbrechen" }));
+    // The list has it without a reload.
+    const row = within(await rowOf("Kai Berg"));
+    await app.user.click(row.getByRole("button", { name: "Passwort zurücksetzen: Kai Berg" }));
+    const reset = within(await screen.findByRole("dialog"));
+    await app.user.click(reset.getByRole("button", { name: "Passwort zurücksetzen" }));
+    expect((await reset.findByRole("alert")).textContent).toMatch(
+      /^Ob das Passwort zurückgesetzt wurde, ist nicht bekannt.* Setzen Sie es noch einmal zurück/,
+    );
   });
 
   test("Passwort zurücksetzen asks first, then shows the new one-time password once", async () => {
@@ -569,6 +594,16 @@ describe("sign-in with local accounts", () => {
     expect((await screen.findByRole("alert")).textContent).toContain(
       "Das Einmalpasswort gilt nicht mehr.",
     );
+    expect(screen.getByRole("alert").textContent).toContain("melden Sie sich mit diesem an");
+
+    // Set, and the answer got lost (#1020).
+    answer = () => new Response("<h1>504</h1>", { status: 504 });
+    await app.user.type(screen.getByLabelText("Neues Passwort"), "!");
+    await app.user.type(screen.getByLabelText("Neues Passwort wiederholen"), "!");
+    await app.user.click(screen.getByRole("button", { name: "Passwort festlegen und anmelden" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(
+      /^Ob Ihr neues Passwort gespeichert wurde, ist nicht bekannt.* zuerst mit dem neuen Passwort/,
+    );
     await app.user.click(screen.getByRole("button", { name: "Zurück zur Anmeldung" }));
     expect(await screen.findByLabelText("Benutzername")).toBeTruthy();
     expect(screen.queryByLabelText("Neues Passwort")).toBeNull();
@@ -663,7 +698,11 @@ describe("Konto · Passwort ändern", () => {
     await app.user.type(screen.getByLabelText("New password"), NEW_PASSWORD);
     await app.user.type(screen.getByLabelText("Repeat new password"), NEW_PASSWORD);
     await app.user.click(screen.getByRole("button", { name: "Change password" }));
-    expect(await screen.findByText("The current password is wrong.")).toBeTruthy();
+    expect(
+      await screen.findByText(
+        "The current password is wrong. If you changed it just now, the new one already applies.",
+      ),
+    ).toBeTruthy();
     // Still signed in: a wrong current password is not an ended session.
     expect(currentPath(app.router)).toBe("/account/password");
 
@@ -675,9 +714,42 @@ describe("Konto · Passwort ändern", () => {
   });
 
   test.each([
-    ["de", 600, "Zu viele Versuche. Versuchen Sie es in 10 Minuten erneut."],
-    ["de", 30, "Zu viele Versuche. Versuchen Sie es in 1 Minute erneut."],
-    ["en", 61, "Too many attempts. Try again in 2 minutes."],
+    ["the connection breaks", () => Promise.reject(new TypeError("Failed to fetch"))],
+    ["a proxy answers", () => new Response("<h1>504</h1>", { status: 504 })],
+    ["a server of another version answers", () => json(200, { done: true })],
+  ])("a change whose answer got lost is not called failed: %s (#1020)", async (_, answer) => {
+    const app = await renderApp({
+      url: "/account/password",
+      session: ME,
+      routes: ({ url }) => (url === "/api/v1/account/password" ? answer() : undefined),
+    });
+    await app.user.type(await screen.findByLabelText("Aktuelles Passwort"), "mein altes wort");
+    await app.user.type(screen.getByLabelText("Neues Passwort"), NEW_PASSWORD);
+    await app.user.type(screen.getByLabelText("Neues Passwort wiederholen"), NEW_PASSWORD);
+    await app.user.click(screen.getByRole("button", { name: "Passwort ändern" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(
+      /^Ob Ihr Passwort geändert wurde, ist nicht bekannt.* zuerst mit dem neuen Passwort/,
+    );
+    // No field is called wrong, and what was typed stays.
+    expect(screen.getByLabelText("Aktuelles Passwort").getAttribute("aria-invalid")).toBe("false");
+  });
+
+  test.each([
+    [
+      "de",
+      600,
+      "Zu viele Versuche. Versuchen Sie es in 10 Minuten erneut. Falls Sie das Passwort gerade geändert haben, gilt schon das neue.",
+    ],
+    [
+      "de",
+      30,
+      "Zu viele Versuche. Versuchen Sie es in 1 Minute erneut. Falls Sie das Passwort gerade geändert haben, gilt schon das neue.",
+    ],
+    [
+      "en",
+      61,
+      "Too many attempts. Try again in 2 minutes. If you changed the password just now, the new one already applies.",
+    ],
   ] as const)(
     "a throttled check (%s, %i s) says how long to wait",
     async (locale, seconds, text) => {

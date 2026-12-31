@@ -15,7 +15,7 @@ import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/r
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocale } from "../../i18n/use-locale";
-import { callApi } from "../../lib/api";
+import { callApi, orUnknown } from "../../lib/api";
 import { formatDateTime } from "../account/api-tokens";
 
 /** Every value stream's schedule (admins). */
@@ -46,7 +46,8 @@ export function ReportScheduleControl(props: { readonly valueStream: ValueStream
         body: { valueStream: props.valueStream, weekday },
       }),
     // Returned, so the choice stays shown until the read of the saved schedules arrives.
-    onSuccess: () => client.invalidateQueries({ queryKey: ["valueStreamReportSchedules"] }),
+    // Also after an error: it may be saved although its answer got lost.
+    onSettled: () => client.invalidateQueries({ queryKey: ["valueStreamReportSchedules"] }),
   });
   if (schedules.data === undefined) return null;
   const schedule: ValueStreamReportSchedule | undefined = schedules.data.schedules.find(
@@ -125,7 +126,7 @@ export function ReportScheduleControl(props: { readonly valueStream: ValueStream
       <div role="status">
         {save.isError && (
           <p className="m-0 text-error-text" data-report-schedule-error="">
-            {t("explore.processMap.report.schedule.saveError")}
+            {t(orUnknown(save.error, "explore.processMap.report.schedule.saveError", "page"))}
           </p>
         )}
       </div>

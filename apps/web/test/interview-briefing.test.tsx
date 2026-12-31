@@ -5,10 +5,17 @@ import type {
   InterviewBriefingVersionSummary,
   UpdateInterviewBriefingRequest,
 } from "@c4visual/api-contract";
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 import { compiledExample, EXAMPLE_COMMIT, EXAMPLE_FILES } from "./example";
-import { type ApiRequest, apiErrorResponse, json, renderApp, session } from "./helpers";
+import {
+  type ApiRequest,
+  apiErrorResponse,
+  json,
+  renderApp,
+  session,
+  withLostAnswers,
+} from "./helpers";
 import { holds, queriesSettled, shown } from "./settle";
 
 // Administration · KI-Assistent · Projektbriefing (ADR-0017, 2026-11-16): the briefing, the
@@ -135,7 +142,10 @@ function briefingServer(options: { readonly failWrite?: boolean } = {}) {
       if (request.method === "GET") return json(200, state());
       if (request.method === "PUT") {
         const body = request.body as UpdateInterviewBriefingRequest;
-        // As the server: a save edited from another version than the current one is refused.
+        // As the server: the same texts make no version, and a save edited from another version than the current one is refused.
+        const { baseVersion: _, ...texts } = body;
+        const now = { briefing: current?.briefing, departmentNotes: current?.departmentNotes };
+        if (JSON.stringify(texts) === JSON.stringify(now)) return json(200, state());
         if (body.baseVersion !== undefined && body.baseVersion !== (current?.version ?? null))
           return apiErrorResponse(409, "conflict");
         return add(body.briefing, body.departmentNotes, {});
@@ -169,6 +179,8 @@ async function openPage(
   options: {
     readonly locale?: "de" | "en";
     readonly failWrite?: boolean;
+    /** The writes come in, and a proxy answers in the server's place. */
+    readonly losesAnswers?: boolean;
     role?: "admin" | "expert";
     /** `main` is the empty repository. */
     readonly noMain?: boolean;
@@ -177,6 +189,7 @@ async function openPage(
   } = {},
 ) {
   const server = briefingServer(options);
+  let losesAnswers = options.losesAnswers === true;
   const app = await renderApp({
     url: URL,
     locale: options.locale,
@@ -186,10 +199,13 @@ async function openPage(
       : options.mainFails
         ? "internal_error"
         : { result: await compiledExample(), files: EXAMPLE_FILES, commit: EXAMPLE_COMMIT },
-    routes: server.routes,
+    routes: (request) => (losesAnswers ? withLostAnswers(server.routes) : server.routes)(request),
   });
   await queriesSettled(app.queryClient);
-  return { ...app, server };
+  const keepAnswers = () => {
+    losesAnswers = false;
+  };
+  return { ...app, server: { ...server, keepAnswers } };
 }
 
 function briefingField(name = "Briefing (Markdown oder Text)") {
@@ -202,6 +218,54 @@ function fileInput() {
 }
 
 describe("the project briefing on Administration · KI-Assistent", () => {
+  describe("a save whose answer got lost (#1020)", () => {
+    const UNKNOWN = /^Ob das angekommen ist, ist nicht bekannt/;
+    const STALE = /^Das Projektbriefing wurde inzwischen gespeichert, vielleicht von Ihnen selbst/;
+    const open = async () => {
+      const page = await openPage({ losesAnswers: true });
+      const { user, server } = page;
+      const reads = () =>
+        server.requests.filter(({ url, method }) => url === BRIEFING && method === "GET").length;
+      const bases = () =>
+        server.writes().map(({ body }) => (body as UpdateInterviewBriefingRequest).baseVersion);
+      const save = () => user.click(screen.getByRole("button", { name: "Briefing speichern" }));
+      await user.type(briefingField(), " Eins.");
+      return { ...page, reads, bases, save };
+    };
+
+    test("nobody knows, and nothing is loaded: the server still sees what the next save starts from", async () => {
+      const { save, reads, bases, server } = await open();
+      await save();
+      expect(await screen.findByText(UNKNOWN)).toBeTruthy();
+      expect(reads()).toBe(1);
+      // The same once more is as good as once.
+      server.keepAnswers();
+      await save();
+      expect(await screen.findByText("Projektbriefing gespeichert.")).toBeTruthy();
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(bases()).toEqual([3, 3]);
+    });
+
+    test.each([
+      ["it came in, and more was typed", false],
+      ["another admin had been faster", true],
+    ])("the next save is refused, and that may be one's own: %s", async (_, elsewhere) => {
+      const { user, save, bases, server } = await open();
+      if (elsewhere) server.saveElsewhere("Von der Kollegin.", []);
+      await save();
+      expect(await screen.findByText(UNKNOWN)).toBeTruthy();
+      server.keepAnswers();
+      await user.type(briefingField(), " Zwei.");
+      await save();
+      expect(await screen.findByText(STALE)).toBeTruthy();
+      expect(briefingField().value).toBe(`${V3.briefing} Eins. Zwei.`);
+      // Said, and then it starts from what is there.
+      await save();
+      expect(await screen.findByText("Projektbriefing gespeichert.")).toBeTruthy();
+      expect(bases()).toEqual([3, 3, 4]);
+    });
+  });
+
   test("shows the current briefing, a note field per department of main and the history", async () => {
     await openPage();
     expect(screen.getByRole("heading", { level: 2, name: "Projektbriefing" })).toBeTruthy();
