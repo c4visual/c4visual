@@ -1,6 +1,7 @@
 import type { Locale } from "@c4visual/i18n";
 import { type Column, isNull, lte, or } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
+import type { SupportMessage } from "../support/messages.ts";
 import type { RenderedMail } from "./texts.ts";
 
 // How a queued mail goes out, the same for every queue (ADR-0036): claim its rows, read who and
@@ -58,7 +59,7 @@ export interface WaitingMail<Row extends { readonly attempts: number }> {
   /** What the log calls it: "`<name>` sent". */
   readonly name: string;
   /** The log line of a failed delivery. */
-  readonly failedMessage: string;
+  readonly failedMessage: SupportMessage;
   /** Sets `next_attempt_at` of its due rows to `until`; empty when another delivery has them. */
   claim(now: Date, until: Date): Promise<readonly Row[]>;
   /**

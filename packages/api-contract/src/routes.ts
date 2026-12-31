@@ -334,6 +334,7 @@ import {
   ScenarioRefreshQuery,
 } from "./scenarios";
 import { CreateSnapshotRequest } from "./snapshots";
+import { SupportFileResponse } from "./support-file";
 import {
   StartTestCaseDraftRequest,
   TestCaseDraft,
@@ -1505,6 +1506,19 @@ export const ROUTES = {
     tokenScope: "none",
     status: 200,
     response: MirrorStatusResponse,
+    errors: [],
+  },
+  /**
+   * The support file for whoever helps with a problem (ADR-0056): put together anew with each call and kept nowhere. The server log says who asked. Admins only, session
+   * only.
+   */
+  makeSupportFile: {
+    method: "POST",
+    path: "/api/v1/admin/support-file",
+    role: "admin",
+    tokenScope: "none",
+    status: 200,
+    response: SupportFileResponse,
     errors: [],
   },
   /**

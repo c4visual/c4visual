@@ -226,7 +226,7 @@ Die Tabelle ist die Übersicht. Zu einem Ort mit Link steht darunter alles.
 | [PostgreSQL: Freigaben von Dokumenten](#postgresql-freigaben-von-dokumenten) | Wer welchen Text geschrieben, gemergt, freigegeben, übernommen oder bestätigt hat, mit dem damaligen Namen, und worauf der Text beruht | Dauerhaft, anders als das Audit-Log |
 | [PostgreSQL: Caches](#postgresql-caches) | Kompilierte Modelle und für die Suche aufbereitete Texte; bei Bedarf neu gebaut | Stündlich bereinigt; der Text eines Dokuments bleibt bis einen Tag nach der letzten Version, die ihn enthält |
 | Der Browser jeder Person | Was jemand geschrieben und noch nicht gespeichert hat, im Editor der Dateien und in dem der Dokumente, und Auswahlen wie die Abteilung unter „Anleitungen“ | Bis es gespeichert oder verworfen ist; das Abmelden entfernt die ungespeicherte Arbeit der Person. Endet die Sitzung von selbst, bleibt sie, und die Auswahlen bleiben immer |
-| Arbeitsspeicher des Servers | Uploads, die auf ihre Bestätigung warten, der Status des Mirrors und der Mail | Bis sie verwendet werden oder ablaufen, oder bis zum nächsten Neustart |
+| Arbeitsspeicher des Servers | Uploads, die auf ihre Bestätigung warten, der Status des Mirrors und der Mail, die letzten Warnungen und Fehler für die [Support-Datei](#support-datei) | Bis sie verwendet werden oder ablaufen, oder bis zum nächsten Neustart |
 | `.env` und Secret-Dateien auf dem Host | Das Sitzungsgeheimnis, das Datenbankpasswort, der Passwort-Hash des lokalen Admins, das OIDC-Client-Secret, das Mirror-Token, der KI-Schlüssel, die SMTP-Anmeldedaten, die Zugangsdaten des Wissens-Containers und die Anmeldung an seinem Proxy | Von Ihnen aufzubewahren und zu rotieren |
 | [Serverprotokoll (Ausgabe des Containers)](#serverprotokoll-ausgabe-des-containers) | Benutzer-IDs, die verbindende Adresse und welche Seite oder welches Dokument jemand geöffnet hat. Nie Namen, Passwörter, Tokens, Modellinhalte oder wonach jemand sucht | Ihre Log-Rotation |
 
@@ -333,6 +333,15 @@ akzeptiert.
 **Was:** JSON-Zeilen mit Benutzer-IDs und der verbindenden Adresse (der des Proxys, sofern `C4V_TRUST_PROXY` nicht gesetzt ist); nie Namen, Passwörter, Tokens oder Modellinhalte und nie, wonach jemand in Dokumenten oder im Wissen sucht: Die Wörter stehen im Inhalt der Anfrage, nicht in ihrer Adresse. Für die Suche nach Sinn geht die Frage weiter an den Wissens-Container, nur durch den Speicher: Keine Tabelle und kein Protokoll der beiden enthält sie. Die Adresse einer Anfrage nennt die Seite oder das Dokument, das jemand geöffnet hat. Ein gesendeter Hinweis hinterlässt keine Zeile. PostgreSQL zeigt Suchwörter und Hinweise nur, wenn Sie dort das Protokollieren von Anweisungen mit ihren Parametern einschalten ([Logs](running.md#logs)).
 
 **Wie lange:** Ihre Log-Rotation.
+
+#### Support-Datei
+
+**Was:** Ein Admin mit einer Login-Sitzung kann eine Datei für jemanden zusammenstellen, der bei einem Fehler hilft ([Support-Datei](running.md#support-datei)). Dafür behält der Server bis zu 100 verschiedene Warnungen und Fehler im Arbeitsspeicher: seine eigenen festen Meldungen, Codes, das Muster
+der Route, Anzahl und Zeit. Nie den Text eines Fehlers, einen Namen, eine Adresse, eine Benutzer-ID oder etwas aus der Architektur. Zu einem Hinweis eines Lesers, der fehlschlug, steht dort der Tag, nicht die Uhrzeit. Die Datei selbst entsteht jedes Mal neu aus geschlossenen Listen von Wörtern und aus Zahlen,
+ein Text von anderswo kommt also nicht hinein; sie wird nirgends gespeichert und nirgendwohin gesendet. Sie verrät, welche Teile von C4visual genutzt werden, wie groß Speicherplatz und Arbeitsspeicher sind, wie viele E-Mails und Aufträge warten und wann etwas fehlgeschlagen ist. Ein API-Token bekommt sie nicht. Das Serverprotokoll sagt, wer eine zusammengestellt hat, außer `C4V_LOG_LEVEL` lässt die Zeilen der Stufe `info` weg
+([ADR-0056](../../adr/0056-support-file.md)).
+
+**Wie lange:** Bis zum nächsten Neustart.
 
 ## Anmeldung und Berechtigungen
 

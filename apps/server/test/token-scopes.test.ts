@@ -290,6 +290,7 @@ describe("route token scopes (ADR-0024)", () => {
       "listRoleMappings",
       "lookAtKnowledgeSite",
       "mailStatus",
+      "makeSupportFile",
       "markAiTexts",
       "mergeImportProposals",
       "mirrorStatus",
