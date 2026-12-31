@@ -1,17 +1,17 @@
 # How message numbers are built
 
-A message consists of two letters for the area and four digits. Add-on packages count differently, for example with a class and three digits.
+A message consists of two letters for the area and four digits. Add-on packages use a different numbering, for example a class and three digits.
 
 | Letters | Area |
 |---|---|
 | `EK` | Purchasing |
-| `WE` | Goods receipt |
-| `LA` | Warehouse and stock |
+| `WE` | Goods Receipt |
+| `LA` | Warehouse and Inventory |
 | `VK` | Sales |
 | `PP` | Production |
 | `FB` | Financial Accounting |
 | `KR` | Cost Accounting |
-| `SY` | System and technology |
+| `SY` | System and Technology |
 
 ## Colors
 

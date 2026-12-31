@@ -9,7 +9,7 @@ Every screen has a transaction code of four letters and two digits; newer screen
 | `10` | Create, or main screen |
 | `20` | Change |
 | `30` | Display, list |
-| `90` | Cancel |
+| `90` | Cancel or reverse |
 
 ## Favorites
 

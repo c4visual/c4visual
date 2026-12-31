@@ -2,15 +2,15 @@
 
 **Transaction:** `ANZA10` · **Menu:** Sales → Invoice → Down Payment
 
-For large machines the customer often pays in parts, for example 30 percent with the order, 60 on delivery and 10 after acceptance.
+For large machines the customer often pays in installments, for example 30 percent with the order, 60 on delivery and 10 after acceptance.
 
 ## Create a payment plan
 
-Enter the parts with percentage and occasion in the order, on the tab **Payment plan**. Each part has a block that is lifted only when the occasion comes.
+Enter the installments in the order, on the tab **Payment plan**, each with its percentage and the event that makes it due. Each installment is blocked until that event occurs.
 
 ## Request the down payment
 
-`ANZA10` creates a down payment request. It is not an invoice yet and no revenue.
+`ANZA10` creates a down payment request. It is not an invoice yet and does not count as revenue.
 
 ## Final invoice
 

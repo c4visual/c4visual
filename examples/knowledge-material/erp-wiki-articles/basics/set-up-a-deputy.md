@@ -2,7 +2,7 @@
 
 **Transaction:** `VERT10` · **Menu:** System → My Settings → Deputy
 
-When someone is on vacation or ill, approvals are left lying. A deputy receives them in their own inbox as well.
+When someone is on vacation or ill, approvals pile up. A deputy receives them in their own inbox as well.
 
 ## Set it up yourself
 
@@ -12,6 +12,6 @@ When someone is on vacation or ill, approvals are left lying. A deputy receives 
 
 ## Afterwards, when someone is already away
 
-Managers set up the deputy for their team in `VERT20`. Approvals that are already waiting appear at the deputy at once.
+Managers set up the deputy for their team in `VERT20`. Approvals that are already waiting appear in the deputy's inbox at once.
 
 Later the log of the document shows both: who acted as deputy, and for whom.

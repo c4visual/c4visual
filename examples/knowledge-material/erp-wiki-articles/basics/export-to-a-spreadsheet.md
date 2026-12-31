@@ -1,4 +1,4 @@
-# Take lists over into a spreadsheet
+# Export lists to a spreadsheet
 
 **Menu:** List → Export → Spreadsheet
 
@@ -6,7 +6,7 @@ The export contains what the list shows at the moment: the visible columns with 
 
 ## Leading zeros disappear
 
-The spreadsheet program takes numbers like `0004711` for figures. Choose **Numbers as text** when you export.
+The spreadsheet program treats identifiers such as `0004711` as numeric values. Choose **Numbers as text** when you export.
 
 ## Rows are missing
 

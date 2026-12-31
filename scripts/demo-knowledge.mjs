@@ -84,7 +84,15 @@ const WORDS = {
     // The English material was written for the measurement of #658, which pins it: it names an invented vendor in German and is spelled in British.
     words: {
       "Beispiel Leittechnik GmbH": "Example Control Technology GmbH",
-      ...{ olour: "olor", Grey: "Gray", cancelled: "canceled" },
+      ...{
+        olour: "olor",
+        Grey: "Gray",
+        cancelled: "canceled",
+        metres: "meters",
+        Licence: "License",
+      },
+      // The demo company's word for the department „Arbeitsvorbereitung“.
+      ...{ "roduction planning": "roduction engineering" },
     },
     erp: "Example ERP AG",
     dictionary: { name: "ERP Database", basis: "Invented for the example company." },

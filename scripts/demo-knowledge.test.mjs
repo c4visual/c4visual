@@ -165,7 +165,7 @@ describe("the English ones say what the German ones say", () => {
       for (const [index, { description }] of columns.entries())
         said.set(description, english[at].columns[index].description);
     expect(new Set(said.values()).size).toBe(said.size);
-    const signs = (text) => text.match(/\d+|\b[A-Z]{1,2}(?= )/g) ?? [];
+    const signs = (text) => text.match(/\d+|(?<!\p{L})[A-Z]{1,2}(?![\p{L}.-])/gu) ?? [];
     for (const [text, other] of said) expect([text, signs(other)]).toEqual([text, signs(text)]);
     // One nobody uses would hide a change of the German one.
     const phrases = new Set(

@@ -16,4 +16,4 @@ Whoever forwards the message to the address from **Attachments → Address of th
 
 ## Delete
 
-Attachments of posted documents cannot be deleted, only marked as **invalid**. The reason is the legal duty to keep them.
+Attachments of posted documents cannot be deleted, only marked as **invalid**. The reason is that they must be retained by law.
