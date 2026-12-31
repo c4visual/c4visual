@@ -40,6 +40,8 @@ export const SUPPORT_MESSAGES = [
   "compile worker ran out of memory",
   "compile worker stopped unexpectedly",
   "contact of the knowledge container not stored",
+  "could not finish a merge's close",
+  "could not finish a merge's close: its branch is gone, and its archive ref or merge commit too; an admin must resolve it",
   "could not finish a proposal write",
   "could not finish a proposal write; the change is refused",
   "cross-origin request refused",
@@ -196,3 +198,6 @@ export const SUPPORT_MESSAGES = [
   "word imports: prune failed",
   "workspace language unavailable",
 ] as const;
+
+/** For a message that a log call takes from elsewhere: a text that is not listed does not compile. */
+export type SupportMessage = (typeof SUPPORT_MESSAGES)[number];

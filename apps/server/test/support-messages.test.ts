@@ -7,11 +7,11 @@ import { expect, test } from "vitest";
 import { SUPPORT_MESSAGES } from "../src/support/messages.ts";
 
 const SOURCE = fileURLToPath(new URL("../src", import.meta.url));
-/** Places whose message is no text of their own. What they can say without a value in it stands in the list all the same. */
+/** Places whose message is no text of their own, and where it comes from. `SupportMessage` is the type of those that are fixed all the same. */
 const FROM_ELSEWHERE = {
-  "mail/delivery.ts": 1, // `failedMessage` of the kind of mail
+  "mail/delivery.ts": 1, // `failedMessage` of the kind of mail, a `SupportMessage`
   "main.ts": 1, // "startup failed" with a hint that names the host: such a server has no page either
-  "proposals/recovery.ts": 1, // the warning its caller names
+  "proposals/recovery.ts": 1, // the warning its caller names, a `SupportMessage`
   "routes/descriptors.ts": 2, // names an address when there is no route
   "routes/health.ts": 1, // the database or the repository
 };
@@ -53,11 +53,14 @@ function read() {
     const file = name.replaceAll("\\", "/");
     const text = readFileSync(join(SOURCE, name), "utf8");
     if (file !== "support/messages.ts") source += text;
-    if (!/\.(?:warn|error|fatal)\(/.test(text)) continue;
+    if (!/\.(?:warn|error|fatal)\(|log(?:ger)?\[/i.test(text)) continue;
     for (const node of nodesOf(parseAst(text, { lang: "ts" }) as unknown as Node)) {
       const callee = node.callee as { object?: Node; property?: Node } | undefined;
       if (node.type !== "CallExpression" || !callee?.object || !callee.property) continue;
-      if (!["warn", "error", "fatal"].includes(String(callee.property.name))) continue;
+      // `log[level](…)` as well: which level it is stands elsewhere, and so may its text.
+      const isComputed = node.callee !== null && (node.callee as Node).computed === true;
+      if (!isComputed && !["warn", "error", "fatal"].includes(String(callee.property.name)))
+        continue;
       const { start, end } = callee.object as unknown as { start: number; end: number };
       if (!/log(?:ger)?$/i.test(text.slice(start, end))) continue;
       const last = (node.arguments as Node[]).at(-1);
