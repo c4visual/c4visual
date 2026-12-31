@@ -65,8 +65,8 @@ export interface SettingsState {
   readonly draft: SettingsDraft;
   readonly touched: Touched;
   readonly seen: Settings;
-  /** What was sent with a save that may have come in although it failed here. What is stored just so is this admin's own, and seen. */
-  readonly sent?: SettingsDraft | undefined;
+  /** What was sent of it with a save that may have come in although it failed here. What is stored just so is this admin's own, and seen. */
+  readonly sent?: Partial<SettingsDraft> | undefined;
 }
 
 export const settingsForm = (settings: Settings): SettingsState => ({
@@ -85,7 +85,7 @@ export function rebasedForm(
 ): SettingsState {
   const kept = Object.fromEntries([...touched].map((name) => [name, draft[name]]));
   const stored = settingsDraft(now);
-  const others = new Set([...touched].filter((name) => stored[name] !== sent?.[name]));
+  const others = new Set([...touched].filter((name) => sent?.[name] !== stored[name]));
   const known = withValues(now, settingsDraft(seen), others);
   return {
     draft: { ...stored, ...kept },
@@ -99,8 +99,8 @@ const isSwitch = (name: keyof SettingsDraft): name is AiSwitch =>
 
 /**
  * The form after a click or a letter. **The last word counts, and a „no“ is said by the click,** not by the difference to what the page believes: somebody may have turned it on since, or
- * a save of one's own whose answer got lost. A „yes“ that only takes back one's own „no“ is no change, so that it does not turn on again what another admin has turned off. Of the other
- * fields what was seen stays that of the first letter: a reload in between is not noticed by whoever is typing.
+ * a save of one's own whose answer got lost. A „yes“ that only takes back one's own „no“ is no change, so that it does not turn on again what another admin has turned off; when the page knows of
+ * theirs, the save names it (`isPassedOver`). But it is one when that „no“ was sent and may have come in. Of the other fields what was seen stays that of the first letter: a reload in between is not noticed by whoever is typing.
  */
 export function editedForm<K extends keyof SettingsDraft>(
   { draft, touched, seen, sent }: SettingsState,
@@ -110,11 +110,13 @@ export function editedForm<K extends keyof SettingsDraft>(
 ): SettingsState {
   const names = new Set([...touched, name]);
   if (!isSwitch(name)) return { draft: { ...draft, [name]: value }, touched: names, seen, sent };
-  if (value === true && stored[name]) names.delete(name);
+  const isOwnSent = value === true && sent?.[name] === false;
+  const before = !isOwnSent && (touched.has(name) ? seen[name] : stored[name]);
+  if (value === true && before && stored[name]) names.delete(name);
   return {
     draft: { ...draft, [name]: value },
     ...{ touched: names, sent },
-    seen: { ...seen, [name]: stored[name] },
+    seen: { ...seen, [name]: before },
   };
 }
 
@@ -152,6 +154,22 @@ export function settingsChanged(
 export function isPassedOver({ draft, touched }: SettingsState, now: Settings): boolean {
   const [mine, holds] = [flatSettings(withValues(now, draft, touched)), flatSettings(now)];
   return [...touched].some((name) => mine[name] !== holds[name]);
+}
+
+/** What to send once more when the server refused only for what this admin has sent themself; `undefined`: somebody else has changed something of it. */
+export function ownRequest(
+  form: SettingsState,
+  now: Settings,
+): UpdateAiSettingsRequest | undefined {
+  if (form.sent === undefined) return undefined;
+  const next = rebasedForm(form, now);
+  const [mine, seen, holds] = [withValues(now, next.draft, next.touched), next.seen, now].map(
+    flatSettings,
+  );
+  const isOthers = [...next.touched].some(
+    (name) => seen?.[name] !== holds?.[name] && mine?.[name] !== holds?.[name],
+  );
+  return isOthers ? undefined : settingsRequest(now, next).settings;
 }
 
 /** What the form says against what was seen; or its errors. What the form does not show stays as it is stored. */

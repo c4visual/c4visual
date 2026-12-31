@@ -3,6 +3,7 @@ import {
   type ColourProfileId,
   coloursByName,
   flatColours,
+  isSameValue,
   type PaletteColour,
   type ProfileColours,
   ROUTES,
@@ -68,22 +69,33 @@ async function storedProfile(id: string): Promise<ColourProfile> {
   return profile;
 }
 
+interface UpdateProfile {
+  readonly id: string;
+  readonly body: UpdateColourProfileRequest;
+  /** What was sent before with a save whose answer got lost: the name or the colours. */
+  readonly sent?: Partial<SaveColourProfileRequest> | undefined;
+}
+
 /** Saves what was changed against what was seen (#1047). */
 export function useUpdateColourProfile() {
   const client = useQueryClient();
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: ({
-      id,
-      body,
-    }: {
-      readonly id: string;
-      readonly body: UpdateColourProfileRequest;
-    }) =>
-      againstSeen(
-        () => callApi(ROUTES.updateColourProfile, { params: { id }, body }),
+    mutationFn: ({ id, body, sent }: UpdateProfile) => {
+      const put = (body: UpdateColourProfileRequest) => () =>
+        callApi(ROUTES.updateColourProfile, { params: { id }, body });
+      return againstSeen(
+        put(body),
         () => storedProfile(id),
-      ),
+        ({ name, colours }) =>
+          // What holds is what this admin has sent: said once more against that.
+          (sent?.name === undefined || isSameValue(sent.name, name)) &&
+          sent !== undefined &&
+          (sent.colours === undefined || sameColours(sent.colours, colours))
+            ? put({ ...body, seen: { name, colours } })
+            : undefined,
+      );
+    },
     // The stored profile replaces the listed one at once, so the saved draft is no draft any more
     // while the list reloads (the save bar and the leave guard read it).
     onSuccess: (stored) => listed(client, stored),

@@ -1,6 +1,6 @@
 import { AI_SWITCHES, type AiSettings, AiSettingsResponse, ROUTES } from "@c4visual/api-contract";
-import { eq } from "drizzle-orm";
-import { describe, expect, test } from "vitest";
+import { eq, sql } from "drizzle-orm";
+import { describe, expect, onTestFinished, test } from "vitest";
 import { defaultAiSettings } from "../src/ai/defaults.ts";
 import { describeAiSettings, readAiSettings } from "../src/ai/settings.ts";
 import { createApiToken } from "../src/auth/api-tokens.ts";
@@ -415,6 +415,20 @@ describe("a save says what the person saw, and only what they changed is written
       expect((await readAiSettings(server.db)).enabled).toBe(enabled);
     }
     expect(withTransaction).toEqual([true, true]);
+  });
+
+  test("an entry the database refuses does not take the off with it", async () => {
+    const { server, save, stored } = await twoAdmins(on);
+    await server.db.execute(
+      sql`alter table audit_events add constraint test_full check (false) not valid`,
+    );
+    onTestFinished(
+      () =>
+        void server.db.execute(sql`alter table audit_events drop constraint if exists test_full`),
+    );
+    expect(await save({ enabled: false })).toMatchObject({ status: 200 });
+    expect((await stored()).enabled).toBe(false);
+    await server.db.execute(sql`alter table audit_events drop constraint test_full`);
   });
 
   test("a page from before says nothing of what it saw: it is saved as before, and the audit log names the switch", async () => {

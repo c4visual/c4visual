@@ -26,6 +26,7 @@ import {
   type FieldErrors,
   isPassedOver,
   offRequest,
+  ownRequest,
   rebasedForm,
   type SettingName,
   type SettingsDraft,
@@ -198,6 +199,8 @@ function SettingsForm({
     const off = switchedOff(state);
     const names = new Set([...state.touched].filter((name) => !off.some((one) => one === name)));
     let form: SettingsState = { ...state, touched: names };
+    /** What the request that runs says; of an answer that gets lost nobody knows whether just that is stored. */
+    let sending: readonly (keyof SettingsDraft)[] = off.length > 0 ? off : [...names];
     const checked = settingsRequest(data.settings, form);
     const hasRest = off.length === 0 || names.size > 0;
     if (checked.errors) {
@@ -215,6 +218,7 @@ function SettingsForm({
                 body: offRequest(data.settings, off),
                 onSaved: (now: AiSettings) => {
                   form = rebasedForm(form, now);
+                  sending = [...names];
                   setState(form);
                   setSaved("off");
                   setConfirming(false);
@@ -225,6 +229,7 @@ function SettingsForm({
           hasRest && !checked.errors
             ? settingsRequest(stored ?? data.settings, form).settings
             : undefined,
+        own: (now) => ownRequest(form, now),
       });
       if (checked.errors) {
         // The question takes the focus back when it closes; the field that is wrong comes after it.
@@ -239,7 +244,10 @@ function SettingsForm({
       setSaved("all");
     } catch (error) {
       if (isForbidden(error)) onForbidden();
-      if (mayHaveComeIn(error)) setState((old) => ({ ...old, sent: form.draft }));
+      if (mayHaveComeIn(error)) {
+        const sent = Object.fromEntries(sending.map((name) => [name, state.draft[name]]));
+        setState((old) => ({ ...old, sent }));
+      }
       if (!(error instanceof ChangedMeanwhile)) return;
       showSince(form, (error.now as AiSettingsResponse).settings, off.length > 0);
     }

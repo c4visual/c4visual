@@ -472,6 +472,29 @@ test("the last word on a prepared file counts, also after an answer that got los
   await waitFor(() => expect(row("a.pdf").queryByText(/Falsch/)).toBeNull());
 });
 
+test("whoever has typed only the title keeps the version another window has set, and sees it (#1047)", async () => {
+  const { user, row, asked } = await open([file("a.pdf")], {
+    answer: ({ method, body }, files) => {
+      if (method !== "PUT") return undefined;
+      const [stored] = files as [KnowledgeFile];
+      if ((body as ChangeKnowledgeFileRequest).was?.version === "8") return undefined;
+      Object.assign(stored, { title: "Handbuch", version: "8" });
+      return json(409, { code: "changed_meanwhile", message: "" });
+    },
+  });
+  await user.click(row("a.pdf").getByRole("button", { name: "Angaben zu „a.pdf“ ändern" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  await user.type(dialog.getByLabelText(/^Titel/), " neu");
+  const save = dialog.getByRole<HTMLButtonElement>("button", { name: "Speichern" });
+  await user.click(save);
+  await dialog.findByRole("alert");
+  await waitFor(() => expect(dialog.getByLabelText<HTMLInputElement>("Version").value).toBe("8"));
+  await waitFor(() => expect(save.disabled).toBe(false), { timeout: 3000 });
+  await user.click(save);
+  await waitFor(() => expect(asked).toHaveLength(2));
+  expect(asked[1]?.body).toMatchObject({ title: "a neu", version: "8", was: { version: "8" } });
+});
+
 test("a word typed back to what it was, of which another window has made another one: the dialog stays and names it (#1047)", async () => {
   const { user, row, asked } = await open([file("a.pdf")], {
     answer: wordsServer("Handbuch", false),

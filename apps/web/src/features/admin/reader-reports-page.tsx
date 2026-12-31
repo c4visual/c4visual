@@ -92,7 +92,8 @@ function HelpForm(props: {
   const { text, link } = draft ?? { text: props.help.text ?? "", link: props.help.link ?? "" };
   /** Sent with a save that may have come in although it failed here: stored just so it is this admin's own, and seen. */
   const [sent, setSent] = useState<ReaderReportHelp>();
-  const seen = draft === undefined || (sent && isSame(props.help, sent)) ? props.help : draft.seen;
+  const hasComeIn = sent !== undefined && isSame(props.help, sent);
+  const seen = draft === undefined || hasComeIn ? props.help : draft.seen;
   const isPaused = usePause(since);
   const stored = (now: ReaderReportHelp) => client.setQueryData(helpQuery.queryKey, now);
   const showSince = (now: ReaderReportHelp) => {
@@ -101,11 +102,15 @@ function HelpForm(props: {
     setDraft((was) => ({ ...(was ?? { text, link }), seen: now }));
   };
   const save = useMutation({
-    mutationFn: (body: SetReaderReportHelpRequest) =>
-      againstSeen(
-        () => callApi(ROUTES.setReaderReportHelp, { body }),
+    mutationFn: (body: SetReaderReportHelpRequest) => {
+      const put = (seen: ReaderReportHelp | undefined) => () =>
+        callApi(ROUTES.setReaderReportHelp, { body: { ...body, seen } });
+      return againstSeen(
+        put(body.seen),
         () => callApi(ROUTES.readerReportHelp, {}),
-      ),
+        (now) => (sent !== undefined && isSame(now, sent) ? put(now) : undefined),
+      );
+    },
     onError: (error, { seen: _, ...said }) => {
       if (isForbidden(error)) props.onForbidden();
       if (mayHaveComeIn(error)) {
@@ -134,6 +139,8 @@ function HelpForm(props: {
   const next = { text: text.trim() || null, link: link.trim() || null };
   const invalid = next.link !== null && !HelpLink.safeParse(next.link).success;
   const changed = draft !== undefined && !isSame(next, props.help);
+  // Back at what is stored there is nothing left to say, and the note must not come up again under the hand of whoever types on.
+  if (since !== undefined && !changed) setSince(undefined);
   const edit = (change: { readonly text: string } | { readonly link: string }) => {
     setDraft({ text, link, seen, ...change });
     if (!save.isPending) save.reset();
@@ -179,7 +186,7 @@ function HelpForm(props: {
             text={invalid ? t("admin.readerReports.linkInvalid") : undefined}
           />
         </div>
-        {since !== undefined && changed && (
+        {since !== undefined && (
           <ChangedNote isInPage title={t("admin.aiSettings.since.title")} refusal={since}>
             <Changes
               all={changedValues(since.before, since.now).map((name) => ({
@@ -191,14 +198,14 @@ function HelpForm(props: {
             </Changes>
           </ChangedNote>
         )}
-        {save.isError && !(save.error instanceof ChangedMeanwhile) && (
+        {save.isError && !hasComeIn && !(save.error instanceof ChangedMeanwhile) && (
           <DialogNote role="alert">
             {t(whySaveFailed(save.error, "admin.errors.failed"))}
           </DialogNote>
         )}
       </div>
       <div className="flex flex-wrap items-center justify-end gap-3 border-border border-t px-[18px] py-3">
-        {save.isSuccess && !changed && (
+        {(save.isSuccess || hasComeIn) && !changed && (
           <span role="status" className="text-[13px] text-text-2">
             {t("admin.readerReports.saved")}
           </span>

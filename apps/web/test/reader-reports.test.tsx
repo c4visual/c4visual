@@ -890,6 +890,8 @@ describe("the help of the dialog in Administration", () => {
     const s = server();
     let now: ReaderReportHelp = { text: "Hotline 4711", link: null };
     let loses = false;
+    /** How many times the page asks in vain. */
+    let isCut = 0;
     const routes = async (request: ApiRequest) => {
       if (request.url !== "/api/v1/admin/reader-report-help") return s.routes(request);
       if (request.method === "PUT") {
@@ -901,6 +903,9 @@ describe("the help of the dialog in Administration", () => {
           loses = false;
           throw new TypeError("Failed to fetch");
         }
+      } else if (isCut > 0) {
+        isCut -= 1;
+        return apiErrorResponse(503, "internal_error");
       }
       return json(200, now);
     };
@@ -915,8 +920,9 @@ describe("the help of the dialog in Administration", () => {
       },
       save: screen.getByRole<HTMLButtonElement>("button", { name: "Speichern" }),
       stored: () => now,
-      loseNext: () => {
+      loseNext: (cannotAsk = false) => {
         loses = true;
+        isCut = cannotAsk ? 1 : 0;
       },
     };
   }
@@ -933,7 +939,9 @@ describe("the help of the dialog in Administration", () => {
     loseNext();
     await user.type(text, " falsch");
     await user.click(save);
-    await screen.findByRole("alert");
+    // The page has asked, and says that it came in.
+    await screen.findByText("Gespeichert.");
+    expect(screen.queryByRole("alert")).toBeNull();
     expect(stored().text).toBe("Hotline 4711 falsch");
     await user.clear(text);
     await pasteInto(user, text, "Hotline 4711");
@@ -941,6 +949,32 @@ describe("the help of the dialog in Administration", () => {
     await user.click(save);
     await screen.findByText("Gespeichert.");
     expect(stored().text).toBe("Hotline 4711");
+  });
+
+  test("a lost answer, and the page cannot ask: the next words are saved, and nobody else is named (#1047)", async () => {
+    const { user, text, save, stored, loseNext } = await twoAdmins();
+    loseNext(true);
+    await user.type(text, " neu");
+    await user.click(save);
+    await screen.findByText(/^Ob das angekommen ist/);
+    await user.type(text, "er");
+    await user.click(save);
+    await screen.findByText("Gespeichert.");
+    expect(screen.queryByText(/Inzwischen geändert/)).toBeNull();
+    expect(stored().text).toBe("Hotline 4711 neuer");
+  });
+
+  test("typing on after the note keeps the focus, also over what is stored (#1047)", async () => {
+    const { user, text, other, save } = await twoAdmins();
+    await user.type(text, "!");
+    await other({ text: null, link: null }, false);
+    await user.click(save);
+    await screen.findByText(/Inzwischen geändert/);
+    await user.clear(text);
+    expect(screen.queryByText(/Inzwischen geändert/)).toBeNull();
+    await user.type(text, "Hotline 99");
+    expect(text.value).toBe("Hotline 99");
+    expect(document.activeElement).toBe(text);
   });
 
   test("after a save the form is as untouched as before: it follows, and the next words are no change of somebody else", async () => {

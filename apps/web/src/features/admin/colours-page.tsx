@@ -26,7 +26,7 @@ import { Button } from "../../components/ui/button";
 import { orUnknown } from "../../lib/api";
 import { useAreas } from "../../lib/areas";
 import { isForbidden } from "../../lib/auth";
-import { ChangedMeanwhile, whySaveFailed } from "../../lib/changed-meanwhile";
+import { ChangedMeanwhile, mayHaveComeIn, whySaveFailed } from "../../lib/changed-meanwhile";
 import { DEFAULT_REF } from "../../lib/refs";
 import { cn } from "../../lib/utils";
 import { colourProfilesQuery, useColourProfile } from "../../preferences/colour-profile";
@@ -410,6 +410,10 @@ function ProfileEditor(props: {
   /** What another admin has changed since, after a save that was refused for it (#1047). */
   const [since, setSince] = useState<readonly ColourClash[]>();
   const isPaused = usePause(since);
+  // Back at what is stored there is nothing left to say, and the note must not come up again under the hand of whoever chooses on.
+  if (since !== undefined && !changed) setSince(undefined);
+  /** What was sent with a save that may have come in although it failed here. */
+  const [sent, setSent] = useState<ProfileColours>();
   const problem =
     update.isError && !(update.error instanceof ChangedMeanwhile)
       ? profileProblem(update.error)
@@ -425,13 +429,15 @@ function ProfileEditor(props: {
     const { name, colours } = profile;
     const seen = { name, colours: withChanges(colours, changes, "seen") };
     update.mutate(
-      { id: profile.id, body: { name, colours: draft, seen } },
+      { id: profile.id, body: { name, colours: draft, seen }, sent: sent && { colours: sent } },
       {
         onSuccess: (stored) => {
           setSince(undefined);
+          setSent(undefined);
           props.onSaved(stored);
         },
         onError: (error) => {
+          if (mayHaveComeIn(error)) setSent(draft);
           if (!(error instanceof ChangedMeanwhile)) return;
           const next = changesSince((error.now as ColourProfile).colours, changes);
           setSince(next.clashes);
@@ -490,7 +496,7 @@ function ProfileEditor(props: {
           />
         ))}
       </Panel>
-      {changed && since !== undefined && (
+      {since !== undefined && (
         <ColoursChanged all={since} properties={properties} hasMore={since.length > MOST_NAMED} />
       )}
       {!readOnly && (

@@ -20,16 +20,21 @@ export const mayHaveComeIn = (error: unknown): boolean =>
 export const whySaveFailed = <K extends string>(error: unknown, failed: K) =>
   isChangedMeanwhile(error) ? "knowledge.since.notLoaded" : orUnknown(error, failed);
 
-/** Does `save`, and says what holds by now when that is what it was refused for: the form is busy until it can show it. Without an answer to that the refusal stays what it is. */
+/** Does `save`, and says what holds by now when that is what it was refused for: the form is busy until it can show it. Without an answer to that the refusal stays what it is.
+ * `own`: what to do instead when what holds is only what this person has sent themself, with a save whose answer got lost: once more against that, and nobody else is named. */
 export async function againstSeen<R, T>(
   save: () => Promise<R>,
   load: () => Promise<T>,
+  own?: (now: T) => (() => Promise<R>) | undefined,
 ): Promise<R> {
   try {
     return await save();
   } catch (error) {
     if (!isChangedMeanwhile(error)) throw error;
     const now = await load().catch(() => undefined);
-    throw now === undefined ? error : new ChangedMeanwhile(now);
+    if (now === undefined) throw error;
+    const again = own?.(now);
+    if (again !== undefined) return againstSeen(again, load);
+    throw new ChangedMeanwhile(now);
   }
 }

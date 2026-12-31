@@ -1,6 +1,7 @@
 /** Knowledge sources (ADR-0053, #660): the queries and writes of a system's or module's page. */
 import {
   type ChangeKnowledgeFileRequest,
+  changedValues,
   type KnowledgeChange,
   type KnowledgeMaintenance,
   type KnowledgeOpenState,
@@ -478,7 +479,12 @@ export function useOneState(
   };
 }
 
-type ChangeFile = ChangeKnowledgeFileRequest & { readonly file: string; readonly name: string };
+type ChangeFile = ChangeKnowledgeFileRequest & {
+  readonly file: string;
+  readonly name: string;
+  /** What was sent before with a save whose answer got lost. */
+  readonly sent?: ChangeKnowledgeFileRequest["was"];
+};
 
 export function useKnowledgeFileWrites(source: string) {
   const client = useQueryClient();
@@ -499,8 +505,26 @@ export function useKnowledgeFileWrites(source: string) {
     onSettled,
   });
   const change = useMutation({
-    mutationFn: ({ file, name: _name, ...body }: ChangeFile) =>
-      callApi(ROUTES.changeKnowledgeFile, { params: { id: source, file }, body }),
+    mutationFn: async ({ file, name: _name, sent, ...body }: ChangeFile) => {
+      const put = (body: ChangeKnowledgeFileRequest) =>
+        callApi(ROUTES.changeKnowledgeFile, { params: { id: source, file }, body });
+      try {
+        return await put(body);
+      } catch (error) {
+        const isRefused =
+          error instanceof ApiRequestError &&
+          ["conflict", "changed_meanwhile"].includes(error.code);
+        if (!isRefused || sent === undefined) throw error;
+        const files = await callApi(ROUTES.knowledgeFiles, { params }).catch(() => undefined);
+        const now = [...(files?.open?.files ?? []), ...(files?.inUse ?? [])].find(
+          ({ id }) => id === file,
+        );
+        const words = now && { title: now.title, version: now.version, edition: now.edition };
+        // What stood in the way is what this person has sent: said once more against that.
+        if (words === undefined || changedValues(words, sent).length > 0) throw error;
+        return put({ ...body, was: words });
+      }
+    },
     // Here and not beside `mutate`: that one is dropped when the person goes to another page, and the queue goes on sending.
     onSuccess: (_answer, { name, leftOut }) => {
       if (leftOut) queues.get(source)?.leaveOut(name);

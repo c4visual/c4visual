@@ -1055,16 +1055,25 @@ describe("two admins at the settings: only what somebody changed is written (#10
   });
 
   /** The page of A with the AI off, whose first save comes in while its answer does not. */
-  const openLosing = async (how: "network" | "500", on: Partial<AiSettings> = {}) => {
+  const openLosing = async (
+    how: "network" | "500",
+    on: Partial<AiSettings> = {},
+    /** The page cannot ask what holds now either. */
+    cannotAsk = false,
+  ) => {
     const loaded = settings({ enabled: false, key: true });
     const api = server({ ...loaded, settings: { ...loaded.settings, ...on } });
     let loses = true;
+    let isCut = false;
     const { user } = await renderApp({
       ...{ url: URL, session: api.auth, workspace: "ref_not_found" },
       routes: async (request) => {
+        if (isCut && request.url === API && request.method === "GET")
+          return apiErrorResponse(503, "internal_error");
         const answer = await api.routes(request);
         if (!loses || request.url !== API || request.method !== "PUT") return answer;
         loses = false;
+        isCut = cannotAsk;
         if (how === "500") return apiErrorResponse(500, "internal_error");
         throw new TypeError("Failed to fetch");
       },
@@ -1079,6 +1088,9 @@ describe("two admins at the settings: only what somebody changed is written (#10
     const save = () => user.click(screen.getByRole("button", { name: SAVE }));
     return {
       user,
+      heal: () => {
+        isCut = false;
+      },
       puts,
       now,
       save,
@@ -1122,6 +1134,59 @@ describe("two admins at the settings: only what somebody changed is written (#10
     await screen.findByText("Einstellungen gespeichert.");
     expect(screen.queryByText(/Inzwischen geändert/)).toBeNull();
     expect((await w.now()).monthlyTokenLimit).toBe(765432);
+  });
+
+  test("taking back one's own no does not take back the no of somebody else that came in between: the box names it", async () => {
+    const DRAFTS = "Dokumente mit KI entwerfen";
+    const w = await open({ documentDraftsEnabled: true });
+    const drafts = () => screen.getByRole<HTMLInputElement>("checkbox", { name: DRAFTS });
+    await w.user.click(drafts());
+    w.other({ documentDraftsEnabled: false, model: "claude-theirs" });
+    await w.queryClient.refetchQueries({ queryKey: aiSettingsQuery.queryKey, exact: true });
+    await waitFor(() =>
+      expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Modell" }).value).toBe(
+        "claude-theirs",
+      ),
+    );
+    await w.user.click(drafts());
+    await w.save();
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Inzwischen geändert: Dokumente mit KI entwerfen, vorher Eingeschaltet, jetzt Ausgeschaltet.",
+    );
+    expect((await w.stored()).settings.documentDraftsEnabled).toBe(false);
+    // Whoever saves again now means it.
+    await w.save();
+    await screen.findByText("Einstellungen gespeichert.");
+    expect((await w.stored()).settings.documentDraftsEnabled).toBe(true);
+  });
+
+  test("a no whose answer got lost, then yes, and the page could not ask: the last word counts", async () => {
+    const DRAFTS = "Dokumente mit KI entwerfen";
+    const w = await openLosing("network", { enabled: true, documentDraftsEnabled: true }, true);
+    await w.click(DRAFTS);
+    await w.save();
+    await screen.findByText(/^Ob das angekommen ist/);
+    expect((await w.now()).documentDraftsEnabled).toBe(false);
+    await w.click(DRAFTS);
+    await w.save();
+    await screen.findByText("Einstellungen gespeichert.");
+    expect((await w.now()).documentDraftsEnabled).toBe(true);
+  });
+
+  test("a number whose answer got lost, then another one, and the page could not ask: nobody else is named", async () => {
+    const w = await openLosing("network", {}, true);
+    const month = screen.getByRole("spinbutton", { name: MONTH });
+    await w.user.clear(month);
+    await w.user.type(month, "900000");
+    await w.save();
+    await screen.findByText(/^Ob das angekommen ist/);
+    await w.user.type(month, "0");
+    // The answer to the refusal is there again.
+    w.heal();
+    await w.save();
+    await screen.findByText("Einstellungen gespeichert.");
+    expect(screen.queryByText(/Inzwischen geändert/)).toBeNull();
+    expect((await w.now()).monthlyTokenLimit).toBe(9000000);
   });
 
   test.each([

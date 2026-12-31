@@ -773,18 +773,15 @@ function CorrectDialog(props: {
   const { change } = useKnowledgeFileWrites(props.source);
   /** The file and its words when the dialog was opened: another edition may take its place meanwhile. */
   const [opened] = useState(file);
-  const [title, setTitle] = useState(file.title);
-  const [version, setVersion] = useState(file.version ?? "");
-  const [edition, setEdition] = useState(file.edition ?? "");
-  /** What was typed, also when it is the same as before (#1040). */
-  const [touched, setTouched] = useState<ReadonlySet<keyof FileWords>>(new Set());
-  const touch = (name: keyof FileWords) => setTouched((was) => new Set([...was, name]));
+  /** What was typed, also when it is the same as before (#1040); the rest shows what is stored, as far as the dialog has said so. */
+  const [typed, setTyped] = useState<Partial<Record<keyof FileWords, string>>>({});
+  const type = (name: keyof FileWords, value: string) =>
+    setTyped((was) => ({ ...was, [name]: value }));
   /** Sent with a save that may have come in although it failed here: stored just so they are this person's own words, and seen. */
   const [sent, setSent] = useState<FileWords>();
   /** What is stored instead of a word that was typed back to what it was. */
   const [passedOver, setPassedOver] = useState<FileWords>();
   const busy = change.isPending;
-  const missing = title.trim() === "" ? t("knowledge.dialog.required") : undefined;
   const code = change.error instanceof ApiRequestError ? change.error.code : undefined;
   const isReplaced = isInUse && (file.id !== opened.id || code === "not_found");
   // Of a prepared one `conflict` says that a file is being read.
@@ -796,23 +793,29 @@ function CorrectDialog(props: {
   });
   /** What the dialog names as stored now. */
   const held = passedOver ?? wordsOf(file);
+  const isOwn = sent !== undefined && changedValues(sent, held).length === 0;
+  const was = isChanged || isOwn ? held : wordsOf(opened);
+  const title = typed.title ?? was.title;
+  const version = typed.version ?? was.version ?? "";
+  const edition = typed.edition ?? was.edition ?? "";
+  const missing = title.trim() === "" ? t("knowledge.dialog.required") : undefined;
   const isPaused = usePause(isChanged ? (passedOver ?? change.error) : undefined);
   const submit = () => {
     if (missing !== undefined || isReplaced || isPaused) return;
     const said = {
       ...{ title: title.trim(), version: version.trim() || null, edition: edition || null },
     };
-    const isOwn = sent !== undefined && changedValues(sent, held).length === 0;
     change.mutate(
       {
         ...{ file: file.id, name: file.name, ...said, leftOut: false },
         // Once the words of somebody else stand in the dialog, saving again replaces those.
-        was: isChanged || isOwn ? held : wordsOf(opened),
+        ...{ was, sent },
       },
       {
         onSuccess: ({ open, inUse }) => {
           const now = (isInUse ? inUse : open?.files)?.find(({ id }) => id === file.id);
-          const isKept = now && changedValues(wordsOf(now), said).some((name) => touched.has(name));
+          const isKept =
+            now && changedValues(wordsOf(now), said).some((name) => typed[name] !== undefined);
           if (isKept) setPassedOver(wordsOf(now));
           else onClose();
         },
@@ -840,10 +843,7 @@ function CorrectDialog(props: {
               disabled={busy}
               aria-invalid={missing !== undefined}
               aria-describedby={missing === undefined ? undefined : `${id}-title-error`}
-              onChange={(event) => {
-                setTitle(event.currentTarget.value);
-                touch("title");
-              }}
+              onChange={(event) => type("title", event.currentTarget.value)}
               className={fieldClass(missing, "min-h-10 px-2.5")}
             />
             <FieldError id={`${id}-title-error`} text={missing} />
@@ -854,10 +854,7 @@ function CorrectDialog(props: {
               value={version}
               maxLength={LABEL_MAX}
               disabled={busy}
-              onChange={(event) => {
-                setVersion(event.currentTarget.value);
-                touch("version");
-              }}
+              onChange={(event) => type("version", event.currentTarget.value)}
               className={fieldClass(undefined, "min-h-10 px-2.5")}
             />
           </Field>
@@ -872,10 +869,7 @@ function CorrectDialog(props: {
               value={edition}
               disabled={busy}
               aria-describedby={`${id}-edition-help`}
-              onChange={(event) => {
-                setEdition(event.currentTarget.value);
-                touch("edition");
-              }}
+              onChange={(event) => type("edition", event.currentTarget.value)}
               className={fieldClass(undefined, "min-h-10 px-2.5")}
             />
           </Field>

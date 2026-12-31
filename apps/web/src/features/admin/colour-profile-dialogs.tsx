@@ -114,6 +114,7 @@ function NameForm(props: Parameters<typeof ProfileNameDialog>[0]) {
             ...{ name, colours: base.colours },
             seen: { name: base.name, colours: base.colours },
           },
+          sent: sent === undefined ? undefined : { name: sent },
         },
         {
           // Typed as it was before, so the server kept the name another admin has given it.

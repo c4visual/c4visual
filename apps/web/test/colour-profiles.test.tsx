@@ -743,6 +743,18 @@ describe("two admins at one profile: only what somebody changed is written (#104
     screen.getByText("Keine ungespeicherten Änderungen");
   });
 
+  test("after the note the focus stays with whoever chooses on, also over what is stored", async () => {
+    const { user, other, save } = await open();
+    await user.click(radio("saas", "Blau"));
+    other({ colours: { hosting: { saas: "amber", on_premises: "green" } } });
+    await save();
+    await screen.findByText(/Inzwischen geändert/);
+    await user.click(radio("saas", "Bernstein"));
+    expect(screen.queryByText(/Inzwischen geändert/)).toBeNull();
+    await user.click(radio("saas", "Pink"));
+    expect(document.activeElement).toBe(radio("saas", "Pink"));
+  });
+
   test("a new name takes back no colour; two new names are named, and the second click means it", async () => {
     const { user, other, stored } = await open();
     const rename = async (name: string) => {
