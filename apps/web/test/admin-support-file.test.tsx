@@ -119,13 +119,13 @@ describe("Administration · Support-Datei", () => {
   test.each([
     [
       "de",
-      /sagt aber, welche Funktionen Sie nutzen/,
+      /^Die Datei sagt aber, welche Funktionen Sie nutzen, wie groß /,
       "Befehl auf dem Server",
       "de/operate/running#support-datei",
     ],
     [
       "en",
-      /does say which functions you use/,
+      /^The file does say which functions you use, how large /,
       "command on the server",
       "operate/running#support-file",
     ],

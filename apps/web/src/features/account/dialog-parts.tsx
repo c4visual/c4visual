@@ -10,7 +10,12 @@ export const COPIED_MS = 2000;
  * politely. Without clipboard access (an insecure origin, a denied permission) it asks to copy by
  * hand; the value stays selectable in its code block.
  */
-export function CopyButton(props: { readonly text: string; readonly name: string }) {
+export function CopyButton(props: {
+  readonly text: string;
+  readonly name: string;
+  /** Beside buttons of the usual height. */
+  readonly isTall?: boolean;
+}) {
   const { t } = useTranslation();
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -30,7 +35,7 @@ export function CopyButton(props: { readonly text: string; readonly name: string
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
       <Button
-        className="min-h-9"
+        className={props.isTall === true ? undefined : "min-h-9"}
         aria-label={t("account.created.copyNamed", { name: props.name })}
         onClick={() => void copy()}
       >

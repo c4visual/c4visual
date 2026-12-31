@@ -1413,7 +1413,7 @@
       },
       "note": "<b>The file is sent nowhere.</b> Read it, download it, and pass it on if you want to.",
       "restart": "The warnings and errors go back to the last start of the server. When it does not start, a <guide>command on the server</guide> helps.",
-      "saysToo": "It does say which functions you use and when something failed.",
+      "saysToo": "The file does say which functions you use, how large the disk and the memory are, and when something failed.",
       "subtitle": "What somebody needs who helps you with a problem: versions, states and the last warnings and errors",
       "title": "Support file"
     },

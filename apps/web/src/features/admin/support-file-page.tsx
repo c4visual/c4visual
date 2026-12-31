@@ -98,7 +98,7 @@ export function SupportFilePage() {
               >
                 {t("admin.supportFile.download")}
               </Button>
-              <CopyButton text={file.text} name={file.name} />
+              <CopyButton text={file.text} name={file.name} isTall />
               {again}
             </div>
             <section
