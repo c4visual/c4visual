@@ -7,11 +7,14 @@ import { afterEach, describe, expect, onTestFinished, test, vi } from "vitest";
 import { table, xlsx } from "../../../packages/import/test/import-fixtures.ts";
 import { roleAssignments } from "../src/db/schema.ts";
 import { ApiProblem } from "../src/errors.ts";
+import type { AppDependencies } from "../src/index.ts";
 import { ProposalService } from "../src/proposals/proposal-service.ts";
 import { REPEAT_LIMITS, type RepeatKey, RequestMemory } from "../src/routes/request-memory.ts";
+import { STOP_UNTIL } from "../src/stopping.ts";
 import { useSeededRepository } from "./git-seed.ts";
-import { sessionFor, useTestServer } from "./helpers.ts";
+import { eventually, sessionFor, useTestServer } from "./helpers.ts";
 import { WORKSPACE_CONFIG } from "./model-fixtures.ts";
+import { TestClock } from "./stop-clock.ts";
 
 // A save whose answer got lost (#939): the same id saves once, and `requestOutcome` tells how it ended.
 
@@ -310,7 +313,7 @@ async function proxyTo(port: number, how: "torn" | 504, cut: () => Promise<unkno
 /** A server behind such a proxy, with a list that was checked. The save waits in it until `goOn`. */
 async function behindProxy(
   how: "torn" | 504,
-  deps: { readonly afterClose?: () => Promise<void> } = {},
+  deps: Pick<AppDependencies, "afterClose" | "stopClock"> = {},
 ) {
   const { repoPath, workspace } = await seeded().copy();
   const [arrived, goOn] = [gate<void>(), gate<void>()];
@@ -465,5 +468,36 @@ describe("a proxy cuts the answer of a spreadsheet import off", () => {
     expect(stopped).toHaveBeenCalled();
     expect(atTheEnd).toBe(await world.workspace.resolve("main"));
     expect(atTheEnd).not.toBe(seen.baseCommit);
+  });
+
+  test("a save that hangs from before the stop does not keep the server open: the log tells of it, and the database closes (#1060)", async () => {
+    const clock = new TestClock();
+    let hasClosed = false;
+    const { send, saved, goOn, arrived, server, workspace, seen } = await behindProxy("torn", {
+      stopClock: clock,
+      afterClose: async () => {
+        hasClosed = true;
+      },
+    });
+    await expect(send("", saved.commit, uuid(6))).rejects.toThrow("fetch failed");
+    await arrived;
+    const knowledge = vi.spyOn(server.app.knowledgeJobs, "close");
+    const closed = server.app.close();
+    await eventually(async () => knowledge.mock.calls.length > 0);
+    // Each time it waits for the save; what lies between needs no time of this clock.
+    for (const at of [STOP_UNTIL.requests, STOP_UNTIL.lateSaves, STOP_UNTIL.lastSaves]) {
+      expect(hasClosed).toBe(false);
+      await clock.reach(at);
+    }
+    await closed;
+    expect(hasClosed).toBe(true);
+    const warnings = server.logs
+      .map((line) => JSON.parse(line))
+      .filter(({ msg }) => msg.startsWith("stopping"));
+    const told = "stopping although saves still run";
+    expect(warnings.map(({ msg, running }) => [msg, running])).toEqual(Array(3).fill([told, 1]));
+    expect(await workspace.resolve("main")).toBe(seen.baseCommit);
+    goOn();
+    await server.app.requestMemory?.settled();
   });
 });

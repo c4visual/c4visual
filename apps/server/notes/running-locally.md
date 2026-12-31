@@ -49,7 +49,7 @@ pnpm --filter @c4visual/server build            # dist/: the four bundles and dr
     statementTimeouts: false })`, one connection, closed after): a migration of a large table
     may run longer than a request's statement timeout allows.
   - The app's pool closes last on shutdown: `main.ts` passes `afterClose: () =>
-    database.close()`, which `buildApp` registers as its first `onClose` hook, so it runs after
+    database.close()`, which `Stopping` ([stopping](stopping.md)) registers as the first `onClose` hook, so it runs after
     every other one (Fastify runs close hooks in reverse order). The hooks that still write (the
     failed-login flush, a running mail round, the submission recovery, the prunes) reach the
     database; a hook `main.ts` added after `buildApp` would run before them all.
