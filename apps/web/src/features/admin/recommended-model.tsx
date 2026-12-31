@@ -6,6 +6,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
+import { isOutcomeUnknown } from "../../lib/api";
 import { isForbidden } from "../../lib/auth";
 import { ChangedMeanwhile, whySaveFailed } from "../../lib/changed-meanwhile";
 import { Panel } from "../views/ui/panel";
@@ -24,7 +25,7 @@ export function RecommendedModel({
   readonly data: AiSettingsResponse;
   readonly onForbidden: () => void;
   /** Before it is saved: the form knows then whose choice it is. */
-  readonly onSwitching: (model: string) => void;
+  readonly onSwitching: (model: string | undefined) => void;
 }) {
   const { t } = useTranslation();
   const check = useCheckAiConnection();
@@ -90,6 +91,8 @@ export function RecommendedModel({
       });
       setSwitched(model);
     } catch (error) {
+      // It was not stored, and whoever chooses it later is somebody else. When nobody knows, it may be their own.
+      if (!isOutcomeUnknown(error)) onSwitching(undefined);
       if (isForbidden(error)) onForbidden();
       else setFailed(step);
     }

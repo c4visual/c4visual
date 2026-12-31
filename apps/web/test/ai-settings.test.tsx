@@ -807,6 +807,29 @@ describe("a newer recommended model (#549)", () => {
     expect(screen.queryByText(/Inzwischen geändert/)).toBeNull();
   });
 
+  test("after a refused click the model is nobody's own: a third admin who chooses it later is not replaced without a word", async () => {
+    const initial = settings({ enabled: true, key: false });
+    const api = server({ ...initial, recommendedModel: RECOMMENDED });
+    const { user, queryClient } = await renderApp({
+      ...{ url: URL, session: api.auth, routes: api.routes },
+    });
+    const choose = (model: string) =>
+      api.replace({ ...initial, settings: { ...initial.settings, model } });
+    const field = await screen.findByRole("textbox", { name: "Modell" });
+    await user.clear(field);
+    await user.type(field, "claude-typed");
+    choose("claude-theirs");
+    await user.click(screen.getByRole("button", { name: /umstellen/ }));
+    await screen.findByText(/^Nicht umgestellt: Jemand anderes/);
+    choose(RECOMMENDED.model);
+    await queryClient.refetchQueries({ queryKey: aiSettingsQuery.queryKey, exact: true });
+    await screen.findByText(/inzwischen claude-new-model eingestellt/);
+    await user.click(screen.getByRole("button", { name: "Einstellungen speichern" }));
+    await screen.findByText(/Inzwischen geändert: Modell/);
+    const answer = await api.routes({ method: "GET", url: API } as ApiRequest);
+    expect((await answer?.json())?.settings.model).toBe(RECOMMENDED.model);
+  });
+
   test("a model another admin has chosen meanwhile stays, and the page says so", async () => {
     const initial = settings({ enabled: true, key: false });
     const api = server({ ...initial, recommendedModel: RECOMMENDED });
