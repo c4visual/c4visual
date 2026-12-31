@@ -15,6 +15,7 @@ import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { callApi, refsQuery, useRefs, useSession } from "../../lib/api";
 import { useOtherRefSearch } from "../scenarios/ref-search";
+import { DemoLanguageChoice, demoLanguagesQuery, useDemoLanguage } from "./demo-language";
 import { demoMayHaveWritten, demoProblem, offersDemo } from "./demo-load";
 
 /** True when the empty landscape offers the demo load to this session (`offersDemo`). */
@@ -59,8 +60,11 @@ export function DemoLoadDialog(props: {
   // A comparison names the ref it was picked on: another ref opens without it.
   const otherRefSearch = useOtherRefSearch();
   const landscape = useMatch({ from: "/r/$ref/landscape", shouldThrow: false });
+  const demoLanguage = useDemoLanguage(props.open);
+  const { language, isPending } = demoLanguage;
   const load = useMutation({
-    mutationFn: () => callApi(ROUTES.loadDemo),
+    mutationFn: () =>
+      callApi(ROUTES.loadDemo, { body: language === undefined ? undefined : { language } }),
     onSuccess: async (answer) => {
       queryClient.setQueryData(refsQuery.queryKey, answer);
       // Everything changed: every ref's model, the proposals, the audit log.
@@ -78,6 +82,8 @@ export function DemoLoadDialog(props: {
     onError: (error) => {
       // A failed step leaves the steps before it: show what landed.
       if (demoMayHaveWritten(error)) void queryClient.invalidateQueries();
+      // The server may have refused a language it does not offer any more.
+      void queryClient.invalidateQueries({ queryKey: demoLanguagesQuery.queryKey });
     },
   });
   const close = (open: boolean) => {
@@ -95,6 +101,7 @@ export function DemoLoadDialog(props: {
           </DialogDescription>
         </div>
         <div className="flex flex-col gap-3 px-[18px] py-4">
+          <DemoLanguageChoice state={demoLanguage} disabled={load.isPending} />
           <DialogNote>{t("explore.demo.note")}</DialogNote>
           {load.isError && <DialogNote role="alert">{t(demoProblem(load.error))}</DialogNote>}
         </div>
@@ -102,7 +109,11 @@ export function DemoLoadDialog(props: {
           <Button disabled={load.isPending} onClick={() => close(false)}>
             {t("explore.demo.cancel")}
           </Button>
-          <Button variant="primary" disabled={load.isPending} onClick={() => load.mutate()}>
+          <Button
+            variant="primary"
+            disabled={load.isPending || isPending}
+            onClick={() => load.mutate()}
+          >
             {load.isPending ? t("explore.demo.loading") : t("explore.demo.confirm")}
           </Button>
         </div>

@@ -145,7 +145,9 @@ describe("the ref switcher", () => {
         "Lädt Muster Antriebstechnik schreibgeschützt neben Ihre Daten: demo/main, demo/ist-2026-q3 und demo/soll-2027.",
       ),
     ).toBeTruthy();
-    await user.click(within(dialog).getByRole("button", { name: "Laden" }));
+    const load = within(dialog).getByRole<HTMLButtonElement>("button", { name: "Laden" });
+    await waitFor(() => expect(load.disabled).toBe(false));
+    await user.click(load);
     await waitFor(() => expect(currentPath(router)).toBe("/r/demo%2Fmain/landscape"));
     expect(
       apiCalls(fetchMock).filter((call) => call === "POST /api/v1/admin/demo-refs"),
@@ -172,7 +174,9 @@ describe("the ref switcher", () => {
     const dialog = await screen.findByRole("dialog", {
       name: "Beispielunternehmen daneben laden?",
     });
-    await user.click(within(dialog).getByRole("button", { name: "Laden" }));
+    const load = within(dialog).getByRole<HTMLButtonElement>("button", { name: "Laden" });
+    await waitFor(() => expect(load.disabled).toBe(false));
+    await user.click(load);
     await waitFor(() => expect(currentPath(router)).toBe("/r/demo%2Fmain/landscape"));
     expect(router.state.location.search).toEqual({});
   });
@@ -196,5 +200,33 @@ describe("the ref switcher", () => {
     expect((await within(dialog).findByRole("alert")).textContent).toBe(
       "The demo company is loaded already: find it under “Demo” in the ref switcher.",
     );
+  });
+
+  test("it asks for the language, too, and sends the chosen one (#1027)", async () => {
+    const bodies: unknown[] = [];
+    const { user } = await renderApp({
+      session: ADMIN,
+      refs: REFS,
+      workspace: "ref_not_found",
+      routes: (request) => {
+        if (request.url === "/api/v1/admin/demo") return json(200, { languages: ["de", "en"] });
+        if (request.url !== "/api/v1/admin/demo-refs") return undefined;
+        bodies.push(request.body);
+        return json(409, { code: "conflict", message: "no", details: { reason: "language" } });
+      },
+    });
+    const popover = await openSwitcher(user);
+    await user.click(
+      within(popover).getByRole("button", { name: "Beispielunternehmen daneben laden" }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Beispielunternehmen daneben laden?",
+    });
+    await user.click(await within(dialog).findByRole("radio", { name: "Englisch" }));
+    await user.click(within(dialog).getByRole("button", { name: "Laden" }));
+    expect((await within(dialog).findByRole("alert")).textContent).toBe(
+      "Dieses Beispielunternehmen gibt es in der gewählten Sprache nicht oder nicht vollständig. Es wurde nichts geladen.",
+    );
+    expect(bodies).toEqual([{ language: "en" }]);
   });
 });

@@ -78,6 +78,28 @@ describe("a visitor of a public demo", () => {
     },
   );
 
+  test.each([
+    ["de", "Hinweis zur öffentlichen Demo", "en", "Demo in English"],
+    ["en", "Public demo notice", "en", "Demo in English"],
+    ["en", "Public demo notice", "de", "Demo auf Deutsch"],
+  ] as const)(
+    "the demo in the other language is linked in that language (page %s)",
+    async (locale, label, language, name) => {
+      const other = { url: "https://demo-other.example.com/", language };
+      await renderApp({
+        locale,
+        session: { ...VISITOR_SESSION, publicDemoLinks: { other } },
+        methods: PUBLIC_DEMO,
+      });
+      const link = within(screen.getByRole("complementary", { name: label })).getByRole("link", {
+        name,
+      });
+      expect(link.getAttribute("href")).toBe(other.url);
+      expect(link.getAttribute("rel")).toBe("noreferrer");
+      expect(link.closest("[lang]")?.getAttribute("lang")).toBe(language);
+    },
+  );
+
   test("before its session, the banner takes the legal pages from the login methods; none set, none shown", async () => {
     await renderApp({
       session: null,

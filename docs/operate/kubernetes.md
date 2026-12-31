@@ -256,7 +256,8 @@ distributions, the backup and restore below, OIDC and the push mirror on Kuberne
   `kubectl --namespace c4visual exec -it deployment/c4visual -- node hash-password.mjs`.
 - **[Support file](running.md#support-file)** for whoever helps with a problem, while the pod runs:
   `kubectl --namespace c4visual logs deployment/c4visual | kubectl --namespace c4visual exec -i deployment/c4visual -- node support.mjs --log > support.txt`.
-  When it does not start, `kubectl --namespace c4visual logs --previous deployment/c4visual` has the reason.
+  This is a second program within the memory limit of the pod, about 100 MB for a moment. If the server is close to its limit, use the page in the administration instead: it needs none, and it knows more.
+  When the server does not start, `kubectl --namespace c4visual logs --previous deployment/c4visual` has the reason.
 - **Backup:** the same matching pair as in [Backup and restore](backup.md): with the server
   scaled to zero, a one-off pod of the C4visual image that mounts `c4visual-repo` read-only at
   `/data` writes the bundle, and the PostgreSQL pod the dump; then scale back to one. The pod

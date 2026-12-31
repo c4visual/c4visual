@@ -6,7 +6,7 @@
 
 import type { RefInfo } from "@c4visual/api-contract";
 import { screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, test } from "vitest";
+import { describe, expect, onTestFinished, test, vi } from "vitest";
 import { demoMayHaveWritten, demoProblem, offersDemo } from "../src/features/demo/demo-load";
 import { ApiRequestError } from "../src/lib/api";
 import { compiledExample, EXAMPLE_COMMIT, EXAMPLE_FILES } from "./example";
@@ -68,6 +68,17 @@ function emptyInstall(
 
 function refused(reason: string): Response {
   return json(409, { code: "conflict", message: "refused", details: { reason } });
+}
+
+/** Clicks the dialog's button, which waits until the languages to choose from are known. */
+async function confirm(
+  user: { click(of: Element): Promise<void> },
+  dialog: HTMLElement,
+  name: string,
+) {
+  const button = within(dialog).getByRole<HTMLButtonElement>("button", { name });
+  await waitFor(() => expect(button.disabled).toBe(false));
+  await user.click(button);
 }
 
 const demoButton = () => screen.queryByRole("button", { name: "Beispielunternehmen laden" });
@@ -184,7 +195,7 @@ describe("the dialog", () => {
     ).toBeTruthy();
     expect(within(dialog).queryByRole("alert")).toBeNull();
 
-    await user.click(within(dialog).getByRole("button", { name: "Laden" }));
+    await confirm(user, dialog, "Laden");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(apiCalls(fetchMock).filter((call) => call === "POST /api/v1/admin/demo")).toHaveLength(
       1,
@@ -207,7 +218,7 @@ describe("the dialog", () => {
     );
     await user.click(await screen.findByRole("button", { name: "Beispielunternehmen laden" }));
     const dialog = screen.getByRole("dialog", { name: "Beispielunternehmen laden?" });
-    await user.click(within(dialog).getByRole("button", { name: "Laden" }));
+    await confirm(user, dialog, "Laden");
     await waitFor(() => expect(currentPath(router)).toBe("/r/main/landscape"));
     expect(router.state.location.search).toEqual({});
   });
@@ -227,7 +238,7 @@ describe("the dialog", () => {
     });
     await user.click(await screen.findByRole("button", { name: "Beispielunternehmen laden" }));
     const dialog = screen.getByRole("dialog", { name: "Beispielunternehmen laden?" });
-    await user.click(within(dialog).getByRole("button", { name: "Laden" }));
+    await confirm(user, dialog, "Laden");
     const loading = await within(dialog).findByRole("button", { name: "Wird geladen …" });
     expect((loading as HTMLButtonElement).disabled).toBe(true);
     expect(
@@ -256,7 +267,7 @@ describe("the dialog", () => {
     const { user, router } = await renderApp(emptyInstall(() => refused(reason)));
     await user.click(await screen.findByRole("button", { name: "Beispielunternehmen laden" }));
     const dialog = screen.getByRole("dialog", { name: "Beispielunternehmen laden?" });
-    await user.click(within(dialog).getByRole("button", { name: "Laden" }));
+    await confirm(user, dialog, "Laden");
     expect((await within(dialog).findByRole("alert")).textContent).toBe(note);
     expect(currentPath(router)).toBe("/r/main/landscape");
     // Abbrechen closes it; the empty landscape stays.
@@ -264,6 +275,105 @@ describe("the dialog", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(screen.getByText(new RegExp(EMPTY))).toBeTruthy();
   });
+
+  /** An install whose demo company exists in `languages`, with the bodies of the loads it was asked for. */
+  const withLanguages = (languages: () => Response, options: { locale?: "de" | "en" } = {}) => {
+    const bodies: unknown[] = [];
+    const fixture = {
+      url: "/r/main/landscape",
+      session: ADMIN,
+      refs: [],
+      workspace: "ref_not_found" as const,
+      ...options,
+      routes: (request: { method: string; url: string; body?: unknown }) => {
+        if (request.url !== "/api/v1/admin/demo") return undefined;
+        if (request.method === "GET") return languages();
+        bodies.push(request.body);
+        return refused("language");
+      },
+    };
+    return { bodies, fixture };
+  };
+  const both = () => json(200, { languages: ["de", "en"] });
+
+  test.each([
+    ["de", "Beispielunternehmen laden", "Laden", "Deutsch", "Englisch"],
+    ["en", "Load the demo company", "Load", "English", "German"],
+  ] as const)(
+    "with two languages it asks for one; the interface's (%s) is chosen beforehand",
+    async (locale, action, load, own, other) => {
+      const { bodies, fixture } = withLanguages(both, { locale });
+      const { user } = await renderApp(fixture);
+      await user.click(await screen.findByRole("button", { name: action }));
+      const dialog = screen.getByRole("dialog");
+      const radio = (name: string) => within(dialog).getByRole<HTMLInputElement>("radio", { name });
+      await within(dialog).findByRole("radio", { name: own });
+      expect([radio(own).checked, radio(other).checked]).toEqual([true, false]);
+      await confirm(user, dialog, load);
+      // A demo company that lost the language meanwhile, as after another image: a sentence, and the choice stays.
+      expect((await within(dialog).findByRole("alert")).textContent).toMatch(/Sprache|language/);
+      await user.click(radio(other));
+      await confirm(user, dialog, load);
+      await waitFor(() => expect(bodies).toHaveLength(2));
+      const code = locale === "de" ? ["de", "en"] : ["en", "de"];
+      expect(bodies).toEqual(code.map((language) => ({ language })));
+    },
+  );
+
+  test("with one language it asks nothing and names that one, whatever the interface speaks", async () => {
+    const { bodies, fixture } = withLanguages(() => json(200, { languages: ["de"] }), {
+      locale: "en",
+    });
+    const { user } = await renderApp(fixture);
+    await user.click(await screen.findByRole("button", { name: "Load the demo company" }));
+    const dialog = screen.getByRole("dialog");
+    await confirm(user, dialog, "Load");
+    await waitFor(() => expect(bodies).toEqual([{ language: "de" }]));
+    expect(within(dialog).queryByRole("radio")).toBeNull();
+  });
+
+  test("a language that is not offered any more is not chosen any more", async () => {
+    let languages = ["de", "en"];
+    const { bodies, fixture } = withLanguages(() => json(200, { languages }));
+    const { user } = await renderApp(fixture);
+    await user.click(await screen.findByRole("button", { name: "Beispielunternehmen laden" }));
+    const dialog = screen.getByRole("dialog");
+    await user.click(await within(dialog).findByRole("radio", { name: "Englisch" }));
+    languages = ["de"];
+    await confirm(user, dialog, "Laden");
+    // The refusal reads the languages again.
+    await waitFor(() => expect(within(dialog).queryByRole("radio")).toBeNull());
+    await confirm(user, dialog, "Laden");
+    await waitFor(() => expect(bodies).toEqual([{ language: "en" }, { language: "de" }]));
+  });
+
+  test.each([
+    ["an answer that is none", () => apiErrorResponse(503, "service_unavailable")],
+    [
+      "no answer in time",
+      // As `fetch` once its signal has run out.
+      () =>
+        new Promise<Response>((_, reject) => {
+          setTimeout(() => reject(new DOMException("late", "TimeoutError")), 50);
+        }),
+    ],
+  ])(
+    "%s: it says that German is loaded, and loads as before there was a choice",
+    async (_, answer) => {
+      const timeout = vi.spyOn(AbortSignal, "timeout");
+      onTestFinished(() => timeout.mockRestore());
+      const { bodies, fixture } = withLanguages(answer as () => Response, { locale: "en" });
+      const { user } = await renderApp(fixture);
+      await user.click(await screen.findByRole("button", { name: "Load the demo company" }));
+      const dialog = screen.getByRole("dialog");
+      expect((await within(dialog).findByRole("status")).textContent).toBe(
+        "The languages it exists in could not be read. The demo company is loaded in German.",
+      );
+      await confirm(user, dialog, "Load");
+      await waitFor(() => expect(bodies).toEqual([undefined]));
+      expect(timeout).toHaveBeenCalledWith(5000);
+    },
+  );
 
   test("in English", async () => {
     const { user } = await renderApp(
@@ -279,7 +389,7 @@ describe("the dialog", () => {
         "For test installs. The data stays in the history for good; starting over needs new volumes.",
       ),
     ).toBeTruthy();
-    await user.click(within(dialog).getByRole("button", { name: "Load" }));
+    await confirm(user, dialog, "Load");
     expect((await within(dialog).findByRole("alert")).textContent).toBe(
       "Only admins can load the demo company.",
     );

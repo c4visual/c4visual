@@ -5,7 +5,7 @@ import { WORKSPACE_CONFIG_FILE } from "@c4visual/engine/classify";
 import { isDocumentPath } from "@c4visual/model";
 import type { FileSet } from "@c4visual/workspace";
 import type { DemoStep } from "./demo-layer.ts";
-import type { DemoLanguage, DemoTranslation } from "./demo-texts.ts";
+import type { DemoTranslation, OtherDemoLanguage } from "./demo-texts.ts";
 
 export const hashOf = (text: string) => createHash("sha256").update(text).digest("hex");
 
@@ -115,7 +115,7 @@ export const translateDemo: TranslateDemoFunction = async (steps, translation) =
 };
 
 /** The workspace speaks the language of its texts (`defaultLocale`, ADR-0011). */
-function configOf(text: string, language: DemoLanguage): string {
+function configOf(text: string, language: OtherDemoLanguage): string {
   const next = text.replace(/("defaultLocale"\s*:\s*)"de"/, `$1"${language}"`);
   if (next === text) throw new Error("The demo company does not say that it is German");
   return next;

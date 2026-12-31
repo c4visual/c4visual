@@ -55,8 +55,8 @@ quickstart-1  |   user:     admin
 quickstart-1  |   password: 3f9c…
 quickstart-1  |   The logins below sign in once the demo company is loaded (Beispielunternehmen laden):
 quickstart-1  |   login:    expert      5d1e-…  Thomas Wagner, Expert
-quickstart-1  |   login:    vertrieb    8a0b-…  Julia Schneider, Key user of Vertrieb
-quickstart-1  |   login:    einkauf     c41f-…  Markus Becker, Key user of Einkauf
+quickstart-1  |   login:    vertrieb    8a0b-…  Julia Schneider, Key user of Sales (Vertrieb)
+quickstart-1  |   login:    einkauf     c41f-…  Markus Becker, Key user of Purchasing (Einkauf)
 quickstart-1  |   login:    management  07d2-…  Dr. Klaus Richter, Viewer (read only)
 ```
 
@@ -90,8 +90,8 @@ one ready login per role:
 | User name | Person | Role |
 |---|---|---|
 | `expert` | Thomas Wagner | Expert: models the architecture and reviews proposals |
-| `vertrieb` | Julia Schneider | Key user of Vertrieb: proposes changes for her department |
-| `einkauf` | Markus Becker | Key user of Einkauf: proposes changes for his department |
+| `vertrieb` | Julia Schneider | Key user of Sales (Vertrieb): proposes changes for her department |
+| `einkauf` | Markus Becker | Key user of Purchasing (Einkauf): proposes changes for his department |
 | `management` | Dr. Klaus Richter | Viewer: reads everything, changes nothing |
 
 Open a private window, or another browser, and sign in with a user name and its password from

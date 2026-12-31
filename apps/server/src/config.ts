@@ -221,6 +221,8 @@ export interface PublicDemoConfig {
    */
   readonly imprintUrl: string | null;
   readonly privacyUrl: string | null;
+  /** `C4V_PUBLIC_DEMO_OTHER_LANGUAGE_URL` (ADR-0037 update 2026-12-31): where the demo runs in the other language, linked from the banner; `null`: not set. */
+  readonly otherLanguageUrl: string | null;
 }
 
 /**
@@ -412,6 +414,7 @@ export interface CompileCacheConfig {
 
 /** Thrown by {@link loadConfig}. The message names the variables, never their values. */
 export class ConfigError extends Error {
+  /** Each begins with the name of one variable and a colon: the support file shows that name (ADR-0056). */
   readonly issues: readonly string[];
 
   constructor(issues: readonly string[]) {
@@ -792,6 +795,12 @@ const envSchema = z
       .max(2048, "must be at most 2048 characters")
       .refine(isLegalPageUrl, "must be an http(s) URL or a path starting with /")
       .optional(),
+    // An install of its own, so no path on this one.
+    C4V_PUBLIC_DEMO_OTHER_LANGUAGE_URL: z
+      .string()
+      .max(2048, "must be at most 2048 characters")
+      .refine((value) => isLegalPageUrl(value) && !value.startsWith("/"), "must be an http(s) URL")
+      .optional(),
     C4V_GIT_MAX_PUSH_MB: z.coerce
       .number({ error: "must be a whole number" })
       .int("must be a whole number")
@@ -994,8 +1003,12 @@ const envSchema = z
         );
       }
     } else {
-      // ADR-0037 amendment 2026-12-20: only the public demo's banner shows the legal pages.
-      for (const name of ["C4V_PUBLIC_DEMO_IMPRINT_URL", "C4V_PUBLIC_DEMO_PRIVACY_URL"] as const) {
+      // ADR-0037 amendment 2026-12-20: only the public demo's banner shows these links.
+      for (const name of [
+        "C4V_PUBLIC_DEMO_IMPRINT_URL",
+        "C4V_PUBLIC_DEMO_PRIVACY_URL",
+        "C4V_PUBLIC_DEMO_OTHER_LANGUAGE_URL",
+      ] as const) {
         if (env[name] !== undefined)
           issue(name, "applies only to a public demo (C4V_PUBLIC_DEMO=true)");
       }
@@ -1079,6 +1092,7 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): C
         noindex: parsed.C4V_PUBLIC_DEMO_NOINDEX,
         imprintUrl: parsed.C4V_PUBLIC_DEMO_IMPRINT_URL ?? null,
         privacyUrl: parsed.C4V_PUBLIC_DEMO_PRIVACY_URL ?? null,
+        otherLanguageUrl: parsed.C4V_PUBLIC_DEMO_OTHER_LANGUAGE_URL ?? null,
       }
     : null;
   if (publicDemo !== null && apiKey !== null) {
@@ -1317,7 +1331,9 @@ function anthropicKey(env: Readonly<Record<string, string | undefined>>): string
   const direct = env.ANTHROPIC_API_KEY?.trim() || undefined;
   const file = env.ANTHROPIC_API_KEY_FILE?.trim() || undefined;
   if (direct !== undefined && file !== undefined) {
-    throw new ConfigError(["ANTHROPIC_API_KEY and ANTHROPIC_API_KEY_FILE: configure only one"]);
+    throw new ConfigError([
+      "ANTHROPIC_API_KEY_FILE: configure only one of ANTHROPIC_API_KEY and ANTHROPIC_API_KEY_FILE",
+    ]);
   }
   let key = direct;
   if (file !== undefined) {
@@ -1329,6 +1345,8 @@ function anthropicKey(env: Readonly<Record<string, string | undefined>>): string
   }
   if (key === undefined) return null;
   if (!/^[!-~]{1,1024}$/.test(key)) {
+    if (file !== undefined)
+      throw new ConfigError(["ANTHROPIC_API_KEY_FILE: must hold a nonempty single key"]);
     throw new ConfigError(["ANTHROPIC_API_KEY: must be a nonempty single key"]);
   }
   return key;

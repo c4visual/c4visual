@@ -357,6 +357,7 @@ describe("route table", () => {
       refreshScenario: "commit",
       // ADR-0024: loading the demo commits to main and creates refs.
       loadDemo: "commit",
+      demoLanguages: "read",
       // ADR-0035: the demo beside real data writes refs below refs/demo/.
       loadDemoRefs: "commit",
       // "Als Vorschlag für main" creates a proposal: propose (ADR-0023 update 2026-11-12).

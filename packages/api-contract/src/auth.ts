@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CompilePoolStats } from "./compile-pool";
+import { DemoLanguage } from "./demo";
 import { NoContent } from "./descriptor";
 import { UiLocale } from "./preferences";
 import { OrgKeySchema } from "./primitives";
@@ -71,6 +72,11 @@ export type BuildInfo = z.infer<typeof BuildInfo>;
 export const PublicDemoLinks = z.object({
   imprint: z.string().optional(),
   privacy: z.string().optional(),
+  /**
+   * The demo in the other language, at an address of its own (`C4V_PUBLIC_DEMO_OTHER_LANGUAGE_URL`, ADR-0037 update 2026-12-31): a public demo holds one language.
+   * An absolute http(s) URL and the language that demo is in.
+   */
+  other: z.object({ url: z.string(), language: DemoLanguage }).optional(),
 });
 
 export type PublicDemoLinks = z.infer<typeof PublicDemoLinks>;

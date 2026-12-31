@@ -25,8 +25,9 @@ import { useContentLocale, useLocale } from "../../i18n/use-locale";
 import { ApiRequestError, isOutcomeUnknown } from "../../lib/api";
 import { cn } from "../../lib/utils";
 import { FieldError, fieldClass } from "../edit/fields";
+import { NOTHING_SEEN } from "./as-seen";
 import { AnsweredNote, useSeenForm } from "./changed-since";
-import { AnsweredSince, useKnowledgeWrites } from "./knowledge-data";
+import { AnsweredSince, saysOtherAnswers, useKnowledgeWrites } from "./knowledge-data";
 import { languageName } from "./language-name";
 import { Field, givenAnswers, KnowledgeQuestions } from "./questions";
 
@@ -61,7 +62,7 @@ export function SourceDialog(props: {
   /** Set once it is named: trying again does not name it a second time. */
   const [stored, setStored] = useState(props.source?.id);
   const form = useSeenForm(props.source);
-  const { facts, answers } = form;
+  const { facts, answers, touched } = form;
   const [tried, setTried] = useState(0);
   const body = useFirstMissing(tried);
   const set = form.setFacts;
@@ -93,9 +94,11 @@ export function SourceDialog(props: {
       {
         ref: props.currentRef,
         element: props.element,
-        source: stored === undefined || seen === undefined ? undefined : { id: stored, seen },
+        // Only without a stored source it is named: whatever else is missing, a second one would be wrong.
+        source: stored === undefined ? undefined : { id: stored, seen: seen ?? NOTHING_SEEN },
         facts: { ...facts, name: facts.name.trim() },
         answers: given,
+        touched,
         onStep: ({ id: named, seen: now }) => {
           setStored(named);
           form.saw(now);
@@ -320,9 +323,11 @@ export function SourceDialog(props: {
               {t(
                 isOutcomeUnknown(save.error)
                   ? "shell.unknown.list"
-                  : save.error instanceof ApiRequestError && save.error.code === "not_found"
-                    ? "knowledge.error.gone"
-                    : "knowledge.error.save",
+                  : saysOtherAnswers(save.error)
+                    ? "knowledge.since.notLoaded"
+                    : save.error instanceof ApiRequestError && save.error.code === "not_found"
+                      ? "knowledge.error.gone"
+                      : "knowledge.error.save",
               )}
             </DialogNote>
           </DialogAnswer>

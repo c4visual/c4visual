@@ -323,7 +323,7 @@ no token that C4visual accepts.
 #### Support file
 
 **What:** An admin with a login session can put together a file for whoever helps with a problem ([Support file](running.md#support-file)). For it the server keeps up to 100 different warnings and errors in memory: its own fixed messages, codes, the pattern of the route, how often
-and when. Never the text of an error, a name, an address, a user id or anything of the architecture. For a report of a reader that failed it has the day, not the time. The file itself is made anew each time from closed lists of words and numbers, so a text from elsewhere cannot get in; it is
+and when. Never the text of an error, a name, an address, a user id or anything of the architecture. For a report of a reader that failed it has the day, not the time; another error of the same day can narrow the time down. The file itself is made anew each time from closed lists of words and numbers, so a text from elsewhere cannot get in; it is
 stored nowhere and sent nowhere. It does say which parts of C4visual are used, how large the disk and the memory are, how many emails and reading jobs for knowledge sources wait, and when something failed. An API token does not get it. The server log says who put one together, unless `C4V_LOG_LEVEL` leaves out its lines of the level `info` ([ADR-0056](../adr/0056-support-file.md)).
 
 **How long:** Until the next restart.

@@ -81,6 +81,19 @@ test("an old window takes back no „Nein“, and says so when both have changed
     await again.save.click();
     await expect(again.dialog).toBeHidden();
     expect((await stored()).details?.maintenance?.basis?.text).toBe("Vertrag 13");
+
+    // A „Nein“ is saved also when the basis beside it is asked again (#1040).
+    await put("ai", { ai: true });
+    const no = await edit(page);
+    await put("basis", { basis: "consent", text: "Brief 7" });
+    await no.ai("no").click();
+    await no.text.fill("Vertrag 14");
+    await no.save.click();
+    await expect(no.dialog.getByRole("alert")).toContainText("Brief 7");
+    expect(await stored()).toMatchObject({
+      ai: false,
+      details: { maintenance: { basis: { text: "Brief 7" } } },
+    });
   } finally {
     await context.close();
     await page.request.delete(`${SOURCES}/${id}`);

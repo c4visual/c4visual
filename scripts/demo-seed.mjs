@@ -24,42 +24,47 @@ import { fileURLToPath } from "node:url";
  * scripted replies to it (tool calls, then the text that ends the turn).
  */
 export const PROPOSALS_FILE = fileURLToPath(new URL("./demo-proposals.json", import.meta.url));
+/** The same in English, for the demo company in English (#1027). */
+export const ENGLISH_PROPOSALS_FILE = fileURLToPath(
+  new URL("./demo-proposals-en.json", import.meta.url),
+);
+const proposalsIn = (language) => (language === "en" ? ENGLISH_PROPOSALS_FILE : PROPOSALS_FILE);
 
 /**
- * The demo's people, a local account each (ADR-0038): the username they sign in with, their German
- * display name and title, and their role. Keyusers carry their department (the example's ids).
+ * The demo's people, a local account each (ADR-0038): the username they sign in with, their display
+ * name, their title in the demo's language, and their role. Keyusers carry their department (the example's ids).
  */
 export const DEMO_USERS = [
   {
     username: "admin",
     name: "Sabine Hofmann",
-    title: "IT-Leitung",
+    title: { de: "IT-Leitung", en: "Head of IT" },
     role: "admin",
   },
   {
     username: "expert",
     name: "Thomas Wagner",
-    title: "Enterprise-Architekt",
+    title: { de: "Enterprise-Architekt", en: "Enterprise Architect" },
     role: "expert",
   },
   {
     username: "vertrieb",
     name: "Julia Schneider",
-    title: "Key-User Vertrieb",
+    title: { de: "Key-User Vertrieb", en: "Key user of Sales" },
     role: "keyuser",
     department: "vertrieb",
   },
   {
     username: "einkauf",
     name: "Markus Becker",
-    title: "Key-User Einkauf",
+    title: { de: "Key-User Einkauf", en: "Key user of Purchasing" },
     role: "keyuser",
     department: "einkauf",
   },
   {
     username: "management",
     name: "Dr. Klaus Richter",
-    title: "Geschäftsführung",
+    title: { de: "Geschäftsführung", en: "Executive Management" },
     role: "viewer",
   },
 ];
@@ -241,10 +246,10 @@ async function seedAccounts(baseUrl, admin, passwords) {
  * Expert asks the Rückfrage. Only while there is no proposal at all, so a later `up` adds none,
  * also after the walkthrough's own proposals. Returns whether it added them.
  */
-async function seedProposals(baseUrl, admin, passwords) {
+async function seedProposals(baseUrl, admin, passwords, language) {
   const existing = await admin.request("GET", "/api/v1/proposals?limit=1", undefined, [200]);
   if (existing.body.proposals.length > 0) return false;
-  const demo = readDemoProposals();
+  const demo = readDemoProposals(proposalsIn(language));
   const main = await admin.request("GET", "/api/v1/refs/main/workspace", undefined, [200]);
   const numbers = [];
   for (const { author, body } of proposalRequests(demo, main.body.commit)) {
@@ -267,7 +272,7 @@ async function seedProposals(baseUrl, admin, passwords) {
  * the stand-in after its script is used up. Returns the number of the interview's proposal, or
  * undefined when there was an interview already.
  */
-async function seedInterview(baseUrl, admin, passwords, mock) {
+async function seedInterview(baseUrl, admin, passwords, mock, language) {
   const existing = await admin.request(
     "GET",
     "/api/v1/interview-invitations?limit=1",
@@ -275,7 +280,7 @@ async function seedInterview(baseUrl, admin, passwords, mock) {
     [200],
   );
   if (existing.body.items.length > 0) return undefined;
-  const demo = readDemoProposals();
+  const demo = readDemoProposals(proposalsIn(language));
   const ai = await admin.request("GET", "/api/v1/admin/ai", undefined, [200]);
   if (!ai.body.keyConfigured) {
     throw new Error("the server has no AI key: the interview needs the stand-in AI's settings");
@@ -303,7 +308,12 @@ async function seedInterview(baseUrl, admin, passwords, mock) {
     const revision = async () =>
       (await person.request("GET", interview, undefined, [200])).body.session.revision;
     for (const { answer } of turns) {
-      const turn = { writer, revision: await revision(), requestId: randomUUID(), locale: "de" };
+      const turn = {
+        writer,
+        revision: await revision(),
+        requestId: randomUUID(),
+        locale: language,
+      };
       const response = await person.send("POST", `${interview}/turn`, { ...turn, text: answer });
       const stream = await response.text();
       if (response.status !== 200) {
@@ -343,20 +353,20 @@ async function seedInterview(baseUrl, admin, passwords, mock) {
  * the demo users' accounts with their kept `passwords` (by username), the demo company through
  * the product's loader (only into an empty repository: 409 `not-empty` once anything is there),
  * the proposals while there are none, and the interview while there is none, with the stand-in AI
- * at `mock.url` and its fictional key `mock.key`. Returns what it added now and what the demo
+ * at `mock.url` and its fictional key `mock.key`, all in `language`. Returns what it added now and what the demo
  * holds.
  */
-export async function seed({ baseUrl, admin: credentials, passwords, mock }) {
+export async function seed({ baseUrl, admin: credentials, passwords, mock, language = "de" }) {
   const admin = client(baseUrl);
   await admin.request("POST", "/api/v1/auth/login", credentials, [200]);
   const accounts = await seedAccounts(baseUrl, admin, passwords);
 
-  const load = await admin.request("POST", "/api/v1/admin/demo", undefined, [201, 409]);
+  const load = await admin.request("POST", "/api/v1/admin/demo", { language }, [201, 409]);
   if (load.status === 409 && load.body?.details?.reason !== "not-empty") {
     throw new Error(`the server did not load the demo: ${JSON.stringify(load.body)}`);
   }
-  const proposed = await seedProposals(baseUrl, admin, passwords);
-  const interviewed = await seedInterview(baseUrl, admin, passwords, mock);
+  const proposed = await seedProposals(baseUrl, admin, passwords, language);
+  const interviewed = await seedInterview(baseUrl, admin, passwords, mock, language);
   return {
     accounts,
     loaded: load.status === 201,

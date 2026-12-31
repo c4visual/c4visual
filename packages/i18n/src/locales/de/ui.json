@@ -4597,9 +4597,17 @@
       "errors": {
         "failed": "Das Beispielunternehmen ließ sich nicht vollständig laden. Was bis dahin geladen war, bleibt in der Historie; Einzelheiten stehen im Protokoll des Servers.",
         "forbidden": "Nur Administratoren können das Beispielunternehmen laden.",
+        "language": "Dieses Beispielunternehmen gibt es in der gewählten Sprache nicht oder nicht vollständig. Es wurde nichts geladen.",
         "mirrorConfigured": "Das Beispielunternehmen lässt sich nicht laden, solange eine Spiegelung eingerichtet ist: Sie würde es in das Git der Firma übertragen.",
         "notEmpty": "Das Beispielunternehmen lässt sich nur in eine leere Installation laden. Dieses Repository enthält schon Daten.",
         "picturesFull": "Der Speicher für die Bilder der Dokumente ist voll, deshalb wurde nichts geladen. Schaffen Sie unter Administration → Bilder Platz und versuchen Sie es noch einmal."
+      },
+      "language": {
+        "de": "Deutsch",
+        "en": "Englisch",
+        "help": "Namen, Prozesse und Anleitungen sind in dieser Sprache. Später lässt sie sich nicht ändern.",
+        "title": "Sprache des Beispielunternehmens",
+        "unknown": "Welche Sprachen es gibt, ließ sich nicht lesen. Geladen wird das Beispielunternehmen auf Deutsch."
       },
       "loading": "Wird geladen …",
       "note": "Für Testinstallationen. Die Daten bleiben dauerhaft in der Historie; neu beginnen geht nur mit neuen Volumes.",
@@ -7600,7 +7608,8 @@
       "today": "Die Wissensquellen sind die von heute, nicht die von der Zeit dieser Version."
     },
     "since": {
-      "back": "Jemand hatte inzwischen etwas geändert. Jetzt gilt wieder, was Sie gesehen haben.",
+      "back": "Jemand hatte inzwischen etwas geändert. Jetzt steht dem nichts mehr entgegen.",
+      "notLoaded": "Jemand anderes hat inzwischen etwas geändert. Was jetzt gilt, konnte nicht geladen werden. Bitte versuchen Sie es noch einmal.",
       "notRead": "Noch nichts eingelesen",
       "notSaved": "Noch nicht alles gespeichert",
       "notUsed": "Noch nicht verwendet",
@@ -10095,6 +10104,10 @@
       "imprint": "Impressum",
       "label": "Hinweis zur öffentlichen Demo",
       "lead": "Öffentliche Demo:",
+      "other": {
+        "de": "Demo auf Deutsch",
+        "en": "Demo in English"
+      },
       "privacy": "Datenschutz",
       "repository": "C4visual auf GitHub",
       "text": "Beispielunternehmen, nur lesen",

@@ -1,12 +1,64 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { DEMO_LANGUAGES, type DemoLanguage } from "@c4visual/api-contract";
 import { z } from "zod";
 
 // The demo company in another language (#1027): the German one is the source, and its finished files, patches included, get other texts when the layer is read. A text is addressed by its
 // German words, so a changed one is noticed because the list does not have it any more. Here the lists are read; `demo-exchange.ts` uses them, in the compile worker. `examples/demo-company-layer/README.md` says how the lists are written.
 
-export const DEMO_LANGUAGES = ["de", "en"] as const;
-export type DemoLanguage = (typeof DEMO_LANGUAGES)[number];
+/** Another language than the German of the source. */
+export type OtherDemoLanguage = Exclude<DemoLanguage, "de">;
+
+/** What the layer in `dir` has in `language`, beside the German files. */
+export const translationsIn = (dir: string, language: OtherDemoLanguage) =>
+  join(resolve(dir), "translations", language);
+
+/**
+ * The languages the demo company in `dir` can be loaded in: German, and each whose `todo.json` names no open piece. A layer of somebody's own (`C4V_DEMO_DIR`) without translations has German only.
+ * German depends on no file of another language: one that cannot be read goes to `unreadable`, and that language is not offered.
+ */
+export async function demoLanguages(
+  dir: string,
+  unreadable: (error: unknown) => void = () => {},
+): Promise<DemoLanguage[]> {
+  const languages: DemoLanguage[] = [];
+  for (const language of DEMO_LANGUAGES) {
+    if (language === "de" || (await isComplete(dir, language, unreadable)))
+      languages.push(language);
+  }
+  return languages;
+}
+
+async function isComplete(
+  dir: string,
+  language: OtherDemoLanguage,
+  unreadable: (error: unknown) => void,
+): Promise<boolean> {
+  try {
+    const todo = await readFile(join(translationsIn(dir, language), "todo.json"), "utf8");
+    return z.array(z.string()).parse(JSON.parse(todo)).length === 0;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") unreadable(error);
+    return false;
+  }
+}
+
+/** The pictures and knowledge sources that the German demo company has and the one in `language` has not, by file name below the layer. */
+export async function missingFiles(dir: string, language: OtherDemoLanguage): Promise<string[]> {
+  const namesIn = (folder: string) => readdir(folder).catch(() => []);
+  const missing: string[] = [];
+  for (const [folder, ending] of [
+    ["pictures", ".png"],
+    ["knowledge", ".json"],
+  ] as const) {
+    const there = new Set(await namesIn(join(translationsIn(dir, language), folder)));
+    const german = (await namesIn(join(resolve(dir), folder))).filter((name) =>
+      name.endsWith(ending),
+    );
+    missing.push(...german.filter((name) => !there.has(name)).map((name) => `${folder}/${name}`));
+  }
+  return missing.sort();
+}
 
 const Texts = z.record(z.string().min(1), z.string().min(1));
 const Kept = z.array(z.string().min(1));
@@ -19,7 +71,7 @@ const OTHERS: ReadonlySet<string> = new Set([
 ]);
 
 export interface DemoTranslation {
-  readonly language: DemoLanguage;
+  readonly language: OtherDemoLanguage;
   /** By the German text, or `<text> @<file>` for one file only, each with the list it stands in. */
   readonly texts: ReadonlyMap<string, { readonly text: string; readonly list: string }>;
   /** What stays as it is, because it is no word of a language. */
@@ -36,9 +88,9 @@ export interface DemoTranslation {
  */
 export async function readDemoTranslation(
   dir: string,
-  language: Exclude<DemoLanguage, "de">,
+  language: OtherDemoLanguage,
 ): Promise<DemoTranslation | null> {
-  const folder = join(resolve(dir), "translations", language);
+  const folder = translationsIn(dir, language);
   const names = await readdir(folder).catch((error: NodeJS.ErrnoException) => {
     if (error.code === "ENOENT") return null;
     throw error;

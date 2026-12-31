@@ -25,10 +25,17 @@ export function offersDemo(
   return roleAllows(ROUTES.loadDemo.role, role) && refs !== undefined && refs.length === 0;
 }
 
+const REFUSED = {
+  "mirror-configured": "mirrorConfigured",
+  "not-empty": "notEmpty",
+  language: "language",
+} as const;
+
 /** The i18n key of the dialog's error note for a failed load. */
 export type DemoProblemKey =
   | "explore.demo.errors.notEmpty"
   | "explore.demo.errors.mirrorConfigured"
+  | "explore.demo.errors.language"
   | "explore.demo.errors.forbidden"
   | "explore.demo.errors.picturesFull"
   | "shell.unknown.page"
@@ -50,9 +57,7 @@ export function demoProblem(error: unknown): DemoProblemKey {
   if (error.code === "conflict") {
     const details = DemoRefusedDetails.safeParse(error.details);
     if (details.success) {
-      return details.data.reason === "mirror-configured"
-        ? "explore.demo.errors.mirrorConfigured"
-        : "explore.demo.errors.notEmpty";
+      return `explore.demo.errors.${REFUSED[details.data.reason]}`;
     }
   }
   return "explore.demo.errors.failed";

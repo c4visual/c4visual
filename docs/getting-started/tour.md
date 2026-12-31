@@ -77,8 +77,8 @@ each demo install has its own, and whoever started it finds them in the output o
 |---|---|---|---|
 | `admin` | Sabine Hofmann (head of IT) | Admin | **Management** |
 | `expert` | Thomas Wagner (enterprise architect) | Expert | **Expert** |
-| `vertrieb` | Julia Schneider | Key user of Vertrieb (sales) | **Key user** |
-| `einkauf` | Markus Becker | Key user of Einkauf (purchasing) | **Key user** |
+| `vertrieb` | Julia Schneider | Key user of Sales (Vertrieb) | **Key user** |
+| `einkauf` | Markus Becker | Key user of Purchasing (Einkauf) | **Key user** |
 | `management` | Dr. Klaus Richter (managing director) | Viewer | **Management** |
 
 To sign out, click your initials at the top right, then **Sign out**; the sign-in page then says

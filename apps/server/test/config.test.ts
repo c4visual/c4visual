@@ -1,11 +1,17 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, onTestFinished, test } from "vitest";
 import packageJson from "../../../package.json" with { type: "json" };
 import { hashPassword } from "../src/auth/password.ts";
-import { ConfigError, configErrorReport, loadConfig, UPLOAD_MAX_MB_LIMIT } from "../src/config.ts";
+import {
+  CONFIG_VARIABLES,
+  ConfigError,
+  configErrorReport,
+  loadConfig,
+  UPLOAD_MAX_MB_LIMIT,
+} from "../src/config.ts";
 import { defaultCompileWorkers } from "../src/model/compile-pool.ts";
 import { BODY_OVERHEAD } from "../src/routes/descriptors.ts";
 import { FAST_SCRYPT } from "./helpers.ts";
@@ -179,12 +185,14 @@ describe("loadConfig", () => {
       noindex: true,
       imprintUrl: null,
       privacyUrl: null,
+      otherLanguageUrl: null,
     });
     expect(loadConfig({ ...DEMO, C4V_PUBLIC_DEMO_NOINDEX: "false" }).publicDemo).toEqual({
       adminLogin: false,
       noindex: false,
       imprintUrl: null,
       privacyUrl: null,
+      otherLanguageUrl: null,
     });
     expect(issuesOf({ ...REQUIRED, C4V_PUBLIC_DEMO: "yes" })).toEqual([
       "C4V_PUBLIC_DEMO: must be true or false",
@@ -238,6 +246,26 @@ describe("loadConfig", () => {
       "C4V_PUBLIC_DEMO_IMPRINT_URL: applies only to a public demo (C4V_PUBLIC_DEMO=true)",
       "C4V_PUBLIC_DEMO_PRIVACY_URL: applies only to a public demo (C4V_PUBLIC_DEMO=true)",
     ]);
+  });
+
+  test("the demo in the other language is a whole http(s) address, and only a public demo has one (#1027)", () => {
+    const name = "C4V_PUBLIC_DEMO_OTHER_LANGUAGE_URL";
+    const DEMO = { ...REQUIRED, C4V_PUBLIC_DEMO: "true" };
+    for (const url of ["https://demo.example.com/", "http://127.0.0.1:3000"])
+      expect(loadConfig({ ...DEMO, [name]: url }).publicDemo?.otherLanguageUrl).toBe(url);
+    expect(loadConfig({ ...DEMO, [name]: "" }).publicDemo?.otherLanguageUrl).toBeNull();
+    for (const bad of [
+      "/en",
+      "//demo.example.com",
+      "demo.example.com",
+      "javascript:alert(1)",
+      "https://user:pw@example.com/",
+    ])
+      expect(issuesOf({ ...DEMO, [name]: bad })).toEqual([`${name}: must be an http(s) URL`]);
+    expect(issuesOf({ ...REQUIRED, [name]: "https://demo.example.com/" })).toEqual([
+      `${name}: applies only to a public demo (C4V_PUBLIC_DEMO=true)`,
+    ]);
+    expect(loadConfig({ ...REQUIRED, [name]: "" }).publicDemo).toBeNull();
   });
 
   test("a public demo has git over HTTP and MCP sign-in off, and refuses them on", () => {
@@ -309,6 +337,7 @@ describe("loadConfig", () => {
       noindex: true,
       imprintUrl: null,
       privacyUrl: null,
+      otherLanguageUrl: null,
     });
     expect(allowed.localAdmin).toEqual({
       username: "admin",
@@ -855,5 +884,55 @@ describe("the knowledge container's credential", () => {
     expect(() =>
       loadConfig({ ...REQUIRED, C4V_PUBLIC_DEMO: "true", C4V_KNOWLEDGE_TOKEN: TOKEN }),
     ).toThrow("C4V_KNOWLEDGE_TOKEN: the knowledge container cannot run in a public demo");
+  });
+});
+
+describe("every problem begins with the name of one variable, which the support file shows (ADR-0056)", () => {
+  const nameOf = (issue: string) => /^([A-Z][A-Z0-9_]*): ./.exec(issue)?.[1];
+
+  test("whatever a variable is set to, alone or beside every other one", () => {
+    const refused = new Set<string>();
+    const problems = (env: Record<string, string>) => {
+      try {
+        loadConfig(env);
+      } catch (error) {
+        if (!(error instanceof ConfigError)) throw error;
+        for (const issue of error.issues) {
+          const name = nameOf(issue);
+          expect(CONFIG_VARIABLES, issue).toContain(name);
+          refused.add(name as string);
+        }
+      }
+    };
+    const values = ["\u0001 no value at all", "true", "-1", "https://a.example"];
+    for (const value of values) {
+      const all = Object.fromEntries(CONFIG_VARIABLES.map((name) => [name, value]));
+      problems(all);
+      problems({ ...all, ...REQUIRED });
+      for (const name of CONFIG_VARIABLES) {
+        problems({ ...REQUIRED, [name]: value });
+        // Beside the one of a pair: `…` and `…_FILE`.
+        problems({ ...REQUIRED, [name]: value, [`${name}_FILE`]: value });
+      }
+    }
+    problems({});
+    expect(refused).toContain("ANTHROPIC_API_KEY_FILE");
+    expect(refused.size).toBeGreaterThan(40);
+  });
+
+  test("also those that depend on a file or on two settings", () => {
+    const source = readFileSync(new URL("../src/config.ts", import.meta.url), "utf8");
+    const made = [...source.matchAll(/new ConfigError\(\s*\[\s*(["`])(.*?)\1/gs)].map(
+      ([, , text]) => text,
+    );
+    expect(made.length).toBeGreaterThan(12);
+    for (const issue of made) expect(CONFIG_VARIABLES, issue).toContain(nameOf(issue as string));
+    // The others hand on what was collected: by the settings, the image's stamps and the branding.
+    const all = source.split("new ConfigError(").length - 1;
+    expect(all - made.length).toBe(3);
+    const collected = [...source.matchAll(/issues\.push\(\s*(["`])(.*?)\1/gs)];
+    expect(collected.length).toBeGreaterThan(2);
+    for (const [, , issue] of collected)
+      expect(CONFIG_VARIABLES, issue).toContain(nameOf(issue as string));
   });
 });
