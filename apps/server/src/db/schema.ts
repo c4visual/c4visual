@@ -1256,7 +1256,7 @@ export interface BeforeFile {
   readonly lastBatch: number;
   readonly slowPages: number;
   readonly report: KnowledgeReport;
-  /** The file that was read before and stays until this one is read (`knowledge/aside.ts`): what its row said, and the bytes that go with it. */
+  /** The file that was read before and stays until this one is read (`knowledge/aside.ts`): what its row said, and the bytes of its pictures. */
   readonly old?: {
     readonly bytes: number;
     readonly title: string;
@@ -1271,7 +1271,8 @@ export interface BeforeFile {
     readonly tables: number;
     readonly pictureCount: number;
     readonly report: KnowledgeReport | null;
-    readonly textBytes: number;
+    /** Only 0.6.6 wrote it: {@link textsSetAside} is asked instead. */
+    readonly textBytes?: number;
     readonly pictureBytes: number;
   };
 }
