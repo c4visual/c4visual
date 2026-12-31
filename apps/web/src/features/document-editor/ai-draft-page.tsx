@@ -157,7 +157,8 @@ export function AiDraftPage(props: {
         </div>
       </>
     );
-  if (draft.isError)
+  // One that was read before stays when it cannot be read again: its form holds what the person typed, and says itself what did not work (#1020).
+  if (draft.isError && (draft.data === undefined || isDraftGone(draft.error)))
     return message(
       isDraftGone(draft.error) ? t("documents.aiDraft.errors.gone") : draftProblem(t, draft.error),
       <Button onClick={() => props.onDraft(undefined)}>{t("documents.aiDraft.newDraft")}</Button>,
