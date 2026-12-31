@@ -7,7 +7,7 @@ import {
 } from "@c4visual/api-contract";
 import { type QueryClient, queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 import { callApi, sessionQuery } from "../../lib/api";
-import { againstSeen, ChangedMeanwhile } from "../../lib/changed-meanwhile";
+import { againstSeen, ChangedMeanwhile, mayHaveComeIn } from "../../lib/changed-meanwhile";
 import { AUDIT_QUERY_KEY } from "./queries";
 
 export const aiSettingsQuery = queryOptions({
@@ -88,6 +88,8 @@ export function useUpdateAiSettings() {
     onError: (error) => {
       // The page shows what holds by now, and why.
       if (error instanceof ChangedMeanwhile) store(client, error.now);
+      else if (mayHaveComeIn(error))
+        void client.invalidateQueries({ queryKey: aiSettingsQuery.queryKey });
     },
   });
 }

@@ -385,6 +385,38 @@ describe("a save says what the person saw, and only what they changed is written
     ]);
   });
 
+  test("an off that finds it off already, and a save that changes nothing, make no entry", async () => {
+    const { server, save } = await twoAdmins(on);
+    await save({ enabled: false });
+    const count = async () => (await server.db.select().from(auditEvents)).length;
+    const before = await count();
+    expect(await save({ enabled: false })).toMatchObject({ status: 200 });
+    expect(await save({})).toMatchObject({ status: 200 });
+    expect(await count()).toBe(before);
+  });
+
+  test("the entry is written with the settings, in one transaction, and one that fails does not hold back an off", async () => {
+    const withTransaction: boolean[] = [];
+    const server = await startServer({
+      deps: {
+        recordAudit: async (event, tx) => {
+          if (event.type !== "ai-settings-change") return;
+          withTransaction.push(tx !== undefined);
+          throw new Error("audit down");
+        },
+      },
+    });
+    const cookie = await login(server.app);
+    const seen = { ...defaultAiSettings(), enabled: true };
+    for (const enabled of [true, false]) {
+      const payload = { ...seen, enabled, seen: { ...seen, enabled: !enabled } };
+      const answer = await server.app.inject({ method: "PUT", url, headers: { cookie }, payload });
+      expect(answer.statusCode, answer.body).toBe(200);
+      expect((await readAiSettings(server.db)).enabled).toBe(enabled);
+    }
+    expect(withTransaction).toEqual([true, true]);
+  });
+
   test("a page from before says nothing of what it saw: it is saved as before, and the audit log names the switch", async () => {
     const { save, put, seen, stored, audit } = await twoAdmins(on);
     await save({ enabled: false });

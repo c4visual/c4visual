@@ -65,6 +65,8 @@ export interface SettingsState {
   readonly draft: SettingsDraft;
   readonly touched: Touched;
   readonly seen: Settings;
+  /** What was sent with a save that may have come in although it failed here. What is stored just so is this admin's own, and seen. */
+  readonly sent?: SettingsDraft | undefined;
 }
 
 export const settingsForm = (settings: Settings): SettingsState => ({
@@ -76,16 +78,18 @@ export const settingsForm = (settings: Settings): SettingsState => ({
  * tell that somebody else has changed the same.
  */
 export function rebasedForm(
-  { draft, touched, seen }: SettingsState,
+  { draft, touched, seen, sent }: SettingsState,
   now: Settings,
   /** The model this admin has just chosen beside the form: they know of it. */
   ownModel?: string,
 ): SettingsState {
   const kept = Object.fromEntries([...touched].map((name) => [name, draft[name]]));
-  const known = withValues(now, settingsDraft(seen), touched);
+  const stored = settingsDraft(now);
+  const others = new Set([...touched].filter((name) => stored[name] !== sent?.[name]));
+  const known = withValues(now, settingsDraft(seen), others);
   return {
-    draft: { ...settingsDraft(now), ...kept },
-    touched,
+    draft: { ...stored, ...kept },
+    ...{ touched, sent },
     seen: now.model === ownModel ? { ...known, model: now.model } : known,
   };
 }
@@ -94,28 +98,29 @@ const isSwitch = (name: keyof SettingsDraft): name is AiSwitch =>
   AI_SWITCHES.some((one) => one === name);
 
 /**
- * The form after a click or a letter. A switch says what is wanted **against what the page shows as stored just now**: clicked to and fro it is no change any more, so that it does not turn
- * on again what another admin has turned off. Of the others what was seen stays that of the first letter: a reload in between is not noticed by whoever is typing.
+ * The form after a click or a letter. **The last word counts, and a „no“ is said by the click,** not by the difference to what the page believes: somebody may have turned it on since, or
+ * a save of one's own whose answer got lost. A „yes“ that only takes back one's own „no“ is no change, so that it does not turn on again what another admin has turned off. Of the other
+ * fields what was seen stays that of the first letter: a reload in between is not noticed by whoever is typing.
  */
 export function editedForm<K extends keyof SettingsDraft>(
-  { draft, touched, seen }: SettingsState,
+  { draft, touched, seen, sent }: SettingsState,
   stored: Settings,
   name: K,
   value: SettingsDraft[K],
 ): SettingsState {
   const names = new Set([...touched, name]);
-  if (!isSwitch(name)) return { draft: { ...draft, [name]: value }, touched: names, seen };
-  if (value === stored[name]) names.delete(name);
+  if (!isSwitch(name)) return { draft: { ...draft, [name]: value }, touched: names, seen, sent };
+  if (value === true && stored[name]) names.delete(name);
   return {
     draft: { ...draft, [name]: value },
-    touched: names,
+    ...{ touched: names, sent },
     seen: { ...seen, [name]: stored[name] },
   };
 }
 
 /** The switches the admin has turned off here. */
-export const switchedOff = ({ draft, touched, seen }: SettingsState): AiSwitch[] =>
-  AI_SWITCHES.filter((name) => touched.has(name) && !draft[name] && seen[name]);
+export const switchedOff = ({ draft, touched }: SettingsState): AiSwitch[] =>
+  AI_SWITCHES.filter((name) => touched.has(name) && !draft[name]);
 
 /** Turns these off, whatever they are by now, and leaves all the rest as it is stored: nothing in it can be refused. */
 export const offRequest = (

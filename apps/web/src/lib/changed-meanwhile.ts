@@ -1,4 +1,4 @@
-import { ApiRequestError, orUnknown } from "./api";
+import { ApiRequestError, isOutcomeUnknown, orUnknown } from "./api";
 
 /** Somebody else has changed the same since it was loaded, so nothing was written (#1047): with what holds by now. */
 export class ChangedMeanwhile<T> extends Error {
@@ -11,6 +11,10 @@ export class ChangedMeanwhile<T> extends Error {
 
 const isChangedMeanwhile = (error: unknown): boolean =>
   error instanceof ApiRequestError && error.code === "changed_meanwhile";
+
+/** The save failed for this page and may be stored all the same: its answer got lost, or the server broke off after it had written. Then the page has to ask what holds now. */
+export const mayHaveComeIn = (error: unknown): boolean =>
+  isOutcomeUnknown(error) || (error instanceof ApiRequestError && error.status >= 500);
 
 /** Why a save against what was seen failed: also that somebody else has changed the same, and what holds now could not be loaded. */
 export const whySaveFailed = <K extends string>(error: unknown, failed: K) =>

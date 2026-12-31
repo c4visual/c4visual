@@ -2,19 +2,20 @@
  * The files of one upload into a source (#661): choosing them with both answers, what became of each, and what a person can do about it before the new
  * state is used.
  */
-import type {
-  KnowledgeConfirmation,
-  KnowledgeFile,
-  KnowledgeFileReason,
-  KnowledgeFilesResponse,
-  KnowledgeSource,
-  KnowledgeStateResponse,
+import {
+  changedValues,
+  type KnowledgeConfirmation,
+  type KnowledgeFile,
+  type KnowledgeFileReason,
+  type KnowledgeFilesResponse,
+  type KnowledgeSource,
+  type KnowledgeStateResponse,
 } from "@c4visual/api-contract";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Fragment, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Changes } from "../../components/changed-note";
+import { Changes, usePause } from "../../components/changed-note";
 import {
   DialogAnswer,
   DialogNote,
@@ -27,6 +28,7 @@ import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
 import { ApiRequestError, isOutcomeUnknown, orUnknown } from "../../lib/api";
+import { mayHaveComeIn } from "../../lib/changed-meanwhile";
 import { cn } from "../../lib/utils";
 import { formatDate } from "../account/api-tokens";
 import { LINK_LOOK } from "../documents/document-look";
@@ -755,6 +757,8 @@ function ChooseOne(props: {
   );
 }
 
+type FileWords = Pick<KnowledgeFile, "title" | "version" | "edition">;
+
 function CorrectDialog(props: {
   readonly source: string;
   /** As it is stored now: after a refusal that is what somebody else has written. Another `id` than before: the file has gone, or a new edition stands there. */
@@ -772,26 +776,51 @@ function CorrectDialog(props: {
   const [title, setTitle] = useState(file.title);
   const [version, setVersion] = useState(file.version ?? "");
   const [edition, setEdition] = useState(file.edition ?? "");
+  /** What was typed, also when it is the same as before (#1040). */
+  const [touched, setTouched] = useState<ReadonlySet<keyof FileWords>>(new Set());
+  const touch = (name: keyof FileWords) => setTouched((was) => new Set([...was, name]));
+  /** Sent with a save that may have come in although it failed here: stored just so they are this person's own words, and seen. */
+  const [sent, setSent] = useState<FileWords>();
+  /** What is stored instead of a word that was typed back to what it was. */
+  const [passedOver, setPassedOver] = useState<FileWords>();
   const busy = change.isPending;
   const missing = title.trim() === "" ? t("knowledge.dialog.required") : undefined;
   const code = change.error instanceof ApiRequestError ? change.error.code : undefined;
   const isReplaced = isInUse && (file.id !== opened.id || code === "not_found");
   // Of a prepared one `conflict` says that a file is being read.
-  const isChanged = !isReplaced && code === (isInUse ? "conflict" : "changed_meanwhile");
-  const wordsOf = (one: typeof file) => ({
-    ...{ title: one.title, version: one.version, edition: one.edition },
+  const isChanged =
+    !isReplaced &&
+    (passedOver !== undefined || code === (isInUse ? "conflict" : "changed_meanwhile"));
+  const wordsOf = ({ title, version, edition }: FileWords): FileWords => ({
+    ...{ title, version, edition },
   });
+  /** What the dialog names as stored now. */
+  const held = passedOver ?? wordsOf(file);
+  const isPaused = usePause(isChanged ? (passedOver ?? change.error) : undefined);
   const submit = () => {
-    if (missing !== undefined || isReplaced) return;
+    if (missing !== undefined || isReplaced || isPaused) return;
+    const said = {
+      ...{ title: title.trim(), version: version.trim() || null, edition: edition || null },
+    };
+    const isOwn = sent !== undefined && changedValues(sent, held).length === 0;
     change.mutate(
       {
-        ...{ file: file.id, name: file.name, title: title.trim() },
-        version: version.trim() || null,
-        ...{ edition: edition || null, leftOut: false },
+        ...{ file: file.id, name: file.name, ...said, leftOut: false },
         // Once the words of somebody else stand in the dialog, saving again replaces those.
-        was: wordsOf(isChanged ? file : opened),
+        was: isChanged || isOwn ? held : wordsOf(opened),
       },
-      { onSuccess: onClose },
+      {
+        onSuccess: ({ open, inUse }) => {
+          const now = (isInUse ? inUse : open?.files)?.find(({ id }) => id === file.id);
+          const isKept = now && changedValues(wordsOf(now), said).some((name) => touched.has(name));
+          if (isKept) setPassedOver(wordsOf(now));
+          else onClose();
+        },
+        onError: (error) => {
+          setPassedOver(undefined);
+          if (mayHaveComeIn(error)) setSent(said);
+        },
+      },
     );
   };
   return (
@@ -811,7 +840,10 @@ function CorrectDialog(props: {
               disabled={busy}
               aria-invalid={missing !== undefined}
               aria-describedby={missing === undefined ? undefined : `${id}-title-error`}
-              onChange={(event) => setTitle(event.currentTarget.value)}
+              onChange={(event) => {
+                setTitle(event.currentTarget.value);
+                touch("title");
+              }}
               className={fieldClass(missing, "min-h-10 px-2.5")}
             />
             <FieldError id={`${id}-title-error`} text={missing} />
@@ -822,7 +854,10 @@ function CorrectDialog(props: {
               value={version}
               maxLength={LABEL_MAX}
               disabled={busy}
-              onChange={(event) => setVersion(event.currentTarget.value)}
+              onChange={(event) => {
+                setVersion(event.currentTarget.value);
+                touch("version");
+              }}
               className={fieldClass(undefined, "min-h-10 px-2.5")}
             />
           </Field>
@@ -837,7 +872,10 @@ function CorrectDialog(props: {
               value={edition}
               disabled={busy}
               aria-describedby={`${id}-edition-help`}
-              onChange={(event) => setEdition(event.currentTarget.value)}
+              onChange={(event) => {
+                setEdition(event.currentTarget.value);
+                touch("edition");
+              }}
               className={fieldClass(undefined, "min-h-10 px-2.5")}
             />
           </Field>
@@ -851,8 +889,8 @@ function CorrectDialog(props: {
               <DialogNote role="alert">
                 <p className="m-0">{t("knowledge.files.error.changed")}</p>
                 <p className="m-0 my-1 break-words">
-                  {t("knowledge.files.named", { title: file.title })}
-                  <Named file={file} />
+                  {t("knowledge.files.named", { title: held.title })}
+                  <Named file={held} />
                 </p>
                 <p className="m-0">{t("knowledge.files.error.replaces")}</p>
               </DialogNote>
@@ -876,7 +914,7 @@ function CorrectDialog(props: {
           <Button onClick={onClose} disabled={busy}>
             {t("knowledge.cancel")}
           </Button>
-          <Button variant="primary" onClick={submit} disabled={busy || isReplaced}>
+          <Button variant="primary" onClick={submit} disabled={busy || isReplaced || isPaused}>
             {t("knowledge.save")}
           </Button>
         </div>

@@ -8,12 +8,13 @@ import type { Locale } from "@c4visual/i18n";
 import { useQuery } from "@tanstack/react-query";
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { usePause } from "../../components/changed-note";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
 import { useAreas } from "../../lib/areas";
 import { isForbidden } from "../../lib/auth";
-import { ChangedMeanwhile, whySaveFailed } from "../../lib/changed-meanwhile";
+import { ChangedMeanwhile, mayHaveComeIn, whySaveFailed } from "../../lib/changed-meanwhile";
 import { docsUrl } from "../../lib/help";
 import { DEFAULT_REF } from "../../lib/refs";
 import { formatDateTime } from "../account/api-tokens";
@@ -145,6 +146,8 @@ function SettingsForm({
     /** Something else of the same save is stored. */
     readonly isPartly: boolean;
   }>();
+  /** The second half of a double click must not replace what the note has only just named. */
+  const isPaused = usePause(since);
   // „KI-Assistent deaktivieren?“ is open. It holds no copy of the request: confirming builds it
   // from the draft then, which a reload meanwhile may have brought up to date.
   const [confirming, setConfirming] = useState(false);
@@ -236,6 +239,7 @@ function SettingsForm({
       setSaved("all");
     } catch (error) {
       if (isForbidden(error)) onForbidden();
+      if (mayHaveComeIn(error)) setState((old) => ({ ...old, sent: form.draft }));
       if (!(error instanceof ChangedMeanwhile)) return;
       showSince(form, (error.now as AiSettingsResponse).settings, off.length > 0);
     }
@@ -264,7 +268,7 @@ function SettingsForm({
   }
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (mutation.isPending || confirming) return;
+    if (mutation.isPending || confirming || isPaused) return;
     if (data.settings.enabled && switchedOff(state).includes("enabled")) setConfirming(true);
     else void save();
   }
@@ -368,7 +372,7 @@ function SettingsForm({
                 ref={saveButton}
                 type="submit"
                 variant="primary"
-                disabled={mutation.isPending}
+                disabled={mutation.isPending || isPaused}
               >
                 {t(mutation.isPending ? "admin.aiSettings.saving" : "admin.aiSettings.save")}
               </Button>

@@ -3,9 +3,10 @@ import {
   type AiConnectionOutcome,
   AiSettings,
   ROUTES as API,
+  changedValues,
 } from "@c4visual/api-contract";
 import { and, eq, inArray } from "drizzle-orm";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import { interviewsNearLimit } from "../ai/budget-state.ts";
 import { recommendedAiModel } from "../ai/defaults.ts";
 import type { InterviewAnthropic } from "../ai/interview-anthropic.ts";
@@ -84,14 +85,16 @@ export function registerAiSettingsRoutes(
   addContractRoute(app, API.updateAiSettings, async ({ body: { seen, ...said } }, request) => {
     await readAiSettings(db, defaultModel);
     // Audit the action and the switches only: no prompt text, key, or arbitrary settings values can leak.
-    const { before, settings, aborted } = await db.transaction(async (tx) => {
+    const { settings, aborted } = await db.transaction(async (tx) => {
       // Publication holds this row FOR SHARE before locking a session/turn. Locking it first
       // serializes this fence without acquiring an identity lock in the opposite order.
       const [row] = await tx.select().from(aiSettings).where(eq(aiSettings.id, 1)).for("update");
       const before = AiSettings.parse(row?.settings);
       const settings = settingsToStore(before, seen, said);
       await tx.update(aiSettings).set({ settings }).where(eq(aiSettings.id, 1));
-      return { before, settings, aborted: settings.enabled ? [] : await abortTurns(tx) };
+      const aborted = settings.enabled ? [] : await abortTurns(tx);
+      await auditChange(tx, request, before, settings, seen !== undefined);
+      return { settings, aborted };
     });
     if (!settings.enabled) {
       try {
@@ -105,10 +108,24 @@ export function registerAiSettingsRoutes(
     }
     // A call that had not reached the ledger yet is refused there by the settings just stored.
     if (!settings.enabled || !settings.documentDraftsEnabled) deps.draftsDisabled?.();
+    return describe();
+  });
+  /**
+   * The entry goes in with the settings, under the lock on their row: no switch without its entry, and two of them in the order they were turned. The port writes it under a savepoint, so
+   * one that fails holds nothing back. What changes nothing makes none.
+   */
+  async function auditChange(
+    tx: Database,
+    request: FastifyRequest,
+    before: AiSettings,
+    settings: AiSettings,
+    hasSeen: boolean,
+  ): Promise<void> {
+    if (changedValues(flat(before), flat(settings)).length === 0) return;
     const auth = requireAuth(request);
     const switched = AI_SWITCHES.filter((name) => before[name] !== settings[name]);
     await recordAuditSafely(
-      recordAudit,
+      (event) => recordAudit(event, tx),
       {
         type: "ai-settings-change",
         actor: { userId: auth.userId, tokenId: auth.tokenId, transport: transportOf(request) },
@@ -118,14 +135,13 @@ export function registerAiSettingsRoutes(
               switches: {
                 on: switched.filter((name) => settings[name]),
                 off: switched.filter((name) => !settings[name]),
-                unseen: seen === undefined,
+                unseen: !hasSeen,
               },
             }),
       },
       request.log,
     );
-    return describe();
-  });
+  }
   /** Ends the turns that run, in the transaction that switches off. Answers their ids. */
   async function abortTurns(tx: Database): Promise<string[]> {
     // Read identities without locking turn rows. Cancellation also locks session → turn,

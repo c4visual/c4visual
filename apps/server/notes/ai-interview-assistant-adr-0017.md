@@ -28,7 +28,8 @@
   are admin/session-only (`tokenScope: none`), reachable without enablement or a key. PUT takes
   the strict complete policy and, in `seen`, the one the admin saw: under the lock on the row only what they changed is written, each value for itself (`write/seen.ts`, #1047), so what
   somebody else has switched off stays off. `changed_meanwhile` when both changed the same, or when both changes together break a limit; without `seen` (a page of 0.6.6, a script) all of it is replaced.
-  It records `ai-settings-change` (actor and time, the switches it turned, whether `seen` was missing; no other value).
+  It records `ai-settings-change` (actor and time, the switches it turned, whether `seen` was missing; no other value) in the same transaction, under a savepoint: no switch without its entry, two in the order they were
+  turned, and one that fails holds nothing back. A save that changes nothing makes none.
   `Session.aiAvailable` is exactly enabled AND key configured, never an authorization grant or
   a budget promise. Older responses decode as false. All settings reads make no provider call.
   The response includes UTC-month charged/pending counters from `ai_monthly_usage` (absent = 0);

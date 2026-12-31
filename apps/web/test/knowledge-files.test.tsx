@@ -1,11 +1,12 @@
 // The files of one upload on the card of their source (#661): choosing them with both answers, what became of each, and the decision.
-import type {
-  ChangeKnowledgeFileRequest,
-  KnowledgeFile,
-  KnowledgeFilesAnswers,
-  KnowledgeFilesResponse,
-  KnowledgeOpenState,
-  KnowledgeSource,
+import {
+  type ChangeKnowledgeFileRequest,
+  type KnowledgeFile,
+  type KnowledgeFilesAnswers,
+  type KnowledgeFilesResponse,
+  type KnowledgeOpenState,
+  type KnowledgeSource,
+  mergeSeen,
 } from "@c4visual/api-contract";
 import { type CompileResult, compile } from "@c4visual/engine";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
@@ -147,6 +148,8 @@ async function open(
           );
         return json(request.method === "POST" ? 201 : 200, listed());
       }
+      if (request.method === "PUT" && request.url.startsWith(`${list}/files/`))
+        return json(200, listed());
       if (request.url.includes("?"))
         return json(200, { sources: [source()], container: options.container ?? true });
       if (request.url === `${list}/state`)
@@ -425,10 +428,66 @@ test("the words of a prepared file changed in another window stand in the dialog
   expect((await dialog.findByRole("alert")).textContent).toContain(
     "Diese Angaben wurden geändert, seit Sie das Fenster geöffnet haben.",
   );
-  await user.click(dialog.getByRole("button", { name: "Speichern" }));
+  const again = dialog.getByRole<HTMLButtonElement>("button", { name: "Speichern" });
+  await waitFor(() => expect(again.disabled).toBe(false), { timeout: 3000 });
+  await user.click(again);
   await waitFor(() => expect(asked).toHaveLength(2));
   // Against what stands in the dialog now.
   expect(asked[1]?.body).toMatchObject({ title: "a neu", was: { title: "Handbuch" } });
+});
+
+/** A prepared file whose words the server keeps by the shared rule; `title`: what stands there in truth, of which the page has not heard. */
+const wordsServer = (title: string | undefined, losesFirst: boolean) => {
+  let there = title;
+  let loses = losesFirst;
+  return ({ method, body }: ApiRequest, files: KnowledgeFile[]) => {
+    if (method !== "PUT") return undefined;
+    const [stored] = files as [KnowledgeFile];
+    const { was, leftOut: _, ...said } = body as ChangeKnowledgeFileRequest;
+    const { version, edition } = stored;
+    const merged = mergeSeen({ title: there ?? stored.title, version, edition }, was, said);
+    if (merged.clashes.length > 0) return json(409, { code: "changed_meanwhile", message: "" });
+    there = undefined;
+    Object.assign(stored, merged.stored);
+    if (!loses) return undefined;
+    loses = false;
+    return Promise.reject(new TypeError("Failed to fetch"));
+  };
+};
+
+test("the last word on a prepared file counts, also after an answer that got lost, and none is passed over silently (#1047)", async () => {
+  const { user, row } = await open([file("a.pdf")], { answer: wordsServer(undefined, true) });
+  await user.click(row("a.pdf").getByRole("button", { name: "Angaben zu „a.pdf“ ändern" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  const say = async (title: string) => {
+    await user.clear(dialog.getByLabelText(/^Titel/));
+    await user.type(dialog.getByLabelText(/^Titel/), title);
+    await user.click(dialog.getByRole("button", { name: "Speichern" }));
+  };
+  await say("Falsch");
+  await dialog.findByRole("alert");
+  await waitFor(() => expect(row("a.pdf").getByText(/Falsch/)).toBeTruthy());
+  await say("a");
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await waitFor(() => expect(row("a.pdf").queryByText(/Falsch/)).toBeNull());
+});
+
+test("a word typed back to what it was, of which another window has made another one: the dialog stays and names it (#1047)", async () => {
+  const { user, row, asked } = await open([file("a.pdf")], {
+    answer: wordsServer("Handbuch", false),
+  });
+  await user.click(row("a.pdf").getByRole("button", { name: "Angaben zu „a.pdf“ ändern" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  await user.type(dialog.getByLabelText(/^Titel/), "x{Backspace}");
+  const save = dialog.getByRole<HTMLButtonElement>("button", { name: "Speichern" });
+  await user.click(save);
+  expect((await dialog.findByRole("alert")).textContent).toContain("Handbuch");
+  // The second half of a double click replaces nothing.
+  expect(save.disabled).toBe(true);
+  await waitFor(() => expect(save.disabled).toBe(false), { timeout: 3000 });
+  await user.click(save);
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(asked.at(-1)?.body).toMatchObject({ title: "a", was: { title: "Handbuch" } });
 });
 
 test("the decision says for which files which answers are confirmed", async () => {
@@ -885,7 +944,9 @@ test("what somebody else has written meanwhile is shown before it is replaced", 
   expect(note.textContent).toContain("Titel: Handbuch von Eva, Version 8");
   // What was typed stays, and saving again is about the words that stand there now.
   expect(dialog.getByLabelText<HTMLInputElement>("Version").value).toBe("9");
-  await user.click(dialog.getByRole("button", { name: "Speichern" }));
+  const again = dialog.getByRole<HTMLButtonElement>("button", { name: "Speichern" });
+  await waitFor(() => expect(again.disabled).toBe(false), { timeout: 3000 });
+  await user.click(again);
   await waitFor(() => expect(asked).toHaveLength(2));
   expect(asked[1]?.body).toMatchObject({ was: { title: "Handbuch von Eva", version: "8" } });
 });

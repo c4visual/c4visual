@@ -695,7 +695,14 @@ test("the value stream reviews' limits are edited and saved, and their month's u
 
 describe("a newer recommended model (#549)", () => {
   const RECOMMENDED = { model: "claude-new-model", providerRetentionDays: 30 };
-  async function open(outcome: string, options: { key?: boolean; loses?: "check" | "save" } = {}) {
+  async function open(
+    outcome: string,
+    options: {
+      key?: boolean;
+      /** `save`: it does not come in; `answer`: it does. */
+      loses?: "check" | "save" | "answer";
+    } = {},
+  ) {
     const initial = settings({ enabled: true, key: options.key ?? true });
     const api = server({ ...initial, recommendedModel: RECOMMENDED });
     const checks: unknown[] = [];
@@ -716,9 +723,10 @@ describe("a newer recommended model (#549)", () => {
         // The server recommends nothing any more once the model is the recommended one.
         if (request.method === "PUT") api.replace({ ...initial });
         const answer = api.routes(request);
-        return options.loses === "save" && request.method === "PUT"
-          ? new Response("<h1>504</h1>", { status: 504 })
-          : answer;
+        if (request.method !== "PUT" || !["save", "answer"].includes(options.loses ?? ""))
+          return answer;
+        if (options.loses === "save") api.replace({ ...initial, recommendedModel: RECOMMENDED });
+        return new Response("<h1>504</h1>", { status: 504 });
       },
     });
     await screen.findByRole("heading", { name: "Neueres Modell empfohlen" });
@@ -780,6 +788,13 @@ describe("a newer recommended model (#549)", () => {
     await user.click(button());
     await waitFor(() => expect(puts()).toHaveLength(3));
     expect(checks).toHaveLength(2);
+  });
+
+  test("a save that came in although its answer got lost: the page asks again and says that it is switched (#1047)", async () => {
+    const { user, puts } = await open("ok", { loses: "answer" });
+    await user.click(button());
+    await screen.findByText("Auf claude-new-model umgestellt.");
+    expect(puts()).toHaveLength(1);
   });
 
   test("the model somebody has typed before does not clash with their own click", async () => {
@@ -885,7 +900,12 @@ describe("two admins at the settings: only what somebody changed is written (#10
         await user.clear(field);
         await user.type(field, value);
       },
-      save: () => user.click(screen.getByRole("button", { name: SAVE })),
+      /** After a refusal the button waits a moment. */
+      save: async () => {
+        const button = screen.getByRole<HTMLButtonElement>("button", { name: SAVE });
+        await waitFor(() => expect(button.disabled).toBe(false), { timeout: 3000 });
+        await user.click(button);
+      },
       off: async (name: string) => {
         await user.click(screen.getByRole("checkbox", { name }));
         await user.click(screen.getByRole("button", { name: SAVE }));
@@ -1032,6 +1052,113 @@ describe("two admins at the settings: only what somebody changed is written (#10
       enabled: false,
       monthlyTokenLimit: 900000,
     });
+  });
+
+  /** The page of A with the AI off, whose first save comes in while its answer does not. */
+  const openLosing = async (how: "network" | "500", on: Partial<AiSettings> = {}) => {
+    const loaded = settings({ enabled: false, key: true });
+    const api = server({ ...loaded, settings: { ...loaded.settings, ...on } });
+    let loses = true;
+    const { user } = await renderApp({
+      ...{ url: URL, session: api.auth, workspace: "ref_not_found" },
+      routes: async (request) => {
+        const answer = await api.routes(request);
+        if (!loses || request.url !== API || request.method !== "PUT") return answer;
+        loses = false;
+        if (how === "500") return apiErrorResponse(500, "internal_error");
+        throw new TypeError("Failed to fetch");
+      },
+    });
+    await screen.findByRole("checkbox", { name: SWITCH });
+    const puts = () => api.requests.filter(({ method }) => method === "PUT");
+    const now = async (): Promise<AiSettings> => {
+      const answer = await api.routes({ method: "GET", url: API } as ApiRequest);
+      if (answer === undefined) throw new Error("No answer");
+      return ((await answer.json()) as AiSettingsResponse).settings;
+    };
+    const save = () => user.click(screen.getByRole("button", { name: SAVE }));
+    return {
+      user,
+      puts,
+      now,
+      save,
+      click: (name: string) => user.click(screen.getByRole("checkbox", { name })),
+    };
+  };
+
+  test.each(["network", "500"] as const)(
+    "a yes whose answer got lost (%s), then no: it is off, and the last word counts",
+    async (how) => {
+      const w = await openLosing(how);
+      await w.click(SWITCH);
+      await w.save();
+      await screen.findByRole("alert");
+      // The page has asked again, and shows what came in.
+      await screen.findByText("Eingeschaltet");
+      await w.click(SWITCH);
+      await w.save();
+      await w.user.click(
+        within(await screen.findByRole("dialog")).getByRole("button", { name: "Deaktivieren" }),
+      );
+      await screen.findByText("Einstellungen gespeichert.");
+      expect((await w.now()).enabled).toBe(false);
+      expect(isOn()).toBe(false);
+    },
+  );
+
+  test("a number whose answer got lost, then another one: it is no clash with oneself", async () => {
+    const w = await openLosing("network");
+    const month = screen.getByRole("spinbutton", { name: MONTH });
+    await w.user.clear(month);
+    await w.user.type(month, "900000");
+    await w.save();
+    await screen.findByRole("alert");
+    await waitFor(async () => expect((await w.now()).monthlyTokenLimit).toBe(900000));
+    await screen.findAllByText("900.000");
+    await w.user.clear(month);
+    // Back to what it was before the save that got lost: that is the last word.
+    await w.user.type(month, "765432");
+    await w.save();
+    await screen.findByText("Einstellungen gespeichert.");
+    expect(screen.queryByText(/Inzwischen geändert/)).toBeNull();
+    expect((await w.now()).monthlyTokenLimit).toBe(765432);
+  });
+
+  test.each([
+    [SWITCH, "enabled"],
+    ["Dokumente mit KI entwerfen", "documentDraftsEnabled"],
+    ["Prozesse aus Anleitungen entwerfen", "processDraftsEnabled"],
+  ] as const)(
+    "„%s“ clicked on and off to be sure goes off, although the page has not heard that somebody switched it on",
+    async (label, name) => {
+      const w = await open({ enabled: name !== "enabled" });
+      w.other({ enabled: true, [name]: true });
+      const box = () => screen.getByRole("checkbox", { name: label });
+      await w.user.click(box());
+      await w.user.click(box());
+      await w.save();
+      await screen.findByText("Einstellungen gespeichert.");
+      expect((await w.stored()).settings[name]).toBe(false);
+    },
+  );
+
+  test("the second half of a double click replaces nothing the note has just named, nor does Enter", async () => {
+    const w = await open();
+    w.other({ retention: { ...w.before.retention, closedProposalTranscriptDays: 30 } });
+    await w.type(DAYS, "60");
+    const button = screen.getByRole<HTMLButtonElement>("button", { name: SAVE });
+    await w.user.click(button);
+    await screen.findByText(/Inzwischen geändert/);
+    expect(button.disabled).toBe(true);
+    await w.user.click(button);
+    await w.user.type(screen.getByRole("spinbutton", { name: DAYS }), "{Enter}");
+    expect(w.puts()).toHaveLength(1);
+    expect((await w.stored()).settings.retention.closedProposalTranscriptDays).toBe(30);
+    await waitFor(() => expect(button.disabled).toBe(false), { timeout: 3000 });
+    screen.getByText(/Inzwischen geändert/);
+    await w.user.click(button);
+    await screen.findByText("Einstellungen gespeichert.");
+    expect((await w.stored()).settings.retention.closedProposalTranscriptDays).toBe(60);
   });
 
   test("clicked on and off again after another admin has switched on: it goes off, also with a wrong field", async () => {

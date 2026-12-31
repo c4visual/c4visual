@@ -6,9 +6,8 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
-import { isOutcomeUnknown } from "../../lib/api";
 import { isForbidden } from "../../lib/auth";
-import { ChangedMeanwhile, whySaveFailed } from "../../lib/changed-meanwhile";
+import { ChangedMeanwhile, mayHaveComeIn, whySaveFailed } from "../../lib/changed-meanwhile";
 import { Panel } from "../views/ui/panel";
 import { useCheckAiConnection, useUpdateAiSettings } from "./ai-settings-query";
 
@@ -92,7 +91,9 @@ export function RecommendedModel({
       setSwitched(model);
     } catch (error) {
       // It was not stored, and whoever chooses it later is somebody else. When nobody knows, it may be their own.
-      if (!isOutcomeUnknown(error)) onSwitching(undefined);
+      if (!mayHaveComeIn(error)) onSwitching(undefined);
+      // The page asks again, and says that it was switched once that is what is stored.
+      else if (step === "update") setSwitched(model);
       if (isForbidden(error)) onForbidden();
       else setFailed(step);
     }

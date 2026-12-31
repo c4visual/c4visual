@@ -9,12 +9,17 @@ import {
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ChangedNote, Changes } from "../../components/changed-note";
+import { ChangedNote, Changes, usePause } from "../../components/changed-note";
 import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { callApi } from "../../lib/api";
 import { isForbidden } from "../../lib/auth";
-import { againstSeen, ChangedMeanwhile, whySaveFailed } from "../../lib/changed-meanwhile";
+import {
+  againstSeen,
+  ChangedMeanwhile,
+  mayHaveComeIn,
+  whySaveFailed,
+} from "../../lib/changed-meanwhile";
 import { FieldError, fieldClass, LABEL } from "../edit/fields";
 import { reloadOpenReports } from "../reader-reports/reports-data";
 import { Panel, PanelMessage } from "../views/ui/panel";
@@ -85,7 +90,10 @@ function HelpForm(props: {
     readonly now: ReaderReportHelp;
   }>();
   const { text, link } = draft ?? { text: props.help.text ?? "", link: props.help.link ?? "" };
-  const seen = draft?.seen ?? props.help;
+  /** Sent with a save that may have come in although it failed here: stored just so it is this admin's own, and seen. */
+  const [sent, setSent] = useState<ReaderReportHelp>();
+  const seen = draft === undefined || (sent && isSame(props.help, sent)) ? props.help : draft.seen;
+  const isPaused = usePause(since);
   const stored = (now: ReaderReportHelp) => client.setQueryData(helpQuery.queryKey, now);
   const showSince = (now: ReaderReportHelp) => {
     setSince({ before: seen, now });
@@ -98,8 +106,12 @@ function HelpForm(props: {
         () => callApi(ROUTES.setReaderReportHelp, { body }),
         () => callApi(ROUTES.readerReportHelp, {}),
       ),
-    onError: (error) => {
+    onError: (error, { seen: _, ...said }) => {
       if (isForbidden(error)) props.onForbidden();
+      if (mayHaveComeIn(error)) {
+        setSent(said);
+        void client.invalidateQueries({ queryKey: helpQuery.queryKey });
+      }
       if (!(error instanceof ChangedMeanwhile)) return;
       const now = error.now as ReaderReportHelp;
       stored(now);
@@ -107,6 +119,7 @@ function HelpForm(props: {
     },
     onSuccess: (saved, { seen: _, ...said }) => {
       stored(saved);
+      setSent(undefined);
       // Typed back to what it was, so the server kept what somebody else has changed.
       if (!isSame(saved, said)) showSince(saved);
       else {
@@ -130,7 +143,7 @@ function HelpForm(props: {
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        if (changed && !invalid && !save.isPending) save.mutate({ ...next, seen });
+        if (changed && !invalid && !save.isPending && !isPaused) save.mutate({ ...next, seen });
       }}
     >
       <div className="flex max-w-[640px] flex-col gap-4 px-[18px] py-4">
@@ -190,7 +203,11 @@ function HelpForm(props: {
             {t("admin.readerReports.saved")}
           </span>
         )}
-        <Button type="submit" variant="primary" disabled={!changed || invalid || save.isPending}>
+        <Button
+          type="submit"
+          variant="primary"
+          disabled={!changed || invalid || save.isPending || isPaused}
+        >
           {t(save.isPending ? "admin.workInstructions.saving" : "admin.workInstructions.save")}
         </Button>
       </div>

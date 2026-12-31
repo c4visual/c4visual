@@ -889,6 +889,7 @@ describe("the help of the dialog in Administration", () => {
   async function twoAdmins() {
     const s = server();
     let now: ReaderReportHelp = { text: "Hotline 4711", link: null };
+    let loses = false;
     const routes = async (request: ApiRequest) => {
       if (request.url !== "/api/v1/admin/reader-report-help") return s.routes(request);
       if (request.method === "PUT") {
@@ -896,6 +897,10 @@ describe("the help of the dialog in Administration", () => {
         const { stored, clashes } = mergeSeen(now, seen, said, [["text", "link"]]);
         if (clashes.length > 0) return apiErrorResponse(409, "changed_meanwhile");
         now = stored;
+        if (loses) {
+          loses = false;
+          throw new TypeError("Failed to fetch");
+        }
       }
       return json(200, now);
     };
@@ -910,6 +915,9 @@ describe("the help of the dialog in Administration", () => {
       },
       save: screen.getByRole<HTMLButtonElement>("button", { name: "Speichern" }),
       stored: () => now,
+      loseNext: () => {
+        loses = true;
+      },
     };
   }
 
@@ -918,6 +926,21 @@ describe("the help of the dialog in Administration", () => {
     await other({ text: "Hotline 4712", link: null });
     await waitFor(() => expect(text.value).toBe("Hotline 4712"));
     expect(save.disabled).toBe(true);
+  });
+
+  test("the first save came in and its answer got lost: the old text typed again is saved, since the last word counts (#1047)", async () => {
+    const { user, text, save, stored, loseNext } = await twoAdmins();
+    loseNext();
+    await user.type(text, " falsch");
+    await user.click(save);
+    await screen.findByRole("alert");
+    expect(stored().text).toBe("Hotline 4711 falsch");
+    await user.clear(text);
+    await pasteInto(user, text, "Hotline 4711");
+    await waitFor(() => expect(save.disabled).toBe(false));
+    await user.click(save);
+    await screen.findByText("Gespeichert.");
+    expect(stored().text).toBe("Hotline 4711");
   });
 
   test("after a save the form is as untouched as before: it follows, and the next words are no change of somebody else", async () => {
@@ -950,6 +973,11 @@ describe("the help of the dialog in Administration", () => {
       );
       expect(stored().link).toBe("https://hr.example/");
       expect(text.value).toBe("Frau Muster fragen");
+      // The second half of a double click replaces nothing, nor does Enter.
+      expect(save.disabled).toBe(true);
+      await user.type(text, "{Enter}");
+      expect(stored().link).toBe("https://hr.example/");
+      await waitFor(() => expect(save.disabled).toBe(false), { timeout: 3000 });
       await user.click(save);
       await screen.findByText("Gespeichert.");
       expect(screen.queryByRole("alert")).toBeNull();

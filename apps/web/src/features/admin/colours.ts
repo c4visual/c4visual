@@ -271,10 +271,12 @@ export function changedTo(
 ): ColourChanges {
   const shown = flatColours(withChanges(stored, changes, "to"));
   const wanted = flatColours(next);
-  const now = new Map(changes);
+  const held = flatColours(stored);
+  // What is stored just as it was chosen is no change any more: the save came in although its answer got lost, and the next click is said against that.
+  const now = new Map([...changes].filter(([name, { to }]) => held[name] !== to));
   for (const name of new Set([...Object.keys(shown), ...Object.keys(wanted)])) {
     if (shown[name] === wanted[name]) continue;
-    const change = { seen: (changes.get(name) ?? { seen: shown[name] }).seen, to: wanted[name] };
+    const change = { seen: (now.get(name) ?? { seen: shown[name] }).seen, to: wanted[name] };
     if (change.seen === change.to) now.delete(name);
     else now.set(name, change);
   }

@@ -19,7 +19,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useBlocker } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ChangedNote, Changes } from "../../components/changed-note";
+import { ChangedNote, Changes, usePause } from "../../components/changed-note";
 import { LeaveDialog } from "../../components/leave-dialog";
 import { useLastRef } from "../../components/shell/last-ref";
 import { Button } from "../../components/ui/button";
@@ -409,6 +409,7 @@ function ProfileEditor(props: {
   const shown = properties.filter(({ key }) => hasMap || !ONLY_ON_THE_MAP.has(key));
   /** What another admin has changed since, after a save that was refused for it (#1047). */
   const [since, setSince] = useState<readonly ColourClash[]>();
+  const isPaused = usePause(since);
   const problem =
     update.isError && !(update.error instanceof ChangedMeanwhile)
       ? profileProblem(update.error)
@@ -419,7 +420,7 @@ function ProfileEditor(props: {
   };
 
   const save = () => {
-    if (profile === undefined) return;
+    if (profile === undefined || isPaused) return;
     const { changes } = props;
     const { name, colours } = profile;
     const seen = { name, colours: withChanges(colours, changes, "seen") };
@@ -529,7 +530,11 @@ function ProfileEditor(props: {
           <Button disabled={!changed || update.isPending} onClick={props.onDiscard}>
             {t("admin.colours.discard")}
           </Button>
-          <Button variant="primary" disabled={!changed || update.isPending} onClick={save}>
+          <Button
+            variant="primary"
+            disabled={!changed || update.isPending || isPaused}
+            onClick={save}
+          >
             {t("admin.colours.save")}
           </Button>
         </section>

@@ -674,7 +674,12 @@ describe("two admins at one profile: only what somebody changed is written (#104
         const [{ name, colours }] = answer.profiles;
         return { name, colours };
       },
-      save: () => user.click(screen.getByRole("button", { name: "Speichern" })),
+      /** After a refusal the button waits a moment. */
+      save: async () => {
+        const button = screen.getByRole<HTMLButtonElement>("button", { name: "Speichern" });
+        await waitFor(() => expect(button.disabled).toBe(false), { timeout: 3000 });
+        await user.click(button);
+      },
     };
   }
 
@@ -757,10 +762,71 @@ describe("two admins at one profile: only what somebody changed is written (#104
       "Inzwischen geändert: Name, vorher Cloud-Strategie, jetzt Ihrer.",
     );
     expect(await stored()).toEqual({ name: "Ihrer", colours: { hosting: { saas: "amber" } } });
-    await user.click(
-      within(screen.getByRole("dialog")).getByRole("button", { name: "Umbenennen" }),
-    );
+    const again = within(screen.getByRole("dialog")).getByRole<HTMLButtonElement>("button", {
+      name: "Umbenennen",
+    });
+    // The second half of a double click replaces nothing, nor does Enter.
+    expect(again.disabled).toBe(true);
+    await user.type(within(screen.getByRole("dialog")).getByRole("textbox"), "{Enter}");
+    expect((await stored()).name).toBe("Ihrer");
+    await waitFor(() => expect(again.disabled).toBe(false), { timeout: 3000 });
+    await user.click(again);
     await screen.findByText("Das Profil heißt jetzt „Meiner“.");
     expect(await stored()).toEqual({ name: "Meiner", colours: { hosting: { saas: "amber" } } });
+  });
+
+  test("the name typed back while another admin has given a new one: the page does not call it renamed", async () => {
+    const { user, other, stored } = await open();
+    await user.click(screen.getByRole("button", { name: "Umbenennen" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    other({ name: "Ihrer" });
+    await user.click(dialog.getByRole("button", { name: "Umbenennen" }));
+    expect((await dialog.findByRole("alert")).textContent).toContain("jetzt Ihrer.");
+    expect((await stored()).name).toBe("Ihrer");
+  });
+
+  describe("a save that came in although its answer got lost: the last word counts", () => {
+    const openLosing = async () => {
+      const page = await openAdmin(
+        { defaultProfile: "standard", profiles: [profile({ colours: COLOURS })] },
+        { losesAnswers: true },
+      );
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole("button", { name: "Bearbeiten" }));
+      const stored = () => {
+        const answer = page.api.routes({ method: "GET", url: LIST } as ApiRequest);
+        return answer?.json().then(({ profiles: [one] }) => one as ColourProfile);
+      };
+      return { user, stored };
+    };
+
+    test("a colour clicked back is saved as such", async () => {
+      const { user, stored } = await openLosing();
+      const save = () => user.click(screen.getByRole("button", { name: "Speichern" }));
+      await user.click(radio("saas", "Blau"));
+      await save();
+      await screen.findByText("Keine ungespeicherten Änderungen");
+      await user.click(radio("saas", "Rot"));
+      expect(radio("saas", "Rot").checked).toBe(true);
+      await save();
+      await waitFor(async () => expect((await stored())?.colours).toEqual(COLOURS));
+    });
+
+    test("a name typed back is saved as such", async () => {
+      const { user, stored } = await openLosing();
+      await user.click(screen.getByRole("button", { name: "Umbenennen" }));
+      const dialog = within(await screen.findByRole("dialog"));
+      const rename = async (name: string) => {
+        await user.clear(dialog.getByRole("textbox"));
+        await user.type(dialog.getByRole("textbox"), name);
+        await user.click(dialog.getByRole("button", { name: "Umbenennen" }));
+      };
+      await rename("Falsch");
+      await dialog.findByRole("alert");
+      await waitFor(async () => expect((await stored())?.name).toBe("Falsch"));
+      await screen.findByText("Falsch");
+      await rename("Cloud-Strategie");
+      await waitFor(async () => expect((await stored())?.name).toBe("Cloud-Strategie"));
+    });
   });
 });

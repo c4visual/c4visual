@@ -1,12 +1,12 @@
-import { type ColourProfile, ColourProfileName } from "@c4visual/api-contract";
+import { type ColourProfile, ColourProfileName, isSameValue } from "@c4visual/api-contract";
 import { type FormEvent, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ChangedNote, Changes } from "../../components/changed-note";
+import { ChangedNote, Changes, usePause } from "../../components/changed-note";
 import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { orUnknown } from "../../lib/api";
-import { ChangedMeanwhile, whySaveFailed } from "../../lib/changed-meanwhile";
+import { ChangedMeanwhile, mayHaveComeIn, whySaveFailed } from "../../lib/changed-meanwhile";
 import { Label } from "../views/ui/panel";
 import {
   copyName,
@@ -83,6 +83,8 @@ function NameForm(props: Parameters<typeof ProfileNameDialog>[0]) {
   /** Name and colours as they were seen: a new name takes back no colour, and no other name without a word (#1047). */
   const [seen, setSeen] = useState(() => ({ name: sourceName, colours: profile?.colours ?? {} }));
   const [since, setSince] = useState<{ readonly before: string; readonly now: string }>();
+  const [sent, setSent] = useState<string>();
+  const isPaused = usePause(since);
   const write = mode === "rename" ? update : create;
   const valid = ColourProfileName.safeParse(name).success;
   const problem =
@@ -94,18 +96,31 @@ function NameForm(props: Parameters<typeof ProfileNameDialog>[0]) {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setSubmitted(true);
+    if (isPaused) return;
     if (!valid) return input.current?.focus();
     const done = (saved: ColourProfile) => props.onDone(saved, mode);
     if (mode === "rename" && profile !== undefined) {
+      // One's own name, when the save before came in and only its answer got lost: the list says so.
+      const listed = props.profiles.find(({ id }) => id === profile.id);
+      const base = sent !== undefined && listed?.name === sent ? listed : seen;
+      const show = ({ name: now, colours }: ColourProfile) => {
+        setSince({ before: base.name, now });
+        setSeen({ name: now, colours });
+      };
       update.mutate(
-        { id: profile.id, body: { name, colours: seen.colours, seen } },
         {
-          onSuccess: done,
+          id: profile.id,
+          body: {
+            ...{ name, colours: base.colours },
+            seen: { name: base.name, colours: base.colours },
+          },
+        },
+        {
+          // Typed as it was before, so the server kept the name another admin has given it.
+          onSuccess: (saved) => (isSameValue(saved.name, name) ? done(saved) : show(saved)),
           onError: (error) => {
-            if (!(error instanceof ChangedMeanwhile)) return;
-            const { name: now, colours } = error.now as ColourProfile;
-            setSince({ before: seen.name, now });
-            setSeen({ name: now, colours });
+            if (mayHaveComeIn(error)) setSent(name.trim());
+            if (error instanceof ChangedMeanwhile) show(error.now as ColourProfile);
           },
         },
       );
@@ -172,7 +187,7 @@ function NameForm(props: Parameters<typeof ProfileNameDialog>[0]) {
         <Button type="button" onClick={props.onClose}>
           {t("admin.colours.dialog.cancel")}
         </Button>
-        <Button type="submit" variant="primary" disabled={write.isPending}>
+        <Button type="submit" variant="primary" disabled={write.isPending || isPaused}>
           {t(CONFIRMS[mode])}
         </Button>
       </div>
