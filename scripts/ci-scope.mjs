@@ -11,16 +11,16 @@
 //   (docs/process/testing.md; `docs/reference/language-specification.md` and `docs/reference/glossary.md` for i18n's
 //   tests); a root file outside these stays `full`, also when a package names it (`LICENSE`).
 //   The job `verify` runs `turbo run typecheck --affected` and `turbo run test --affected`
-//   without the server against the PR's base plus the tests in scripts/, the job `server` the
-//   server's tests when the PR affects it; the jobs `docker` and `e2e` run. `turbo --affected`
+//   without the web app and the server against the PR's base plus the tests in scripts/, the jobs `web` and
+//   `server` those two packages' tests when the PR affects them; the jobs `docker` and `e2e` run. `turbo --affected`
 //   maps a changed file only to the package it lies in, so it misses a test that reads a changed
 //   file from outside its package: `filter` selects the packages whose turbo.json names a changed
-//   file (`--filter=<name>` each), and `verify` and `server` test them in a step of their own.
+//   file (`--filter=<name>` each), and `verify`, `web` and `server` test them in a step of their own.
 //   Only the package that names the file reads it, so the filter leaves out its dependents and
 //   dependencies.
 // - `docs`: the pull request changes only docs (`**/*.md`, `docs/**`) that no test reads.
 //   `verify` runs lint, the generated-code check, the tests in scripts/ and the license check;
-//   `server`, `docker` and `e2e` skip every step after `Scope` and end green, so the PR stays
+//   `web`, `server`, `docker` and `e2e` skip every step after `Scope` and end green, so the PR stays
 //   mergeable.
 //
 // Beside the scope, `kubernetes=true|false` says whether the job `kubernetes` (scripts/k8s-smoke.mjs:
@@ -43,8 +43,8 @@
 //
 // A pull request's checkout is GitHub's merge commit, whose first parent is the base the PR is
 // tested against; every job checks out two commits deep for it and runs this script in its own
-// first step, so no job waits for another one (but `server-tests`, the check for both halves of
-// `server`). Tests: scripts/ci-scope.test.mjs.
+// first step, so no job waits for another one (but `verified` and `server-tests`, the checks for
+// what two jobs do together). Tests: scripts/ci-scope.test.mjs.
 
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";

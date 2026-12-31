@@ -20,8 +20,13 @@ sends a save again, so none can stop it: that is why the server has to remember.
 - **`GET /api/v1/requests/:id`** (`requestOutcome`, session only, the person's own) waits 5 seconds for a running save, then says
   `running`, or how it ended. An invited person without a role may not ask: their comment still comes in once, and the page says
   that it does not know. Do not open the route for them.
-- **What is kept:** in memory only, `REPEAT_LIMITS`: 10 minutes, 20 per person, 500 in all, an answer up to 32 KB; of the request
-  a hash. A restart forgets it.
+- **What runs and what is kept stand apart** (#1003). A running save is always known, whatever the number: else it could come in
+  twice, and a server that stops would not wait for it. There is no limit for them; each runs anyway, known or not. Only the
+  answers are limited, `REPEAT_LIMITS`: 10 minutes, 20 per person, 500 in all, 32 KB (bytes) each; the one that ended first goes
+  first. Of the request only a hash is held. In memory only: a restart forgets it.
+- **Headers** (#1002): what the save's handler says as `Cache-Control` is said again with its answer; no other header is, never a
+  cookie. `requestOutcome` always says `no-store`, also when it refuses (`noStore` of `addContractRoute`). A route that is `once`
+  and says something else than `Cache-Control` that matters needs a thought first: `test/once-headers.test.ts`.
 - **Never `once`:** the report of a reader (the memory would tie a person to it for 10 minutes, ADR-0052), an API token and the
   password of a local account (their answers are secrets), an interview invitation and one's own interview (the answer names the
   person; #979). A report or a token that comes twice can be deleted; a second invitation is refused, and only one mail goes out.

@@ -66,6 +66,7 @@ import { notAside } from "./aside.ts";
 import { differencesOf, matchState } from "./dictionary-match.ts";
 import { findTables } from "./dictionary-search.ts";
 import { holdingAnswers, openStateOf, seesState } from "./entrance.ts";
+import { timeOfAnswer } from "./order.ts";
 import { copyRemoved, removedFrom, takeOut } from "./removed.ts";
 import {
   lockRoot,
@@ -211,11 +212,10 @@ export class KnowledgeSourceService {
     { basis, text }: KnowledgeBasisRequest,
   ): Promise<KnowledgeSource> {
     return this.change(principal, transport, id, "basis", async (tx) => ({
-      basis,
-      basisText: text,
+      basisAt: await this.answeredAt(tx, id),
+      ...{ basis, basisText: text },
       basisBy: principal.userId,
       basisByName: await nameOf(tx, principal.userId),
-      basisAt: this.now(),
     }));
   }
 
@@ -225,12 +225,31 @@ export class KnowledgeSourceService {
     id: string,
     ai: boolean,
   ): Promise<KnowledgeSource> {
-    return this.change(principal, transport, id, ai ? "ai-yes" : "ai-no", async (tx) => ({
+    return this.change(principal, transport, id, ai ? "ai-yes" : "ai-no", (tx) =>
+      this.answerOnAi(tx, principal, id, ai),
+    );
+  }
+
+  /** „Nein“ on AI within the transaction that prepares something with this answer: both are saved, with the entry in the audit log, or neither is (#999). */
+  async sayNo(tx: Database, principal: Principal, transport: Transport, id: string): Promise<void> {
+    await this.write(tx, principal, transport, id, "ai-no", () =>
+      this.answerOnAi(tx, principal, id, false),
+    );
+  }
+
+  private async answerOnAi(tx: Database, principal: Principal, id: string, ai: boolean) {
+    return {
+      aiAt: await this.answeredAt(tx, id),
       ai,
       aiBy: principal.userId,
       aiByName: await nameOf(tx, principal.userId),
-      aiAt: this.now(),
-    }));
+    };
+  }
+
+  /** Waits for whoever changes the source or opens a state for it, and only then looks at the clock. */
+  private async answeredAt(tx: Database, id: string): Promise<Date> {
+    if ((await lockSource(tx, id)) === undefined) throw notFound();
+    return timeOfAnswer(this.now(), await openState(tx, id));
   }
 
   /**
@@ -359,16 +378,25 @@ export class KnowledgeSourceService {
     action: KnowledgeAction,
     values: (tx: Database) => Promise<Partial<typeof knowledgeSources.$inferInsert>>,
   ): Promise<KnowledgeSource> {
-    await this.db.transaction(async (tx) => {
-      const [row] = await tx
-        .update(knowledgeSources)
-        .set(await values(tx))
-        .where(present(id))
-        .returning();
-      if (row === undefined) throw notFound();
-      await this.record(tx, principal, transport, action, row);
-    });
+    await this.db.transaction((tx) => this.write(tx, principal, transport, id, action, values));
     return this.one({ principal }, id);
+  }
+
+  private async write(
+    tx: Database,
+    principal: Principal,
+    transport: Transport,
+    id: string,
+    action: KnowledgeAction,
+    values: (tx: Database) => Promise<Partial<typeof knowledgeSources.$inferInsert>>,
+  ): Promise<void> {
+    const [row] = await tx
+      .update(knowledgeSources)
+      .set(await values(tx))
+      .where(present(id))
+      .returning();
+    if (row === undefined) throw notFound();
+    await this.record(tx, principal, transport, action, row);
   }
 
   private record(

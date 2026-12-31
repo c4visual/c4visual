@@ -25,7 +25,7 @@ import type { Transport } from "../auth/permissions.ts";
 import type { RouteRole } from "../auth/roles.ts";
 import type { UndeclaredErrors } from "../config.ts";
 import { type ApiError, ApiProblem, apiError } from "../errors.ts";
-import { repeatKeyOf } from "./request-memory.ts";
+import { type CacheRule, repeatKeyOf } from "./request-memory.ts";
 
 declare module "fastify" {
   interface FastifyContextConfig {
@@ -295,6 +295,8 @@ export interface ContractRouteOptions extends RouteOptions {
    * id. The app logs a refusal or failure by route and status alone (`anonymous-routes.ts`). The handler logs nothing itself.
    */
   readonly anonymous?: true;
+  /** Every answer of the route says `Cache-Control: no-store`, also a refusal before its handler runs. */
+  readonly noStore?: true;
 }
 
 /**
@@ -340,6 +342,17 @@ function forbiddenFallback<R extends ContractRoute>(
     : undefined;
 }
 
+/** The rule for caches of this answer: read once the save's handler has said it, said when the memory answers. */
+function cacheRuleOf(reply: FastifyReply): CacheRule {
+  return {
+    said: () => {
+      const rule = reply.getHeader("cache-control");
+      return rule === undefined ? undefined : String(rule);
+    },
+    say: (rule) => void reply.header("cache-control", rule),
+  };
+}
+
 export function addContractRoute<R extends ContractRoute>(
   app: FastifyInstance,
   route: R,
@@ -364,6 +377,13 @@ export function addContractRoute<R extends ContractRoute>(
       ...(options.anonymous === true ? { anonymous: true } : {}),
     },
     ...routeOptions(options.anonymous === true ? { ...options, logLevel: "silent" } : options),
+    ...(options.noStore === true
+      ? {
+          onSend: async (_request: FastifyRequest, reply: FastifyReply) => {
+            reply.header("cache-control", "no-store");
+          },
+        }
+      : {}),
     handler: async (request, reply) => {
       const tooLarge =
         fileLimits === undefined ? undefined : fileListsTooLarge(route, request.body, fileLimits);
@@ -404,7 +424,7 @@ export function addContractRoute<R extends ContractRoute>(
       const answer =
         memory === undefined || key === undefined
           ? await run()
-          : await memory.run(key, route.status, run);
+          : await memory.run(key, route.status, run, cacheRuleOf(reply));
       // A started response is answered: a stream whose client went away mid-response never
       // ended (`sent` stays false), yet its headers and frames are already on the wire. Answered
       // with `undefined`, which Fastify sends nothing for once the reply was sent, its headers

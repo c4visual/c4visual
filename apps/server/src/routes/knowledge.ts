@@ -147,9 +147,11 @@ export function registerKnowledgeRoutes(
       maxBytes: deps.dictionaryBytes,
       by: userId,
       subject: () => entrance.open(id, { kind: "person", userId }, { uploaded: true, answers }),
+      // The answers are for this file and hold once it is in use. Only a "no" holds at once, also for the list there is, and it does not wait for a file that may never come (#999).
+      ...(answers.ai
+        ? {}
+        : { before: () => sources.setAi(principal, transportOf(request), id, false) }),
     });
-    // The answers are for this file and hold once it is in use. Only a "no" holds at once, also for the list there is.
-    if (!answers.ai) await sources.setAi(principal, transportOf(request), id, false);
     return { place };
   });
 
@@ -159,9 +161,10 @@ export function registerKnowledgeRoutes(
 
   addContractRoute(app, API.openKnowledgeFiles, async ({ params: { id }, body }, request) => {
     const principal = principalOf(request);
-    await uploaded.open(principal, id, body);
-    // As for a dictionary: the answers hold once the files are in use, only a "no" holds at once.
-    if (!body.ai) await sources.setAi(principal, transportOf(request), id, false);
+    // As for a dictionary the answers hold once the files are in use, only a "no" holds at once. Here nothing has to come first: it is saved with the state.
+    await uploaded.open(principal, id, body, async (tx) => {
+      if (!body.ai) await sources.sayNo(tx, principal, transportOf(request), id);
+    });
     return uploaded.list(principal, id);
   });
 

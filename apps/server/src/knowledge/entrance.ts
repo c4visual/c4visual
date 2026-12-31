@@ -47,6 +47,7 @@ import { countFiles, freshAddress, newAddress, rememberGone } from "./addresses.
 import { textsSetAside } from "./aside.ts";
 import { closeReport, emptyDictionaryReport, isSeen, storeTables } from "./dictionary.ts";
 import { leaveOutCopies, settleWiki } from "./moved.ts";
+import { timeOfAnswer, timeOfOpening } from "./order.ts";
 import type { PageChecker } from "./page-checker.ts";
 import {
   contentHashOf,
@@ -165,7 +166,7 @@ function requireAnswers({ basis, aiAt }: Pick<SourceRow, "basis" | "aiAt">): voi
 
 /**
  * What a state that comes into use says about its source: the answers given for its files, with who gave them and when. One that somebody gave for the
- * source since then is newer and stays.
+ * source since then is newer and stays. The times say in which order that was (`order.ts`), not what the clock said.
  */
 function answersOf(state: StateRow, source: SourceRow): Partial<SourceRow> {
   const { answers, preparedBy, preparedByName, createdAt } = state;
@@ -327,7 +328,7 @@ export class KnowledgeEntrance {
           report: EMPTY_REPORT,
           dictionary: source.kind === "dictionary" ? emptyDictionaryReport() : null,
           answers: options.answers ?? null,
-          createdAt: now,
+          createdAt: timeOfOpening(now, source),
           changedAt: now,
         })
         .returning({ id: knowledgeStates.id });
@@ -892,7 +893,8 @@ export class KnowledgeEntrance {
         ...(seen.basis === undefined
           ? {}
           : {
-              ...{ basis: seen.basis.basis, basisText: seen.basis.text, basisAt: this.now() },
+              ...{ basis: seen.basis.basis, basisText: seen.basis.text },
+              basisAt: timeOfAnswer(this.now(), state),
               basisBy: principal.userId,
               basisByName: await nameOf(tx, principal.userId),
             }),
