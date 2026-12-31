@@ -98,6 +98,9 @@ describe("Administration · Support-Datei", () => {
     expect(shown()).toBe(FIRST.text);
     await user.click(again);
     await waitFor(() => expect(shown()).toBe(second.text));
+    // A new one is announced, and whoever clicked stays at the button.
+    expect(screen.getByText("Die Datei ist zusammengestellt.").getAttribute("role")).toBe("status");
+    expect(document.activeElement).toBe(again);
     expect(screen.queryByRole("alert")).toBeNull();
     expect(asked).toHaveLength(4);
   });
@@ -109,11 +112,26 @@ describe("Administration · Support-Datei", () => {
     });
     await user.click(screen.getByRole("button", { name: "Datei zusammenstellen" }));
     const waiting = await screen.findByRole("button", { name: "Wird zusammengestellt …" });
-    expect((waiting as HTMLButtonElement).disabled).toBe(true);
+    // It keeps the focus, and a second click does nothing.
+    expect(document.activeElement).toBe(waiting);
     await user.click(waiting);
+    expect(screen.getByText("Wird zusammengestellt …", { selector: "[role=status]" })).toBeTruthy();
     expect(asked).toEqual(["POST"]);
     answer(json(200, FIRST));
     await waitFor(() => expect(shown()).toBe(FIRST.text));
+  });
+
+  test("whoever went on meanwhile stays where they are when the file comes", async () => {
+    let answer = (_: Response) => {};
+    const { user } = await open({
+      answers: [() => new Promise<Response>((resolve) => (answer = resolve))],
+    });
+    await user.click(screen.getByRole("button", { name: "Datei zusammenstellen" }));
+    const guide = screen.getByRole("link", { name: "Anleitung" });
+    guide.focus();
+    answer(json(200, FIRST));
+    await waitFor(() => expect(shown()).toBe(FIRST.text));
+    expect(document.activeElement).toBe(guide);
   });
 
   test.each([

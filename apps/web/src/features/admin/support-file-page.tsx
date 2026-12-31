@@ -35,16 +35,20 @@ export function SupportFilePage() {
   useReloadSessionWhenForbidden(forbidden);
   const text = useRef<HTMLElement>(null);
   const isThere = file !== undefined;
-  // The button that was clicked has gone: whoever uses the keyboard goes on at the text.
+  // The button that was clicked has gone: whoever uses the keyboard goes on at the text. Who is somewhere else by now stays there.
   useEffect(() => {
-    if (isThere) text.current?.focus({ preventScroll: true });
+    if (isThere && document.activeElement === document.body)
+      text.current?.focus({ preventScroll: true });
   }, [isThere]);
   const guide = docsUrl(GUIDES[locale]);
   const again = (
     <Button
       {...(isThere ? {} : { variant: "primary" as const })}
-      disabled={make.isPending}
-      onClick={() => make.mutate()}
+      // Not disabled while it is made: it keeps the focus.
+      aria-disabled={make.isPending}
+      onClick={() => {
+        if (!make.isPending) make.mutate();
+      }}
     >
       {t(
         make.isPending
@@ -77,6 +81,13 @@ export function SupportFilePage() {
         hint={isThere ? t("admin.supportFile.content.hint") : undefined}
         bodyClassName="flex flex-col gap-3.5 p-[18px] text-sm"
       >
+        <p role="status" className="sr-only">
+          {make.isPending
+            ? t("admin.supportFile.making")
+            : make.isSuccess
+              ? t("admin.supportFile.made")
+              : ""}
+        </p>
         {make.isError && !forbidden && (
           <p role="alert" className="m-0 text-error-text">
             {t("admin.supportFile.error")}

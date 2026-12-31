@@ -101,9 +101,12 @@ export function WaitingPanel(props: {
               {isAdmin && (
                 <>
                   {" "}
-                  <Link to="/admin/support-file" className="font-semibold">
-                    {t("admin.tabs.supportFile")}
-                  </Link>
+                  <Trans
+                    i18nKey="waiting.unread.support"
+                    components={{
+                      file: <Link to="/admin/support-file" className="font-semibold" />,
+                    }}
+                  />
                 </>
               )}
             </Quiet>

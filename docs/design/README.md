@@ -1752,7 +1752,8 @@ den Anfang der Rückfrage." Off unless ticked. The notice's text and its version
 - **The note** with "Anleitung" on its right: "**Die Datei wird nirgendwohin gesendet.** Lesen Sie sie, laden Sie sie herunter und geben Sie sie weiter, wenn Sie möchten."
 - **Panel "Inhalt der Datei":** first one sentence and the primary "Datei zusammenstellen"; nothing is asked for before the click. Then "Herunterladen" (primary), "Kopieren" and "Neu zusammenstellen" above the whole text,
   in Plex Mono 12px on `surface-subtle`, at most 70 % of the window high, its lines wrapped. What is shown is what is downloaded and copied. The focus goes to the text. A new one that fails leaves the last one there, with the error above it.
-- **Panel "Was nicht darin steht":** four points, then what it does say, and the command for a server that does not start.
+- **Panel "Was nicht darin steht":** four points, then what it does say ("Die Datei sagt aber, …"), and the command for a server that does not start.
+- That one is made and that it is there is announced (role `status`). The button keeps the focus meanwhile (`aria-disabled`).
 
 ### Administration · Spiegelung (`/admin/mirror`)
 

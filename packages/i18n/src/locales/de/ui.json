@@ -1403,6 +1403,7 @@
       "error": "Die Datei ließ sich nicht zusammenstellen. Bitte versuchen Sie es noch einmal.",
       "guide": "Anleitung",
       "make": "Datei zusammenstellen",
+      "made": "Die Datei ist zusammengestellt.",
       "making": "Wird zusammengestellt …",
       "notIn": {
         "architecture": "Elemente, Szenarien, Dateien, Dokumente und ihre Texte",
@@ -1413,7 +1414,7 @@
       },
       "note": "<b>Die Datei wird nirgendwohin gesendet.</b> Lesen Sie sie, laden Sie sie herunter und geben Sie sie weiter, wenn Sie möchten.",
       "restart": "Die Warnungen und Fehler reichen bis zum letzten Start des Servers zurück. Startet er nicht, hilft ein <guide>Befehl auf dem Server</guide>.",
-      "saysToo": "Die Datei sagt aber, welche Funktionen Sie nutzen, wie groß Festplatte und Speicher sind und wann etwas fehlgeschlagen ist.",
+      "saysToo": "Die Datei sagt aber, welche Funktionen Sie nutzen, wie groß Festplatte und Speicher sind, wie viele E-Mails und Aufträge warten und wann etwas fehlgeschlagen ist.",
       "subtitle": "Was jemand braucht, der Ihnen bei einem Fehler hilft: Versionen, Zustände und die letzten Warnungen und Fehler",
       "title": "Support-Datei"
     },
@@ -10871,6 +10872,7 @@
     },
     "unread": {
       "here": "Von dieser Version lässt sich gerade nicht alles lesen. Es kann mehr zu tun sein, als hier steht. Es wird in einigen Minuten wieder versucht. Bleibt es dabei, findet ein Admin den Grund im Protokoll des Servers.",
+      "support": "Was der Server dazu gemeldet hat, steht auch in der <file>Support-Datei</file>.",
       "there": "Von {{refs}} lässt sich gerade nicht alles lesen. Dort kann mehr warten, als hier steht. Es wird in einigen Minuten wieder versucht."
     },
     "update": {

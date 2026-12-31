@@ -79,8 +79,9 @@ export function supportText(
     [
       "C4visual support file (format 1)",
       `Made ${Shown.time(made)} UTC. All times are UTC.`,
-      "It has no names, addresses, texts or files of the company. It says which parts of C4visual are used",
-      "and when something failed. Read it before you pass it on.",
+      "It has no names, addresses, texts or files of the company. It says which parts of C4visual are used,",
+      "how large the disk and the memory are, how many emails and jobs wait, and when something failed.",
+      "Read it before you pass it on.",
     ].join("\n"),
     ...sections.map(sectionText),
     logText(log, since === undefined ? undefined : Shown.time(since)),

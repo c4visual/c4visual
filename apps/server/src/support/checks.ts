@@ -206,8 +206,15 @@ export function setUpSection(
             yes("git over http", config.gitHttp),
             yes("sign-in for AI clients", config.mcpOAuth),
             yes("public demo", config.publicDemo !== null),
-            // At `error` no warnings are written, so there are none below either.
-            row("log level", [word(config.logLevel)]),
+            // What the log leaves out is not below either.
+            row(
+              "the log has",
+              [
+                word("warnings"),
+                Shown.yes(!["error", "fatal", "silent"].includes(config.logLevel)),
+              ],
+              [word("errors"), Shown.yes(!["fatal", "silent"].includes(config.logLevel))],
+            ),
           ]),
       row("variables set", ...orNone(set)),
       row("unknown C4V_ names", [Shown.count(unknown.length)]),

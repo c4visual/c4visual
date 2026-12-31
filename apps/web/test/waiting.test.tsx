@@ -343,6 +343,25 @@ describe("Mein Bereich", () => {
     },
   );
 
+  test.each([
+    ["admin", "/admin/support-file"],
+    ["expert", undefined],
+  ] as const)(
+    "the way to what the server reported about it is for admins only (%s)",
+    async (role, href) => {
+      await open(
+        "/r/main/review/waiting",
+        session({ role }),
+        server({ answer: { unread: ["main"] } }),
+        "expert",
+      );
+      const list = await panel();
+      await list.findByText(/^Von dieser Version lässt sich gerade nicht alles lesen/);
+      const link = list.queryByRole("link", { name: "Support-Datei" });
+      expect(link?.getAttribute("href")).toBe(href);
+    },
+  );
+
   test("while something is still being checked, no 0 stands in the title", async () => {
     await open("/r/main/my-area", keyuser(), server({ answer: { complete: false } }));
     const list = await panel();

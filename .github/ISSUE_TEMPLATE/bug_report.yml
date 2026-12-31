@@ -45,7 +45,7 @@ body:
     id: support
     attributes:
       label: Support file
-      description: An admin puts it together under Administration › Support file (Support-Datei). It has no names, addresses, texts or files of your company, but it says which parts of C4visual you use and when something failed, and this page is public, so read it first. The server does not start? The guide "Running C4visual", section "Support file", has a command.
+      description: From version 0.6.7 on, an admin puts it together under Administration › Support file (Support-Datei). Attach it here. It has no names, addresses, texts or files of your company, but it says which parts of C4visual you use and when something failed, and this page is public, so read it first. The server does not start? The guide "Running C4visual", section "Support file", has a command.
     validations:
       required: false
   - type: textarea
