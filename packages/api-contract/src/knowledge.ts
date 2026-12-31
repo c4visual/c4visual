@@ -415,7 +415,7 @@ export type KnowledgeBasisRequest = z.infer<typeof KnowledgeBasisRequest>;
 
 /**
  * What held for a source when the person answered (#1015); `null` for a question nobody had answered. An answer is refused with `knowledge_answers_changed` when something holds
- * by now that is neither what they saw nor what they say; a "no" on AI that comes by itself (`setKnowledgeAi`) never is. Left out by a page of 0.6.6: then nothing is compared.
+ * by now that is neither what they saw nor what they say; a "no" on AI that somebody has clicked and that comes by itself (`setKnowledgeAi`) never is. Left out by a page of 0.6.6: then nothing is compared.
  */
 export const KnowledgeSeenAnswers = z.strictObject({
   basis: KnowledgeBasisRequest.nullable(),
@@ -436,6 +436,8 @@ export type SetKnowledgeBasisRequest = z.infer<typeof SetKnowledgeBasisRequest>;
 export const KnowledgeAiRequest = z.strictObject({
   ai: z.boolean(),
   seen: KnowledgeSeenAnswers.shape.ai.optional(),
+  /** Nobody has clicked it: it stood in the form when the question was still open, and went along. Such a "no" is held against `seen` like a "yes" (#1059). */
+  preselected: z.literal(true).optional(),
 });
 
 export type KnowledgeAiRequest = z.infer<typeof KnowledgeAiRequest>;

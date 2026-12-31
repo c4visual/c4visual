@@ -121,7 +121,7 @@ export function registerKnowledgeRoutes(
   );
 
   addContractRoute(app, API.setKnowledgeAi, ({ params, body }, request) =>
-    sources.setAi(principalOf(request), transportOf(request), params.id, body.ai, body.seen),
+    sources.setAi(principalOf(request), transportOf(request), params.id, body.ai, body),
   );
 
   addContractRoute(app, API.knowledgeTree, ({ params, query }, request) =>

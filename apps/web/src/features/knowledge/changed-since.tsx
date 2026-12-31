@@ -79,7 +79,6 @@ export function useSeenForm(source: KnowledgeSource | undefined) {
       form.answers.ai || !form.touched.has("ai")
         ? undefined
         : {
-            seen: seen.current?.ai ?? null,
             onSaid: () => {
               if (seen.current !== undefined) seen.current = { ...seen.current, ai: false };
               setIsNoSaid(true);
@@ -135,14 +134,15 @@ export function AnsweredNote(props: {
   );
 }
 
-/** For a window that stays open after a „Nein“: that alone is saved. `isUnsure`: nobody knows about the rest. */
-export function NoIsSaid({ isUnsure }: { readonly isUnsure: boolean }) {
+/** For a window that stays open after a „Nein“: that alone is saved. `isUnsure`: nobody knows about the rest, or some of it is saved, too; else `rest` says what is not. */
+export function NoIsSaid(props: { readonly isUnsure: boolean; readonly rest?: string }) {
   const { t } = useTranslation();
+  const { isUnsure, rest = t("knowledge.since.nothingRead") } = props;
   return (
     <DialogAnswer>
       <DialogNote role="status">
         {t("knowledge.since.noSaid")}
-        {!isUnsure && ` ${t("knowledge.since.nothingRead")}`}
+        {!isUnsure && ` ${rest}`}
       </DialogNote>
     </DialogAnswer>
   );
