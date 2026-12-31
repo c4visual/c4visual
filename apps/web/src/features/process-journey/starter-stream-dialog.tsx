@@ -21,6 +21,7 @@ import { editPreviewText } from "../edit/preview-text";
 import { type EditSubmitKind, type EditSubmitModes, SUBMIT_LABELS } from "../edit/submit";
 import {
   type EditSubmitRequest,
+  retryFailure,
   shownFailure,
   useEditPreview,
   useEditSubmit,
@@ -93,7 +94,7 @@ function StarterStreamForm(props: {
   const names = state.status === "ready" ? state.preview : NO_NAMES;
   const text =
     state.status === "ready" ? editPreviewText(state.preview, currentRef, options) : undefined;
-  const { problem } = shownFailure(submit.problem, state);
+  const { problem, isOfPreview } = shownFailure(submit.problem, state);
   const submitted = submit.submitted;
 
   // A commit: the map shows the new stream, the dialog closes.
@@ -173,7 +174,15 @@ function StarterStreamForm(props: {
         {problem !== undefined && (
           <ProblemNote
             text={editProblemText(problem, options, names)}
-            onRetry={problem.retry === true ? preview.retry : undefined}
+            onRetry={
+              problem.retry === true
+                ? () =>
+                    retryFailure({
+                      ...{ isOfPreview, retryPreview: preview.retry },
+                      ...{ submit, sending, send },
+                    })
+                : undefined
+            }
           />
         )}
       </div>

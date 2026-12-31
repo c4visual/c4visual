@@ -63,6 +63,7 @@ import {
 import {
   type EditPreviewState,
   type EditSubmitRequest,
+  retryFailure,
   shownFailure,
   useEditPreview,
   useEditSubmit,
@@ -298,11 +299,8 @@ export function EditPanel(props: EditPanelProps) {
     submit.reset();
     change();
   };
-  const retry = () => {
-    if (isOfPreview || submitProblem === undefined) preview.retry();
-    else if (sending === "propose") submit.retryProposal();
-    else send(sending);
-  };
+  const retry = () =>
+    retryFailure({ isOfPreview, retryPreview: preview.retry, submit, sending, send });
 
   return (
     <section

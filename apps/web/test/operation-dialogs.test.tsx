@@ -279,9 +279,8 @@ describe.each(CASES)("the %s dialog", (_, dialogCase) => {
     await holds(() => currentPath(router) === dialogCase.after);
   });
 
-  test("an Expert's alternative proposes; a typed title survives a new preview and is sent", async () => {
-    // The first submit fails; "Erneut versuchen" then plans the preview again and sends nothing.
-    const { user, dialog, proposals, previews } = await open(dialogCase, EXPERT, "main", {
+  test("an Expert's alternative proposes; what did not arrive is sent again under the typed title", async () => {
+    const { user, dialog, proposals } = await open(dialogCase, EXPERT, "main", {
       submit: (count) => (count === 1 ? apiErrorResponse(500, "internal_error") : undefined),
     });
     await previewSettled();
@@ -289,15 +288,12 @@ describe.each(CASES)("the %s dialog", (_, dialogCase) => {
     await pasteInto(user, titleField(dialog), "Mein Titel");
     await user.click(button(dialog, "Als Vorschlag speichern"));
     await within(dialog).findByRole("alert");
-    const before = previews.length;
-    await user.click(button(dialog, "Erneut versuchen"));
-    await holds(() => previews.length === before + 1);
-    await previewSettled();
     expect(titleField(dialog).value).toBe("Mein Titel");
-    expect(proposals).toHaveLength(1);
-    await user.click(button(dialog, "Als Vorschlag speichern"));
+    await user.click(button(dialog, "Erneut versuchen"));
     await within(dialog).findByText("Vorschlag gesendet");
     expect(proposals.map((body) => body.title)).toEqual(["Mein Titel", "Mein Titel"]);
+    // The same request: the server makes no second proposal when the first one did arrive.
+    expect(proposals[1]).toEqual(proposals[0]);
     expect(proposals[1]?.operations).toEqual([operation]);
   });
 

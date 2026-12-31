@@ -262,7 +262,11 @@ test("the server starts with the image's own command and compose.yaml's hardenin
     /^CMD (\[.*\])$/m.exec(dockerfile.slice(dockerfile.lastIndexOf("\nCMD "))) ?? [];
   expect(JSON.parse(command)).toEqual(["node", "server.mjs"]);
   const server = service(quickStart, "c4visual");
-  expect(server).toContain(`        exec ${JSON.parse(command).join(" ")}\n`);
+  expect(/^ {4}command: (\[.*\])$/m.exec(server)?.[1]).toBe(command);
+  // A shell reads the secrets and then starts the command, whatever it is: also the support file's, which got none before and
+  // left Node with the piped log as a program. The word after the script is the shell's own name; without it the command loses its first.
+  expect(server).toContain("    entrypoint:\n      - /bin/sh\n      - -c\n      - |\n");
+  expect(server).toContain('        exec "$$@"\n      - c4visual\n    command: ');
   const hardening = (text) => text.slice(text.indexOf("    read_only: true")).trimEnd();
   expect(hardening(server)).toBe(hardening(service(compose, "c4visual")));
   expect(server).toContain("init: true");

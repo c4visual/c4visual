@@ -290,7 +290,7 @@ export function ProposalListPage(props: {
               </Button>
             </div>
           )}
-          <ImportMergeResult result={together.result} currentRef={currentRef} />
+          <ImportMergeResult merge={together} currentRef={currentRef} />
           {body}
           {merged !== undefined && (merged.proposals.length > 0 || merged.hasMore) && (
             <div className="flex flex-wrap items-center gap-3 border-border border-t px-4 py-2.5 text-text-muted text-xs leading-[18px]">
