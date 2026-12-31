@@ -1,6 +1,6 @@
 import type { AiSettingsResponse, UpdateAiSettingsRequest } from "@c4visual/api-contract";
 import { screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, test } from "vitest";
+import { describe, expect, onTestFinished, test, vi } from "vitest";
 import { aiSettingsQuery } from "../src/features/admin/ai-settings-query";
 import { sessionQuery } from "../src/lib/api";
 import { compiledExample, EXAMPLE_COMMIT, EXAMPLE_FILES } from "./example";
@@ -748,6 +748,14 @@ describe("a newer recommended model (#549)", () => {
     await user.click(button());
     await waitFor(() => expect(puts()).toHaveLength(loses === "check" ? 0 : 2));
     expect(checks).toHaveLength(loses === "check" ? 2 : 1);
+    if (loses === "check") return;
+    // Later it is asked again: the key may be another one by then (#1041).
+    const now = performance.now();
+    vi.spyOn(performance, "now").mockImplementation(() => now + 11_000);
+    onTestFinished(() => void vi.restoreAllMocks());
+    await user.click(button());
+    await waitFor(() => expect(puts()).toHaveLength(3));
+    expect(checks).toHaveLength(2);
   });
 
   test("without a key there is nothing to check: the model is saved for later", async () => {

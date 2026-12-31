@@ -28,11 +28,14 @@ import {
   type BriefingErrors,
   type BriefingFieldError,
   type BriefingFileError,
-  briefingDraft,
+  briefingArrived,
+  briefingEdited,
+  briefingForm,
+  briefingLost,
+  briefingRefused,
   briefingRequest,
   briefingUnchanged,
   readBriefingFile,
-  rebaseBriefingDraft,
 } from "./interview-briefing";
 import {
   type BriefingWrite,
@@ -73,7 +76,10 @@ export function InterviewBriefingSection(props: { readonly onForbidden: () => vo
         onRetryTree={org.retry}
         onForbidden={props.onForbidden}
         reloadFailed={query.isError}
-        onRetry={() => void query.refetch()}
+        onReload={async () => {
+          const read = await query.refetch();
+          return read.isError ? undefined : read.data;
+        }}
       />
     );
   if (query.isError)
@@ -93,6 +99,12 @@ export function InterviewBriefingSection(props: { readonly onForbidden: () => vo
   );
 }
 
+const STALE_TEXTS = {
+  other: "saveStale",
+  own: "saveStaleOwn",
+  unread: "saveStaleUnread",
+} as const;
+
 type Done = "saved" | "reset" | { readonly restored: number };
 
 /** A save refused because another admin saved since the draft's version (#428). */
@@ -108,26 +120,28 @@ function BriefingForm(props: {
   readonly onForbidden: () => void;
   /** A background reload failed; the form keeps the draft and offers another try. */
   readonly reloadFailed: boolean;
-  readonly onRetry: () => void;
+  /** Reads the briefing again; `undefined` when that failed. */
+  readonly onReload: () => Promise<InterviewBriefingResponse | undefined>;
 }) {
   const { t, i18n } = useTranslation();
   const { data } = props;
-  const [draft, setDraft] = useState<BriefingDraft>(() => briefingDraft(data.current));
-  // The saved version the draft starts from. When it changes (a reload, a retry after a failed
-  // one, another admin's save), the untouched texts follow, so a save never writes old ones back.
-  const [loaded, setLoaded] = useState(data.current);
-  if (loaded !== data.current) {
-    setLoaded(data.current);
-    setDraft((old) => rebaseBriefingDraft(old, loaded, data.current));
-  }
+  // The rules by which the draft and the version it was made of move are `BriefingForm`'s.
+  const [form, setForm] = useState(() => briefingForm(data.current));
+  if (form.seen !== data.current) setForm((old) => briefingArrived(old, data.current));
+  const { draft, loaded } = form;
+  const setDraft = (change: (old: BriefingDraft) => BriefingDraft) =>
+    setForm((old) => briefingEdited(old, change));
+  const newer =
+    (data.current?.version ?? 0) > (loaded?.version ?? 0) ? data.current?.version : undefined;
   const [errors, setErrors] = useState<BriefingErrors>({ notes: {} });
   const [done, setDone] = useState<Done>();
   /**
-   * The answer to a write of one's own got lost, and what a later save was refused for may be that write (#1020). Nothing is loaded before the server has refused:
-   * the next save would start from what is there then, and what another admin saved meanwhile would be replaced without a word (#428).
+   * Why the server refused the last save: somebody has saved, `own` when that may be a write of one's own whose answer got lost (#1020), `unread` when that
+   * version could not be loaded, so that nothing of it is in the draft.
    */
-  const lost = useRef(false);
-  const [maybeOwn, setMaybeOwn] = useState(false);
+  const [refused, setRefused] = useState<"other" | "own" | "unread">();
+  /** The version is read after a refusal; until then nothing is saved. */
+  const [isSettling, setIsSettling] = useState(false);
   const [fileError, setFileError] = useState<BriefingFileError>();
   const [confirmReset, setConfirmReset] = useState(false);
   const [viewing, setViewing] = useState<number>();
@@ -142,7 +156,7 @@ function BriefingForm(props: {
   const resetButton = useRef<HTMLButtonElement>(null);
   const statusLine = useRef<HTMLSpanElement>(null);
   const number = new Intl.NumberFormat(i18n.resolvedLanguage);
-  const pending = write.isPending;
+  const pending = write.isPending || isSettling;
   /** Whether the last write failed and was a `kind` one: each action shows only its own error. */
   const failed = (kind: BriefingWrite["kind"]) => write.isError && write.variables?.kind === kind;
   const errorText = (error: BriefingFieldError | undefined, max: number) =>
@@ -155,6 +169,7 @@ function BriefingForm(props: {
   const touched = () => {
     setDone(undefined);
     setRemoved(undefined);
+    setRefused(undefined);
     if (write.isError) write.reset();
   };
   const changeBriefing = (briefing: string) => {
@@ -211,24 +226,29 @@ function BriefingForm(props: {
     input: Parameters<typeof write.mutateAsync>[0],
     after: Done,
   ): Promise<boolean> {
+    setRefused(undefined);
     try {
       const result = await write.mutateAsync(input);
-      setDraft(briefingDraft(result.current));
+      setForm(briefingForm(result.current));
       setErrors({ notes: {} });
       setFileError(undefined);
       setDone(after);
-      lost.current = false;
       return true;
     } catch (error) {
       if (isForbidden(error)) props.onForbidden();
-      // Another admin saved meanwhile: the reload brings their texts into the untouched fields.
-      if (isStale(error)) {
-        setMaybeOwn(lost.current);
-        lost.current = false;
-        props.onRetry();
-      } else if (isOutcomeUnknown(error)) lost.current = true;
+      if (isOutcomeUnknown(error)) setForm(briefingLost);
+      if (isStale(error)) await settle(form.isLost ? "own" : "other");
       return false;
     }
+  }
+  /** Another admin saved meanwhile: what is there now comes into the untouched texts, and it is told with it, also when somebody has typed on. */
+  async function settle(by: "own" | "other") {
+    setIsSettling(true);
+    const now = await props.onReload();
+    setIsSettling(false);
+    if (now === undefined) return setRefused("unread");
+    setForm((old) => briefingRefused(old, now.current));
+    setRefused(by);
   }
   function save() {
     if (pending) return;
@@ -243,7 +263,7 @@ function BriefingForm(props: {
       return;
     }
     // The version the draft was edited from: another admin's save since is refused (#428).
-    const body = { ...result.body, baseVersion: data.current?.version ?? null };
+    const body = { ...result.body, baseVersion: loaded?.version ?? null };
     void run({ kind: "save", body }, "saved");
   }
   async function upload(event: ChangeEvent<HTMLInputElement>) {
@@ -285,7 +305,8 @@ function BriefingForm(props: {
     onRemove: removeNote,
   };
   const used = utf8Bytes(draft.briefing);
-  const unchanged = briefingUnchanged(draft, data.current);
+  const unchanged = briefingUnchanged(draft, loaded);
+  const { cameIn } = form;
   const empty =
     data.current === null || (data.current.briefing === "" && data.current.noteCount === 0);
 
@@ -295,10 +316,8 @@ function BriefingForm(props: {
         id={`${id}-section`}
         title={t("admin.aiSettings.briefing.title")}
         lead={
-          data.current !== null && (
-            <Chip>
-              {t("admin.aiSettings.briefing.versionChip", { version: data.current.version })}
-            </Chip>
+          loaded !== null && (
+            <Chip>{t("admin.aiSettings.briefing.versionChip", { version: loaded.version })}</Chip>
           )
         }
         bodyClassName="flex flex-col gap-4 p-[18px]"
@@ -306,7 +325,7 @@ function BriefingForm(props: {
         {props.reloadFailed && (
           <div className="flex flex-col items-start gap-3 text-sm">
             <p role="alert">{t("admin.aiSettings.briefing.reloadError")}</p>
-            <Button onClick={props.onRetry}>{t("admin.aiSettings.retry")}</Button>
+            <Button onClick={() => void props.onReload()}>{t("admin.aiSettings.retry")}</Button>
           </div>
         )}
         <div className="flex flex-col gap-2 text-sm text-text-2">
@@ -452,7 +471,11 @@ function BriefingForm(props: {
           )}
         </div>
         <div className="flex flex-wrap items-center gap-3 border-border border-t pt-4">
-          <Button variant="primary" disabled={pending || unchanged} onClick={save}>
+          <Button
+            variant="primary"
+            disabled={pending || (unchanged && newer === undefined)}
+            onClick={save}
+          >
             {t(pending ? "admin.aiSettings.briefing.saving" : "admin.aiSettings.briefing.save")}
           </Button>
           <Button
@@ -473,27 +496,31 @@ function BriefingForm(props: {
             tabIndex={-1}
             className="text-sm text-text-2 outline-none"
           >
-            {done === undefined
+            {done === undefined && !cameIn
               ? removed === undefined
                 ? ""
                 : t("admin.aiSettings.briefing.removedNote", {
                     name: removed.slice("org:".length),
                   })
-              : done === "saved"
+              : done === "saved" || done === undefined
                 ? t("admin.aiSettings.briefing.saved")
                 : done === "reset"
                   ? t("admin.aiSettings.briefing.resetDone")
                   : t("admin.aiSettings.briefing.restored", { version: done.restored })}
           </span>
         </div>
-        {failed("save") && (
+        {newer !== undefined && !pending && (
+          <p role="status" className="text-sm text-text-2">
+            {t("admin.aiSettings.briefing.newer", { newer })}
+          </p>
+        )}
+        {(refused !== undefined || (failed("save") &&
+            (isOutcomeUnknown(write.error) ? form.isLost : !isStale(write.error)))) && (
           <p role="alert" className="text-error-text text-sm">
             {t(
-              isStale(write.error)
-                ? maybeOwn
-                  ? "admin.aiSettings.briefing.saveStaleOwn"
-                  : "admin.aiSettings.briefing.saveStale"
-                : orUnknown(write.error, "admin.aiSettings.briefing.saveError"),
+              refused === undefined
+                ? orUnknown(write.error, "admin.aiSettings.briefing.saveError")
+                : `admin.aiSettings.briefing.${STALE_TEXTS[refused]}`,
             )}
           </p>
         )}

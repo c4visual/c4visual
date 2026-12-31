@@ -3858,7 +3858,7 @@ export const ROUTES = {
     response: WordImportPictureFile,
     errors: ["document_draft_not_found"],
   },
-  /** Sends the files, the note, the present text and the facts of the model to the provider, and answers at once with `running`: `documentDraft` tells when it is ready or why it failed. `ai_budget_exhausted` and `ai_unavailable`: nothing was sent. `invalid_edit`: a new document without a file. `conflict`: it is being made already. */
+  /** Sends the files, the note, the present text and the facts of the model to the provider, and answers at once with `running`: `documentDraft` tells when it is ready or why it failed. `ai_budget_exhausted` and `ai_unavailable`: nothing was sent. `invalid_edit`: a new document without a file. `conflict`: it is being made already, or it is ready; another one is a new draft. */
   startDocumentDraft: {
     method: "POST",
     path: "/api/v1/document-drafts/:id/start",
