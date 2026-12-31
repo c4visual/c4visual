@@ -848,7 +848,8 @@ export class KnowledgeEntrance {
    * the source says then that it is incomplete.
    *
    * @throws ApiProblem `not_found`, also for a state this person may not look into; `knowledge_state_changed`; `knowledge_answers_changed` when other
-   * answers would hold than the person saw (#943)
+   * answers would hold than the person saw (#943); `knowledge_answers_missing` when the site names another licence and `basis` does not answer it. Where
+   * it names none, a `basis` is refused as `knowledge_state_changed`
    */
   async use(
     principal: Principal,
@@ -883,11 +884,14 @@ export class KnowledgeEntrance {
           "Other answers hold for these files than the ones that were looked at",
         );
       // The basis was named for the licence the site had then. Not `held_for`: that may not be written yet.
-      if (seen.basis === undefined && (await holdsOf(tx, source, state))?.includes("licence"))
+      const asksForBasis = (await holdsOf(tx, source, state))?.includes("licence") === true;
+      if (asksForBasis && seen.basis === undefined)
         throw new ApiProblem(
           "knowledge_answers_missing",
           "The site names another licence: say again on what basis the company keeps a copy",
         );
+      // Nobody was asked, so the person looked at something else: of files the source would say this one, and the confirmation another (#1000).
+      if (!asksForBasis && seen.basis !== undefined) throw changed();
       const answered = {
         ...answersOf(state, source),
         ...(seen.basis === undefined

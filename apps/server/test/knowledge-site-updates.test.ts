@@ -373,6 +373,26 @@ describe("a finished update", () => {
     expect((await w.about()).held).toMatchObject({ for: ["licence"], licenceNow: null });
   });
 
+  test("under the licence it had is not used with another basis (#1000)", async () => {
+    const w = await world();
+    const about = async () => (await w.call(w.expert, "GET", w.id)).json.details;
+    const { basis: before } = (await about()).maintenance;
+    await w.click();
+    // Stopped, so that it waits for an Expert though the licence is the same.
+    await w.fill((await w.state()).id);
+    await w.entrance.end((await w.state()).id, "stopped");
+    await w.updates.run();
+    expect((await w.about()).held?.for ?? []).not.toContain("licence");
+    const { id: state, changedAt, live } = await w.state();
+    const use = (more: object) =>
+      w.call(w.expert, "POST", `${w.id}/state/use`, { state, changedAt, live, ...more });
+    const refused = await use({ basis: { basis: "consent", text: "Mail vom 1. März" } });
+    expect([refused.status, refused.json.code]).toEqual([409, "knowledge_state_changed"]);
+    expect((await about()).maintenance).toMatchObject({ basis: before, open: { id: state } });
+    expect((await use({})).status).toBe(200);
+    expect((await about()).maintenance.basis).toEqual(before);
+  });
+
   test("with new text where a page was once taken out for good waits", async () => {
     const w = await world();
     await w.click();

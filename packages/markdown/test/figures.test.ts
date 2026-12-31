@@ -650,6 +650,55 @@ describe("what a third review tried (#949)", () => {
   });
 });
 
+describe("at the beginning of a heading (#1005)", () => {
+  const outline = (all: string) =>
+    all
+      .split(" | ")
+      .map((one) => `## ${one}\n\nText.`)
+      .join("\n\n");
+
+  test.each([
+    // A capital letter alone is an amount when no section counts with it.
+    ["5.5 A maximum load", "6.5 A maximum load"],
+    ["16 A Sicherung einsetzen", "10 A Sicherung einsetzen"],
+    ["1 Zweck | 2 Sicherung | 5.5 A einstellen", "1 Zweck | 2 Sicherung | 6.5 A einstellen"],
+    ["5.5 K Abstand halten", "6.5 K Abstand halten"],
+    ["5.5 kA prüfen", "6.5 kA prüfen"],
+    ["5.5 MW einstellen", "5.5 mW einstellen"],
+    // A minus with a space behind it.
+    ["- 18 °C lagern", "18 °C lagern"],
+    ["– 18 °C lagern", "18 °C lagern"],
+    ["- 80 °C", "80 °C"],
+    ["− 18 °C lagern", "18 °C lagern"],
+    ["- 18 °C lagern", "- 28 °C lagern"],
+    ["3. - 18 °C lagern", "3. 18 °C lagern"],
+  ])("„%s“ → „%s“ is shown", (before, after) => {
+    expect(found(outline(before), outline(after)).length).toBeGreaterThan(0);
+  });
+
+  test.each([
+    // „A“ as a word: a section that counts with its neighbours, with one more before it.
+    ["2 Basics | 2.1 A short overview", "3 Basics | 3.1 A short overview"],
+    ["2.3 Parts | 2.4 A closer look", "2.4 Parts | 2.5 A closer look"],
+    ["2.1 A short overview | 2.2 Parts", "3.1 A short overview | 3.2 Parts"],
+    ["1 Purpose | 2 A short overview", "1 Purpose | 2 New | 3 A short overview"],
+    ["1. A short overview", "2. A short overview"],
+    ["2.3 A-Säule prüfen", "3.3 A-Säule prüfen"],
+    // The same amount, written in another way.
+    ["- 18 °C lagern", "-18 °C lagern"],
+    ["5.5 A maximum load", "5.5 Ampere maximum load"],
+    // No degrees, no minus.
+    ["– 5 Minuten warten", "5 Minuten warten"],
+    ["Ofen vorheizen – 180 °C", "Ofen vorheizen: 180 °C"],
+  ])("„%s“ → „%s“ says nothing", (before, after) => {
+    expect(found(outline(before), outline(after))).toEqual([]);
+  });
+
+  test("a line of the text may begin with a dash as the sign of a list", () => {
+    expect(found("– 18 °C prüfen", "18 °C prüfen")).toEqual([]);
+  });
+});
+
 describe("two sentences are quoted together only when they stand beside each other (#906)", () => {
   const ONE = "Ab 5.000 EUR das Blatt drucken und der Einkaufsleitung geben.";
   const [FIRST, SECOND] = ["Ab 5.000 EUR das Blatt drucken.", "Es der Einkaufsleitung geben."];

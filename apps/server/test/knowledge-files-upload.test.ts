@@ -233,6 +233,30 @@ test("a PDF that forbids the copy is read only after somebody has confirmed it f
   ]);
 });
 
+test("files are used on the basis that was confirmed for them, and with no other one (#1000)", async () => {
+  const w = await world();
+  await w.open([w.file("a.pdf")]);
+  await w.read("a.pdf", [page(1)]);
+  const {
+    id: state,
+    changedAt,
+    live,
+    answers,
+  } = (await w.call(w.expert, "GET", `${w.id}/state`)).json;
+  const use = (more: object) =>
+    w.call(w.expert, "POST", `${w.id}/state/use`, { state, changedAt, live, answers, ...more });
+  const basis = { basis: "consent", text: "Mail vom 1. März" };
+  // Also not with the very one that holds: nobody asked for it.
+  for (const other of [basis, { basis: ANSWERS.basis, text: ANSWERS.text }])
+    expect((await use({ basis: other })).json.code).toBe("knowledge_state_changed");
+  expect((await w.list()).confirmed).toBeNull();
+  const used = await use({});
+  expect(used.status).toBe(200);
+  const { basis: stored, text } = used.json.details.maintenance.basis;
+  expect((await w.list()).confirmed?.answers).toMatchObject({ basis: stored, text });
+  expect({ basis: stored, text }).toEqual({ basis: ANSWERS.basis, text: ANSWERS.text });
+});
+
 test("title and edition can be corrected, and a file left out, until the state is used", async () => {
   const w = await world();
   await w.open([w.file("a.pdf"), w.file("b.pdf")]);

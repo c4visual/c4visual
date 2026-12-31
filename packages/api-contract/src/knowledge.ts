@@ -658,7 +658,7 @@ export const UseKnowledgeStateRequest = z.strictObject({
   live: z.uuid().nullable(),
   /** `answers` of the state as the person saw them. Without them, or with others than would hold now, a state that has some is not used. */
   answers: KnowledgeHoldingAnswers.optional(),
-  /** The basis again, needed when the site names another licence than before (`KNOWLEDGE_HOLDS`). It holds from the moment the state is in use. */
+  /** The basis again, needed when the site names another licence than before (`KNOWLEDGE_HOLDS`), and refused otherwise. It holds from the moment the state is in use. */
   basis: KnowledgeBasisRequest.optional(),
 });
 
