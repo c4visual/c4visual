@@ -158,7 +158,7 @@ test("files other than those of the tag are named, and so is a tag that is not t
 
 test("CI runs it on pull requests and on main, not in the run a release needs before its tag", () => {
   const ci = read(".github/workflows/ci.yml");
-  const verify = ci.slice(ci.indexOf("\n  verify:\n"), ci.indexOf("\n  server:\n"));
+  const verify = ci.slice(ci.indexOf("\n  verify:\n"), ci.indexOf("\n  web:\n"));
   const step = verify.split("- name: A new version is published before it is merged\n")[1];
   expect(step?.split("\n").slice(0, 2)).toEqual([
     "        if: github.event_name != 'workflow_dispatch' && github.repository == 'c4visual/c4visual'",

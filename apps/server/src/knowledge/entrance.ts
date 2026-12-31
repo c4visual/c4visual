@@ -46,6 +46,7 @@ import type { RecordAudit } from "../write/audit.ts";
 import { countFiles, freshAddress, newAddress, rememberGone } from "./addresses.ts";
 import { closeReport, emptyDictionaryReport, isSeen, storeTables } from "./dictionary.ts";
 import { leaveOutCopies, settleWiki } from "./moved.ts";
+import { timeOfAnswer, timeOfOpening } from "./order.ts";
 import type { PageChecker } from "./page-checker.ts";
 import {
   contentHashOf,
@@ -164,7 +165,7 @@ function requireAnswers({ basis, aiAt }: Pick<SourceRow, "basis" | "aiAt">): voi
 
 /**
  * What a state that comes into use says about its source: the answers given for its files, with who gave them and when. One that somebody gave for the
- * source since then is newer and stays.
+ * source since then is newer and stays. The times say in which order that was (`order.ts`), not what the clock said.
  */
 function answersOf(state: StateRow, source: SourceRow): Partial<SourceRow> {
   const { answers, preparedBy, preparedByName, createdAt } = state;
@@ -326,7 +327,7 @@ export class KnowledgeEntrance {
           report: EMPTY_REPORT,
           dictionary: source.kind === "dictionary" ? emptyDictionaryReport() : null,
           answers: options.answers ?? null,
-          createdAt: now,
+          createdAt: timeOfOpening(now, source),
           changedAt: now,
         })
         .returning({ id: knowledgeStates.id });
@@ -846,7 +847,8 @@ export class KnowledgeEntrance {
    * the source says then that it is incomplete.
    *
    * @throws ApiProblem `not_found`, also for a state this person may not look into; `knowledge_state_changed`; `knowledge_answers_changed` when other
-   * answers would hold than the person saw (#943)
+   * answers would hold than the person saw (#943); `knowledge_answers_missing` when the site names another licence and `basis` does not answer it. Where
+   * it names none, a `basis` is refused as `knowledge_state_changed`
    */
   async use(
     principal: Principal,
@@ -881,17 +883,21 @@ export class KnowledgeEntrance {
           "Other answers hold for these files than the ones that were looked at",
         );
       // The basis was named for the licence the site had then. Not `held_for`: that may not be written yet.
-      if (seen.basis === undefined && (await holdsOf(tx, source, state))?.includes("licence"))
+      const asksForBasis = (await holdsOf(tx, source, state))?.includes("licence") === true;
+      if (asksForBasis && seen.basis === undefined)
         throw new ApiProblem(
           "knowledge_answers_missing",
           "The site names another licence: say again on what basis the company keeps a copy",
         );
+      // Nobody was asked, so the person looked at something else: of files the source would say this one, and the confirmation another (#1000).
+      if (!asksForBasis && seen.basis !== undefined) throw changed();
       const answered = {
         ...answersOf(state, source),
         ...(seen.basis === undefined
           ? {}
           : {
-              ...{ basis: seen.basis.basis, basisText: seen.basis.text, basisAt: this.now() },
+              ...{ basis: seen.basis.basis, basisText: seen.basis.text },
+              basisAt: timeOfAnswer(this.now(), state),
               basisBy: principal.userId,
               basisByName: await nameOf(tx, principal.userId),
             }),

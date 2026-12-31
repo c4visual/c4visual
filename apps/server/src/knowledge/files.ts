@@ -196,6 +196,8 @@ export class KnowledgeFiles {
     principal: Principal,
     source: string,
     { files, stay, ...answers }: OpenKnowledgeFilesRequest,
+    /** Saved together with the state, or not at all. */
+    also?: (tx: Database) => Promise<void>,
   ): Promise<void> {
     const { kind } = await this.source(source);
     if (kind !== "files") throw new ApiProblem("conflict", "The source is none of files");
@@ -228,6 +230,7 @@ export class KnowledgeFiles {
           if (file === undefined) throw new ApiProblem("conflict", "The file is not in use");
           await this.keep(tx, state, file);
         }
+        await also?.(tx);
       },
     );
   }
