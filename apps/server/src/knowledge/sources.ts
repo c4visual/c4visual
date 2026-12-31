@@ -13,6 +13,7 @@ import {
   type KnowledgeAction,
   type KnowledgeChangesQuery,
   type KnowledgeChangesResponse,
+  type KnowledgeFileAnswers,
   type KnowledgeMaintenance,
   type KnowledgePage,
   type KnowledgePageGoneDetails,
@@ -236,24 +237,35 @@ export class KnowledgeSourceService {
   }
 
   /**
-   * What holds for a source, once it is known that these answers are given against it.
+   * What holds for a source once these answers are given for a list that is still to come. A „Nein“ among them holds at once: it does not wait for a file that may never come (#999).
    *
-   * @throws ApiProblem `not_found`; `knowledge_answers_changed`
+   * @throws ApiProblem `not_found`; `knowledge_answers_changed`, and then nothing is saved
    */
-  async heldFor(
+  heldFor(
+    principal: Principal,
+    transport: Transport,
     id: string,
     seen: KnowledgeSeenAnswers | undefined,
-    said: SaidAnswers,
+    said: KnowledgeFileAnswers,
   ): Promise<Required<KnowledgeSeenAnswers>> {
-    const [source] = await this.db.select().from(knowledgeSources).where(present(id));
-    if (source === undefined) throw notFound();
-    const now = answersNow(source);
-    requireSeen(now, seen, said);
-    return now;
+    return this.db.transaction(async (tx) => {
+      const source = await lockSource(tx, id);
+      if (source === undefined) throw notFound();
+      const now = answersNow(source);
+      requireSeen(now, seen, said);
+      if (said.ai) return now;
+      await this.sayNo(tx, principal, transport, id);
+      return { ...now, ai: false };
+    });
   }
 
-  /** „Nein“ on AI within the transaction that prepares something with this answer: both are saved, with the entry in the audit log, or neither is (#999). */
+  /**
+   * „Nein“ on AI within the transaction that prepares something with this answer: both are saved, with the entry in the audit log, or neither is (#999). Where it holds already it is not
+   * said again: the page has said it by itself just before (#1045), and what is prepared has it, too.
+   */
   async sayNo(tx: Database, principal: Principal, transport: Transport, id: string): Promise<void> {
+    const source = await lockSource(tx, id);
+    if (source !== undefined && answersNow(source).ai === false) return;
     await this.write(tx, principal, transport, id, "ai-no", () =>
       this.answerOnAi(tx, principal, id, false),
     );
@@ -267,7 +279,8 @@ export class KnowledgeSourceService {
     seen?: boolean | null,
   ) {
     return {
-      aiAt: await this.answeredAt(tx, id, { ai: seen }, { ai }),
+      // A „Nein“ by itself is never refused.
+      aiAt: await this.answeredAt(tx, id, ai ? { ai: seen } : {}, { ai }),
       ai,
       aiBy: principal.userId,
       aiByName: await nameOf(tx, principal.userId),
