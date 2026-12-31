@@ -15,8 +15,8 @@ import {
 import { App } from "../src/app";
 import { type SignInSearch, signInPlan } from "../src/components/auth/sign-in-page";
 import { createI18n } from "../src/i18n";
-import { ApiRequestError } from "../src/lib/api";
-import { browserNavigation, oidcLoginUrl } from "../src/lib/auth";
+import { ApiRequestError, sessionQuery } from "../src/lib/api";
+import { browserNavigation, oidcLoginUrl, requireSession } from "../src/lib/auth";
 import { guardDrafts, memoryDraftAdapter } from "../src/lib/drafts";
 import { createQueryClient } from "../src/lib/query-client";
 import { createAppRouter } from "../src/router";
@@ -30,6 +30,7 @@ import {
   mockApi,
   OIDC_AND_LOCAL,
   OIDC_ONLY,
+  PUBLIC_DEMO,
   renderApp,
 } from "./helpers";
 import { macrotask, queriesSettled } from "./settle";
@@ -74,6 +75,8 @@ async function loadedPage(before: Rendered, options: Parameters<typeof renderApp
   before.unmount();
   return renderApp({ ...options, session: null, url });
 }
+
+const PUBLIC_DEMO_WITH_ADMIN: AuthMethods = { ...PUBLIC_DEMO, local: true };
 
 const NO_STORAGE = () => {
   throw new Error("no IndexedDB");
@@ -579,6 +582,9 @@ describe("sign out", () => {
     const reload = vi.spyOn(browserNavigation, "reload").mockImplementation(() => {});
     const shown = (persisted: boolean) =>
       window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted }));
+    shown(true);
+    const others = reload.mock.calls.length;
+    reload.mockClear();
     const app = await renderApp();
     const menu = await openAccountMenu(app);
     await app.user.click(within(menu).getByRole("menuitem", { name: "Abmelden" }));
@@ -586,8 +592,8 @@ describe("sign out", () => {
     shown(false);
     expect(reload).not.toHaveBeenCalled();
     shown(true);
-    // Pages that earlier tests have left hear it as well.
-    expect(reload).toHaveBeenCalled();
+    // Pages that earlier tests have left hear it as well: this one is one more.
+    expect(reload).toHaveBeenCalledTimes(others + 1);
   });
 
   test("a failed sign-out is shown in the menu", async () => {
@@ -740,6 +746,7 @@ describe("a page nobody was signed in on never loads the sign-in anew, whatever 
     ["the server fails", { session: 500 }, "Benutzername"],
     ["the company login is there, too", { session: null, methods: OIDC_AND_LOCAL }, "Benutzername"],
     ["the login methods cannot be read", { session: null, methods: 503 }, "Neu laden"],
+    ["a public demo", { session: null, methods: PUBLIC_DEMO_WITH_ADMIN }, "Benutzername"],
     [
       "the browser keeps nothing",
       { session: null, drafts: guardDrafts(NO_STORAGE) },
@@ -768,6 +775,44 @@ describe("a page nobody was signed in on never loads the sign-in anew, whatever 
   });
 });
 
+test.each<readonly [string, Parameters<typeof renderApp>[0], string]>([
+  // The form says so and stays.
+  ["a browser that does not keep the session", { cookieDropped: true }, "/login"],
+  // The session holds all the same, so the page stays.
+  ["a page behind the sign-in that is refused at once", { refs: 401 }, "/r/main/capabilities"],
+])("%s: nothing is loaded anew (#1063)", async (_, options, path) => {
+  const app = await renderApp({ ...options, session: null, url: "/r/main/capabilities" });
+  await signInLocally(app);
+  await waitFor(() => expect(app.queryClient.isMutating()).toBe(0));
+  await queriesSettled(app.queryClient);
+  for (let turn = 0; turn < 10; turn++) await macrotask();
+  expect(currentPath(app.router)).toBe(path);
+  expect(replace).not.toHaveBeenCalled();
+});
+
+test("the person's own sign-in is no use of the page before: the form may be drawn once more while the next page is loaded (#1063)", async () => {
+  const app = await renderApp({ session: null, url: "/login" });
+  app.queryClient.setQueryData(sessionQuery.queryKey, ADMIN_SESSION);
+  await requireSession(app.queryClient, "/r/main/capabilities");
+  // As the language of the workspace does, which comes with the session.
+  await act(() => app.i18n.changeLanguage("en"));
+  expect(screen.getByLabelText("Username")).toBeTruthy();
+  await queriesSettled(app.queryClient);
+  expect(replace).not.toHaveBeenCalled();
+});
+
+test("a server that says nothing more keeps nobody signed in at the company (#1063)", async () => {
+  const endSessionUrl = "https://login.example.com/logout?id_token_hint=t";
+  const app = await renderApp({ methods: OIDC_ONLY, logout: () => json(200, { endSessionUrl }) });
+  const menu = await openAccountMenu(app);
+  const answered = globalThis.fetch;
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) =>
+    url === "/api/v1/identity" ? new Promise(() => {}) : answered(url, init),
+  );
+  await app.user.click(within(menu).getByRole("menuitem", { name: "Abmelden" }));
+  await waitFor(() => expect(assign.mock.calls).toEqual([[endSessionUrl]]));
+});
+
 test("the admin's own way in stays through the load, also beside a company login", async () => {
   const app = await renderApp({ methods: OIDC_AND_LOCAL, routes: () => undefined });
   const href = "/login?method=local&returnTo=%2Fr%2Fmain%2Fcapabilities";
@@ -787,7 +832,7 @@ test("a storage of the browser that never answers holds up no sign-out", async (
   onTestFinished(() => void vi.useRealTimers());
   await app.user.click(within(menu).getByRole("menuitem", { name: "Abmelden" }));
   await screen.findByRole("heading", { level: 1, name: "Anmelden" });
-  await vi.advanceTimersByTimeAsync(1000);
+  await vi.advanceTimersByTimeAsync(5000);
   await waitFor(() => expect(replace.mock.calls).toEqual([["/login?signedOut=true"]]));
 });
 

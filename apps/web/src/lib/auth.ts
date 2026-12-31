@@ -60,20 +60,25 @@ const used = new WeakSet<QueryClient>();
 export const isUsedPage = (queryClient: QueryClient): boolean => used.has(queryClient);
 
 /** Leaves this page for good. The browser may bring it back out of its memory („Zurück“) with all that went on in it: then it loads itself anew. */
-function leaveForGood(leave: () => void): void {
+export function leaveForGood(leave: () => void): void {
   window.addEventListener("pageshow", ({ persisted }) => {
     if (persisted) browserNavigation.reload();
   });
   leave();
 }
 
-/** Waits for the drafts in this browser, a second at most: a storage that never answers must keep nobody from signing out or in. */
-const settled = (drafts: Promise<unknown>) =>
-  Promise.race([drafts, new Promise((resolve) => setTimeout(resolve, 1000))]);
+/** Waits for the drafts in this browser, but not for ever: a storage that never answers must keep nobody from signing out or in. */
+const settled = (drafts: Promise<unknown>, atMostMs: number) =>
+  Promise.race([drafts, new Promise((resolve) => setTimeout(resolve, atMostMs))]);
 
-/** Loads the sign-in page anew at `href`, once the page before it has put its drafts away: a read waits for the writes before it. */
-export async function loadSignIn(drafts: Drafts, href: string): Promise<void> {
-  await settled(drafts.list(""));
+/** Loads the sign-in page anew at `href`, once the page before it has put its drafts away: a read waits for the writes before it. `signal`: nobody wants it any more. */
+export async function loadSignIn(
+  drafts: Drafts,
+  href: string,
+  signal?: AbortSignal,
+): Promise<void> {
+  await settled(drafts.list(""), 1000);
+  if (signal?.aborted) return;
   leaveForGood(() => browserNavigation.replace(href));
 }
 
@@ -306,11 +311,11 @@ export function useLogout() {
         replace: true,
         ignoreBlocker: true,
       });
-      if (user !== undefined) await settled(drafts.forget(user));
+      if (user !== undefined) await settled(drafts.forget(user), 5000);
       dropUserQueries(queryClient);
-      const reset = queryClient.resetQueries({ queryKey: sessionQuery.queryKey });
+      // Empty at once. The read that follows is not waited for: a server that does not answer it would leave the person signed in at the IdP.
+      void queryClient.resetQueries({ queryKey: sessionQuery.queryKey });
       if (answer === undefined) return loadSignIn(drafts, router.state.location.href);
-      await reset;
       leaveForGood(() => browserNavigation.assign(answer.endSessionUrl));
     },
   });

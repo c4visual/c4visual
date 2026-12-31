@@ -44,9 +44,10 @@
   backslashes or control characters, never `/login`; else `/`), the one the server uses.
 - **A page somebody was signed in on never shows the form** (`isUsedPage`, `loadSignIn` in `lib/auth.ts`, #1063). A request carries the session of now, so whatever goes on in a page
   after its person has left (a loop of requests, files kept outside React, an answer that is still to come and opens a page) would go on for the next one. A company login leaves the page anyway; for the local form
-  `/login` is loaded really before the form shows, after a sign-out and after a session that ended, whoever signs in then. So nothing else in the app has to think of it. The two guards mark the page as used; the load waits
-  for the drafts that are being written, at most a second. A page the browser brings back out of its memory („Zurück“) loads itself anew. The pages that hold an ended session (`held-session.ts`) never open `/login`
-  themselves and stay as they are. What this does not see: somebody else who signs in in a second tab of the same browser, until the page reads the session again. jsdom does not navigate: tests look at
+  `/login` is loaded really before the form shows, after a sign-out and after a session that ended, whoever signs in then. So nothing else in the app has to think of it. The two guards mark the page as used, and the
+  sign-in page asks once, as it is entered: else the person's own sign-in would count. The load waits for the drafts that are being written, at most a second (a sign-out for their removal, at most five). A page
+  the browser brings back out of its memory („Zurück“) after that loads itself anew. The process editor, which holds an ended session (`held-session.ts`), does not go to `/login` by itself; the other pages do, as
+  before, and rely on their drafts. What this does not see: somebody else who signs in in a second tab of the same browser, until the page reads the session again. jsdom does not navigate: tests look at
   `browserNavigation.replace` and render the next page themselves (`loadedPage`); `e2e/demo-case/two-people.spec.ts` has two people on one page of a real browser.
 - **Sign-out** (avatar menu, no-access page): a page with unsaved work (the editor's and the
   process editor's `SignOutGuard`, the interview answer's) asks first, before the session ends; staying changes nothing. Then

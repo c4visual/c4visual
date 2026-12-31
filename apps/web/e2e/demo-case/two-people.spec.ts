@@ -69,6 +69,7 @@ async function playUpload(page: Page) {
     const method = request.method();
     if (method === "GET" && pathname.endsWith("/knowledge/sources")) {
       const answer = await route.fetch();
+      if (!answer.ok()) return route.fulfill({ response: answer });
       const listed = KnowledgeSourcesResponse.parse(await answer.json());
       return route.fulfill({ response: answer, json: { ...listed, container: true } });
     }
@@ -76,7 +77,7 @@ async function playUpload(page: Page) {
       if (method === "POST") isOpen = true;
       else if (isOpen) asked.push("list");
       const answer = await route.fetch({ method: "GET", postData: null });
-      if (!isOpen) return route.fulfill({ response: answer });
+      if (!isOpen || !answer.ok()) return route.fulfill({ response: answer });
       const now = KnowledgeFilesResponse.parse(await answer.json());
       const open: KnowledgeFilesResponse["open"] = {
         ...{ state: STATE, changedAt: "2026-12-31T08:00:00.000Z", live: null, fallingAway: [] },

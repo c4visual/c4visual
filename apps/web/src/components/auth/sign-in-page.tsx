@@ -19,6 +19,7 @@ import { ApiRequestError, isOutcomeUnknown } from "../../lib/api";
 import {
   browserNavigation,
   isUsedPage,
+  leaveForGood,
   loadSignIn,
   oidcLoginUrl,
   SessionNotKeptError,
@@ -114,16 +115,23 @@ export function SignInPage({ search }: { readonly search: SignInSearch }) {
   const oidcUrl = plan?.oidc == null ? undefined : oidcLoginUrl(plan.oidc, returnTo);
   const redirect = plan?.redirect === true && oidcUrl !== undefined ? oidcUrl : undefined;
 
-  useEffect(() => {
-    if (redirect !== undefined) browserNavigation.replace(redirect);
-  }, [redirect]);
-
   const router = useRouter();
   const drafts = useDrafts();
-  const isUsed = isUsedPage(useQueryClient());
+  const queryClient = useQueryClient();
+  // As the page was entered: whoever signs in here has not used it before, though it is still on the screen while the next one is loaded.
+  const [isUsed] = useState(() => isUsedPage(queryClient));
+  useEffect(() => {
+    if (redirect === undefined) return;
+    const leave = () => browserNavigation.replace(redirect);
+    if (isUsed) leaveForGood(leave);
+    else leave();
+  }, [redirect, isUsed]);
   const loads = isUsed && plan !== undefined && redirect === undefined && search.signedOut !== true;
   useEffect(() => {
-    if (loads) void loadSignIn(drafts, router.state.location.href);
+    if (!loads) return;
+    const stay = new AbortController();
+    void loadSignIn(drafts, router.state.location.href, stay.signal);
+    return () => stay.abort();
   }, [loads, drafts, router]);
 
   let content: ReactNode;
