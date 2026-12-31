@@ -8573,8 +8573,8 @@
       "failed": "That did not work. The other proposals are still marked.",
       "forbidden": "You do not have the rights for this.",
       "mark": "Mark proposal #{{number}}",
-      "moved_one": "{{numbers}} has changed since you marked it and is not accepted with the others. Look at it again and mark it anew.",
-      "moved_other": "{{numbers}} have changed since you marked them and are not accepted with the others. Look at them again and mark them anew.",
+      "moved_one": "{{numbers}} has changed since you marked it and is not accepted with the others. Please look at it again.",
+      "moved_other": "{{numbers}} have changed since you marked them and are not accepted with the others. Please look at them again.",
       "network": "The connection to the server broke. The list shows what has been accepted; the other proposals are still marked.",
       "none": "Mark proposals to accept them together.",
       "origin": "Word import",
@@ -10886,7 +10886,7 @@
       "unnamedStep": "step without a name"
     },
     "revised": {
-      "other": "The text is another one since you saw it here. Please read it again.",
+      "other": "The document, or what it describes, has changed since you last saw it. Please read it again.",
       "outdated": "The document, or what it describes, has just changed. Read it again.",
       "step": {
         "again": "The step changed once more after that. The document says what changed.",

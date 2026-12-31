@@ -288,6 +288,36 @@ describe("the proposals of one Word import", () => {
     expect(merges[0]?.proposals.map(({ expectedHead }) => expectedHead)[1]).toBe("f".repeat(40));
   });
 
+  test("the question closes with its last mark, and does not come back with a new one (#1046)", async () => {
+    const list = [...LIST];
+    const { queryClient, user, merges } = await app(() => json(500, {}), "expert", undefined, list);
+    await screen.findByRole("link", { name: "Dokumente 21" });
+    await user.click(screen.getByRole("checkbox", { name: "Vorschlag #22 markieren" }));
+    await user.click(screen.getByRole("button", { name: "1 Vorschlag übernehmen" }));
+    await screen.findByRole("dialog");
+    list[1] = item(22, { head: "f".repeat(40) });
+    await act(() => queryClient.invalidateQueries());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() =>
+      expect(document.activeElement?.textContent).toMatch(/^#22 hat sich geändert/),
+    );
+    await user.click(screen.getByRole("checkbox", { name: "Vorschlag #22 markieren" }));
+    await screen.findByRole("button", { name: "1 Vorschlag übernehmen" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(merges).toEqual([]);
+  });
+
+  test("a marked one that holds more than documents by now is named as well", async () => {
+    const list = [...LIST];
+    const { queryClient, user } = await app(() => json(500, {}), "expert", undefined, list);
+    await screen.findByRole("link", { name: "Dokumente 21" });
+    await user.click(screen.getByRole("checkbox", { name: /^Alle markieren/ }));
+    list[1] = item(22, { head: "f".repeat(40), documentsOnly: undefined });
+    await act(() => queryClient.invalidateQueries());
+    await shown(() => screen.queryByText(/^#22 hat sich geändert, seit Sie ihn markiert haben/));
+    expect([21, 22, 23].map(isMarked)).toEqual([true, undefined, true]);
+  });
+
   test("the list without the filter offers no marks", async () => {
     await app(() => json(500, {}), "expert", "/r/main/review");
     await screen.findByRole("link", { name: "Dokumente 21" });

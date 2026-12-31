@@ -27,6 +27,7 @@ import {
   refsQuery,
   useSession,
 } from "../../lib/api";
+import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
 import { notApproved } from "./document-review";
 import { TakenOverNote } from "./proposal-action-dialogs";
@@ -87,9 +88,14 @@ export function useImportMerge(
       ),
     [offers, chosen],
   );
+  // Also one that holds more than documents by now, and has no mark any more.
   const moved = useMemo(
-    () => offers.filter(({ number, head }) => (chosen.get(number) ?? head) !== head),
-    [offers, chosen],
+    () =>
+      proposals.filter(
+        ({ number, head, status, import: of }) =>
+          may && status === "open" && of === wordImport && (chosen.get(number) ?? head) !== head,
+      ),
+    [may, wordImport, proposals, chosen],
   );
   const mark = (numbers: readonly number[], on: boolean) => {
     const next = new Map(chosen);
@@ -226,7 +232,10 @@ export function ImportMergeBar(props: {
   const { locale } = useLocale();
   const [asking, setAsking] = useState(false);
   const cancel = useRef<HTMLButtonElement>(null);
+  const place = useRef<HTMLSpanElement>(null);
   const count = merge.marked.size;
+  // Nothing is left to ask about, and marking one again is no click on the button.
+  if (asking && count === 0) setAsking(false);
   if (merge.pending !== undefined) {
     return (
       <span role="status" className="text-[13px] text-text-2">
@@ -234,17 +243,23 @@ export function ImportMergeBar(props: {
       </span>
     );
   }
-  const moved = merge.moved.length > 0 && (
-    <span role="status" className="text-[13px] text-text-2">
-      {t("proposals.import.moved", {
-        count: merge.moved.length,
-        numbers: new Intl.ListFormat(locale).format(merge.moved.map(({ number }) => `#${number}`)),
-      })}
-    </span>
-  );
+  const moved =
+    merge.moved.length > 0 &&
+    t("proposals.import.moved", {
+      count: merge.moved.length,
+      numbers: new Intl.ListFormat(locale).format(merge.moved.map(({ number }) => `#${number}`)),
+    });
   return (
     <>
-      {moved}
+      {/* There from the start, or its text is not read out. */}
+      <span
+        ref={place}
+        role="status"
+        tabIndex={-1}
+        className={cn("text-[13px] text-text-2 outline-none", !moved && "sr-only")}
+      >
+        {moved}
+      </span>
       {count === 0 ? (
         <span className="text-[13px] text-text-3">{t("proposals.import.none")}</span>
       ) : (
@@ -259,6 +274,12 @@ export function ImportMergeBar(props: {
             event.preventDefault();
             cancel.current?.focus();
           }}
+          onCloseAutoFocus={(event) => {
+            // The button that opened it is gone with the last mark.
+            if (count > 0) return;
+            event.preventDefault();
+            place.current?.focus();
+          }}
         >
           <div className="border-border border-b px-[18px] py-3.5">
             <DialogTitle>
@@ -266,9 +287,9 @@ export function ImportMergeBar(props: {
             </DialogTitle>
             <DialogDescription className="mt-1">
               {t("proposals.import.dialogText")}
+              {moved && <span className="mt-2 block">{moved}</span>}
             </DialogDescription>
           </div>
-          {moved && <div className="px-[18px] pt-4">{moved}</div>}
           {merge.takenOver.length > 0 && (
             <div className="px-[18px] py-4">
               <TakenOverNote departments={merge.takenOver.map(props.departmentName)} />

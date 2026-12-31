@@ -9,9 +9,10 @@ import type {
 } from "@c4visual/api-contract";
 import { compile } from "@c4visual/engine";
 import { documentFileOf } from "@c4visual/model";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 import { DOCUMENT_SEARCH_DELAY_MS } from "../src/features/documents/document-search";
+import { seenStanding } from "../src/features/documents/seen-standing";
 import { type ApiRequest, json, pasteInto, renderApp, session } from "./helpers";
 import { macrotask } from "./settle";
 
@@ -315,6 +316,40 @@ test("a refusal says that something changed, and the page shows it", async () =>
   });
   await user.click(await screen.findByRole("button", { name: "Gilt weiterhin" }));
   expect(await screen.findByText(/haben sich geändert, während die Seite offen war/)).toBeTruthy();
+});
+
+test("a text that is loaded over the one being read says so, and „Zu erledigen“ is not told that it was seen (#1046)", async () => {
+  const given: { confirm: string | null; changes: DocumentStanding["changes"] } = {
+    changes: SYSTEM,
+    confirm: "seal",
+  };
+  const { clicked, queryClient, user } = await open({ standing: given });
+  const seen = () => seenStanding(queryClient, "main", KEY);
+  const text = /haben sich geändert, während die Seite offen war/;
+  await screen.findByRole("button", { name: "Gilt weiterhin" });
+  await waitFor(() => expect(seen()).toBe("seal"));
+  // Loaded again, and nothing is different.
+  await act(() => queryClient.invalidateQueries());
+  expect(screen.queryByText(text)).toBeNull();
+  given.confirm = "other";
+  await act(() => queryClient.invalidateQueries());
+  expect((await screen.findByText(text)).getAttribute("role")).toBe("status");
+  expect(seen()).toBe("seal");
+  // Told, it can be confirmed here.
+  await user.click(screen.getByRole("button", { name: "Gilt weiterhin" }));
+  await waitFor(() => expect(clicked()).toEqual({ confirm: "other" }));
+});
+
+test("a page that opens with an older text counts the one of its first answer as seen, and says that it changed", async () => {
+  const given = { changes: SYSTEM, confirm: "seal" };
+  const { queryClient, router } = await open({ standing: given });
+  await screen.findByRole("button", { name: "Gilt weiterhin" });
+  await router.navigate({ to: "/r/$ref/instructions", params: { ref: "main" } });
+  await waitFor(() => expect(standing()).toBeNull());
+  given.confirm = "other";
+  await router.navigate({ to: "/r/$ref/e/documents/$key", params: { ref: "main", key: KEY } });
+  await screen.findByText(/haben sich geändert, während die Seite offen war/);
+  await waitFor(() => expect(seenStanding(queryClient, "main", KEY)).toBe("other"));
 });
 
 test("a text taken over can be confirmed without a change; a department without a Key-User says so", async () => {

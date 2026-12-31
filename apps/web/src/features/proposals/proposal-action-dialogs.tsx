@@ -5,7 +5,7 @@ import {
   ROUTES,
 } from "@c4visual/api-contract";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useId, useRef, useState } from "react";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
@@ -390,6 +390,11 @@ export function EditTextsDialog(props: DialogProps) {
     "edit",
   );
   const titleProblem = submitted && !validTitle(texts.title);
+  const note = useRef<HTMLDivElement>(null);
+  // Away from the field: a second Enter must not replace what has not been read.
+  useEffect(() => {
+    if (Object.keys(overtaken).length > 0) note.current?.focus();
+  }, [overtaken]);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setSubmitted(true);
@@ -454,7 +459,12 @@ export function EditTextsDialog(props: DialogProps) {
               />
             </div>
             {Object.keys(overtaken).length > 0 && (
-              <div role="alert" className={cn(NOTE, "flex flex-col gap-1.5")}>
+              <div
+                ref={note}
+                role="alert"
+                tabIndex={-1}
+                className={cn(NOTE, "flex flex-col gap-1.5")}
+              >
                 {(["title", "description"] as const).map((field) => {
                   const text = overtaken[field];
                   return (
@@ -477,7 +487,13 @@ export function EditTextsDialog(props: DialogProps) {
           </div>
           <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
             <Button onClick={action.close}>{t("proposals.actions.cancel")}</Button>
-            <Button type="submit" variant="primary" disabled={action.pending}>
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={action.pending}
+              // The second half of a double click is no answer to what the first one showed.
+              onClick={(event) => event.detail > 1 && event.preventDefault()}
+            >
               {action.pending
                 ? t("proposals.actions.edit.pending")
                 : t("proposals.actions.edit.confirm")}

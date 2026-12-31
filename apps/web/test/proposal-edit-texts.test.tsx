@@ -119,6 +119,24 @@ describe("somebody else saves while the dialog is open, and the page loads it (#
     ]);
   });
 
+  test("a double click and a second Enter do not replace what was only just shown", async () => {
+    const { server, user, queryClient } = await open(EXPERT);
+    const dialog = await openDialog(user);
+    await user.type(dialog.title, " neu");
+    await load(queryClient, { title: "Anderer Titel" });
+    await user.dblClick(dialog.save);
+    const note = await within(dialog.dialog).findByRole("alert");
+    expect(server.writes).toEqual([]);
+    await load(queryClient, { title: "Noch ein Titel" });
+    await user.type(dialog.title, "{Enter}{Enter}");
+    await waitFor(() => expect(note.textContent).toContain("Noch ein Titel"));
+    expect(document.activeElement).toBe(note);
+    await user.keyboard("{Enter}");
+    expect(server.writes).toEqual([]);
+    await user.click(dialog.save);
+    await waitFor(() => expect(server.writes).toHaveLength(1));
+  });
+
   test("the same change by both is none to ask about", async () => {
     const { server, user, queryClient } = await open(EXPERT);
     const dialog = await openDialog(user);

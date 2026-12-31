@@ -16,7 +16,7 @@ import type { CompanyModel, ModelDocument } from "@c4visual/model";
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { HistoryIcon } from "lucide-react";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { useLocale } from "../../i18n/use-locale";
@@ -146,6 +146,8 @@ export function StandingNote(props: {
   readonly model: Pick<CompanyModel, "propertyScales">;
   readonly answer: Answer;
   readonly page?: boolean;
+  /** Whether the answer is no longer being asked for. */
+  readonly settled?: boolean;
 }) {
   const { t } = useTranslation();
   const pt = usePlainT();
@@ -163,10 +165,18 @@ export function StandingNote(props: {
   const box = useRef<HTMLDivElement>(null);
   const click = useConfirmation(currentRef, document, () => box.current?.focus());
   const queryClient = useQueryClient();
+  // The page loads itself again, with another text under the eyes of whoever reads it: said, before it is confirmed (#1046).
+  const [first] = useState(confirm);
+  const isOther = confirm !== null && confirm !== first;
+  // What the page was opened with, up to its first answer, is what „Zu erledigen“ may confirm; what came later is not.
+  const [opened, setOpened] = useState({ confirm, settled: props.settled ?? true });
+  if (!opened.settled && (props.settled || opened.confirm !== confirm)) {
+    setOpened({ confirm, settled: props.settled ?? true });
+  }
+  const isRead = page && confirm !== null && confirm === opened.confirm;
   useEffect(() => {
-    // The text stands below: from here on it is the one „Zu erledigen“ may confirm.
-    if (page && confirm !== null) seesStanding(queryClient, currentRef, document.key, confirm);
-  }, [page, queryClient, currentRef, document.key, confirm]);
+    if (isRead) seesStanding(queryClient, currentRef, document.key, confirm);
+  }, [isRead, queryClient, currentRef, document.key, confirm]);
   if (approval === null) return null;
   const since = {
     at: (confirmation ?? approval).at,
@@ -236,7 +246,10 @@ export function StandingNote(props: {
         </div>
       )}
       {/* Said also once the button is gone, since the text may not be confirmable any more. */}
-      <p role="status" className={cn("text-danger-text", !click.isError && "sr-only")}>
+      <p
+        role="status"
+        className={cn("text-danger-text", !click.isError && !(offered && isOther) && "sr-only")}
+      >
         {click.isError
           ? t(
               isOutcomeUnknown(click.error)
@@ -245,9 +258,11 @@ export function StandingNote(props: {
                   ? "documents.standing.outdated"
                   : "documents.standing.failed",
             )
-          : click.isSuccess
-            ? t("documents.standing.done")
-            : ""}
+          : offered && isOther
+            ? t("documents.standing.outdated")
+            : click.isSuccess
+              ? t("documents.standing.done")
+              : ""}
       </p>
     </div>
   );

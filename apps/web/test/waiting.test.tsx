@@ -216,7 +216,7 @@ describe("Mein Bereich", () => {
 
   describe("a text that became another one after it was seen here (#1046)", () => {
     const REVISED = EVERYTHING.filter(({ kind }) => kind === "revised");
-    const OTHER = /Der Text ist ein anderer, seit Sie ihn hier gesehen haben\. Lesen Sie ihn/;
+    const OTHER = /hat sich geändert, seit Sie es zuletzt gesehen haben\. Lesen Sie es/;
     const button = { name: "Gilt weiterhin: Ware scannen" } as const;
 
     test("the row says so, and it is not confirmed from the list", async () => {
