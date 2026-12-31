@@ -58,6 +58,9 @@ who answered on what basis a copy is kept.
 - **`knowledge_confirmations`** says who used which files on what answers, one row for each use, for as long as the source is there.
 - **What holds, is shown and is written down is one thing** (#943): `holdingAnswers` (`entrance.ts`), the newer of what was said for the files and for the source since. `GET …/state` names it (`answers`, also of a dictionary), `use` gets back what the person saw and refuses with `knowledge_answers_changed`
   when others hold by then, or when the page says none, as one of 0.6.5 does. The holder of the rights has no time of its own: a change at the source goes into the open state's answers (`nameHolder`). A wiki brings no answers.
+- **Which came first says the lock, never the clock** (#997, `order.ts`): whoever answers a question of the source and whoever opens a state takes the source's row first, and only then chooses the time that is stored, later than what is there (`timeOfAnswer`, `timeOfOpening`). **Such a time may be ahead of the clock:** two
+  changes fall into one millisecond, or the clock was set back. Never put `now()` there instead, or a "no" for the AI loses against the "yes" it came after. Nothing else writes `basisAt`, `aiAt` or a state's `createdAt` (`knowledge-order.test.ts` looks for others); `changedAt` is the real time, for the tidying, and no answer moves it. A state of
+  0.6.6 keeps the times it has, and 0.6.6 reads those of today with the same rule.
 - **What names a page** (`placeOf`): `<file>#<number>` for a page, slide or chapter, `<file>/<path>` for a page or folder of a zip, so a name of a file has no `/` and does not end with `#12`. Only the second is a name that
   holds in the next edition (`isNamed`, `addresses.ts`). `original` says page, slide or path; a chapter has only its file.
 - **A file that stays** (`keep`) is carried over inside the transaction that opens the state, as `stays` of a batch (`entrance.carry`): the same page rows, with their address, pictures and day. Its row is `read` without a `total`, which no reader gave: that is
@@ -93,7 +96,8 @@ twice the disk (#658).
   stopped: half a list would look like a whole one. The page learns why from `maintenance.failed`.
 - The key of a table is made of database, schema and name as written, so two that differ in upper and lower case are two tables, and the address survives a new upload. Only the search folds.
 - `placeDictionaryFile` answers before a byte is sent and confirms both answers for this very file: they wait on the state (`answers`) and become the source's with `use`, or a "yes" would open the
-  old list; only a "no" on AI holds at once. The bytes go the way of every file (`routes/knowledge-uploads.ts`), and the state opens when they begin to come.
+  old list; only a "no" on AI holds at once. **For files** it is saved in the transaction that opens the state, with its entry in the audit log: both or neither (`sayNo`, #999). **For a dictionary it comes first,** in a transaction of its own (`before` of the place): the state opens only with the first bytes, and a "no" must not wait for a file that may never come.
+  When it fails there is no place, and the next request need not wait for one. The bytes go the way of every file (`routes/knowledge-uploads.ts`), and the state opens when they begin to come.
 - **Search** (`dictionary-search.ts`) reads every table of the state through, its names and descriptions as one text each, for parts of names and words of descriptions: exact names first, then beginnings, parts and descriptions. From three letters
   on, below that whole names; several words all have to be in the table, short ones too. #665 calls this search and indexes no dictionary again. An index with a vocabulary of all names was built first and thrown away: slower, larger, and it had to stop at 500 names a
   word, so that tables were missing without a word about it.

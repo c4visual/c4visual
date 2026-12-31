@@ -9,8 +9,9 @@ import {
   KnowledgeJobOffer,
 } from "@c4visual/api-contract";
 import { sql } from "drizzle-orm";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { KnowledgeFiles } from "../src/knowledge/files.ts";
+import { KnowledgeSourceService } from "../src/knowledge/sources.ts";
 import { KnowledgeTidy } from "../src/knowledge/tidy.ts";
 import { buildInfo } from "../src/version.ts";
 import * as files from "./fixtures/pictures.ts";
@@ -1500,4 +1501,91 @@ test("while a file is read anew nothing is marked and nothing compared; what com
   // And one that says what is in use changes nothing any more.
   await w.read("a.pdf", [page(1), page(2)]);
   expect((await marks()).top).toBeUndefined();
+});
+
+describe("a „Nein“ on AI is saved with what it is said for (#999)", () => {
+  const LIST = { basis: "own-database", text: "Auszug vom Dezember" } as const;
+  /** Files in use with „Ja“, an empty dictionary with „Ja“, and what the audit log says of them. */
+  async function world999() {
+    const w = await world();
+    await w.open([w.file("a.pdf")]);
+    await w.read("a.pdf", [page(1)]);
+    expect((await w.use(w.id)).status).toBe(200);
+    const tables = (await w.source("Tabellen", "element:erp", "dictionary")).id;
+    expect((await w.call(w.expert, "PUT", `${tables}/ai`, { ai: true })).status).toBe(200);
+    const says = async (id: string) => (await w.call(w.expert, "GET", id)).json;
+    const place = (ai: boolean, bytes = 4) =>
+      w.call(w.expert, "POST", `${tables}/dictionary`, { ...LIST, ai, bytes });
+    const admin = await sessionFor(w.server, [{ role: "admin" }]);
+    const nos = async () => {
+      const { json } = await w.call(admin, "GET", "/api/v1/admin/audit?kind=knowledge&limit=100");
+      const events = json.events as { knowledgeSource: { action: string } }[];
+      return events.filter(({ knowledgeSource: { action } }) => action === "ai-no").length;
+    };
+    return { ...w, tables, says, listPlace: place, nos };
+  }
+  /** The entry in the audit log is the last thing that is saved: when it fails, all of it has to go. */
+  const failOnce = () =>
+    vi
+      .spyOn(KnowledgeSourceService.prototype as unknown as { record(): Promise<void> }, "record")
+      .mockRejectedValueOnce(new Error("the connection is gone"));
+
+  test("files: both or neither, and the same can be done again", async () => {
+    const w = await world999();
+    const before = await w.nos();
+    const spy = failOnce();
+    expect((await w.open([w.file("b.pdf")], w.expert, { ai: false })).status).toBe(500);
+    spy.mockRestore();
+    expect([(await w.says(w.id)).ai, (await w.list()).open, await w.nos()]).toEqual([
+      ...[true, null, before],
+    ]);
+    expect((await w.open([w.file("b.pdf")], w.expert, { ai: false })).status).toBe(201);
+    expect([(await w.says(w.id)).ai, (await w.list()).open?.answers.ai, await w.nos()]).toEqual([
+      ...[false, false, before + 1],
+    ]);
+  });
+
+  test("files that cannot be prepared say nothing, and a „Ja“ holds only once they are used", async () => {
+    const w = await world999();
+    const before = await w.nos();
+    const stay = ["gibt-es-nicht.pdf"];
+    expect((await w.open([], w.expert, { ai: false, stay })).status).toBe(409);
+    expect([(await w.says(w.id)).ai, await w.nos()]).toEqual([true, before]);
+    expect((await w.call(w.expert, "PUT", `${w.id}/ai`, { ai: false })).status).toBe(200);
+    expect((await w.open([w.file("b.pdf")], w.expert, { ai: true })).status).toBe(201);
+    expect((await w.says(w.id)).ai).toBe(false);
+  });
+
+  test("a dictionary: the „Nein“ is saved first, and stands also when the file never comes", async () => {
+    const w = await world999();
+    const before = await w.nos();
+    expect((await w.listPlace(false)).status).toBe(201);
+    const { ai, details } = await w.says(w.tables);
+    expect([ai, details.maintenance.open, await w.nos()]).toEqual([false, null, before + 1]);
+  });
+
+  test("a dictionary: without the „Nein“ there is no place, and the next one need not wait for it", async () => {
+    const w = await world999();
+    const before = await w.nos();
+    const spy = failOnce();
+    expect((await w.listPlace(false)).status).toBe(500);
+    spy.mockRestore();
+    expect([(await w.says(w.tables)).ai, await w.nos()]).toEqual([true, before]);
+    expect((await w.listPlace(false)).status).toBe(201);
+    expect((await w.says(w.tables)).ai).toBe(false);
+  });
+
+  test("a dictionary: what is refused says nothing, and neither does a „Ja“ before the list is used", async () => {
+    const w = await world999();
+    const before = await w.nos();
+    expect((await w.listPlace(false, 2 ** 40)).status).toBe(413);
+    // Somebody else's file is on its way.
+    const other = await w.another();
+    await w.open([w.file("b.pdf")], other);
+    const row = (await w.list(other)).open?.files[0]?.id;
+    const body = { bytes: BYTES.length, pictures: true, copyConfirmed: false };
+    expect((await w.call(other, "POST", `${w.id}/files/${row}/place`, body)).status).toBe(201);
+    expect((await w.listPlace(false)).json.code).toBe("knowledge_busy");
+    expect([(await w.says(w.tables)).ai, await w.nos()]).toEqual([true, before]);
+  });
 });

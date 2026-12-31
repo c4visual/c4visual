@@ -33,6 +33,8 @@ export interface FilePlace {
    * upload, and no job begins.
    */
   readonly subject?: string | (() => Promise<string>);
+  /** Runs when nothing speaks against the place any more, and before anybody has it: when it fails, there is none, and the next one need not wait. */
+  readonly before?: () => Promise<unknown>;
   /** The person, whose place nobody else can use. */
   readonly by: string | null;
   /** What it is for, as {@link FilePassages.release} names it: the state and the file. */
@@ -112,6 +114,7 @@ export class FilePassages {
         this.#leave(passage.id);
         return { none };
       }
+      await file.before?.();
     } catch (error) {
       this.#leave(passage.id);
       throw error;
