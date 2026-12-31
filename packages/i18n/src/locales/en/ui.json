@@ -57,6 +57,7 @@
       "scopesInvalid": "Your role allows only: {{allowed}}.",
       "submit": "Create token",
       "title": "Create API token",
+      "unknown": "It is not known whether the token was created: the connection to the server broke off. Look in the list first. If it is there, revoke it and create a new one, because C4visual shows a token only once.",
       "validity": "Valid for"
     },
     "created": {
@@ -134,9 +135,10 @@
       "submitting": "Changing password …",
       "subtitle": "The password of your local account. After the change you are signed out in every other browser.",
       "title": "Change password",
-      "tooManyAttempts_one": "Too many attempts. Try again in {{count}} minute.",
-      "tooManyAttempts_other": "Too many attempts. Try again in {{count}} minutes.",
-      "wrongCurrent": "The current password is wrong."
+      "tooManyAttempts_one": "Too many attempts. Try again in {{count}} minute. If you changed the password just now, the new one already applies.",
+      "tooManyAttempts_other": "Too many attempts. Try again in {{count}} minutes. If you changed the password just now, the new one already applies.",
+      "unknown": "It is not known whether your password was changed: the connection to the server broke off. At your next sign-in, try the new password first. If it does not work, the previous one still applies.",
+      "wrongCurrent": "The current password is wrong. If you changed it just now, the new one already applies."
     },
     "revoke": {
       "cancel": "Cancel",
@@ -1018,7 +1020,8 @@
         "reset": {
           "confirm": "Reset password",
           "description": "{{person}} gets a new one-time password and is signed out in every browser. Their API tokens stay valid.",
-          "title": "Reset password?"
+          "title": "Reset password?",
+          "unknown": "It is not known whether the password was reset: the connection to the server broke off. Reset it once more to see the one-time password that applies."
         }
       },
       "count_one": "{{count}} account",
@@ -1034,10 +1037,11 @@
         "passwordNote": "C4visual generates the one-time password and shows it once after the account is created. At the first sign-in the person sets their own password.",
         "submit": "Create account",
         "title": "Create account",
+        "unknown": "It is not known whether the account was created: the connection to the server broke off. Look in the list first. If it is there, reset its password to see a new one-time password.",
         "username": "Username",
         "usernameHint": "The person signs in with it: 2 to 64 characters of lower-case letters, digits and . _ - @",
         "usernameInvalid": "Please enter 2 to 64 characters of lower-case letters, digits and . _ - @, starting and ending with a letter or digit.",
-        "usernameTaken": "This username is taken."
+        "usernameTaken": "This username is taken. If you created the account just now, it is in the list; “Reset password” shows you a new one-time password."
       },
       "empty": "No local account yet. Create the first one with “Create account”.",
       "loadError": "The accounts could not be loaded.",
@@ -6864,6 +6868,7 @@
       "accessLost": "Your access has changed. Its content is no longer displayed.",
       "actionFailed": "The action could not be completed. Check the current interview state.",
       "actionUnavailable": "The AI assistant or storage is currently unavailable. Check the current interview state before continuing.",
+      "actionUnknown": "It is not known whether this arrived: the connection to the server broke off. Check the current interview state before you try again.",
       "activeRetention": "A running interview expires after {{idle}} days without your activity, at the latest {{absolute}} days after it began.",
       "activity": "Last activity",
       "assistant": "Assistant",
@@ -7046,7 +7051,8 @@
         "open": "There is a new list for this system already. Please decide on that one first.",
         "other": "The file could not be sent. Please try again.",
         "proxy": "The file is larger than the way to the server allows. An admin can change that in the web server in front.",
-        "tooLarge": "The file is too large: {{size}} MB are allowed. A CSV file packed with gzip (.csv.gz) is much smaller."
+        "tooLarge": "The file is too large: {{size}} MB are allowed. A CSV file packed with gzip (.csv.gz) is much smaller.",
+        "unsure": "It is not known whether the file arrived: the connection to the server broke off. A file is being read just now, maybe it is yours. Look again in a few minutes before you send it once more."
       },
       "file": "File",
       "fileHelp": "CSV, also packed as .csv.gz. Or .xlsx and .xls with at most 200,000 columns, .ods with at most 50,000. The headers for table and column are needed; database, schema, data type, key and description are read too, nothing else.",
@@ -8396,6 +8402,7 @@
         "targetChanged": "<b>{{target}} has changed.</b> The page now shows the check against the new state; please review again.",
         "targetGone": "<b>The target {{target}} no longer exists.</b> The proposal cannot be merged.",
         "unknown": "<b>It is not known whether this arrived.</b> The connection to the server broke off. Reload the page and look at the state of the proposal before you try again.",
+        "unknownTexts": "<b>It is not known whether this arrived.</b> The connection to the server broke off. Try again. If it has arrived already, that changes nothing.",
         "unrelatedHistories": "<b>No shared history with {{target}}.</b> The proposal cannot be merged, not even after an update.",
         "unsafePath": "The path {{path}} is not allowed: no leading /, no \\, no :, no empty, . or .. parts and no .git. Windows must also be able to check out every name: no device name (con, prn, aux, nul, com1–9, lpt1–9), none of < > \" | ? *, no dot or space at the end, and no name that differs from another only in upper and lower case."
       },
@@ -9363,6 +9370,7 @@
       "outdated": "This version has changed. Load the page again and check whether it is still true.",
       "placeFull": "So many reports are open here that no more can be added. Those who answer for it know.",
       "tooMany": "You sent a great many reports in the last hour. Try again later.",
+      "unknown": "It is not known whether your report arrived: the connection to the server broke off. Your text is still here. If in doubt, send it again; if it arrives twice, that does no harm.",
       "write": "That did not work. Somebody else may have changed the report in the meantime."
     },
     "read": "{{day}}, read in {{version}}",
@@ -9846,6 +9854,7 @@
       "password": "Change password",
       "signOut": "Sign out",
       "signOutFailed": "Signing out failed. Try again.",
+      "signOutUnknown": "It is not known whether you are signed out: the connection to the server broke off. Please try again.",
       "signedInAs": "Signed in as {{name}}",
       "signedOut": "Not signed in"
     },
@@ -10086,10 +10095,11 @@
       "newPassword": {
         "back": "Back to sign-in",
         "description": "Your password is a one-time password. Set your own now; after that you are signed in.",
-        "expired": "The one-time password is no longer valid. Sign in again or contact your administrators.",
+        "expired": "The one-time password is no longer valid. If you set a new password just now, sign in with that one. Otherwise contact your administrators.",
         "submit": "Set password and sign in",
         "submitting": "Setting password …",
-        "title": "Set a new password"
+        "title": "Set a new password",
+        "unknown": "It is not known whether your new password was saved: the connection to the server broke off. Go back to sign-in and try the new password first. If it does not work, the one-time password still applies."
       },
       "noMethod": "No sign-in method is set up for this installation. Contact your IT team.",
       "oidc": {
@@ -10109,6 +10119,7 @@
       "system": "System setting"
     },
     "unknown": {
+      "again": "It is not known whether this arrived: the connection to the server broke off. Try again. If it has arrived already, that changes nothing.",
       "comment": "It is not known whether the comment arrived: the connection to the server broke off. Your text stays here. Look whether it is among the comments before you send it again.",
       "list": "It is not known whether this arrived: the connection to the server broke off. Look in the list before you try again.",
       "page": "It is not known whether this arrived: the connection to the server broke off. Reload the page and look before you try again.",

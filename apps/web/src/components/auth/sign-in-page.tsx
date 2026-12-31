@@ -14,7 +14,7 @@ import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } fr
 import { useTranslation } from "react-i18next";
 import { NewPasswordFields } from "../../features/account/new-password-fields";
 import { newPasswordProblems, serverPasswordProblem } from "../../features/account/password";
-import { ApiRequestError } from "../../lib/api";
+import { ApiRequestError, isOutcomeUnknown } from "../../lib/api";
 import {
   browserNavigation,
   oidcLoginUrl,
@@ -301,7 +301,8 @@ function LocalLoginForm(props: { readonly returnTo: string; readonly primary: bo
  * "Neues Passwort festlegen" (ADR-0038): the first sign-in of a local account, or the one after
  * an admin's reset. The new password twice, checked against the rules (`passwordProblem`) here
  * and by the server; on success the person is signed in. A one-time password the server no longer
- * takes (reset or disabled meanwhile) says so and offers the way back to the sign-in form.
+ * takes (replaced just now by a request whose answer got lost, reset or disabled) says so and offers the way back to the
+ * sign-in form. Nobody can tell these apart here: the browser may have sent the same request twice (#1020).
  */
 function NewPasswordForm(props: {
   readonly login: OneTimeLogin;
@@ -335,7 +336,9 @@ function NewPasswordForm(props: {
       ? undefined
       : change.error instanceof ApiRequestError && change.error.code === "invalid_credentials"
         ? t("shell.signIn.newPassword.expired")
-        : loginFailure(t, change.error);
+        : isOutcomeUnknown(change.error)
+          ? t("shell.signIn.newPassword.unknown")
+          : loginFailure(t, change.error);
 
   const edited = () => {
     if (change.isError) change.reset();

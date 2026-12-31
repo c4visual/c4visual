@@ -15,7 +15,7 @@ import { useTranslation } from "react-i18next";
 import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { useLocale } from "../../i18n/use-locale";
-import { ApiRequestError, isOutcomeUnknown } from "../../lib/api";
+import { ApiRequestError, isOutcomeUnknown, orUnknown } from "../../lib/api";
 import { cn } from "../../lib/utils";
 import { formatDate } from "../account/api-tokens";
 import { LINK_LOOK } from "../documents/document-look";
@@ -427,7 +427,7 @@ function SourceCard(props: {
               : "knowledge.deleteText",
           )}
           action={t("knowledge.delete")}
-          error={remove.isError}
+          error={remove.isError && t(orUnknown(remove.error, "knowledge.error.delete", "list"))}
           busy={remove.isPending}
           onConfirm={() => remove.mutate(source.id)}
           onClose={() => setAsking(undefined)}

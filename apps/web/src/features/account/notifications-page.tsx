@@ -4,7 +4,7 @@ import { type ReactNode, useId, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/shell/page-header";
 import { Button } from "../../components/ui/button";
-import { useSession } from "../../lib/api";
+import { orUnknown, useSession } from "../../lib/api";
 import { useAreas } from "../../lib/areas";
 import { DEFAULT_REF } from "../../lib/refs";
 import { userPreferencesQuery } from "../../preferences/audience";
@@ -47,7 +47,7 @@ export function NotificationsPage() {
       { key, on },
       {
         onSuccess: () => setStatus(t("account.notifications.saved")),
-        onError: () => setStatus(t("account.notifications.saveError")),
+        onError: (error) => setStatus(t(orUnknown(error, "account.notifications.saveError"))),
       },
     );
   };

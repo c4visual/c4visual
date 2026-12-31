@@ -6,6 +6,7 @@ import {
   type InterviewBriefingAuthor,
   type InterviewBriefingResponse,
   type InterviewBriefingVersionSummary,
+  type UpdateInterviewBriefingRequest,
   utf8Bytes,
 } from "@c4visual/api-contract";
 import { useQuery } from "@tanstack/react-query";
@@ -15,7 +16,7 @@ import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
-import { ApiRequestError } from "../../lib/api";
+import { ApiRequestError, isOutcomeUnknown, orUnknown } from "../../lib/api";
 import { isForbidden } from "../../lib/auth";
 import { briefingOrgGuide } from "../../lib/help";
 import { cn } from "../../lib/utils";
@@ -73,7 +74,10 @@ export function InterviewBriefingSection(props: { readonly onForbidden: () => vo
         onRetryTree={org.retry}
         onForbidden={props.onForbidden}
         reloadFailed={query.isError}
-        onRetry={() => void query.refetch()}
+        onReload={async () => {
+          const read = await query.refetch();
+          return read.isError ? undefined : read.data;
+        }}
       />
     );
   if (query.isError)
@@ -108,7 +112,8 @@ function BriefingForm(props: {
   readonly onForbidden: () => void;
   /** A background reload failed; the form keeps the draft and offers another try. */
   readonly reloadFailed: boolean;
-  readonly onRetry: () => void;
+  /** Reads the briefing again; `undefined` when that failed. */
+  readonly onReload: () => Promise<InterviewBriefingResponse | undefined>;
 }) {
   const { t, i18n } = useTranslation();
   const { data } = props;
@@ -122,6 +127,8 @@ function BriefingForm(props: {
   }
   const [errors, setErrors] = useState<BriefingErrors>({ notes: {} });
   const [done, setDone] = useState<Done>();
+  /** After a lost answer: somebody else has saved, too. */
+  const [overtaken, setOvertaken] = useState(false);
   const [fileError, setFileError] = useState<BriefingFileError>();
   const [confirmReset, setConfirmReset] = useState(false);
   const [viewing, setViewing] = useState<number>();
@@ -149,6 +156,7 @@ function BriefingForm(props: {
   const touched = () => {
     setDone(undefined);
     setRemoved(undefined);
+    setOvertaken(false);
     if (write.isError) write.reset();
   };
   const changeBriefing = (briefing: string) => {
@@ -205,6 +213,7 @@ function BriefingForm(props: {
     input: Parameters<typeof write.mutateAsync>[0],
     after: Done,
   ): Promise<boolean> {
+    setOvertaken(false);
     try {
       const result = await write.mutateAsync(input);
       setDraft(briefingDraft(result.current));
@@ -215,9 +224,22 @@ function BriefingForm(props: {
     } catch (error) {
       if (isForbidden(error)) props.onForbidden();
       // Another admin saved meanwhile: the reload brings their texts into the untouched fields.
-      if (isStale(error)) props.onRetry();
+      if (isStale(error)) void props.onReload();
+      else if (input.kind === "save" && isOutcomeUnknown(error)) await settleLost(input.body);
       return false;
     }
+  }
+  /**
+   * After a lost answer the version there says how the save ended (#1020). The next save starts from it, so what another admin saved meanwhile has to be said now:
+   * the server would not refuse it any more (#428).
+   */
+  async function settleLost({ baseVersion, ...sent }: UpdateInterviewBriefingRequest) {
+    const now = await props.onReload();
+    if (now === undefined || (now.current?.version ?? null) === baseVersion) return;
+    const there = briefingRequest(briefingDraft(now.current)).body;
+    if (JSON.stringify(there) !== JSON.stringify(sent)) return setOvertaken(true);
+    write.reset();
+    setDone("saved");
   }
   function save() {
     if (pending) return;
@@ -295,7 +317,7 @@ function BriefingForm(props: {
         {props.reloadFailed && (
           <div className="flex flex-col items-start gap-3 text-sm">
             <p role="alert">{t("admin.aiSettings.briefing.reloadError")}</p>
-            <Button onClick={props.onRetry}>{t("admin.aiSettings.retry")}</Button>
+            <Button onClick={() => void props.onReload()}>{t("admin.aiSettings.retry")}</Button>
           </div>
         )}
         <div className="flex flex-col gap-2 text-sm text-text-2">
@@ -475,12 +497,12 @@ function BriefingForm(props: {
                   : t("admin.aiSettings.briefing.restored", { version: done.restored })}
           </span>
         </div>
-        {failed("save") && (
+        {(failed("save") || overtaken) && (
           <p role="alert" className="text-error-text text-sm">
             {t(
-              isStale(write.error)
+              overtaken || isStale(write.error)
                 ? "admin.aiSettings.briefing.saveStale"
-                : "admin.aiSettings.briefing.saveError",
+                : orUnknown(write.error, "admin.aiSettings.briefing.saveError"),
             )}
           </p>
         )}
@@ -530,7 +552,9 @@ function BriefingForm(props: {
           </div>
           {failed("reset") && (
             <div className="px-[18px] py-4">
-              <DialogNote role="alert">{t("admin.aiSettings.briefing.saveError")}</DialogNote>
+              <DialogNote role="alert">
+                {t(orUnknown(write.error, "admin.aiSettings.briefing.saveError"))}
+              </DialogNote>
             </div>
           )}
           <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
@@ -558,7 +582,7 @@ function BriefingForm(props: {
         summary={data.versions.find((version) => version.version === viewing)}
         current={data.current?.version === viewing}
         pending={pending}
-        failed={failed("restore")}
+        failed={failed("restore") ? write.error : null}
         onClose={() => {
           if (!pending) {
             if (failed("restore")) write.reset();
@@ -809,7 +833,7 @@ function VersionDialog(props: {
   readonly summary: InterviewBriefingVersionSummary | undefined;
   readonly current: boolean;
   readonly pending: boolean;
-  readonly failed: boolean;
+  readonly failed: Error | null;
   readonly onClose: () => void;
   readonly onRestore: (version: number) => void;
 }) {
@@ -850,7 +874,7 @@ function VersionBody(props: {
   readonly summary: InterviewBriefingVersionSummary | undefined;
   readonly current: boolean;
   readonly pending: boolean;
-  readonly failed: boolean;
+  readonly failed: Error | null;
   readonly onClose: () => void;
   readonly onRestore: (version: number) => void;
 }) {
@@ -925,8 +949,10 @@ function VersionBody(props: {
       </div>
       <div className="flex flex-col gap-4 px-[18px] py-4">
         {body}
-        {props.failed && (
-          <DialogNote role="alert">{t("admin.aiSettings.briefing.restoreError")}</DialogNote>
+        {props.failed !== null && (
+          <DialogNote role="alert">
+            {t(orUnknown(props.failed, "admin.aiSettings.briefing.restoreError"))}
+          </DialogNote>
         )}
       </div>
       <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">

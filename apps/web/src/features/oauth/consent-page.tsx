@@ -11,7 +11,7 @@ import type { ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { StatusPanel } from "../../components/shell/status-page";
 import { Button } from "../../components/ui/button";
-import { ApiRequestError, callApi, useSession } from "../../lib/api";
+import { ApiRequestError, callApi, orUnknown, useSession } from "../../lib/api";
 import { browserNavigation } from "../../lib/auth";
 
 /** Search params of `/oauth/consent` (validated in `routes/oauth.consent.tsx`). */
@@ -166,7 +166,11 @@ function Decision(props: {
       <Note role="status">{t("shell.oauth.note")}</Note>
       {decide.isError && (
         <Note role="alert">
-          {t(isRefused(decide.error) ? refusalText(decide.error) : "shell.oauth.failed")}
+          {t(
+            isRefused(decide.error)
+              ? refusalText(decide.error)
+              : orUnknown(decide.error, "shell.oauth.failed"),
+          )}
         </Note>
       )}
       {decide.isSuccess ? (

@@ -40,7 +40,8 @@ administration", words only, no design; ADR-0024):
 - **Errors** (`tokenProblem`): a 400 marks its field (name, days; a scope above the role names the
   allowed scopes from `details.allowed`); `forbidden` with `details.scope` and
   `session_required` have their own sentences (`account.errors.*`); a 404 on revoke means it was
-  already gone (the row leaves, "war schon widerrufen"); anything else is "Das hat nicht
+  already gone (the row leaves, "war schon widerrufen"); an answer that got lost says to look in the list first and to revoke what is there, since nobody has seen its value
+  (`account.create.unknown`, #1020), and the list loads again; anything else is "Das hat nicht
   geklappt" in the open dialog, which stays open.
 - Texts live in the `account` section of `ui.json`, the scope words in the shared `scope` section,
   the menu and palette entries under `shell.account.apiTokens` and `shell.palette.*`.

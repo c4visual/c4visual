@@ -18,7 +18,7 @@ import { ApiRequestError } from "../../lib/api";
 import { useDrafts } from "../../lib/drafts-context";
 import { useLeaveGuard } from "../../lib/leave-guard";
 import { refDisplayName } from "../../lib/refs";
-import { draftProblem, isDraftGone } from "../document-editor/ai-draft-data";
+import { draftProblem, draftSaveProblem, isDraftGone } from "../document-editor/ai-draft-data";
 import { AiNotice } from "../document-editor/ai-notice";
 import { draftSlot, useKeptDraft, useStoredDraft } from "../document-editor/document-draft";
 import { useOffersAiDrafts } from "../documents/ai-draft-links";
@@ -247,11 +247,16 @@ function Drafting(props: {
       to: "/r/$ref/process/$id",
       params: { ref: currentRef, id: dslPath(process.key) },
     });
-  const problem = (error: unknown) =>
-    error instanceof ApiRequestError && error.code === "ref_changed"
-      ? t("testCases.run.changed")
-      : draftProblem(t, error);
-  const failed = (error: unknown) => <DialogNote role="alert">{problem(error)}</DialogNote>;
+  /** `then`: of a save, what to do when nobody knows whether it came in. */
+  const failed = (error: unknown, then?: "again" | "page") => (
+    <DialogNote role="alert">
+      {error instanceof ApiRequestError && error.code === "ref_changed"
+        ? t("testCases.run.changed")
+        : then === undefined
+          ? draftProblem(t, error)
+          : draftSaveProblem(t, error, then)}
+    </DialogNote>
+  );
 
   const dialogs = (
     <>
@@ -335,7 +340,7 @@ function Drafting(props: {
               onPick={(picked) => change({ ...work, picked: [...picked].sort((a, b) => a - b) })}
               onEdit={() => change(startWriting(work, process.key, process.department, t))}
             />
-            {discard.isError && failed(discard.error)}
+            {discard.isError && failed(discard.error, "again")}
             <div>
               <Button disabled={discard.isPending} onClick={() => setAsked(true)}>
                 {t("testCases.discard.action")}
@@ -370,7 +375,7 @@ function Drafting(props: {
         <Button disabled={discard.isPending} onClick={() => discard.mutate(made.id)}>
           {t("documents.aiDraft.running.stop")}
         </Button>
-        {discard.isError && failed(discard.error)}
+        {discard.isError && failed(discard.error, "again")}
         {draft.isError && !isGone && failed(draft.error)}
       </Panel>
     );
@@ -415,7 +420,7 @@ function Drafting(props: {
           disabled={start.isPending || blocked !== null}
           onConfirm={(isConfirmed) => setConfirmedAt(isConfirmed ? commit : undefined)}
         />
-        {start.isError && failed(start.error)}
+        {start.isError && failed(start.error, "page")}
         <div className="flex flex-wrap items-center justify-end gap-2">
           {(blocked !== null || !confirmed) && (
             <span id="test-cases-start" className="text-[13px] text-text-3">

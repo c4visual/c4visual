@@ -28,7 +28,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { useLocale } from "../../i18n/use-locale";
-import { ApiRequestError, callApi } from "../../lib/api";
+import { ApiRequestError, callApi, isOutcomeUnknown } from "../../lib/api";
 import { useAudience } from "../../preferences/audience-provider";
 import { invalidProblem } from "../edit/errors";
 import { summaryText } from "../edit/preview-text";
@@ -48,9 +48,10 @@ export function budgetSentText(t: TFunction, sent: boolean): string {
 /** The text of a failed draft or proposal, by the API's error code and details. */
 export function draftErrorText(t: TFunction, error: unknown): string {
   if (!(error instanceof ApiRequestError)) return t("explore.processMap.report.draft.error.failed");
+  // The proposal is asked for; the draft is not `once`, and it may stand at its idea.
+  if (isOutcomeUnknown(error))
+    return t(error.code === "outcome_unknown" ? "shell.unknown.proposal" : "shell.unknown.page");
   switch (error.code) {
-    case "outcome_unknown":
-      return t("shell.unknown.proposal");
     case "ai_unavailable": {
       const details = AiUnavailableDetails.safeParse(error.details);
       return t(

@@ -2,6 +2,7 @@ import type { AiConnectionCheckResponse, AiSettingsResponse } from "@c4visual/ap
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
+import { orUnknown } from "../../lib/api";
 import { isForbidden } from "../../lib/auth";
 import { Panel } from "../views/ui/panel";
 import { useCheckAiConnection, useUpdateAiSettings } from "./ai-settings-query";
@@ -22,7 +23,7 @@ export function RecommendedModel({
   const check = useCheckAiConnection();
   const update = useUpdateAiSettings();
   const [refused, setRefused] = useState<AiConnectionCheckResponse>();
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<"check" | "update">();
   const [switched, setSwitched] = useState<string>();
   const done = useRef<HTMLParagraphElement>(null);
   const recommended = data.recommendedModel;
@@ -43,7 +44,8 @@ export function RecommendedModel({
   async function change() {
     if (pending) return;
     setRefused(undefined);
-    setFailed(false);
+    setFailed(undefined);
+    let step: typeof failed = "check";
     try {
       if (data.keyConfigured) {
         const answer = await check.mutateAsync({ model, effort: data.settings.effort });
@@ -52,11 +54,12 @@ export function RecommendedModel({
           return;
         }
       }
+      step = "update";
       await update.mutateAsync({ ...data.settings, model });
       setSwitched(model);
     } catch (error) {
       if (isForbidden(error)) onForbidden();
-      else setFailed(true);
+      else setFailed(step);
     }
   }
   return (
@@ -91,9 +94,10 @@ export function RecommendedModel({
           </p>
         )}
       </div>
-      {failed && (
+      {failed !== undefined && (
         <p role="alert" className="text-error-text">
-          {t("admin.aiSettings.saveError")}
+          {/* The check before it saves nothing. */}
+          {t(orUnknown(failed === "update" ? update.error : null, "admin.aiSettings.saveError"))}
         </p>
       )}
     </Panel>

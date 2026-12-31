@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { useLocale } from "../../i18n/use-locale";
-import { ApiRequestError } from "../../lib/api";
+import { ApiRequestError, orUnknown } from "../../lib/api";
 import { isForbidden } from "../../lib/auth";
 import { docsUrl } from "../../lib/help";
 import { cn } from "../../lib/utils";
@@ -78,7 +78,7 @@ export function KnowledgeContainerPage() {
           {t(
             start.error instanceof ApiRequestError && start.error.code === "conflict"
               ? "admin.knowledge.startGone"
-              : "admin.knowledge.startError",
+              : orUnknown(start.error, "admin.knowledge.startError"),
           )}
         </p>
       )}
@@ -189,7 +189,7 @@ function SearchPanel(props: Pick<KnowledgeContainerResponse, "meaning" | "awaite
       <p className="text-text-2">{t("admin.knowledge.search.hint")}</p>
       {rebuild.isError && (
         <p role="alert" className="text-error-text">
-          {t("admin.knowledge.search.error")}
+          {t(orUnknown(rebuild.error, "admin.knowledge.search.error", "page"))}
         </p>
       )}
       <Button disabled={rebuild.isPending} onClick={() => rebuild.mutate()}>

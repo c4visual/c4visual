@@ -26,7 +26,7 @@ import {
   type UserRole,
 } from "@c4visual/api-contract";
 import type { OrgKey } from "@c4visual/model";
-import { ApiRequestError } from "../../lib/api";
+import { ApiRequestError, isOutcomeUnknown } from "../../lib/api";
 import { refusalOf } from "../../lib/refusal";
 import { showsEditEntries } from "../../preferences/audience";
 import { changesAsAuthor } from "./author-rights";
@@ -204,6 +204,7 @@ export type ActionProblemKey =
   | "invalidTexts"
   | "network"
   | "unknown"
+  | "unknownTexts"
   | "failed";
 
 /**
@@ -297,6 +298,9 @@ export function actionProblem(
   action?: ProposalAction,
 ): ActionProblem {
   if (!(error instanceof ApiRequestError)) return problem("failed", target, false);
+  // The dialog stays with what was typed in it.
+  if (isOutcomeUnknown(error))
+    return problem(action === "edit" ? "unknownTexts" : "unknown", target, false);
   switch (error.code) {
     case "proposal_changed":
       return problem("proposalChanged", target, true);
@@ -363,9 +367,6 @@ export function actionProblem(
       return problem(action === "edit" ? "invalidTexts" : "invalidReason", target, false);
     case "network_error":
       return problem("network", target, false);
-    // The dialog stays with what was typed in it.
-    case "outcome_unknown":
-      return problem("unknown", target, false);
     default:
       return problem("failed", target, false);
   }

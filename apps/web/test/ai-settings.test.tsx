@@ -674,7 +674,7 @@ test("the value stream reviews' limits are edited and saved, and their month's u
 
 describe("a newer recommended model (#549)", () => {
   const RECOMMENDED = { model: "claude-new-model", providerRetentionDays: 30 };
-  async function open(outcome: string, options: { key?: boolean } = {}) {
+  async function open(outcome: string, options: { key?: boolean; loses?: "check" | "save" } = {}) {
     const initial = settings({ enabled: true, key: options.key ?? true });
     const api = server({ ...initial, recommendedModel: RECOMMENDED });
     const checks: unknown[] = [];
@@ -684,6 +684,7 @@ describe("a newer recommended model (#549)", () => {
       routes: (request) => {
         if (request.url === `${API}/check`) {
           checks.push(request.body);
+          if (options.loses === "check") return new Response("<h1>504</h1>", { status: 504 });
           const ok = outcome === "ok";
           return json(200, {
             outcome,
@@ -693,7 +694,10 @@ describe("a newer recommended model (#549)", () => {
         }
         // The server recommends nothing any more once the model is the recommended one.
         if (request.method === "PUT") api.replace({ ...initial });
-        return api.routes(request);
+        const answer = api.routes(request);
+        return options.loses === "save" && request.method === "PUT"
+          ? new Response("<h1>504</h1>", { status: 504 })
+          : answer;
       },
     });
     await screen.findByRole("heading", { name: "Neueres Modell empfohlen" });
@@ -730,6 +734,16 @@ describe("a newer recommended model (#549)", () => {
     await screen.findByText(/Nicht umgestellt, claude-configured-model bleibt eingestellt\./);
     expect(puts()).toEqual([]);
     expect((button() as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  test.each([
+    ["the check", "check", "Die Einstellungen konnten nicht gespeichert werden."],
+    ["the save", "save", "Ob das angekommen ist, ist nicht bekannt"],
+  ] as const)("an answer to %s that got lost (#1020)", async (_, loses, text) => {
+    const { user, puts } = await open("ok", { loses });
+    await user.click(button());
+    expect((await screen.findByText(new RegExp(`^${text}`))).getAttribute("role")).toBe("alert");
+    expect(puts()).toHaveLength(loses === "check" ? 0 : 1);
   });
 
   test("without a key there is nothing to check: the model is saved for later", async () => {

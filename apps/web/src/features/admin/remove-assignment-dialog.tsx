@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
-import { useSession } from "../../lib/api";
+import { orUnknown, useSession } from "../../lib/api";
 import { ownerName } from "./all-tokens";
 import { isGone, useDeleteRoleAssignment } from "./queries";
 import { type UnassignNote, unassignNotes } from "./role-assignments";
@@ -83,7 +83,9 @@ export function RemoveAssignmentDialog(props: {
             </div>
             {failed && (
               <div className="px-[18px] pt-4">
-                <DialogNote role="alert">{t("admin.errors.failed")}</DialogNote>
+                <DialogNote role="alert">
+                  {t(orUnknown(remove.error, "admin.errors.failed"))}
+                </DialogNote>
               </div>
             )}
             <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">

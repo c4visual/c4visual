@@ -5,7 +5,7 @@ import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
-import { useSession } from "../../lib/api";
+import { orUnknown, useSession } from "../../lib/api";
 import { cn } from "../../lib/utils";
 import { formatDate } from "../account/api-tokens";
 import { Label } from "../views/ui/panel";
@@ -83,7 +83,7 @@ function EndSessionsForm(props: {
     ? undefined
     : isGone(end.error)
       ? t("admin.assign.personGone")
-      : t("admin.errors.failed");
+      : t(orUnknown(end.error, "admin.errors.failed"));
 
   const submit = (event: FormEvent) => {
     event.preventDefault();

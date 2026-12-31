@@ -226,6 +226,29 @@ describe("the choices", () => {
     expect(document.activeElement).toBe(bar());
   });
 
+  test("an answer that got lost: nobody knows, and once the list is read again it says that it is saved (#1020)", async () => {
+    const server = await serverOf(EMPTY);
+    let arrives = false;
+    const { user } = await open(server, {
+      routes: async (request) => {
+        if (request.method !== "PUT") return server.routes(request);
+        if (arrives) await server.routes(request);
+        return new Response("<h1>504</h1>", { status: 504 });
+      },
+    });
+    await user.selectOptions(select("Vertrieb"), "Nie");
+    await user.click(button("Speichern"));
+    expect((await within(bar()).findByRole("alert")).textContent).toMatch(
+      /nicht bekannt.* Versuchen Sie es noch einmal/,
+    );
+    expect(button("Speichern").disabled).toBe(false);
+    arrives = true;
+    await user.click(button("Speichern"));
+    await screen.findByText("Gespeichert. Die Warnungen sind neu berechnet.");
+    expect(within(bar()).queryByRole("alert")).toBeNull();
+    expect(chosen("Vertrieb")).toBe("Nie");
+  });
+
   test("a choice made while it saves stays unsaved, and „Speichern“ sends nothing twice", async () => {
     const server = await serverOf(EMPTY);
     let go: () => void = () => {};

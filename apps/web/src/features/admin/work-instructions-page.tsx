@@ -6,6 +6,7 @@ import { useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { useLocale } from "../../i18n/use-locale";
+import { isOutcomeUnknown } from "../../lib/api";
 import { isForbidden } from "../../lib/auth";
 import { DEFAULT_REF } from "../../lib/refs";
 import { cn } from "../../lib/utils";
@@ -78,6 +79,8 @@ export function WorkInstructionsPage() {
           draft,
         );
   const changed = (changes?.count ?? 0) > 0;
+  // Nobody knew whether it came in, and what was loaded again says that it did.
+  const cameIn = !changed && isOutcomeUnknown(save.error);
 
   const blocker = useBlocker({
     shouldBlockFn: ({ current, next }) => changed && current.pathname !== next.pathname,
@@ -190,13 +193,13 @@ export function WorkInstructionsPage() {
             <p role="status" className="min-w-0 text-[13px]">
               {changed ? (
                 <b>{t("admin.workInstructions.unsaved", { count: changes.count })}</b>
-              ) : saved ? (
+              ) : saved || cameIn ? (
                 t("admin.workInstructions.saved")
               ) : (
                 ""
               )}
             </p>
-            {save.isError && (
+            {save.isError && !cameIn && (
               <p role="alert" className="min-w-0 text-error-text text-sm">
                 {t(saveProblemKey(save.error))}
               </p>

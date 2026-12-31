@@ -30,7 +30,7 @@ import { DialogNote } from "../../components/dialog-parts";
 import { PageHeader } from "../../components/shell/page-header";
 import { Button } from "../../components/ui/button";
 import { useContentLocale, useLocale } from "../../i18n/use-locale";
-import { callApi, refQueryKey, useSession } from "../../lib/api";
+import { callApi, isOutcomeUnknown, refQueryKey, useSession } from "../../lib/api";
 import { refDisplayName } from "../../lib/refs";
 import { fullTime } from "../../lib/relative-time";
 import { useOffersAiDrafts } from "../documents/ai-draft-links";
@@ -48,6 +48,7 @@ import {
   documentDraftsQuery,
   draftPictureUrl,
   draftProblem,
+  draftSaveProblem,
   failureText,
   isConflict,
   isDraftGone,
@@ -248,7 +249,9 @@ function Running(props: { readonly draft: DocumentDraft; readonly onStopped: () 
       >
         {t("documents.aiDraft.running.stop")}
       </Button>
-      {discard.isError && <DialogNote role="alert">{draftProblem(t, discard.error)}</DialogNote>}
+      {discard.isError && (
+        <DialogNote role="alert">{draftSaveProblem(t, discard.error, "again")}</DialogNote>
+      )}
     </Panel>
   );
 }
@@ -319,7 +322,9 @@ function OwnDrafts(props: {
           );
         })}
       </ul>
-      {discard.isError && <DialogNote role="alert">{draftProblem(t, discard.error)}</DialogNote>}
+      {discard.isError && (
+        <DialogNote role="alert">{draftSaveProblem(t, discard.error, "again")}</DialogNote>
+      )}
       <DiscardDialog
         open={asked !== undefined}
         onDiscard={() => {
@@ -529,7 +534,8 @@ function DraftForm(props: {
           },
         });
       } catch (error) {
-        said.push(draftProblem(t, error, file.name));
+        // The list below is loaded again; a draft of which nobody knows stands among one's own.
+        said.push(draftSaveProblem(t, error, id === undefined ? "page" : "list", file.name));
       }
     }
     if (id !== undefined) await refresh(id).catch(() => undefined);
@@ -545,7 +551,11 @@ function DraftForm(props: {
       await callApi(ROUTES.removeDocumentDraftFile, { params: { id, file } });
       await refresh(id);
     },
-    onError: (error) => setProblems([draftProblem(t, error)]),
+    onError: async (error) => {
+      setProblems([draftSaveProblem(t, error, "list")]);
+      if (isOutcomeUnknown(error) && opened.current !== undefined)
+        await refresh(opened.current).catch(() => undefined);
+    },
     onSuccess: () => {
       setProblems([]);
       setConfirmed(false);
@@ -572,7 +582,7 @@ function DraftForm(props: {
     },
     onError: async (error) => {
       // Other files or another version than this page showed, or it runs already: shown as it is now, and confirmed anew.
-      if (isConflict(error) && opened.current !== undefined) {
+      if ((isConflict(error) || isOutcomeUnknown(error)) && opened.current !== undefined) {
         setConfirmed(false);
         await Promise.all([
           refresh(opened.current).catch(() => undefined),
@@ -819,7 +829,12 @@ function DraftForm(props: {
         disabled={busy}
         onConfirm={setConfirmed}
       />
-      {send.isError && <DialogNote role="alert">{draftProblem(t, send.error)}</DialogNote>}
+      {send.isError && (
+        <DialogNote role="alert">
+          {/* The draft was loaded again: where it runs, this form is gone. */}
+          {draftSaveProblem(t, send.error, "again")}
+        </DialogNote>
+      )}
       <div className="flex flex-wrap items-center justify-end gap-3">
         {missing !== undefined && (
           <span id={`${noteId}-missing`} className="text-[13px] text-text-3">

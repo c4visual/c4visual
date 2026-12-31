@@ -36,7 +36,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { useContentLocale, useLocale } from "../../i18n/use-locale";
-import { ApiRequestError, callApi, useSession } from "../../lib/api";
+import { ApiRequestError, callApi, isOutcomeUnknown, useSession } from "../../lib/api";
 import { formatDate, formatDateTime } from "../account/api-tokens";
 import { processInterviewSearch } from "../interviews/invite-link";
 import { dslPath, nameOf } from "../views/text";
@@ -79,10 +79,11 @@ export type ReportErrorText =
       readonly sent: boolean;
     }
   | { readonly key: "reportFailed"; readonly reason: AiReportFailedDetails["reason"] }
-  | { readonly key: "noStream" | "failed" };
+  | { readonly key: "noStream" | "unknown" | "failed" };
 
 export function reportErrorText(error: unknown): ReportErrorText {
   if (!(error instanceof ApiRequestError)) return { key: "failed" };
+  if (isOutcomeUnknown(error)) return { key: "unknown" };
   switch (error.code) {
     case "ai_unavailable": {
       const details = AiUnavailableDetails.safeParse(error.details);
@@ -122,6 +123,8 @@ function errorMessage(t: TFunction, failure: ReportErrorText): string {
       return `${t(`explore.processMap.report.error.budget.${failure.reason}`)} ${budgetSentText(t, failure.sent)}`;
     case "reportFailed":
       return t(`explore.processMap.report.error.reportFailed.${failure.reason}`);
+    case "unknown":
+      return t("shell.unknown.page");
     default:
       return t(`explore.processMap.report.error.${failure.key}`);
   }
