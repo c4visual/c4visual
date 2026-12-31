@@ -44,6 +44,7 @@ import { ApiProblem } from "../errors.ts";
 import type { PictureService } from "../pictures/service.ts";
 import type { RecordAudit } from "../write/audit.ts";
 import { countFiles, freshAddress, newAddress, rememberGone } from "./addresses.ts";
+import { textsSetAside } from "./aside.ts";
 import { closeReport, emptyDictionaryReport, isSeen, storeTables } from "./dictionary.ts";
 import { leaveOutCopies, settleWiki } from "./moved.ts";
 import type { PageChecker } from "./page-checker.ts";
@@ -392,8 +393,6 @@ export class KnowledgeEntrance {
     within?: Within,
     ending?: Ending | "stays-open",
     oldTexts: OldTexts = new Map(),
-    /** Bytes of texts that go as soon as the file is read: they do not count towards the limit of all texts. */
-    leaving = 0,
   ): Promise<BatchAnswer> {
     const parsed = KnowledgeBatch.safeParse(input);
     if (!parsed.success) return { refused: { code: "schema" } };
@@ -432,7 +431,7 @@ export class KnowledgeEntrance {
     }
     try {
       const status = await this.db.transaction(async (tx) => {
-        const answer = await this.store(tx, stateId, number, batch, pages, slow, oldTexts, leaving);
+        const answer = await this.store(tx, stateId, number, batch, pages, slow, oldTexts);
         if (answer.isNew) await within?.(tx);
         return answer.status;
       });
@@ -511,7 +510,6 @@ export class KnowledgeEntrance {
     pages: readonly { input: KnowledgePageInput; pictures: readonly string[]; index: number }[],
     slow: readonly KnowledgeUnread[],
     oldTexts: OldTexts = new Map(),
-    leaving = 0,
   ): Promise<{ readonly status: StateRow["status"]; readonly isNew: boolean }> {
     // The source, its system, the state: in this order, as everybody. The source keeps its element until the batch is stored.
     const [source] = await tx
@@ -758,7 +756,10 @@ export class KnowledgeEntrance {
       .where(eq(knowledgeStates.id, stateId));
     // Last, because everybody who adds pages waits for this one row.
     const added = fresh.reduce((sum, { row }) => sum + row.bytes, 0);
-    if (added > 0 && (await addToTexts(tx, added)) - leaving > this.deps.limits.textBytes)
+    const texts = added > 0 ? await addToTexts(tx, added) : 0;
+    // What a file replaces goes as soon as that one is read. Only looked up when it matters.
+    const { textBytes } = this.deps.limits;
+    if (texts > textBytes && texts - (await textsSetAside(tx, stateId)) > textBytes)
       throw new Refused({ code: "limit-text" });
     return { status: state.status, isNew: true };
   }
