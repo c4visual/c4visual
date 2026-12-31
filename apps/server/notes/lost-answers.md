@@ -23,7 +23,7 @@ sends a save again, so none can stop it: that is why the server has to remember.
 - **What runs and what is kept stand apart** (#1003). A running save is always known, whatever the number: else it could come in
   twice, and a server that stops would not wait for it. There is no limit for them; each runs anyway, known or not. Only the
   answers are limited, `REPEAT_LIMITS`: 10 minutes, 20 per person, 500 in all, 32 KB (bytes) each; the one that ended first goes
-  first. Of the request only a hash is held. In memory only: a restart forgets it.
+  first. A timer forgets them after their time, also when no other save comes; it keeps no server alive. Of the request only a hash is held. In memory only: a restart forgets it.
 - **A save that failed** (#1011) is told again with the status and code of its first answer. What an error becomes is said in one
   place, `errorAnswerOf` (`src/error-answer.ts`): the error handler sends and logs it, the memory keeps it (`KeptAnswer`). The text
   of an error that is not the server's own is told at most once and never kept. A new kind of error goes there, with a line in
@@ -36,7 +36,9 @@ sends a save again, so none can stop it: that is why the server has to remember.
   person; #979). A report or a token that comes twice can be deleted; a second invitation is refused, and only one mail goes out.
 - **Merge and refresh** need nothing more: they are fenced by the heads in their request, so a second one without an id is refused
   (`proposal_not_open`, `proposal_changed`), as before.
-- **Stopping:** the server waits for these saves (`preClose`), also when their connection is gone. Without the header it does not.
+- **Stopping:** the server waits for these saves (`preClose`), also when their connection is gone. Without the header it does not. One whose request was accepted before and whose body came in after that begins later: so it waits twice more, 7 seconds at
+  most each, when no request is open any more and right before the database closes; then none begins any more (#1022). The Compose files give it 30 seconds (`stop_grace_period`), as Kubernetes does.
+- **An answer that was too large to keep:** the second request gets 409 `conflict` with `AnsweredDetails`. That is no refusal; the page says that it does not know (#1022). A page of 0.6.6 or older takes it for a refusal, as before.
 - Proposals of the guided forms carry an id of their own as well (`requestId`), kept with the proposal: sent again after a restart,
   they still find the one they made.
 - Tests: `test/request-memory.test.ts` (with a proxy), `test/once-routes.test.ts` (each kind sent three times). A new route that

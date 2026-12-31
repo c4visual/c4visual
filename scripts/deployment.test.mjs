@@ -265,6 +265,23 @@ test("the image carries the demo company: the example and the demo layer side by
   expect(manifest.example).toBe("../demo-company");
 });
 
+test("the server has the time to let its saves end when it is stopped (#1022)", () => {
+  const seconds = (text, pattern) => Number(pattern.exec(text)?.[1]);
+  for (const name of ["compose.yaml", "compose.quickstart.yaml"]) {
+    const [, server] = read(name).split(/^ {2}c4visual:$/m);
+    const own = server.slice(0, server.search(/^ {2}postgres:$/m));
+    expect(seconds(own, /^ {4}stop_grace_period: (\d+)s$/m), name).toBe(30);
+  }
+  // As on Kubernetes, and longer than the server itself waits, twice, for what began last.
+  const kubernetes = read("deploy/kubernetes/base/c4visual.yaml");
+  expect(seconds(kubernetes, /terminationGracePeriodSeconds: (\d+)/)).toBe(30);
+  const memory = read("apps/server/src/routes/request-memory.ts");
+  const waits = seconds(memory, /stopMs: (\d+)000,/);
+  expect(waits * 2).toBeLessThan(30);
+  // Docker's own time, for a Compose file that names none.
+  expect(waits).toBeLessThan(10);
+});
+
 test("postgres is healthy only once it answers over TCP, in compose.yaml and compose.dev.yaml", () => {
   // initdb's temporary server on a fresh volume answers on the Unix socket only.
   const check = '      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U c4visual -d c4visual"]\n';
