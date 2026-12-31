@@ -656,6 +656,47 @@ describe("a site that a person has read again by „Seiten aus dem Internet lese
     expect((await other.use(other.id)).status).toBe(200);
   });
 
+  /** The question for the basis is open, and somebody else gives one for the source meanwhile. */
+  async function answered(theirs: object) {
+    const w = await world(BY);
+    await w.readAll(await w.start(), ALL, { licence: NC });
+    const stands = async () => {
+      const { basis: now, open } = (await w.call(w.expert, "GET", w.id)).json.details.maintenance;
+      return { basis: now && { basis: now.basis, text: now.text }, open: open?.id ?? null };
+    };
+    const { basis: seen } = await stands();
+    const { id: state, changedAt, live } = await w.state();
+    expect((await w.call(await w.another(), "PUT", `${w.id}/basis`, theirs)).status).toBe(200);
+    const send = async (more: object) => {
+      const body = { state, changedAt, live, basis, ...more };
+      const { status, json } = await w.call(w.expert, "POST", `${w.id}/state/use`, body);
+      return [status, json.code];
+    };
+    return { seen, state, stands, send };
+  }
+  const THEIRS = { basis: "contract", text: "Vertrag 12" };
+
+  test("the basis that is typed replaces none that somebody else has given since (#1018)", async () => {
+    const { seen, state, stands, send } = await answered(THEIRS);
+    expect(await send({ seenBasis: seen })).toEqual([409, "knowledge_answers_changed"]);
+    expect(await stands()).toEqual({ basis: THEIRS, open: state });
+    // With theirs before one's eyes it is a decision.
+    expect(await send({ seenBasis: THEIRS })).toEqual([200, undefined]);
+    expect(await stands()).toEqual({ basis, open: null });
+  });
+
+  test("the same basis from both stops nothing (#1018)", async () => {
+    const { seen, stands, send } = await answered({ ...basis, text: `${basis.text} ` });
+    expect(await send({ seenBasis: seen })).toEqual([200, undefined]);
+    expect(await stands()).toEqual({ basis, open: null });
+  });
+
+  test("a page of 0.6.6 does not say which basis it saw, and is answered as before (#1018)", async () => {
+    const { stands, send } = await answered(THEIRS);
+    expect(await send({})).toEqual([200, undefined]);
+    expect(await stands()).toEqual({ basis, open: null });
+  });
+
   test("pages in use that came in without a site have no licence to compare with", async () => {
     const w = await world(BY);
     await w.readAll(await w.start(), ALL, { licence: NC });

@@ -414,7 +414,9 @@ function SourceCard(props: {
             if (hasOtherAnswers) use.reset();
           }}
           isAskedAgain={isAskedAgain}
-          onUse={(state, basis) => use.mutate({ source: source.id, state, basis }, decided)}
+          onUse={(state, basis, seenBasis) =>
+            use.mutate({ source: source.id, state, basis, seenBasis }, decided)
+          }
           onRefuse={(state) => refuse.mutate({ source: source.id, state }, decided)}
           busy={isDeciding}
         />
@@ -499,7 +501,11 @@ function PreparedState(props: {
   readonly asking: Asking | undefined;
   readonly onAsk: (what: Question, open: KnowledgeOpenState) => void;
   readonly onClose: () => void;
-  readonly onUse: (state: KnowledgeStateResponse, basis?: UsedBasis) => void;
+  readonly onUse: (
+    state: KnowledgeStateResponse,
+    basis?: UsedBasis,
+    seen?: UsedBasis | null,
+  ) => void;
   readonly onRefuse: (state: string) => void;
   /** The answers have changed since the person confirmed the use, so nothing was used. */
   readonly isAskedAgain: boolean;
@@ -748,9 +754,10 @@ function PreparedState(props: {
       )}
       {asked === "use" && state !== undefined && held?.for.includes("licence") && (
         <UseWithBasis
-          name={source.name}
+          source={source}
           busy={busy}
-          onUse={(basis) => props.onUse(state, basis)}
+          isAskedAgain={props.isAskedAgain}
+          onUse={(basis, seen) => props.onUse(state, basis, seen)}
           onClose={props.onClose}
         >
           <HeldUpdate held={held} />

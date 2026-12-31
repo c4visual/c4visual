@@ -693,6 +693,8 @@ export const UseKnowledgeStateRequest = z.strictObject({
   answers: KnowledgeHoldingAnswers.optional(),
   /** The basis again, needed when the site names another licence than before (`KNOWLEDGE_HOLDS`), and refused otherwise. It holds from the moment the state is in use. */
   basis: KnowledgeBasisRequest.optional(),
+  /** Beside `basis`: the one of the source as the person saw it, `null` for none. Refused with `knowledge_answers_changed` when somebody has given another one since (#1018). Left out by a page of 0.6.6: then nothing is compared. */
+  seenBasis: KnowledgeSeenAnswers.shape.basis.optional(),
 });
 
 export type UseKnowledgeStateRequest = z.infer<typeof UseKnowledgeStateRequest>;

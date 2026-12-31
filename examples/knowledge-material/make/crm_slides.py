@@ -1,4 +1,5 @@
-"""Writes the two slide decks of the invented CRM to crm-slides/, with speaker notes.
+"""Writes the three slide decks of the invented CRM to crm-slides/, with speaker notes: one German, one
+English on another subject, and the German one in English (BASICS), for the demo company in English.
 
 Beside plain slides each deck has what a reader must cope with: a table with merged cells, a text box
 that stands after a later one in the file, a hidden slide, a slide that is only a picture, and a text
@@ -174,6 +175,80 @@ EN = {
 }
 
 
+BASICS = {
+    "file": "crm-basics-en.pptx",
+    "vendor": "Example CRM GmbH",
+    "title": "CRM: Basics for field sales",
+    "subtitle": "Training material, version 2026.1 · Example CRM GmbH",
+    "slides": [
+        {
+            "title": "Find a customer account",
+            "bullets": [
+                (0, "Search at the top right: name, city or customer number"),
+                (0, "Three letters are enough, upper and lower case make no difference"),
+                (1, "“mei han” finds Meier in Hanover"),
+                (0, "Nothing found: first search with fewer letters, then create a new account"),
+            ],
+            "notes": "The most frequent cause of duplicate customers is a search that is too exact. Please show: leave out the legal form, so “Muster” instead of “Muster GmbH & Co. KG”. When a new account is saved, the CRM checks it for similar names.",
+        },
+        {
+            "title": "Record a visit report",
+            "bullets": [
+                (0, "Open the account → Activity → Visit report"),
+                (0, "Required: date, contact person, result"),
+                (0, "Next step with a date, which becomes a task"),
+                (0, "Dictate with the microphone next to the text field"),
+            ],
+            "notes": "The report can be changed for seven days after saving. After that only by the head of sales. Photos of the visit are made smaller during the upload.",
+        },
+        {
+            "title": "Stages of a sales opportunity",
+            "table": [
+                ["Stage", "Probability", "What must be there"],
+                ["1 Contact", "10%", "The need is known"],
+                ["2 Clarification", "30%", "Technical data complete"],
+                ["3 Quotation", "50%", "Quotation has been sent"],
+                ["4 Negotiation", "75%", "Price and date discussed"],
+                ["5 Closing", "100% or 0%", "Order, or rejection with a reason"],
+            ],
+            "notes": "An opportunity without activity for 60 days turns orange. It is not closed by itself. A lost opportunity needs a reason for the loss, otherwise it cannot be saved.",
+        },
+        {
+            "title": "Work offline on the road",
+            "bullets": [
+                (0, "Before the trip: open the app → download the offline package"),
+                (0, "It contains your own accounts of the last twelve months"),
+                (0, "Changes are sent to the server automatically once you are back online"),
+            ],
+            "box": "The package is valid for 14 days. After that the app asks you to sign in again.",
+            "notes": "If you have no network in the customer's production hall, you can still write reports. If two people have changed the same field, the later change wins; the earlier one is in the history.",
+        },
+        {
+            "title": "When the synchronization gets stuck",
+            "table": [
+                ["Message", "Meaning", "Remedy"],
+                ["CRM-E12", "Sign-in expired", "Sign out in the app and sign in again"],
+                ["CRM-E15", "Device storage full", "Reduce the offline package to six months"],
+                ["CRM-E19", "Version of the app too old", "Update the app"],
+                ["If the message persists, send the log with Menu → Help → Send log", None, None],
+            ],
+            "notes": "CRM-E15 occurs mainly on older phones. First transfer the photos, then reduce the package.",
+        },
+        {
+            "title": "Old stages until 2025",
+            "hidden": True,
+            "bullets": [(0, "There used to be seven stages"), (0, "Stages 6 and 7 were merged into stage 5")],
+            "notes": "Show only if someone asks about the old statistics.",
+        },
+        {
+            "picture": ["Connect the calendar", "Menu → Account → Calendar", "Appointments sync both ways", "Private appointments stay private"],
+            "alt": "Screenshot of the setting",
+        },
+    ],
+    "outside": "Draft, do not show: slide 9 still to be checked",
+}
+
+
 def picture(lines):
     image = Image.new("L", (960, 540), 246)
     draw = ImageDraw.Draw(image)
@@ -239,7 +314,8 @@ def build(deck):
     second.shapes.add_textbox(Cm(36), Cm(2), Cm(12), Cm(2)).text_frame.text = deck["outside"]
 
     about = show.core_properties
-    about.title, about.author, about.last_modified_by = deck["title"], "Beispiel CRM GmbH", "Beispiel CRM GmbH"
+    about.title, about.author = deck["title"], deck.get("vendor", "Beispiel CRM GmbH")
+    about.last_modified_by = about.author
     about.created = about.modified = datetime.datetime(2026, 2, 2, 8, 0, 0)
     about.revision = 1
     raw = io.BytesIO()
@@ -263,5 +339,5 @@ def build(deck):
     print(deck["file"], (OUT / deck["file"]).stat().st_size, "bytes,", len(show.slides), "slides")
 
 
-for deck in (DE, EN):
+for deck in (DE, EN, BASICS):
     build(deck)

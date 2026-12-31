@@ -7606,6 +7606,8 @@
       "back": "Somebody had changed something in the meantime. What you saw holds again now.",
       "notRead": "Nothing has been read yet",
       "notSaved": "Not everything is saved yet",
+      "notUsed": "Not used yet",
+      "replaces": "What you enter here as the basis replaces the present one.",
       "saveAgain": "Your own changes are still here. If they are to hold, save again.",
       "uploadAgain": "Check the answers here before you try again."
     },

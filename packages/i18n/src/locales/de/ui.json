@@ -7606,6 +7606,8 @@
       "back": "Jemand hatte inzwischen etwas geändert. Jetzt gilt wieder, was Sie gesehen haben.",
       "notRead": "Noch nichts eingelesen",
       "notSaved": "Noch nicht alles gespeichert",
+      "notUsed": "Noch nicht verwendet",
+      "replaces": "Was Sie hier als Grundlage angeben, ersetzt die jetzige.",
       "saveAgain": "Ihre eigenen Änderungen stehen noch hier. Wenn sie gelten sollen, speichern Sie noch einmal.",
       "uploadAgain": "Prüfen Sie die Antworten hier, bevor Sie noch einmal auf „Einlesen“ klicken."
     },

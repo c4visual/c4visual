@@ -35,15 +35,21 @@ export function factsOf({ name, details }: KnowledgeSource): KnowledgeSourceFact
   return { name, ...facts };
 }
 
+/** On what basis a source is kept now, without who said so. */
+export function basisOf({ details }: KnowledgeSource): KnowledgeSeenAnswers["basis"] {
+  const basis = details?.maintenance?.basis ?? null;
+  return basis === null ? null : { basis: basis.basis, text: basis.text };
+}
+
 /** `undefined` for a source somebody may only read. */
 export function asSeen(source: KnowledgeSource): AsSeen | undefined {
   const facts = factsOf(source);
   const maintenance = source.details?.maintenance;
   if (facts === undefined || maintenance == null) return undefined;
-  const { basis, aiAnswer } = maintenance;
+  const { aiAnswer } = maintenance;
   return {
     facts,
-    basis: basis === null ? null : { basis: basis.basis, text: basis.text },
+    basis: basisOf(source),
     ai: aiAnswer === null ? null : source.ai,
   };
 }
@@ -56,8 +62,10 @@ export interface SeenForm {
 const plain = (value: unknown) => (typeof value === "string" ? value.trim() || null : value);
 export const isSame = (a: unknown, b: unknown) => (plain(a) ?? null) === (plain(b) ?? null);
 
-const isSameBasis = (a: Partial<KnowledgeSeenAnswers["basis"]>, b: KnowledgeSeenAnswers["basis"]) =>
-  isSame(a?.basis, b?.basis) && isSame(a?.text, b?.text);
+export const isSameBasis = (
+  a: Partial<KnowledgeSeenAnswers["basis"]>,
+  b: KnowledgeSeenAnswers["basis"],
+) => isSame(a?.basis, b?.basis) && isSame(a?.text, b?.text);
 
 /** The form with what holds now wherever the person had left it as they saw it. */
 export function rebased({ facts, answers }: SeenForm, seen: AsSeen, now: AsSeen): SeenForm {
