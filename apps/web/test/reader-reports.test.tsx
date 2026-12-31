@@ -22,6 +22,7 @@ import {
   renderApp,
   session,
 } from "./helpers";
+import { holdRequest } from "./hold-request";
 import { proposal } from "./proposal-fixtures";
 import { previewSettled, queriesSettled } from "./settle";
 
@@ -890,11 +891,13 @@ describe("the help of the dialog in Administration", () => {
     const s = server();
     let now: ReaderReportHelp = { text: "Hotline 4711", link: null };
     let loses = false;
+    let fails = false;
     /** How many times the page asks in vain. */
     let isCut = 0;
     const routes = async (request: ApiRequest) => {
       if (request.url !== "/api/v1/admin/reader-report-help") return s.routes(request);
       if (request.method === "PUT") {
+        if (fails) return apiErrorResponse(500, "internal_error");
         const { seen, ...said } = request.body as SetReaderReportHelpRequest;
         const { stored, clashes } = mergeSeen(now, seen, said, [["text", "link"]]);
         if (clashes.length > 0) return apiErrorResponse(409, "changed_meanwhile");
@@ -920,6 +923,9 @@ describe("the help of the dialog in Administration", () => {
       },
       save: screen.getByRole<HTMLButtonElement>("button", { name: "Speichern" }),
       stored: () => now,
+      failNext: () => {
+        fails = true;
+      },
       loseNext: (cannotAsk = false) => {
         loses = true;
         isCut = cannotAsk ? 2 : 0;
@@ -976,6 +982,48 @@ describe("the help of the dialog in Administration", () => {
     await user.click(save);
     await screen.findByText("Gespeichert.");
     expect(stored().text).toBe("Hotline 4711");
+  });
+
+  test("saved with Enter and refused: the note takes the keyboard, and the next Enter replaces nothing (#1047)", async () => {
+    const { user, text, other, stored } = await twoAdmins();
+    await user.type(text, "!");
+    await other({ text: "Von B", link: null }, false);
+    await user.keyboard("{Enter}");
+    const note = await screen.findByText(/Inzwischen geändert/);
+    await waitFor(() => expect(document.activeElement?.contains(note)).toBe(true));
+    // Also when the moment is over: the cursor is not in the form any more.
+    await new Promise((resolve) => setTimeout(resolve, 1100));
+    await user.keyboard("{Enter}");
+    expect(stored().text).toBe("Von B");
+  });
+
+  test("whoever types on while it is being saved keeps the cursor (#1047)", async () => {
+    const { user, text, other, fetchMock } = await twoAdmins();
+    await user.type(text, "!");
+    await other({ text: "Von B", link: null }, false);
+    const held = holdRequest(fetchMock, "/api/v1/admin/reader-report-help", "PUT");
+    await user.keyboard("{Enter}");
+    await held.requested;
+    await user.keyboard(" und");
+    held.release();
+    await screen.findByText(/Inzwischen geändert/);
+    await user.keyboard(" mehr");
+    expect(text.value).toBe("Hotline 4711! und mehr");
+  });
+
+  test("a save that fails after an earlier one was found to have come in says so (#1047)", async () => {
+    const { user, text, save, loseNext, failNext, queryClient } = await twoAdmins();
+    loseNext(true);
+    await user.type(text, " neu");
+    await user.click(save);
+    await screen.findByText(/^Ob das angekommen ist/);
+    await user.type(text, "er");
+    await queryClient.refetchQueries({ queryKey: ["admin", "reader-report-help"] });
+    await queriesSettled(queryClient);
+    failNext();
+    await user.click(save);
+    expect((await screen.findByRole("alert")).textContent).not.toBe("");
+    expect(screen.queryByText("Gespeichert.")).toBeNull();
   });
 
   test("typing on after the note keeps the focus, also over what is stored (#1047)", async () => {

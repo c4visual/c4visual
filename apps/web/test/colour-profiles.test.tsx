@@ -760,22 +760,16 @@ describe("two admins at one profile: only what somebody changed is written (#104
 
   test("a new name takes back no colour; two new names are named, and the second click means it", async () => {
     const { user, other, stored } = await open();
-    const rename = async (name: string) => {
-      const field = within(await screen.findByRole("dialog")).getByRole("textbox", {
-        name: "Name",
-      });
-      await user.clear(field);
-      await user.type(field, name);
-      await user.click(
-        within(screen.getByRole("dialog")).getByRole("button", { name: "Umbenennen" }),
-      );
-    };
     await user.click(screen.getByRole("button", { name: "Umbenennen" }));
     other({ name: "Ihrer", colours: { hosting: { saas: "amber" } } });
-    await rename("Meiner");
-    expect((await screen.findByRole("alert")).textContent).toContain(
+    const name = within(await screen.findByRole("dialog")).getByRole("textbox", { name: "Name" });
+    await user.clear(name);
+    await user.type(name, "Meiner{Enter}");
+    const note = await screen.findByRole("alert");
+    expect(note.textContent).toContain(
       "Inzwischen geändert: Name, vorher Cloud-Strategie, jetzt Ihrer.",
     );
+    expect(document.activeElement?.contains(note)).toBe(true);
     expect(await stored()).toEqual({ name: "Ihrer", colours: { hosting: { saas: "amber" } } });
     const again = within(screen.getByRole("dialog")).getByRole<HTMLButtonElement>("button", {
       name: "Umbenennen",

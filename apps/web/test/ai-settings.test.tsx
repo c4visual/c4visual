@@ -1314,6 +1314,8 @@ describe("two admins at the settings: only what somebody changed is written (#10
     await screen.findByText(/Inzwischen geändert/);
     expect(button.disabled).toBe(true);
     await w.user.click(button);
+    // Nor when the save itself was made with Enter: the note has the keyboard.
+    expect(document.activeElement?.textContent).toContain("Inzwischen geändert");
     await w.user.type(screen.getByRole("spinbutton", { name: DAYS }), "{Enter}");
     expect(w.puts()).toHaveLength(1);
     expect((await w.stored()).settings.retention.closedProposalTranscriptDays).toBe(30);
@@ -1322,6 +1324,14 @@ describe("two admins at the settings: only what somebody changed is written (#10
     await w.user.click(button);
     await screen.findByText("Einstellungen gespeichert.");
     expect((await w.stored()).settings.retention.closedProposalTranscriptDays).toBe(60);
+  });
+
+  test("saved with Enter and refused: the note takes the keyboard out of the field", async () => {
+    const w = await open();
+    w.other({ monthlyTokenLimit: 5_000_000 });
+    await w.type(MONTH, "900000{Enter}");
+    const note = await screen.findByText(/Inzwischen geändert/);
+    await waitFor(() => expect(document.activeElement?.contains(note)).toBe(true));
   });
 
   test("clicked on and off again after another admin has switched on: it goes off, also with a wrong field", async () => {

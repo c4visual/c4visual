@@ -18,6 +18,7 @@ import {
   hasComeIn,
   knownSince,
   type LostSave,
+  leaveField,
   mayHaveComeIn,
   saveSeen,
   whySaveFailed,
@@ -114,7 +115,8 @@ function HelpForm(props: {
   const seen = draft?.seen ?? props.help;
   const isPaused = usePause(since);
   const stored = (now: ReaderReportHelp) => client.setQueryData(helpQuery.queryKey, now);
-  const showSince = (before: ReaderReportHelp, now: ReaderReportHelp) => {
+  const showSince = (before: ReaderReportHelp, now: ReaderReportHelp, said: ReaderReportHelp) => {
+    if (isSame(next, said)) leaveField();
     setSince({ before, now });
     // From here on they have seen it: saving again replaces it knowingly.
     setDraft((was) => ({ ...(was ?? { text, link }), seen: now }));
@@ -133,18 +135,18 @@ function HelpForm(props: {
           callApi(ROUTES.setReaderReportHelp, { body: { ...values.said, seen: against } }),
         load: () => callApi(ROUTES.readerReportHelp, {}),
       }),
-    onError: (error) => {
+    onError: (error, { said }) => {
       if (isForbidden(error)) props.onForbidden();
       if (mayHaveComeIn(error)) void client.invalidateQueries({ queryKey: helpQuery.queryKey });
       if (!(error instanceof ChangedMeanwhile)) return;
       const now = error.now as ReaderReportHelp;
       stored(now);
-      showSince(error.seen as ReaderReportHelp, now);
+      showSince(error.seen as ReaderReportHelp, now, said);
     },
     onSuccess: (saved, { said }) => {
       stored(saved);
       // Typed back to what it was, so the server kept what somebody else has changed.
-      if (!isSame(saved, said)) showSince(said, saved);
+      if (!isSame(saved, said)) showSince(said, saved, said);
       else {
         setSince(undefined);
         // What was typed while it was being saved is still to be saved.
@@ -170,7 +172,9 @@ function HelpForm(props: {
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        if (changed && !invalid && !save.isPending && !isPaused) save.mutate({ said: next, seen });
+        if (!changed || invalid || save.isPending || isPaused) return;
+        setIsIn(false);
+        save.mutate({ said: next, seen });
       }}
     >
       <div className="flex max-w-[640px] flex-col gap-4 px-[18px] py-4">

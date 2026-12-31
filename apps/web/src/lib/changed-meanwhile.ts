@@ -23,6 +23,14 @@ export const mayHaveComeIn = (error: unknown): boolean =>
 export const whySaveFailed = <K extends string>(error: unknown, failed: K) =>
   isChangedMeanwhile(error) ? "knowledge.since.notLoaded" : orUnknown(error, failed);
 
+/**
+ * After a refusal, when nobody has typed on since the save: whoever saved with Enter still has the cursor in the field, and the note never takes it out of one (`ChangedNote`). Then it may:
+ * else the next Enter would replace what stands in a note they were not led to.
+ */
+export const leaveField = () => {
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+};
+
 /** A save of which nobody knows whether it came in. */
 export interface LostSave<T> {
   readonly seen: T;
