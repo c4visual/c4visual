@@ -113,6 +113,8 @@
   "Bestandsreichweite": "Inventory coverage",
   "Wie viele Tage der Bestand am Monatsende reicht, gemessen an den Herstellkosten des Umsatzes im Monat.": "How many days the month-end stock will last, based on the month's cost of goods sold.",
   "≤ 75 Tage": "≤ 75 days",
+  "≤ 1,5 %": "≤ 1.5%",
+  "≥ 92 %": "≥ 92%",
   "Rückgemeldete Gutmenge der Teilefertigung und der Montage.": "Confirmed good quantity of parts production and assembly.",
   "Rückgemeldete Ausschussmenge der Teilefertigung und der Montage.": "Confirmed scrap quantity of parts production and assembly.",
   "Ausschussquote": "Scrap rate",

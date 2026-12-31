@@ -56,6 +56,7 @@ import { type EditSubmitKind, type EditSubmitModes, SUBMIT_LABELS } from "./subm
 import {
   type EditPreviewState,
   type EditSubmitRequest,
+  shownFailure,
   useEditPreview,
   useEditSubmit,
 } from "./use-edit";
@@ -248,7 +249,8 @@ function NewProcessBody(
     };
   }, [submitted, sent, navigate, currentRef, queryClient]);
 
-  const problem = submitProblem ?? (state.status === "failed" ? state.problem : filesProblem);
+  const failure = shownFailure(submitProblem, state);
+  const problem = failure.problem ?? filesProblem;
   const placed = place(state, problem, operations, dialogFields(technical), options, names, t);
   const fieldError = (field: MarkedField) => {
     const op = field === "description" ? "setDescription" : "addProcess";
@@ -294,7 +296,8 @@ function NewProcessBody(
     submit.submit(request);
   };
   const retry = () => {
-    if (submitProblem !== undefined && sent?.kind === "propose") submit.retryProposal();
+    if (failure.isOfPreview) preview.retry();
+    else if (submitProblem !== undefined && sent?.kind === "propose") submit.retryProposal();
     else if (submitProblem !== undefined && sent !== undefined) send(sent.kind);
     else if (problem !== undefined && problem === filesProblem) void baseFiles.refetch();
     else preview.retry();
