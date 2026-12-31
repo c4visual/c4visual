@@ -4,12 +4,12 @@ import type { FastifyRequest } from "fastify";
 import { requireAuth } from "../auth/access.ts";
 import { ApiProblem } from "../errors.ts";
 
-/** How long the end of a save is known, and how many saves are known at once: per person, and of all. */
+/** How long the answer of a save is kept, and how many are: per person, and of all. A save that runs is always known. */
 export const REPEAT_LIMITS = {
   keptMs: 10 * 60_000,
   perPerson: 20,
   all: 500,
-  /** An answer larger than this is not kept: the refusal's details are left out, a success says only that it went well. */
+  /** In bytes. A larger answer is not kept: the refusal's details are left out, a success says only that it went well. */
   answerBytes: 32 * 1024,
   /** How long `requestOutcome` waits for a running save: below the limit of any usual proxy. */
   waitMs: 5000,
@@ -27,23 +27,42 @@ export interface RepeatKey {
 
 type Ended = Extract<RequestOutcome, { state: "ended" }>;
 
-interface Entry {
+/** The rule for caches of one answer, `Cache-Control`: what the save's handler said, and where it is said again. */
+export interface CacheRule {
+  said(): string | undefined;
+  say(rule: string): void;
+}
+
+/** How a save ended. */
+interface Kept {
   readonly key: RepeatKey;
-  /** The first run; it is given to requests that come while it lasts, and forgotten with its end. */
-  running: Promise<unknown> | undefined;
-  ended:
-    | { readonly at: number; readonly outcome: Ended; readonly problem?: ApiProblem }
-    | undefined;
+  readonly at: number;
+  readonly outcome: Ended;
+  readonly problem?: ApiProblem;
+  /** No other header of the first answer is kept, and never a cookie. */
+  readonly cache: string | undefined;
+}
+
+interface Running {
+  readonly key: RepeatKey;
+  /** What the save answers or throws, whole. */
+  readonly answer: Promise<unknown>;
+  /** Its end, which stands even when it is forgotten the next moment; never rejects. */
+  readonly end: Promise<Kept>;
 }
 
 /**
  * The saves of the last minutes by the id their request names (#939): a proxy may tear the connection before the answer,
  * and a browser then sends the same request a second time by itself. The second gets the answer of the first and starts
  * nothing. Held in memory only, with no content of a request: a server that starts again knows nothing.
+ *
+ * What runs and what is kept stand apart (#1003): a running save is never dropped, whatever the number, or it could come
+ * in twice and a server that stops would not wait for it. Only the answers have a limit.
  */
 export class RequestMemory {
-  private readonly entries = new Map<string, Entry>();
-
+  private readonly running = new Map<string, Running>();
+  /** In the order in which they ended. */
+  private readonly kept = new Map<string, Kept>();
   private readonly now: () => number;
 
   constructor(now: () => number = Date.now) {
@@ -51,45 +70,54 @@ export class RequestMemory {
   }
 
   /**
-   * Runs `work`, the save of `key`, or gives the answer of the run that has this id already.
+   * Runs `work`, the save of `key`, or gives the answer of the run that has this id already, with its rule for caches.
    *
    * @throws ApiProblem `conflict` when the id belongs to another content or the rights changed; what `work` throws
    */
-  async run<T>(key: RepeatKey, status: number, work: () => Promise<T>): Promise<T> {
-    const known = this.entry(key);
-    if (known !== undefined) {
-      if (known.key.content !== key.content || known.key.rights !== key.rights) {
-        throw new ApiProblem("conflict", "This request id belongs to another request");
-      }
-      if (known.ended === undefined) return (await known.running) as T;
-      if (known.ended.problem !== undefined) throw known.ended.problem;
-      const { outcome } = known.ended;
+  async run<T>(
+    key: RepeatKey,
+    status: number,
+    work: () => Promise<T>,
+    cache?: CacheRule,
+  ): Promise<T> {
+    const name = nameOf(key);
+    const running = this.running.get(name);
+    const known = running ?? this.keptOf(name);
+    if (known !== undefined && !isSame(known.key, key)) {
+      cache?.say("no-store");
+      throw new ApiProblem("conflict", "This request id belongs to another request");
+    }
+    if (running !== undefined) {
+      const { cache: rule } = await running.end;
+      if (rule !== undefined) cache?.say(rule);
+      return running.answer as Promise<T>;
+    }
+    const kept = this.keptOf(name);
+    if (kept !== undefined) {
+      if (kept.cache !== undefined) cache?.say(kept.cache);
+      if (kept.problem !== undefined) throw kept.problem;
+      const { outcome } = kept;
       if (outcome.body === undefined && outcome.status !== 204) {
         throw new ApiProblem("conflict", "This request was answered already");
       }
       return outcome.body as T;
     }
-    // More saves at once than are remembered: this one runs as a request without an id does.
-    if (!this.makeRoom(key.userId)) return work();
-    const entry: Entry = { key, running: undefined, ended: undefined };
-    this.entries.set(nameOf(key), entry);
-    // Also a `work` that throws at once ends as a rejection: an entry always runs or has ended.
-    const running = (async () => work())();
-    entry.running = running;
-    try {
-      const answer = await running;
-      this.end(entry, { state: "ended", status, body: small(answer) });
-      return answer;
-    } catch (error) {
-      const problem =
-        error instanceof ApiProblem
-          ? new ApiProblem(error.code, error.message, small(error.details))
-          : new ApiProblem("internal_error", "The request failed");
-      this.end(entry, { state: "ended", status: problem.statusCode, body: problem.body }, problem);
-      throw error;
-    } finally {
-      entry.running = undefined;
-    }
+    // A step later, so that a `work` that throws at once ends like any other: after it is known.
+    const answer = Promise.resolve().then(work);
+    const end = answer.then(
+      (body) => this.end(key, { state: "ended", status, body: small(body) }, cache?.said()),
+      (error: unknown) => {
+        const problem =
+          error instanceof ApiProblem
+            ? new ApiProblem(error.code, error.message, small(error.details))
+            : new ApiProblem("internal_error", "The request failed");
+        const { statusCode, body } = problem;
+        return this.end(key, { state: "ended", status: statusCode, body }, cache?.said(), problem);
+      },
+    );
+    this.running.set(name, { key, answer, end });
+    await end;
+    return answer;
   }
 
   /** How the person's save ended; waits `waitMs` for one that runs. `undefined`: nothing is known of it. */
@@ -97,44 +125,51 @@ export class RequestMemory {
     key: Omit<RepeatKey, "content">,
     waitMs: number = REPEAT_LIMITS.waitMs,
   ): Promise<RequestOutcome | undefined> {
-    const entry = this.entry(key);
-    if (entry === undefined || entry.key.rights !== key.rights) return undefined;
-    if (entry.running !== undefined) await endOrTime(entry.running, waitMs);
-    return entry.ended?.outcome ?? { state: "running" };
+    const name = nameOf(key);
+    const running = this.running.get(name);
+    const known = running ?? this.keptOf(name);
+    if (known === undefined || known.key.rights !== key.rights) return undefined;
+    const kept = running === undefined ? this.keptOf(name) : await inTime(running.end, waitMs);
+    return kept?.outcome ?? { state: "running" };
   }
 
   /** Resolves once no save runs any more: a server that stops lets them end, also those nobody waits for. */
   async settled(): Promise<void> {
-    for (;;) {
-      const running = [...this.entries.values()].flatMap((entry) => entry.running ?? []);
-      if (running.length === 0) return;
-      await Promise.allSettled(running);
+    while (this.running.size > 0) {
+      await Promise.all([...this.running.values()].map(({ end }) => end));
     }
   }
 
-  private end(entry: Entry, outcome: Ended, problem?: ApiProblem): void {
-    entry.ended = { at: this.now(), outcome, ...(problem === undefined ? {} : { problem }) };
-  }
-
-  private entry(key: { readonly userId: string; readonly id: string }): Entry | undefined {
-    const oldest = this.now() - REPEAT_LIMITS.keptMs;
-    for (const [name, entry] of this.entries) {
-      if (entry.ended !== undefined && entry.ended.at <= oldest) this.entries.delete(name);
-    }
-    return this.entries.get(nameOf(key));
-  }
-
-  /** Forgets the oldest ended saves until there is room for one more of `userId`; `false` while too many still run. */
-  private makeRoom(userId: string): boolean {
-    const over = (entries: readonly [string, Entry][], max: number): boolean => {
-      const ended = entries.filter(([, entry]) => entry.ended !== undefined);
-      const tooMany = entries.length - max + 1;
-      if (tooMany > ended.length) return true;
-      for (const [name] of ended.slice(0, Math.max(0, tooMany))) this.entries.delete(name);
-      return false;
+  /** The save has ended: from running to kept in one step. Too many kept: those that ended first are forgotten. */
+  private end(
+    key: RepeatKey,
+    outcome: Ended,
+    cache: string | undefined,
+    problem?: ApiProblem,
+  ): Kept {
+    const name = nameOf(key);
+    const kept = {
+      ...{ key, at: this.now(), outcome, cache },
+      ...(problem === undefined ? {} : { problem }),
     };
-    const own = [...this.entries].filter(([, entry]) => entry.key.userId === userId);
-    return !over(own, REPEAT_LIMITS.perPerson) && !over([...this.entries], REPEAT_LIMITS.all);
+    this.running.delete(name);
+    this.kept.set(name, kept);
+    const own = [...this.kept].filter(([, one]) => one.key.userId === key.userId);
+    this.forget(own, REPEAT_LIMITS.perPerson);
+    this.forget([...this.kept], REPEAT_LIMITS.all);
+    return kept;
+  }
+
+  private forget(entries: readonly (readonly [string, Kept])[], most: number): void {
+    for (const [name] of entries.slice(0, Math.max(0, entries.length - most))) {
+      this.kept.delete(name);
+    }
+  }
+
+  private keptOf(name: string): Kept | undefined {
+    const oldest = this.now() - REPEAT_LIMITS.keptMs;
+    for (const [other, { at }] of this.kept) if (at <= oldest) this.kept.delete(other);
+    return this.kept.get(name);
   }
 }
 
@@ -147,26 +182,36 @@ declare module "fastify" {
 
 const nameOf = (key: { readonly userId: string; readonly id: string }) => `${key.userId} ${key.id}`;
 
-/** The value, if it is small enough to be kept. */
+const isSame = (one: RepeatKey, other: RepeatKey) =>
+  one.content === other.content && one.rights === other.rights;
+
+/**
+ * The value, if it is small enough to be kept: in bytes, since a Chinese letter has three. What cannot be written as JSON is
+ * not kept either; it must not throw, or the save would never count as ended.
+ */
 function small(value: unknown): unknown {
-  return value === undefined || JSON.stringify(value).length <= REPEAT_LIMITS.answerBytes
+  let text: string | undefined;
+  try {
+    text = JSON.stringify(value);
+  } catch {
+    return undefined;
+  }
+  return text !== undefined && Buffer.byteLength(text) <= REPEAT_LIMITS.answerBytes
     ? value
     : undefined;
 }
 
-async function endOrTime(running: Promise<unknown>, waitMs: number): Promise<void> {
+/** The end of a save, or `undefined` when it takes longer than `waitMs`. */
+async function inTime(end: Promise<Kept>, waitMs: number): Promise<Kept | undefined> {
   let timer: NodeJS.Timeout | undefined;
-  const time = new Promise<void>((resolve) => {
-    timer = setTimeout(resolve, waitMs);
+  const time = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => resolve(undefined), waitMs);
   });
-  await Promise.race([
-    running.then(
-      () => {},
-      () => {},
-    ),
-    time,
-  ]);
-  clearTimeout(timer);
+  try {
+    return await Promise.race([end, time]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /**

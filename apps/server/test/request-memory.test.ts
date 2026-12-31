@@ -119,17 +119,75 @@ describe("the memory of saves", () => {
     expect(await memory.outcome(keyOf(1))).toBeUndefined();
   });
 
-  test("running saves are never forgotten; one more than that runs as without an id", async () => {
+  test("a save that runs is always known, however many run: once, and a server that stops waits (#1003)", async () => {
     const memory = new RequestMemory();
-    const { promise, resolve } = gate<string>();
-    const running = Array.from({ length: REPEAT_LIMITS.perPerson }, (_, at) =>
-      memory.run(keyOf(at), 200, () => promise),
+    const [others, extra] = [gate<string>(), gate<string>()];
+    const many = REPEAT_LIMITS.all + 1;
+    const running = Array.from({ length: many }, (_, at) =>
+      memory.run(keyOf(at, { userId: `person ${at % 7}` }), 200, () => others.promise),
     );
-    expect(await memory.run(keyOf(99), 200, async () => "saved")).toBe("saved");
-    expect(await memory.outcome(keyOf(99), 0)).toBeUndefined();
-    expect(await memory.outcome(keyOf(0), 0)).toEqual({ state: "running" });
-    resolve("saved");
+    let runs = 0;
+    const save = () =>
+      memory.run(keyOf(9999), 201, () => {
+        runs++;
+        return extra.promise;
+      });
+    const both = [save(), save()];
+    expect(await memory.outcome(keyOf(9999), 0)).toEqual({ state: "running" });
+    others.resolve("saved");
     await Promise.all(running);
+    let hasSettled = false;
+    const settled = memory.settled().then(() => {
+      hasSettled = true;
+    });
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(hasSettled).toBe(false);
+    extra.resolve("the last one");
+    expect(await Promise.all(both)).toEqual(["the last one", "the last one"]);
+    await settled;
+    expect(runs).toBe(1);
+    // Its answer is kept, though more than the limit ended before it.
+    expect(await memory.run(keyOf(9999), 201, async () => "second")).toBe("the last one");
+  });
+
+  test("the one that ended first is forgotten first, not the one that began first (#1003)", async () => {
+    const memory = new RequestMemory();
+    const long = gate<string>();
+    const first = memory.run(keyOf(0), 200, () => long.promise);
+    for (let at = 1; at <= REPEAT_LIMITS.perPerson; at++)
+      await memory.run(keyOf(at), 200, async () => at);
+    long.resolve("the long one");
+    await first;
+    expect(await memory.outcome(keyOf(0))).toMatchObject({ body: "the long one" });
+    expect(await memory.outcome(keyOf(1))).toBeUndefined();
+    expect(await memory.outcome(keyOf(2))).toMatchObject({ body: 2 });
+  });
+
+  test("who waits for a save is told its end, also when it is forgotten the same moment", async () => {
+    const memory = new RequestMemory();
+    const all = gate<string>();
+    const runs = Array.from({ length: REPEAT_LIMITS.perPerson + 5 }, (_, at) =>
+      memory.run(keyOf(at), 200, () => all.promise),
+    );
+    const asked = memory.outcome(keyOf(0));
+    all.resolve("saved");
+    await Promise.all(runs);
+    expect(await asked).toEqual({ state: "ended", status: 200, body: "saved" });
+    expect(await memory.outcome(keyOf(0))).toBeUndefined();
+  });
+
+  test("the limit of an answer counts bytes, and an answer that is none still ends the save (#1003)", async () => {
+    const memory = new RequestMemory();
+    const chinese = "界".repeat(REPEAT_LIMITS.answerBytes / 2);
+    expect(await memory.run(keyOf(1), 200, async () => chinese)).toBe(chinese);
+    expect(await memory.outcome(keyOf(1))).toEqual({ state: "ended", status: 200 });
+    const circle: { self?: unknown } = {};
+    circle.self = circle;
+    for (const [at, odd] of [circle, 10n, Symbol("started")].entries()) {
+      expect(await memory.run(keyOf(10 + at), 200, async () => odd)).toBe(odd);
+      expect(await memory.outcome(keyOf(10 + at))).toEqual({ state: "ended", status: 200 });
+    }
+    await memory.settled();
   });
 
   test("an answer that is too large is not kept, and still nothing runs twice", async () => {
