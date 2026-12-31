@@ -26,7 +26,7 @@ import { Button } from "../../components/ui/button";
 import { orUnknown } from "../../lib/api";
 import { useAreas } from "../../lib/areas";
 import { isForbidden } from "../../lib/auth";
-import { ChangedMeanwhile, mayHaveComeIn, whySaveFailed } from "../../lib/changed-meanwhile";
+import { ChangedMeanwhile, hasComeIn, whySaveFailed } from "../../lib/changed-meanwhile";
 import { DEFAULT_REF } from "../../lib/refs";
 import { cn } from "../../lib/utils";
 import { colourProfilesQuery, useColourProfile } from "../../preferences/colour-profile";
@@ -46,7 +46,10 @@ import {
   changedTo,
   changesSince,
   colourProperties,
+  flatProfile,
+  type LostProfile,
   NO_CHANGES,
+  profileOf,
   profileProblem,
   sameColours,
   useSetDefaultColourProfile,
@@ -69,6 +72,8 @@ type DialogState =
 interface Draft {
   readonly id: ColourProfileId;
   readonly changes: ColourChanges;
+  /** The save before, when nobody knows yet whether it came in. */
+  readonly lost?: LostProfile | undefined;
 }
 
 /**
@@ -112,7 +117,12 @@ export function ColoursPage() {
   const saved: ProfileColours = current?.colours ?? {};
   const changes = current !== undefined && draft?.id === current.id ? draft.changes : NO_CHANGES;
   const colours = withChanges(saved, changes, "to");
-  const changed = current !== undefined && !sameColours(colours, saved);
+  const lost = draft?.id === current?.id ? draft?.lost : undefined;
+  // As long as nobody knows what came in, the last word is still to be saved, also when it is the old one.
+  const changed =
+    current !== undefined &&
+    (!sameColours(colours, saved) ||
+      (lost !== undefined && !hasComeIn(lost, flatProfile(current))));
   const nameOf = (id: ColourProfileId) =>
     id === STANDARD_COLOUR_PROFILE
       ? standardName
@@ -245,7 +255,11 @@ export function ColoursPage() {
             standardName={standardName}
             model={compiled.data?.model}
             onDraft={(next) => {
-              if (current !== undefined) setDraft({ id: current.id, changes: next });
+              if (current !== undefined) setDraft({ id: current.id, changes: next, lost });
+            }}
+            lost={lost}
+            onLost={(next) => {
+              if (current !== undefined) setDraft({ id: current.id, changes, lost: next });
             }}
             onSaved={({ name }) => {
               setDraft(undefined);
@@ -391,6 +405,8 @@ function ProfileEditor(props: {
   /** The saved colours with what was changed here. */
   readonly colours: ProfileColours;
   readonly changes: ColourChanges;
+  readonly lost: LostProfile | undefined;
+  readonly onLost: (lost: LostProfile | undefined) => void;
   readonly changed: boolean;
   readonly standardName: string;
   readonly model: Parameters<typeof colourProperties>[0];
@@ -412,8 +428,6 @@ function ProfileEditor(props: {
   const isPaused = usePause(since);
   // Back at what is stored there is nothing left to say, and the note must not come up again under the hand of whoever chooses on.
   if (since !== undefined && !changed) setSince(undefined);
-  /** What was sent with a save that may have come in although it failed here. */
-  const [sent, setSent] = useState<ProfileColours>();
   const problem =
     update.isError && !(update.error instanceof ChangedMeanwhile)
       ? profileProblem(update.error)
@@ -427,19 +441,22 @@ function ProfileEditor(props: {
     if (profile === undefined || isPaused) return;
     const { changes } = props;
     const { name, colours } = profile;
+    const said = { name, colours: draft };
     const seen = { name, colours: withChanges(colours, changes, "seen") };
     update.mutate(
-      { id: profile.id, body: { name, colours: draft, seen }, sent: sent && { colours: sent } },
+      { ...{ id: profile.id, said, seen }, lost: props.lost, onLost: props.onLost },
       {
         onSuccess: (stored) => {
           setSince(undefined);
-          setSent(undefined);
           props.onSaved(stored);
         },
         onError: (error) => {
-          if (mayHaveComeIn(error)) setSent(draft);
           if (!(error instanceof ChangedMeanwhile)) return;
-          const next = changesSince((error.now as ColourProfile).colours, changes);
+          const next = changesSince(
+            (error.now as ColourProfile).colours,
+            changes,
+            profileOf(error.seen as ReturnType<typeof flatProfile>).colours,
+          );
           setSince(next.clashes);
           // From here on they have seen it: saving again replaces it knowingly.
           props.onDraft(next.changes);

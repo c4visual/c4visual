@@ -86,7 +86,7 @@ export function RecommendedModel({
       step = "update";
       onSwitching(model);
       await update.mutateAsync({
-        rest: () => ({ ...data.settings, model, seen: data.settings }),
+        rest: () => ({ body: { ...data.settings, model, seen: data.settings } }),
       });
       setSwitched(model);
     } catch (error) {

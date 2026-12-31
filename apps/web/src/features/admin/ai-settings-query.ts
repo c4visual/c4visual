@@ -7,7 +7,13 @@ import {
 } from "@c4visual/api-contract";
 import { type QueryClient, queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 import { callApi, sessionQuery } from "../../lib/api";
-import { againstSeen, ChangedMeanwhile, mayHaveComeIn } from "../../lib/changed-meanwhile";
+import {
+  ChangedMeanwhile,
+  type LostSave,
+  mayHaveComeIn,
+  saveSeen,
+} from "../../lib/changed-meanwhile";
+import { type FlatSettings, flatSettings, settingsOf } from "./ai-settings";
 import { AUDIT_QUERY_KEY } from "./queries";
 
 export const aiSettingsQuery = queryOptions({
@@ -48,28 +54,27 @@ function store(client: QueryClient, data: AiSettingsResponse) {
   void client.invalidateQueries({ queryKey: AUDIT_QUERY_KEY });
 }
 
-const save = (body: UpdateAiSettingsRequest, own?: SaveAiSettings["own"]) => {
-  const put = (body: UpdateAiSettingsRequest) => () => callApi(ROUTES.updateAiSettings, { body });
-  return againstSeen(
-    put(body),
-    () => callApi(ROUTES.aiSettings, {}),
-    ({ settings }) => {
-      const again = own?.(settings);
-      return again && put(again);
-    },
-  );
-};
+interface SaveSettings {
+  readonly body: UpdateAiSettingsRequest & { readonly seen: AiSettings };
+  readonly lost?: LostSave<FlatSettings> | undefined;
+  readonly onLost?: (lost: LostSave<FlatSettings> | undefined) => void;
+}
+
+const save = ({ body: { seen, ...said }, lost, onLost }: SaveSettings) =>
+  saveSeen<FlatSettings, AiSettingsResponse>({
+    ...{ seen: flatSettings(seen), said: flatSettings(said), lost },
+    onLost: (next) => onLost?.(next),
+    put: (against) =>
+      callApi(ROUTES.updateAiSettings, { body: { ...said, seen: settingsOf(against) } }),
+    load: () => callApi(ROUTES.aiSettings, {}),
+    valuesOf: ({ settings }) => flatSettings(settings),
+  });
 
 export interface SaveAiSettings {
   /** What is only turned off. **It goes first and by itself** (#1047): it takes something away, so it waits for nothing that may be refused or is not filled in rightly. */
-  readonly off?: {
-    readonly body: UpdateAiSettingsRequest;
-    readonly onSaved: (now: AiSettings) => void;
-  };
+  readonly off?: SaveSettings & { readonly onSaved: (now: AiSettings) => void };
   /** The rest, on what is stored after that; `undefined`: nothing. */
-  readonly rest: (stored: AiSettings | undefined) => UpdateAiSettingsRequest | undefined;
-  /** The rest once more, when what stood in its way was this admin's own save whose answer got lost. */
-  readonly own?: (now: AiSettings) => UpdateAiSettingsRequest | undefined;
+  readonly rest: (stored: AiSettings | undefined) => SaveSettings | undefined;
 }
 
 /**
@@ -80,22 +85,22 @@ export interface SaveAiSettings {
 export function useUpdateAiSettings() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async ({ off, rest, own }: SaveAiSettings) => {
+    mutationFn: async ({ off, rest }: SaveAiSettings) => {
       let answer: AiSettingsResponse | undefined;
       if (off !== undefined) {
-        answer = await save(off.body);
+        answer = await save(off);
         off.onSaved(answer.settings);
         store(client, answer);
       }
-      const body = rest(answer?.settings);
-      return body === undefined ? answer : await save(body, own);
+      const next = rest(answer?.settings);
+      return next === undefined ? answer : await save(next);
     },
     onSuccess: (data) => {
       if (data !== undefined) store(client, data);
     },
     onError: (error) => {
       // The page shows what holds by now, and why.
-      if (error instanceof ChangedMeanwhile) store(client, error.now);
+      if (error instanceof ChangedMeanwhile) store(client, error.now as AiSettingsResponse);
       else if (mayHaveComeIn(error))
         void client.invalidateQueries({ queryKey: aiSettingsQuery.queryKey });
     },

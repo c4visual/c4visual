@@ -1104,8 +1104,8 @@ describe("two admins at the settings: only what somebody changed is written (#10
       const w = await openLosing(how);
       await w.click(SWITCH);
       await w.save();
-      await screen.findByRole("alert");
-      // The page has asked again, and shows what came in.
+      // The page has asked what is stored: it came in.
+      await screen.findByText("Einstellungen gespeichert.");
       await screen.findByText("Eingeschaltet");
       await w.click(SWITCH);
       await w.save();
@@ -1124,7 +1124,7 @@ describe("two admins at the settings: only what somebody changed is written (#10
     await w.user.clear(month);
     await w.user.type(month, "900000");
     await w.save();
-    await screen.findByRole("alert");
+    await screen.findByText("Einstellungen gespeichert.");
     await waitFor(async () => expect((await w.now()).monthlyTokenLimit).toBe(900000));
     await screen.findAllByText("900.000");
     await w.user.clear(month);
@@ -1168,9 +1168,74 @@ describe("two admins at the settings: only what somebody changed is written (#10
     await screen.findByText(/^Ob das angekommen ist/);
     expect((await w.now()).documentDraftsEnabled).toBe(false);
     await w.click(DRAFTS);
+    w.heal();
     await w.save();
     await screen.findByText("Einstellungen gespeichert.");
     expect((await w.now()).documentDraftsEnabled).toBe(true);
+  });
+
+  test("a yes whose answer got lost, then no, while the page cannot ask anything: an off waits for nothing", async () => {
+    const w = await openLosing("network", {}, true);
+    await w.click(SWITCH);
+    await w.save();
+    await screen.findByText(/^Ob das angekommen ist/);
+    expect((await w.now()).enabled).toBe(true);
+    await w.click(SWITCH);
+    await w.save();
+    await screen.findByText("Einstellungen gespeichert.");
+    expect((await w.now()).enabled).toBe(false);
+  });
+
+  test("a no that did not come in, taken back: another admin's no after it stays (#1047)", async () => {
+    const DRAFTS = "Dokumente mit KI entwerfen";
+    const loaded = settings({ enabled: true, key: true });
+    const stored = { ...loaded, settings: { ...loaded.settings, documentDraftsEnabled: true } };
+    const api = server(stored);
+    let fails = true;
+    const { user } = await renderApp({
+      ...{ url: URL, session: api.auth, workspace: "ref_not_found" },
+      routes: (request) => {
+        if (!fails || request.url !== API || request.method !== "PUT") return api.routes(request);
+        fails = false;
+        return apiErrorResponse(500, "internal_error");
+      },
+    });
+    const drafts = () => screen.getByRole<HTMLInputElement>("checkbox", { name: DRAFTS });
+    await user.click(await screen.findByRole("checkbox", { name: DRAFTS }));
+    await user.click(screen.getByRole("button", { name: SAVE }));
+    await screen.findByText("Die Einstellungen konnten nicht gespeichert werden.");
+    await user.click(drafts());
+    api.replace(loaded);
+    const month = screen.getByRole("spinbutton", { name: MONTH });
+    await user.clear(month);
+    await user.type(month, "900000");
+    await user.click(screen.getByRole("button", { name: SAVE }));
+    await screen.findByText("Einstellungen gespeichert.");
+    expect(drafts().checked).toBe(false);
+    const answer = await api.routes({ method: "GET", url: API } as ApiRequest);
+    expect(await answer?.json()).toMatchObject({
+      settings: { documentDraftsEnabled: false, monthlyTokenLimit: 900000 },
+    });
+  });
+
+  test("a number whose answer got lost, typed back, and the page could not ask: that is the last word", async () => {
+    const w = await openLosing("network", {}, true);
+    const month = screen.getByRole("spinbutton", { name: MONTH });
+    await w.user.clear(month);
+    await w.user.type(month, "900000");
+    await w.save();
+    await screen.findByText(/^Ob das angekommen ist/);
+    await w.user.clear(month);
+    await w.user.type(month, "765432");
+    // As long as the page cannot ask it sends nothing, and says so.
+    await w.save();
+    await screen.findAllByRole("alert");
+    expect(w.puts()).toHaveLength(1);
+    w.heal();
+    await w.save();
+    await screen.findByText("Einstellungen gespeichert.");
+    expect(screen.queryByText(/Inzwischen geändert/)).toBeNull();
+    expect((await w.now()).monthlyTokenLimit).toBe(765432);
   });
 
   test("a number whose answer got lost, then another one, and the page could not ask: nobody else is named", async () => {

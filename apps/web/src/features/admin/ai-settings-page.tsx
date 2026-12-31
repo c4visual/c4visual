@@ -14,7 +14,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../com
 import { useLocale } from "../../i18n/use-locale";
 import { useAreas } from "../../lib/areas";
 import { isForbidden } from "../../lib/auth";
-import { ChangedMeanwhile, mayHaveComeIn, whySaveFailed } from "../../lib/changed-meanwhile";
+import { ChangedMeanwhile, knownSince, whySaveFailed } from "../../lib/changed-meanwhile";
 import { docsUrl } from "../../lib/help";
 import { DEFAULT_REF } from "../../lib/refs";
 import { formatDateTime } from "../account/api-tokens";
@@ -24,15 +24,17 @@ import { AdminPage, useIsAdmin, useReloadSessionWhenForbidden } from "./admin-pa
 import {
   editedForm,
   type FieldErrors,
+  type FlatSettings,
+  flatSettings,
   isPassedOver,
   offRequest,
-  ownRequest,
   rebasedForm,
   type SettingName,
   type SettingsDraft,
   type SettingsState,
   settingsChanged,
   settingsForm,
+  settingsOf,
   settingsRequest,
   switchedOff,
 } from "./ai-settings";
@@ -199,8 +201,10 @@ function SettingsForm({
     const off = switchedOff(state);
     const names = new Set([...state.touched].filter((name) => !off.some((one) => one === name)));
     let form: SettingsState = { ...state, touched: names };
-    /** What the request that runs says; of an answer that gets lost nobody knows whether just that is stored. */
-    let sending: readonly (keyof SettingsDraft)[] = off.length > 0 ? off : [...names];
+    const onLost = (lost: SettingsState["lost"]) => {
+      form = { ...form, lost };
+      setState((old) => ({ ...old, lost }));
+    };
     const checked = settingsRequest(data.settings, form);
     const hasRest = off.length === 0 || names.size > 0;
     if (checked.errors) {
@@ -215,21 +219,23 @@ function SettingsForm({
           ? {}
           : {
               off: {
-                body: offRequest(data.settings, off),
+                ...{ body: offRequest(data.settings, off), onLost },
                 onSaved: (now: AiSettings) => {
-                  form = rebasedForm(form, now);
-                  sending = [...names];
+                  // The answer says as well what became of a save before.
+                  const seen = knownSince(flatSettings(form.seen), form.lost, flatSettings(now));
+                  form = rebasedForm({ ...form, seen: settingsOf(seen), lost: undefined }, now);
                   setState(form);
                   setSaved("off");
                   setConfirming(false);
                 },
               },
             }),
-        rest: (stored) =>
-          hasRest && !checked.errors
-            ? settingsRequest(stored ?? data.settings, form).settings
-            : undefined,
-        own: (now) => ownRequest(form, now),
+        rest: (stored) => {
+          const { settings } = settingsRequest(stored ?? data.settings, form);
+          return hasRest && !checked.errors && settings !== undefined
+            ? { body: settings, lost: form.lost, onLost }
+            : undefined;
+        },
       });
       if (checked.errors) {
         // The question takes the focus back when it closes; the field that is wrong comes after it.
@@ -244,12 +250,9 @@ function SettingsForm({
       setSaved("all");
     } catch (error) {
       if (isForbidden(error)) onForbidden();
-      if (mayHaveComeIn(error)) {
-        const sent = Object.fromEntries(sending.map((name) => [name, state.draft[name]]));
-        setState((old) => ({ ...old, sent }));
-      }
       if (!(error instanceof ChangedMeanwhile)) return;
-      showSince(form, (error.now as AiSettingsResponse).settings, off.length > 0);
+      const seen = settingsOf(error.seen as FlatSettings);
+      showSince({ ...form, seen }, (error.now as AiSettingsResponse).settings, off.length > 0);
     }
   }
   function showSince(form: SettingsState, now: AiSettings, isPartly: boolean) {

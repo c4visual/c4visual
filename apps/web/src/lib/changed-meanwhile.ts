@@ -1,18 +1,21 @@
+import { changedValues, isSameValue } from "@c4visual/api-contract";
 import { ApiRequestError, isOutcomeUnknown, orUnknown } from "./api";
 
-/** Somebody else has changed the same since it was loaded, so nothing was written (#1047): with what holds by now. */
-export class ChangedMeanwhile<T> extends Error {
-  readonly now: T;
-  constructor(now: T) {
+/** Somebody else has changed the same since it was seen, so nothing was written (#1047): with what holds by now, and what counted as seen. */
+export class ChangedMeanwhile extends Error {
+  readonly now: unknown;
+  readonly seen: unknown;
+  constructor(now: unknown, seen: unknown) {
     super("changed_meanwhile");
     this.now = now;
+    this.seen = seen;
   }
 }
 
 const isChangedMeanwhile = (error: unknown): boolean =>
   error instanceof ApiRequestError && error.code === "changed_meanwhile";
 
-/** The save failed for this page and may be stored all the same: its answer got lost, or the server broke off after it had written. Then the page has to ask what holds now. */
+/** The save failed for this page and may be stored all the same: its answer got lost, or the server broke off after it had written. */
 export const mayHaveComeIn = (error: unknown): boolean =>
   isOutcomeUnknown(error) || (error instanceof ApiRequestError && error.status >= 500);
 
@@ -20,21 +23,64 @@ export const mayHaveComeIn = (error: unknown): boolean =>
 export const whySaveFailed = <K extends string>(error: unknown, failed: K) =>
   isChangedMeanwhile(error) ? "knowledge.since.notLoaded" : orUnknown(error, failed);
 
-/** Does `save`, and says what holds by now when that is what it was refused for: the form is busy until it can show it. Without an answer to that the refusal stays what it is.
- * `own`: what to do instead when what holds is only what this person has sent themself, with a save whose answer got lost: once more against that, and nobody else is named. */
-export async function againstSeen<R, T>(
-  save: () => Promise<R>,
-  load: () => Promise<T>,
-  own?: (now: T) => (() => Promise<R>) | undefined,
-): Promise<R> {
+/** A save of which nobody knows whether it came in. */
+export interface LostSave<T> {
+  readonly seen: T;
+  readonly said: T;
+}
+
+const read = (values: object, name: string): unknown =>
+  Object.hasOwn(values, name) ? (values as Readonly<Record<string, unknown>>)[name] : undefined;
+
+/** Whether all that a save changed is stored as it said. */
+export const hasComeIn = <T extends object>({ seen, said }: LostSave<T>, now: T): boolean =>
+  changedValues(seen, said).every((name) => isSameValue(read(now, name), read(said, name)));
+
+/** What counts as seen, once it is known what is stored: what a lost save changed and what is stored just so is this person's own. **Each value for itself:** another one may be somebody else's. */
+export function knownSince<T extends object>(seen: T, lost: LostSave<T> | undefined, now: T): T {
+  if (lost === undefined) return seen;
+  const known = new Map(Object.entries(seen));
+  for (const name of changedValues(lost.seen, lost.said)) {
+    if (!isSameValue(read(now, name), read(lost.said, name))) continue;
+    if (Object.hasOwn(now, name)) known.set(name, read(now, name));
+    else known.delete(name);
+  }
+  return Object.fromEntries(known) as T;
+}
+
+interface SeenSave<T, A> extends LostSave<T> {
+  /** The save before, when nobody knows yet whether it came in. */
+  readonly lost: LostSave<T> | undefined;
+  readonly onLost: (lost: LostSave<T> | undefined) => void;
+  readonly put: (seen: T) => Promise<A>;
+  readonly load: () => Promise<A>;
+  readonly valuesOf: (answer: A) => T;
+}
+
+/**
+ * Saves what somebody says against what they saw (#1047).
+ * - **A save whose end is unknown is asked for at once:** what came in is saved, whatever became of the answer.
+ * - When that cannot be asked either, `onLost` keeps it, and **the next save asks first** and sends nothing before it knows. So nobody else is named for one's own save, and one that did
+ *   not come in is not taken for one that did.
+ *
+ * @throws ChangedMeanwhile when somebody else has changed the same; without an answer to what holds now, the refusal stays what it is
+ */
+export async function saveSeen<T extends object, A>(save: SeenSave<T, A>): Promise<A> {
+  const { said, lost, onLost, put, load, valuesOf } = save;
+  let { seen } = save;
+  if (lost !== undefined) {
+    seen = knownSince(seen, lost, valuesOf(await load()));
+    onLost(undefined);
+  }
   try {
-    return await save();
+    return await put(seen);
   } catch (error) {
-    if (!isChangedMeanwhile(error)) throw error;
+    const isRefused = isChangedMeanwhile(error);
+    if (!isRefused && !mayHaveComeIn(error)) throw error;
     const now = await load().catch(() => undefined);
-    if (now === undefined) throw error;
-    const again = own?.(now);
-    if (again !== undefined) return againstSeen(again, load);
-    throw new ChangedMeanwhile(now);
+    if (isRefused) throw now === undefined ? error : new ChangedMeanwhile(now, seen);
+    if (now !== undefined && hasComeIn({ seen, said }, valuesOf(now))) return now;
+    if (now === undefined) onLost({ seen, said });
+    throw error;
   }
 }

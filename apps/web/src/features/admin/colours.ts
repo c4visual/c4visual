@@ -3,12 +3,10 @@ import {
   type ColourProfileId,
   coloursByName,
   flatColours,
-  isSameValue,
   type PaletteColour,
   type ProfileColours,
   ROUTES,
   type SaveColourProfileRequest,
-  type UpdateColourProfileRequest,
 } from "@c4visual/api-contract";
 import {
   activeProcesses,
@@ -27,7 +25,7 @@ import {
 } from "@c4visual/views";
 import { type QueryClient, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ApiRequestError, callApi, isOutcomeUnknown } from "../../lib/api";
-import { againstSeen, ChangedMeanwhile } from "../../lib/changed-meanwhile";
+import { ChangedMeanwhile, type LostSave, saveSeen } from "../../lib/changed-meanwhile";
 import { colourProfilesQuery } from "../../preferences/colour-profile";
 import { AUDIT_QUERY_KEY } from "./queries";
 
@@ -69,11 +67,23 @@ async function storedProfile(id: string): Promise<ColourProfile> {
   return profile;
 }
 
+/** Name and colours of a profile, each by its name. */
+type FlatProfile = Readonly<Record<string, string>>;
+export const flatProfile = ({ name, colours }: SaveColourProfileRequest): FlatProfile => ({
+  ...{ name, ...flatColours(colours) },
+});
+export const profileOf = ({ name = "", ...colours }: FlatProfile): SaveColourProfileRequest => ({
+  ...{ name, colours: coloursByName(colours as Record<string, PaletteColour>) },
+});
+export type LostProfile = LostSave<FlatProfile>;
+
 interface UpdateProfile {
   readonly id: string;
-  readonly body: UpdateColourProfileRequest;
-  /** What was sent before with a save whose answer got lost: the name or the colours. */
-  readonly sent?: Partial<SaveColourProfileRequest> | undefined;
+  readonly said: SaveColourProfileRequest;
+  readonly seen: SaveColourProfileRequest;
+  /** The save before, when nobody knows yet whether it came in. */
+  readonly lost: LostProfile | undefined;
+  readonly onLost: (lost: LostProfile | undefined) => void;
 }
 
 /** Saves what was changed against what was seen (#1047). */
@@ -81,26 +91,21 @@ export function useUpdateColourProfile() {
   const client = useQueryClient();
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: ({ id, body, sent }: UpdateProfile) => {
-      const put = (body: UpdateColourProfileRequest) => () =>
-        callApi(ROUTES.updateColourProfile, { params: { id }, body });
-      return againstSeen(
-        put(body),
-        () => storedProfile(id),
-        ({ name, colours }) =>
-          // What holds is what this admin has sent: said once more against that.
-          (sent?.name === undefined || isSameValue(sent.name, name)) &&
-          sent !== undefined &&
-          (sent.colours === undefined || sameColours(sent.colours, colours))
-            ? put({ ...body, seen: { name, colours } })
-            : undefined,
-      );
-    },
+    mutationFn: ({ id, said, seen, lost, onLost }: UpdateProfile) =>
+      saveSeen<FlatProfile, ColourProfile>({
+        ...{ said: flatProfile(said), seen: flatProfile(seen), lost, onLost },
+        put: (against) =>
+          callApi(ROUTES.updateColourProfile, {
+            ...{ params: { id }, body: { ...said, seen: profileOf(against) } },
+          }),
+        load: () => storedProfile(id),
+        valuesOf: flatProfile,
+      }),
     // The stored profile replaces the listed one at once, so the saved draft is no draft any more
     // while the list reloads (the save bar and the leave guard read it).
     onSuccess: (stored) => listed(client, stored),
     onError: (error) => {
-      if (error instanceof ChangedMeanwhile) listed(client, error.now);
+      if (error instanceof ChangedMeanwhile) listed(client, error.now as ColourProfile);
     },
     onSettled: invalidate,
   });
@@ -296,11 +301,13 @@ export function changedTo(
 }
 
 /** After a refusal: what somebody else has changed to something else, by name, and the changes from here on, when they have been seen. */
-export function changesSince(now: ProfileColours, changes: ColourChanges) {
-  const flat = flatColours(now);
+export function changesSince(now: ProfileColours, changes: ColourChanges, seen: ProfileColours) {
+  const [flat, before] = [flatColours(now), flatColours(seen)];
   return {
-    clashes: [...changes].flatMap(([name, { seen, to }]) =>
-      flat[name] === seen || flat[name] === to ? [] : [{ name, before: seen, now: flat[name] }],
+    clashes: [...changes].flatMap(([name, { to }]) =>
+      flat[name] === before[name] || flat[name] === to
+        ? []
+        : [{ name, before: before[name], now: flat[name] }],
     ),
     changes: new Map([...changes].map(([name, { to }]) => [name, { seen: flat[name], to }])),
   };

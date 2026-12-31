@@ -812,6 +812,88 @@ describe("two admins at one profile: only what somebody changed is written (#104
       return { user, stored };
     };
 
+    /** The first save comes in, its answer is lost, and the page cannot ask either until `heal`. */
+    const openCut = async () => {
+      let list: ColourProfilesResponse = {
+        ...{ defaultProfile: "standard", profiles: [profile({ colours: COLOURS })] },
+      };
+      const api = server(list);
+      let state: "whole" | "loses" | "cut" = "whole";
+      const rendered = await renderApp({
+        ...{ url: "/admin/colours", session: session({ role: "admin" }) },
+        routes: (request) => {
+          if (state === "cut" && request.url === LIST) throw new TypeError("Failed to fetch");
+          const answer = api.routes(request);
+          if (state !== "loses" || request.method !== "PUT") return answer;
+          state = "cut";
+          throw new TypeError("Failed to fetch");
+        },
+      });
+      const user = userEvent.setup();
+      await screen.findByRole("heading", { level: 2, name: "Profile" });
+      await user.click(await screen.findByRole("button", { name: "Bearbeiten" }));
+      state = "loses";
+      const stored = async () => {
+        const answer = await api.routes({ method: "GET", url: LIST } as ApiRequest)?.json();
+        const [{ name, colours }] = answer.profiles;
+        return { name, colours } as Pick<ColourProfile, "name" | "colours">;
+      };
+      return {
+        ...{ ...rendered, user, stored },
+        heal: () => {
+          state = "whole";
+        },
+        /** Another admin changes one half of what is stored. */
+        other: async (change: Partial<ColourProfile>) => {
+          list = { ...list, profiles: [profile({ ...(await stored()), ...change })] };
+          api.replace(list);
+        },
+      };
+    };
+
+    test("a new name after a lost one does not take back the colour of another admin", async () => {
+      const w = await openCut();
+      await w.user.click(screen.getByRole("button", { name: "Umbenennen" }));
+      const dialog = within(await screen.findByRole("dialog"));
+      const rename = async (name: string) => {
+        await w.user.clear(dialog.getByRole("textbox"));
+        await w.user.type(dialog.getByRole("textbox"), name);
+        await w.user.click(dialog.getByRole("button", { name: "Umbenennen" }));
+      };
+      await rename("Falsch");
+      await dialog.findByRole("alert");
+      await w.other({ colours: { hosting: { saas: "pink", on_premises: "green" } } });
+      w.heal();
+      await rename("Richtig");
+      await waitFor(async () =>
+        expect(await w.stored()).toEqual({
+          ...{ name: "Richtig", colours: { hosting: { saas: "pink", on_premises: "green" } } },
+        }),
+      );
+      expect(screen.queryByText(/Inzwischen geändert/)).toBeNull();
+    });
+
+    test("a colour typed back before the page could ask is still to be saved, and does not take back another admin's name", async () => {
+      const w = await openCut();
+      const save = () => w.user.click(screen.getByRole("button", { name: "Speichern" }));
+      await w.user.click(radio("saas", "Blau"));
+      await save();
+      await waitFor(async () => expect((await w.stored()).colours.hosting?.saas).toBe("blue"));
+      if (document.querySelector('[data-colour-value="saas"]') === null) {
+        w.heal();
+        await w.user.click(await screen.findByRole("button", { name: "Erneut versuchen" }));
+        await screen.findByRole("heading", { level: 2, name: "Profile" });
+      }
+      await w.other({ name: "Ihrer" });
+      w.heal();
+      await w.user.click(radio("saas", "Rot"));
+      expect(screen.queryByText("Keine ungespeicherten Änderungen")).toBeNull();
+      await save();
+      await waitFor(async () =>
+        expect(await w.stored()).toEqual({ name: "Ihrer", colours: COLOURS }),
+      );
+    });
+
     test("a colour clicked back is saved as such", async () => {
       const { user, stored } = await openLosing();
       const save = () => user.click(screen.getByRole("button", { name: "Speichern" }));
@@ -826,17 +908,16 @@ describe("two admins at one profile: only what somebody changed is written (#104
 
     test("a name typed back is saved as such", async () => {
       const { user, stored } = await openLosing();
-      await user.click(screen.getByRole("button", { name: "Umbenennen" }));
-      const dialog = within(await screen.findByRole("dialog"));
       const rename = async (name: string) => {
+        await user.click(screen.getByRole("button", { name: "Umbenennen" }));
+        const dialog = within(await screen.findByRole("dialog"));
         await user.clear(dialog.getByRole("textbox"));
         await user.type(dialog.getByRole("textbox"), name);
         await user.click(dialog.getByRole("button", { name: "Umbenennen" }));
       };
       await rename("Falsch");
-      await dialog.findByRole("alert");
-      await waitFor(async () => expect((await stored())?.name).toBe("Falsch"));
-      await screen.findByText("Falsch");
+      // The page has asked what is stored: it came in.
+      await screen.findByText("Das Profil heißt jetzt „Falsch“.");
       await rename("Cloud-Strategie");
       await waitFor(async () => expect((await stored())?.name).toBe("Cloud-Strategie"));
     });

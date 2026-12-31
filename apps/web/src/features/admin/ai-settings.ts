@@ -4,9 +4,11 @@ import {
   type AiSwitch,
   type AiUseSwitch,
   changedValues,
+  InterviewRetention,
   type AiSettings as Settings,
   type UpdateAiSettingsRequest,
 } from "@c4visual/api-contract";
+import type { LostSave } from "../../lib/changed-meanwhile";
 
 export const EDITABLE_NUMBERS = [
   "interviewTokenLimit",
@@ -65,8 +67,8 @@ export interface SettingsState {
   readonly draft: SettingsDraft;
   readonly touched: Touched;
   readonly seen: Settings;
-  /** What was sent of it with a save that may have come in although it failed here. What is stored just so is this admin's own, and seen. */
-  readonly sent?: Partial<SettingsDraft> | undefined;
+  /** The save before, when nobody knows yet whether it came in. */
+  readonly lost?: LostSave<FlatSettings> | undefined;
 }
 
 export const settingsForm = (settings: Settings): SettingsState => ({
@@ -78,18 +80,16 @@ export const settingsForm = (settings: Settings): SettingsState => ({
  * tell that somebody else has changed the same.
  */
 export function rebasedForm(
-  { draft, touched, seen, sent }: SettingsState,
+  { draft, touched, seen, lost }: SettingsState,
   now: Settings,
   /** The model this admin has just chosen beside the form: they know of it. */
   ownModel?: string,
 ): SettingsState {
   const kept = Object.fromEntries([...touched].map((name) => [name, draft[name]]));
-  const stored = settingsDraft(now);
-  const others = new Set([...touched].filter((name) => sent?.[name] !== stored[name]));
-  const known = withValues(now, settingsDraft(seen), others);
+  const known = withValues(now, settingsDraft(seen), touched);
   return {
-    draft: { ...stored, ...kept },
-    ...{ touched, sent },
+    draft: { ...settingsDraft(now), ...kept },
+    ...{ touched, lost },
     seen: now.model === ownModel ? { ...known, model: now.model } : known,
   };
 }
@@ -100,22 +100,22 @@ const isSwitch = (name: keyof SettingsDraft): name is AiSwitch =>
 /**
  * The form after a click or a letter. **The last word counts, and a „no“ is said by the click,** not by the difference to what the page believes: somebody may have turned it on since, or
  * a save of one's own whose answer got lost. A „yes“ that only takes back one's own „no“ is no change, so that it does not turn on again what another admin has turned off; when the page knows of
- * theirs, the save names it (`isPassedOver`). But it is one when that „no“ was sent and may have come in. Of the other fields what was seen stays that of the first letter: a reload in between is not noticed by whoever is typing.
+ * theirs, the save names it (`isPassedOver`). But it is one when that „no“ was sent and nobody knows whether it came in. Of the other fields what was seen stays that of the first letter: a reload in between is not noticed by whoever is typing.
  */
 export function editedForm<K extends keyof SettingsDraft>(
-  { draft, touched, seen, sent }: SettingsState,
+  { draft, touched, seen, lost }: SettingsState,
   stored: Settings,
   name: K,
   value: SettingsDraft[K],
 ): SettingsState {
   const names = new Set([...touched, name]);
-  if (!isSwitch(name)) return { draft: { ...draft, [name]: value }, touched: names, seen, sent };
-  const isOwnSent = value === true && sent?.[name] === false;
-  const before = !isOwnSent && (touched.has(name) ? seen[name] : stored[name]);
-  if (value === true && before && stored[name]) names.delete(name);
+  if (!isSwitch(name)) return { draft: { ...draft, [name]: value }, touched: names, seen, lost };
+  const before = touched.has(name) ? seen[name] : stored[name];
+  const isOpen = lost !== undefined && lost.seen[name] !== lost.said[name];
+  if (value === true && before && stored[name] && !isOpen) names.delete(name);
   return {
     draft: { ...draft, [name]: value },
-    ...{ touched: names, sent },
+    ...{ touched: names, lost },
     seen: { ...seen, [name]: before },
   };
 }
@@ -124,11 +124,10 @@ export function editedForm<K extends keyof SettingsDraft>(
 export const switchedOff = ({ draft, touched }: SettingsState): AiSwitch[] =>
   AI_SWITCHES.filter((name) => touched.has(name) && !draft[name]);
 
+type SettingsRequest = UpdateAiSettingsRequest & { readonly seen: Settings };
+
 /** Turns these off, whatever they are by now, and leaves all the rest as it is stored: nothing in it can be refused. */
-export const offRequest = (
-  stored: Settings,
-  names: readonly AiSwitch[],
-): UpdateAiSettingsRequest => ({
+export const offRequest = (stored: Settings, names: readonly AiSwitch[]): SettingsRequest => ({
   ...{ ...stored, ...Object.fromEntries(names.map((name) => [name, false])) },
   // Turned off is only what was on: said against that, it is written also when the page has heard since that it is off.
   seen: { ...stored, ...Object.fromEntries(names.map((name) => [name, true])) },
@@ -136,7 +135,16 @@ export const offRequest = (
 
 /** One value by its name, the days as well. */
 export const flatSettings = ({ retention, ...values }: Settings) => ({ ...values, ...retention });
-export type SettingName = keyof ReturnType<typeof flatSettings>;
+export type FlatSettings = ReturnType<typeof flatSettings>;
+export type SettingName = keyof FlatSettings;
+
+/** The settings {@link flatSettings} made flat. */
+export function settingsOf(flat: FlatSettings): Settings {
+  const isDay = (name: string) => Object.hasOwn(InterviewRetention.shape, name);
+  const pick = (days: boolean) =>
+    Object.fromEntries(Object.entries(flat).filter(([name]) => isDay(name) === days));
+  return { ...pick(false), retention: pick(true) } as Settings;
+}
 
 /** What somebody else has changed since the admin saw it, but for what holds just as it stands in the form. */
 export function settingsChanged(
@@ -156,29 +164,11 @@ export function isPassedOver({ draft, touched }: SettingsState, now: Settings): 
   return [...touched].some((name) => mine[name] !== holds[name]);
 }
 
-/** What to send once more when the server refused only for what this admin has sent themself; `undefined`: somebody else has changed something of it. */
-export function ownRequest(
-  form: SettingsState,
-  now: Settings,
-): UpdateAiSettingsRequest | undefined {
-  if (form.sent === undefined) return undefined;
-  const next = rebasedForm(form, now);
-  const [mine, seen, holds] = [withValues(now, next.draft, next.touched), next.seen, now].map(
-    flatSettings,
-  );
-  const isOthers = [...next.touched].some(
-    (name) => seen?.[name] !== holds?.[name] && mine?.[name] !== holds?.[name],
-  );
-  return isOthers ? undefined : settingsRequest(now, next).settings;
-}
-
 /** What the form says against what was seen; or its errors. What the form does not show stays as it is stored. */
 export function settingsRequest(
   base: Settings,
   { draft, touched, seen }: SettingsState,
-):
-  | { settings: UpdateAiSettingsRequest; errors?: never }
-  | { errors: FieldErrors; settings?: never } {
+): { settings: SettingsRequest; errors?: never } | { errors: FieldErrors; settings?: never } {
   const errors: FieldErrors = {};
   const stored = settingsDraft(base);
   if (!AiSettings.shape.model.safeParse(draft.model).success) errors.model = "model";

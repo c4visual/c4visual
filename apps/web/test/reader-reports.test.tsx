@@ -922,7 +922,7 @@ describe("the help of the dialog in Administration", () => {
       stored: () => now,
       loseNext: (cannotAsk = false) => {
         loses = true;
-        isCut = cannotAsk ? 1 : 0;
+        isCut = cannotAsk ? 2 : 0;
       },
     };
   }
@@ -962,6 +962,20 @@ describe("the help of the dialog in Administration", () => {
     await screen.findByText("Gespeichert.");
     expect(screen.queryByText(/Inzwischen geändert/)).toBeNull();
     expect(stored().text).toBe("Hotline 4711 neuer");
+  });
+
+  test("a lost answer, and the page cannot ask: the old text typed again can be saved, and is (#1047)", async () => {
+    const { user, text, save, stored, loseNext } = await twoAdmins();
+    loseNext(true);
+    await user.type(text, " falsch");
+    await user.click(save);
+    await screen.findByText(/^Ob das angekommen ist/);
+    await user.clear(text);
+    await pasteInto(user, text, "Hotline 4711");
+    expect(save.disabled).toBe(false);
+    await user.click(save);
+    await screen.findByText("Gespeichert.");
+    expect(stored().text).toBe("Hotline 4711");
   });
 
   test("typing on after the note keeps the focus, also over what is stored (#1047)", async () => {

@@ -4,7 +4,6 @@ import {
   isSameValue,
   type ReaderReportHelp,
   ROUTES,
-  type SetReaderReportHelpRequest,
 } from "@c4visual/api-contract";
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
@@ -15,9 +14,11 @@ import { Button } from "../../components/ui/button";
 import { callApi } from "../../lib/api";
 import { isForbidden } from "../../lib/auth";
 import {
-  againstSeen,
   ChangedMeanwhile,
+  hasComeIn,
+  type LostSave,
   mayHaveComeIn,
+  saveSeen,
   whySaveFailed,
 } from "../../lib/changed-meanwhile";
 import { FieldError, fieldClass, LABEL } from "../edit/fields";
@@ -90,43 +91,37 @@ function HelpForm(props: {
     readonly now: ReaderReportHelp;
   }>();
   const { text, link } = draft ?? { text: props.help.text ?? "", link: props.help.link ?? "" };
-  /** Sent with a save that may have come in although it failed here: stored just so it is this admin's own, and seen. */
-  const [sent, setSent] = useState<ReaderReportHelp>();
-  const hasComeIn = sent !== undefined && isSame(props.help, sent);
-  const seen = draft === undefined || hasComeIn ? props.help : draft.seen;
+  /** The save before, when nobody knows yet whether it came in. */
+  const [lost, setLost] = useState<LostSave<ReaderReportHelp>>();
+  const isIn = lost !== undefined && hasComeIn(lost, props.help);
+  const seen = draft?.seen ?? props.help;
   const isPaused = usePause(since);
   const stored = (now: ReaderReportHelp) => client.setQueryData(helpQuery.queryKey, now);
-  const showSince = (now: ReaderReportHelp) => {
-    setSince({ before: seen, now });
+  const showSince = (before: ReaderReportHelp, now: ReaderReportHelp) => {
+    setSince({ before, now });
     // From here on they have seen it: saving again replaces it knowingly.
     setDraft((was) => ({ ...(was ?? { text, link }), seen: now }));
   };
   const save = useMutation({
-    mutationFn: (body: SetReaderReportHelpRequest) => {
-      const put = (seen: ReaderReportHelp | undefined) => () =>
-        callApi(ROUTES.setReaderReportHelp, { body: { ...body, seen } });
-      return againstSeen(
-        put(body.seen),
-        () => callApi(ROUTES.readerReportHelp, {}),
-        (now) => (sent !== undefined && isSame(now, sent) ? put(now) : undefined),
-      );
-    },
-    onError: (error, { seen: _, ...said }) => {
+    mutationFn: (values: LostSave<ReaderReportHelp>) =>
+      saveSeen<ReaderReportHelp, ReaderReportHelp>({
+        ...{ ...values, lost, onLost: setLost, valuesOf: (answer) => answer },
+        put: (against) =>
+          callApi(ROUTES.setReaderReportHelp, { body: { ...values.said, seen: against } }),
+        load: () => callApi(ROUTES.readerReportHelp, {}),
+      }),
+    onError: (error) => {
       if (isForbidden(error)) props.onForbidden();
-      if (mayHaveComeIn(error)) {
-        setSent(said);
-        void client.invalidateQueries({ queryKey: helpQuery.queryKey });
-      }
+      if (mayHaveComeIn(error)) void client.invalidateQueries({ queryKey: helpQuery.queryKey });
       if (!(error instanceof ChangedMeanwhile)) return;
       const now = error.now as ReaderReportHelp;
       stored(now);
-      showSince(now);
+      showSince(error.seen as ReaderReportHelp, now);
     },
-    onSuccess: (saved, { seen: _, ...said }) => {
+    onSuccess: (saved, { said }) => {
       stored(saved);
-      setSent(undefined);
       // Typed back to what it was, so the server kept what somebody else has changed.
-      if (!isSame(saved, said)) showSince(saved);
+      if (!isSame(saved, said)) showSince(seen, saved);
       else {
         setSince(undefined);
         // What was typed while it was being saved is still to be saved.
@@ -138,7 +133,9 @@ function HelpForm(props: {
   });
   const next = { text: text.trim() || null, link: link.trim() || null };
   const invalid = next.link !== null && !HelpLink.safeParse(next.link).success;
-  const changed = draft !== undefined && !isSame(next, props.help);
+  // As long as nobody knows what came in, the last word is still to be saved, also when it is the old one.
+  const changed =
+    draft !== undefined && (!isSame(next, props.help) || (lost !== undefined && !isIn));
   // Back at what is stored there is nothing left to say, and the note must not come up again under the hand of whoever types on.
   if (since !== undefined && !changed) setSince(undefined);
   const edit = (change: { readonly text: string } | { readonly link: string }) => {
@@ -150,7 +147,7 @@ function HelpForm(props: {
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        if (changed && !invalid && !save.isPending && !isPaused) save.mutate({ ...next, seen });
+        if (changed && !invalid && !save.isPending && !isPaused) save.mutate({ said: next, seen });
       }}
     >
       <div className="flex max-w-[640px] flex-col gap-4 px-[18px] py-4">
@@ -198,14 +195,14 @@ function HelpForm(props: {
             </Changes>
           </ChangedNote>
         )}
-        {save.isError && !hasComeIn && !(save.error instanceof ChangedMeanwhile) && (
+        {save.isError && !isIn && !(save.error instanceof ChangedMeanwhile) && (
           <DialogNote role="alert">
             {t(whySaveFailed(save.error, "admin.errors.failed"))}
           </DialogNote>
         )}
       </div>
       <div className="flex flex-wrap items-center justify-end gap-3 border-border border-t px-[18px] py-3">
-        {(save.isSuccess || hasComeIn) && !changed && (
+        {(save.isSuccess || isIn) && !changed && (
           <span role="status" className="text-[13px] text-text-2">
             {t("admin.readerReports.saved")}
           </span>

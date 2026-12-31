@@ -457,15 +457,16 @@ const wordsServer = (title: string | undefined, losesFirst: boolean) => {
 
 test("the last word on a prepared file counts, also after an answer that got lost, and none is passed over silently (#1047)", async () => {
   const { user, row } = await open([file("a.pdf")], { answer: wordsServer(undefined, true) });
-  await user.click(row("a.pdf").getByRole("button", { name: "Angaben zu „a.pdf“ ändern" }));
-  const dialog = within(await screen.findByRole("dialog"));
   const say = async (title: string) => {
+    await user.click(row("a.pdf").getByRole("button", { name: "Angaben zu „a.pdf“ ändern" }));
+    const dialog = within(await screen.findByRole("dialog"));
     await user.clear(dialog.getByLabelText(/^Titel/));
     await user.type(dialog.getByLabelText(/^Titel/), title);
     await user.click(dialog.getByRole("button", { name: "Speichern" }));
   };
   await say("Falsch");
-  await dialog.findByRole("alert");
+  // The page has asked what is stored: it came in.
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   await waitFor(() => expect(row("a.pdf").getByText(/Falsch/)).toBeTruthy());
   await say("a");
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());

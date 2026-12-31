@@ -1,8 +1,9 @@
 /** Knowledge sources (ADR-0053, #660): the queries and writes of a system's or module's page. */
 import {
   type ChangeKnowledgeFileRequest,
-  changedValues,
   type KnowledgeChange,
+  type KnowledgeFile,
+  type KnowledgeFilesResponse,
   type KnowledgeMaintenance,
   type KnowledgeOpenState,
   type KnowledgeSeenAnswers,
@@ -23,6 +24,7 @@ import {
 } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ApiRequestError, callApi, isOutcomeUnknown, useSession } from "../../lib/api";
+import { type LostSave, saveSeen } from "../../lib/changed-meanwhile";
 import { showsEditEntries } from "../../preferences/audience";
 import { useAudience } from "../../preferences/audience-provider";
 import { refreshWaiting } from "../waiting/queries";
@@ -479,11 +481,23 @@ export function useOneState(
   };
 }
 
+export type FileWords = Pick<KnowledgeFile, "title" | "version" | "edition">;
+
+export const wordsOfFile = ({ title, version, edition }: FileWords): FileWords => ({
+  ...{ title, version, edition },
+});
+
+/** A file by its id, prepared or in use. */
+export const fileIn = ({ open, inUse }: KnowledgeFilesResponse, file: string) =>
+  [...(open?.files ?? []), ...inUse].find(({ id }) => id === file);
+
 type ChangeFile = ChangeKnowledgeFileRequest & {
   readonly file: string;
   readonly name: string;
-  /** What was sent before with a save whose answer got lost. */
-  readonly sent?: ChangeKnowledgeFileRequest["was"];
+  readonly was: FileWords;
+  /** The save before, when nobody knows yet whether it came in; with `onLost` of a dialog that stays open. */
+  readonly lost?: LostSave<Partial<FileWords>> | undefined;
+  readonly onLost?: (lost: LostSave<Partial<FileWords>> | undefined) => void;
 };
 
 export function useKnowledgeFileWrites(source: string) {
@@ -505,25 +519,22 @@ export function useKnowledgeFileWrites(source: string) {
     onSettled,
   });
   const change = useMutation({
-    mutationFn: async ({ file, name: _name, sent, ...body }: ChangeFile) => {
-      const put = (body: ChangeKnowledgeFileRequest) =>
-        callApi(ROUTES.changeKnowledgeFile, { params: { id: source, file }, body });
-      try {
-        return await put(body);
-      } catch (error) {
-        const isRefused =
-          error instanceof ApiRequestError &&
-          ["conflict", "changed_meanwhile"].includes(error.code);
-        if (!isRefused || sent === undefined) throw error;
-        const files = await callApi(ROUTES.knowledgeFiles, { params }).catch(() => undefined);
-        const now = [...(files?.open?.files ?? []), ...(files?.inUse ?? [])].find(
-          ({ id }) => id === file,
-        );
-        const words = now && { title: now.title, version: now.version, edition: now.edition };
-        // What stood in the way is what this person has sent: said once more against that.
-        if (words === undefined || changedValues(words, sent).length > 0) throw error;
-        return put({ ...body, was: words });
-      }
+    mutationFn: ({ file, name: _name, lost, onLost, ...body }: ChangeFile) => {
+      const put = (was: FileWords) =>
+        callApi(ROUTES.changeKnowledgeFile, {
+          ...{ params: { id: source, file }, body: { ...body, was } },
+        });
+      if (onLost === undefined) return put(body.was);
+      return saveSeen<Partial<FileWords>, KnowledgeFilesResponse>({
+        ...{ seen: body.was, said: wordsOfFile(body), lost, onLost },
+        put: (against) => put(against as FileWords),
+        load: () => callApi(ROUTES.knowledgeFiles, { params }),
+        // None when it has gone meanwhile.
+        valuesOf: (answer) => {
+          const now = fileIn(answer, file);
+          return now ? wordsOfFile(now) : {};
+        },
+      });
     },
     // Here and not beside `mutate`: that one is dropped when the person goes to another page, and the queue goes on sending.
     onSuccess: (_answer, { name, leftOut }) => {

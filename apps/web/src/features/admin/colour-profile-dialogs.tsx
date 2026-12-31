@@ -6,10 +6,11 @@ import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { orUnknown } from "../../lib/api";
-import { ChangedMeanwhile, mayHaveComeIn, whySaveFailed } from "../../lib/changed-meanwhile";
+import { ChangedMeanwhile, whySaveFailed } from "../../lib/changed-meanwhile";
 import { Label } from "../views/ui/panel";
 import {
   copyName,
+  type LostProfile,
   profileProblem,
   useCreateColourProfile,
   useDeleteColourProfile,
@@ -83,7 +84,8 @@ function NameForm(props: Parameters<typeof ProfileNameDialog>[0]) {
   /** Name and colours as they were seen: a new name takes back no colour, and no other name without a word (#1047). */
   const [seen, setSeen] = useState(() => ({ name: sourceName, colours: profile?.colours ?? {} }));
   const [since, setSince] = useState<{ readonly before: string; readonly now: string }>();
-  const [sent, setSent] = useState<string>();
+  /** The save before, when nobody knows yet whether it came in. */
+  const [lost, setLost] = useState<LostProfile>();
   const isPaused = usePause(since);
   const write = mode === "rename" ? update : create;
   const valid = ColourProfileName.safeParse(name).success;
@@ -100,28 +102,20 @@ function NameForm(props: Parameters<typeof ProfileNameDialog>[0]) {
     if (!valid) return input.current?.focus();
     const done = (saved: ColourProfile) => props.onDone(saved, mode);
     if (mode === "rename" && profile !== undefined) {
-      // One's own name, when the save before came in and only its answer got lost: the list says so.
-      const listed = props.profiles.find(({ id }) => id === profile.id);
-      const base = sent !== undefined && listed?.name === sent ? listed : seen;
-      const show = ({ name: now, colours }: ColourProfile) => {
-        setSince({ before: base.name, now });
+      const show = (before: string, { name: now, colours }: ColourProfile) => {
+        setSince({ before, now });
         setSeen({ name: now, colours });
       };
+      const said = { name, colours: seen.colours };
       update.mutate(
-        {
-          id: profile.id,
-          body: {
-            ...{ name, colours: base.colours },
-            seen: { name: base.name, colours: base.colours },
-          },
-          sent: sent === undefined ? undefined : { name: sent },
-        },
+        { ...{ id: profile.id, said, seen, lost }, onLost: setLost },
         {
           // Typed as it was before, so the server kept the name another admin has given it.
-          onSuccess: (saved) => (isSameValue(saved.name, name) ? done(saved) : show(saved)),
+          onSuccess: (saved) =>
+            isSameValue(saved.name, name) ? done(saved) : show(seen.name, saved),
           onError: (error) => {
-            if (mayHaveComeIn(error)) setSent(name.trim());
-            if (error instanceof ChangedMeanwhile) show(error.now as ColourProfile);
+            if (error instanceof ChangedMeanwhile)
+              show((error.seen as { name: string }).name, error.now as ColourProfile);
           },
         },
       );

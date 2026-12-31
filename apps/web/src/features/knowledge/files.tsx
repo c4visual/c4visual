@@ -28,7 +28,7 @@ import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
 import { ApiRequestError, isOutcomeUnknown, orUnknown } from "../../lib/api";
-import { mayHaveComeIn } from "../../lib/changed-meanwhile";
+import { ChangedMeanwhile, type LostSave } from "../../lib/changed-meanwhile";
 import { cn } from "../../lib/utils";
 import { formatDate } from "../account/api-tokens";
 import { LINK_LOOK } from "../documents/document-look";
@@ -39,10 +39,13 @@ import type { Asked } from "./file-queue";
 import { isFormer, isMissing, isToBeReplaced, isUsable, willGo } from "./file-state";
 import {
   AnsweredSince,
+  type FileWords,
+  fileIn,
   knowledgeFilesQuery,
   saysOtherAnswers,
   useFileQueue,
   useKnowledgeFileWrites,
+  wordsOfFile,
 } from "./knowledge-data";
 import { Field, givenAnswers, KnowledgeQuestions } from "./questions";
 
@@ -757,8 +760,6 @@ function ChooseOne(props: {
   );
 }
 
-type FileWords = Pick<KnowledgeFile, "title" | "version" | "edition">;
-
 function CorrectDialog(props: {
   readonly source: string;
   /** As it is stored now: after a refusal that is what somebody else has written. Another `id` than before: the file has gone, or a new edition stands there. */
@@ -777,8 +778,8 @@ function CorrectDialog(props: {
   const [typed, setTyped] = useState<Partial<Record<keyof FileWords, string>>>({});
   const type = (name: keyof FileWords, value: string) =>
     setTyped((was) => ({ ...was, [name]: value }));
-  /** Sent with a save that may have come in although it failed here: stored just so they are this person's own words, and seen. */
-  const [sent, setSent] = useState<FileWords>();
+  /** The save before, when nobody knows yet whether it came in. */
+  const [lost, setLost] = useState<LostSave<Partial<FileWords>>>();
   /** What is stored instead of a word that was typed back to what it was. */
   const [passedOver, setPassedOver] = useState<FileWords>();
   const busy = change.isPending;
@@ -788,13 +789,9 @@ function CorrectDialog(props: {
   const isChanged =
     !isReplaced &&
     (passedOver !== undefined || code === (isInUse ? "conflict" : "changed_meanwhile"));
-  const wordsOf = ({ title, version, edition }: FileWords): FileWords => ({
-    ...{ title, version, edition },
-  });
   /** What the dialog names as stored now. */
-  const held = passedOver ?? wordsOf(file);
-  const isOwn = sent !== undefined && changedValues(sent, held).length === 0;
-  const was = isChanged || isOwn ? held : wordsOf(opened);
+  const held = passedOver ?? wordsOfFile(file);
+  const was = isChanged ? held : wordsOfFile(opened);
   const title = typed.title ?? was.title;
   const version = typed.version ?? was.version ?? "";
   const edition = typed.edition ?? was.edition ?? "";
@@ -809,19 +806,22 @@ function CorrectDialog(props: {
       {
         ...{ file: file.id, name: file.name, ...said, leftOut: false },
         // Once the words of somebody else stand in the dialog, saving again replaces those.
-        ...{ was, sent },
+        ...{ was, lost, onLost: setLost },
       },
       {
-        onSuccess: ({ open, inUse }) => {
-          const now = (isInUse ? inUse : open?.files)?.find(({ id }) => id === file.id);
+        onSuccess: (answer) => {
+          const now = fileIn(answer, file.id);
           const isKept =
-            now && changedValues(wordsOf(now), said).some((name) => typed[name] !== undefined);
-          if (isKept) setPassedOver(wordsOf(now));
+            now && changedValues(wordsOfFile(now), said).some((name) => typed[name] !== undefined);
+          if (isKept) setPassedOver(wordsOfFile(now));
           else onClose();
         },
         onError: (error) => {
-          setPassedOver(undefined);
-          if (mayHaveComeIn(error)) setSent(said);
+          const now =
+            error instanceof ChangedMeanwhile
+              ? fileIn(error.now as KnowledgeFilesResponse, file.id)
+              : undefined;
+          setPassedOver(now && wordsOfFile(now));
         },
       },
     );
