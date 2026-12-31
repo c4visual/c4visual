@@ -158,8 +158,8 @@ export const pageKey = (reference: string) =>
 type Told = Pick<typeof knowledgeSites.$inferSelect, "licence" | "mediaWiki">;
 
 /**
- * One that was not told, and one that has neither name nor address, name nothing. Page by page a site names only the address of its licence, a MediaWiki over its interface the name as well: at
- * the same address a name that a reading page by page lacks makes no other licence. When the interface names none any more, it does: the container then leaves out the pictures the licence covered.
+ * One that was not told, and one that has neither name nor address, name nothing. **At the same address a missing name says nothing only for a reading that never tells one:** page by page a site
+ * names just the address, a MediaWiki over its interface the name as well. When the interface names none any more, that is another licence: the container then leaves out the pictures it covered.
  */
 function isSameLicence(a: Told, b: Told): boolean {
   const [name, other] = [a.licence?.name ?? null, b.licence?.name ?? null];
@@ -1018,7 +1018,7 @@ export class KnowledgeEntrance {
   ): Promise<void> {
     if (source.liveState !== null) {
       const licences = await licencesOf(tx, state, source.liveState);
-      // The name told last stays, or another one that comes after a reading without a name would not be seen.
+      // The name told last stays, or another one that comes after a reading without a name would not be seen. This reading did not tell it: `mediaWiki` says that it never tells one.
       if (
         licences?.isOther === false &&
         licences.now?.name == null &&
