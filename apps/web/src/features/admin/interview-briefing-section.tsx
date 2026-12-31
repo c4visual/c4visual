@@ -514,7 +514,8 @@ function BriefingForm(props: {
             {t("admin.aiSettings.briefing.newer", { newer })}
           </p>
         )}
-        {(refused !== undefined || (failed("save") &&
+        {(refused !== undefined ||
+          (failed("save") &&
             (isOutcomeUnknown(write.error) ? form.isLost : !isStale(write.error)))) && (
           <p role="alert" className="text-error-text text-sm">
             {t(
