@@ -11,7 +11,7 @@ const FILES = new Map([
     "catalog/data.c4v",
     `system erp "ERP" {}
 masterData kunde "Kunde" {
-  group adresse "Adresse" { leading erp attributes "Straße, Ort" }
+  group adresse "Adresse" { leading erp attributes "Straße", "Ort" }
 }
 `,
   ],
