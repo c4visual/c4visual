@@ -18,17 +18,17 @@
     },
     {
       "author": "einkauf",
-      "title": "Buyer: 8 people, uses EDI Converter",
-      "note": "Since October there are eight of us, and we check the status of our purchase orders with the suppliers directly in the EDI Converter.",
+      "title": "Head of Purchasing: 2 people, uses EDI Converter",
+      "note": "Since October two of us have been heading purchasing, and we check the status of our purchase orders with the suppliers directly in the EDI Converter.",
       "operations": [
         {
           "op": "updateRole",
-          "role": "role:einkauf.einkaeufer",
-          "count": 8
+          "role": "role:einkauf.einkaufsleitung",
+          "count": 2
         },
         {
           "op": "addUsage",
-          "by": "role:einkauf.einkaeufer",
+          "by": "role:einkauf.einkaufsleitung",
           "target": "element:edi",
           "purpose": "Check the status of our purchase orders with the suppliers"
         }

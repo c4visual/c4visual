@@ -212,5 +212,6 @@
   "Kommissionieren": "Pick the goods",
   "Versand an Spediteur übergeben": "Hand the shipment over to the carrier",
   "Rechnung stellen": "Issue the invoice",
-  "Auftrag abgeschlossen": "Order completed"
+  "Auftrag abgeschlossen": "Order completed",
+  "Kaufteil @departments/arbeitsvorbereitung/processes/artikel-anlegen.bpmn": "Bought"
 }
