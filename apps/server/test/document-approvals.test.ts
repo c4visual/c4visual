@@ -9,6 +9,7 @@ import { auditEvents, documentApprovals, roleAssignments, users } from "../src/d
 import { storeAppCommit } from "../src/model/app-commits.ts";
 import type { RefUpdateEvent } from "../src/write/audit.ts";
 import {
+  ADOPTER,
   BASE,
   call,
   commit,
@@ -35,12 +36,16 @@ import {
 } from "./document-approvals-fixtures.ts";
 import { client } from "./git-client.ts";
 import { PUSH_TIMEOUT, pushing } from "./git-push-fixtures.ts";
-import { writeCommits } from "./git-seed.ts";
+import { useSeededRepository, writeCommits } from "./git-seed.ts";
 import { UPLOAD_TIMEOUT } from "./model-fixtures.ts";
 
 vi.setConfig({ testTimeout: UPLOAD_TIMEOUT });
 
-const { start, startServer, seeded } = useApprovals();
+const { start, startServer } = useApprovals();
+// A push moves the branch in a git process of its own, which the memory of the other copies does not see.
+const seededForPush = useSeededRepository([
+  { ref: "main", parent: null, files: BASE, author: ADOPTER },
+]);
 
 describe("who let a text in", () => {
   test("an Expert takes a department's text over; its KeyUser approves it; IT approves its own guide", async () => {
@@ -131,7 +136,7 @@ describe("who let a text in", () => {
   test(
     "a push: the person who pushed, named as such, whoever wrote the commits",
     async () => {
-      const p = await pushing(startServer, { seeded });
+      const p = await pushing(startServer, { seeded: seededForPush });
       try {
         await client(p.work, ["config", "user.name", "Jemand Anderes"]);
         // An Expert who is the department's KeyUser too: the push counts as their word, marked as one (ADR-0049 §5).
