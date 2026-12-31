@@ -31,6 +31,7 @@ import { FieldError, fieldClass, LABEL } from "../edit/fields";
 import {
   brokenLanes,
   newRoleDraft,
+  purposesSince,
   type RoleDraft,
   type RoleField,
   type RoleSource,
@@ -138,9 +139,14 @@ export function UsageEdit(props: UsageEditProps) {
     }));
     const gone = drafts.flatMap(({ role, removed }) => (removed && role ? [role] : []));
     const changes = elementsSince(newest, gone)?.changes;
+    const taken = purposesSince(initial, drafts, now).map((one) => ({
+      what: `${one.old.name}, ${qualifiedName(newest.now.model, one.target)}`,
+      before: one.before ?? t("edit.forms.roles.none"),
+      now: one.now ?? t("edit.forms.roles.none"),
+    }));
     return changes === undefined
-      ? { replaced }
-      : { replaced, element: <ChangedFields newest={newest} changes={changes} /> };
+      ? { replaced, taken }
+      : { replaced, taken, element: <ChangedFields newest={newest} changes={changes} /> };
   }, [initial, drafts, now, newest, t]);
   const isPaused = useSincePause(newest, since);
   const context = useMemo(
@@ -156,6 +162,7 @@ export function UsageEdit(props: UsageEditProps) {
     openForm: props.openForm,
     changed,
     newest,
+    typed: JSON.stringify(drafts),
   });
   const options = useMemo(
     () => usageOptions(model, department, locale, plain),
@@ -177,7 +184,7 @@ export function UsageEdit(props: UsageEditProps) {
       list.map((draft) => {
         if (draft.id !== row) return draft;
         const typed = (["name", "count"] as const).filter((field) => next[field] !== undefined);
-        return { ...draft, ...next, touched: [...(draft.touched ?? []), ...typed] };
+        return { ...draft, ...next, touched: [...new Set([...(draft.touched ?? []), ...typed])] };
       }),
     );
 

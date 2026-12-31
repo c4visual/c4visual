@@ -159,7 +159,9 @@ describe("deleting a document", () => {
     await world.colleague("Den Scanner einschalten.", "Den Scanner laden und einschalten.");
     await world.colleague('"Ware scannen"', '"Scannen im Lager"');
     await remove(user);
-    await shown(() => screen.queryByText("Der Text wurde inzwischen geändert."));
+    await shown(() =>
+      screen.queryByText("Der Text von „Scannen im Lager“ wurde inzwischen geändert."),
+    );
     expect(note()).toContain("Ware scannen");
     expect(note()).toContain("Scannen im Lager");
     expect(note()).toContain("Beim Löschen geht auch das verloren.");
@@ -174,7 +176,7 @@ describe("deleting a document", () => {
     await remove(user);
     await world.colleague("Den Scanner einschalten.", "Den Scanner laden und einschalten.");
     await save(user);
-    await shown(() => screen.queryByText("Der Text wurde inzwischen geändert."));
+    await shown(() => screen.queryByText("Der Text von „Ware scannen“ wurde inzwischen geändert."));
     expect(world.sent).toEqual([]);
   });
 });
@@ -235,6 +237,50 @@ describe("deleting a process", () => {
     world.textAway(false);
     await user.click(again);
     await shown(() => screen.queryByText("Das Diagramm wurde inzwischen geändert."));
+  });
+
+  const answer = async (user: User, name: string) => {
+    const question = await shown(() => document.querySelector<HTMLElement>("[data-last-document]"));
+    await user.click(within(question).getByRole("radio", { name }));
+    await previewSettled();
+  };
+
+  test("the document that is deleted with it: its new text is said as well", async () => {
+    const world = await twoPeople(FILES);
+    const user = await opened(world, "annehmen");
+    await shown(() => document.querySelector("[data-last-document]"));
+    await world.colleague("Den Scanner einschalten.", "Eine Stunde Arbeit eines Kollegen.");
+    await answer(user, "Löschen");
+    await shown(noteBox);
+    expect(note()).toContain("Der Text von „Ware scannen“ wurde inzwischen geändert.");
+    await answer(user, "Für die Abteilung behalten");
+    expect(note()).toBe("");
+  });
+
+  test("its document belongs to another process as well by now: it stays, and the summary says so", async () => {
+    const world = await twoPeople(FILES);
+    const user = await opened(world, "annehmen");
+    await shown(() => document.querySelector("[data-last-document]"));
+    await world.colleague("describes annehmen", "describes annehmen\n    describes lagern");
+    await answer(user, "Löschen");
+    const dialog = screen.getByRole("dialog");
+    await holds(
+      () => dialog.textContent?.includes("bleibt, weil es inzwischen auch anderswo steht") === true,
+    );
+    expect(dialog.textContent).not.toContain("wird gelöscht:");
+    expect(note()).toBe("");
+    await save(user);
+    await holds(() => world.sent.length === 1);
+    expect(world.text()).toMatch(/document scan[^}]*describes lagern/);
+    expect(world.text()).toContain("Den Scanner einschalten.");
+  });
+
+  test("somebody else has deleted it already: nothing is said to go with it", async () => {
+    const world = await twoPeople(FILES);
+    await before(world, '  process lagern "Ware lagern" { step a "A" { manual } }\n', "");
+    await opened(world, "lagern");
+    await shown(() => screen.queryByText(/gibt es in main nicht/));
+    expect(note()).toBe("");
   });
 
   test("another process names it by now: said, listed, and deleted along only then", async () => {

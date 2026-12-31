@@ -22,11 +22,15 @@ export interface Newest {
   /** The state the last preview was planned on. */
   readonly now: EditBase;
   readonly rounds: number;
-  /** Another one for each save that was refused because the ref had moved: the note gets the focus. */
+  /**
+   * Another one for each save that was refused because the ref had moved: the note gets the focus, and the buttons wait a moment. Over with the first thing the person
+   * does in the form (`typed`): a note that comes later is no answer to that save any more.
+   */
   readonly refusal: object | undefined;
   readonly meet: (now: EditBase) => void;
   readonly settled: () => void;
   readonly refused: () => void;
+  readonly typed: () => void;
 }
 
 export function useNewest(compiled: EditBase): Newest {
@@ -42,9 +46,10 @@ export function useNewest(compiled: EditBase): Newest {
     [],
   );
   const refused = useCallback(() => setRefusal({}), []);
+  const typed = useCallback(() => setRefusal(undefined), []);
   return useMemo(
-    () => ({ opened, ...at, refusal, meet, settled, refused }),
-    [opened, at, refusal, meet, settled, refused],
+    () => ({ opened, ...at, refusal, meet, settled, refused, typed }),
+    [opened, at, refusal, meet, settled, refused, typed],
   );
 }
 

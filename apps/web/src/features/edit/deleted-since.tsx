@@ -21,8 +21,8 @@ const stepNames = ({ model }: EditBase, key: ElementKey) =>
 export interface ElementsSince {
   /** The elements with their changed fields. */
   readonly changes: ModelDiff;
-  /** The text of one of them is another one. */
-  readonly isText: boolean;
+  /** The documents among them whose text is another one, by name. */
+  readonly texts: readonly string[];
 }
 
 /** The element or a part of it: a module of a system, a group or a field of an object. */
@@ -37,10 +37,12 @@ export function elementsSince(
   { opened, now }: Pick<Newest, "opened" | "now">,
   elements: readonly ElementKey[],
 ): ElementsSince | undefined {
-  if (elements.length === 0 || opened.commit === now.commit) return undefined;
+  // What is gone by now is not deleted any more.
+  const there = elements.filter((element) => findElement(now.model, element) !== undefined);
+  if (there.length === 0 || opened.commit === now.commit) return undefined;
   const all = diff(opened.model, now.model);
   const isMine = ({ key }: { readonly key: ElementKey }) =>
-    elements.some((element) => isPartOf(key, element));
+    there.some((element) => isPartOf(key, element));
   const [mine, added, removed] = [
     all.changed.filter(isMine),
     all.added.filter(isMine),
@@ -53,7 +55,9 @@ export function elementsSince(
     .filter(({ fields }) => fields.length > 0);
   return {
     changes: { ...all, added, removed, propertyScales: [], workspaceSettings: [], changed },
-    isText: mine.some(({ fields }) => fields.some(({ path }) => path[0] === "content")),
+    texts: mine
+      .filter(({ fields }) => fields.some(({ path }) => path[0] === "content"))
+      .map(({ key }) => findElement(now.model, key)?.name ?? key),
   };
 }
 
@@ -88,20 +92,22 @@ export interface DeletedSince {
 
 export function useDeletedSince(
   newest: Newest,
-  element: ElementKey | undefined,
+  /** The same list as long as it holds the same. */
+  elements: readonly ElementKey[],
   /** Said as well, as the names that refer to it by now. */
   also: readonly string[] = [],
 ): DeletedSince {
   const { t } = useTranslation();
   const { opened, now } = newest;
-  const isOther = element !== undefined && opened.commit !== now.commit;
-  const since = useMemo(
-    () => (element === undefined ? undefined : elementsSince({ opened, now }, [element])),
-    [opened, now, element],
-  );
+  const isOther = elements.length > 0 && opened.commit !== now.commit;
+  const since = useMemo(() => elementsSince({ opened, now }, elements), [opened, now, elements]);
   const drawingIn = ({ model }: EditBase) => {
-    const one = element === undefined ? undefined : findElement(model, element);
-    return one?.kind === "process" ? one.bpmnFile : undefined;
+    // At most one process at a time.
+    const [file] = elements.flatMap((element) => {
+      const one = findElement(model, element);
+      return one?.kind === "process" && one.bpmnFile !== undefined ? [one.bpmnFile] : [];
+    });
+    return file;
   };
   // Not in the model. Another file is a changed field already.
   const drawing = drawingIn(opened);
@@ -114,7 +120,7 @@ export function useDeletedSince(
   const failed = [before, there].find((query) => query.isError);
   const isRead = before.data !== undefined && there.data !== undefined;
   const lines = [
-    ...(since?.isText ? [t("edit.since.text")] : []),
+    ...(since?.texts ?? []).map((name) => t("edit.since.text", { name })),
     ...(isDrawn && isRead && before.data !== there.data ? [t("edit.since.diagram")] : []),
     ...(isOther && also.length > 0 ? [t("edit.since.references", { names: also.join(", ") })] : []),
   ];

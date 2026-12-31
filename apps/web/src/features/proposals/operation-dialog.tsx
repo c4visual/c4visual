@@ -24,7 +24,7 @@ import { useNewest } from "../edit/newest";
 import { editPreviewText, MAX_PANEL_SUMMARIES, shownSummaries } from "../edit/preview-text";
 import { NOTHING_SINCE, type Since, SinceNote, useSincePause } from "../edit/since-note";
 import type { EditSubmitKind, EditSubmitModes, EditSubmitted } from "../edit/submit";
-import { type EditContext, useEditPreview, useEditSubmit } from "../edit/use-edit";
+import { type EditContext, shownFailure, useEditPreview, useEditSubmit } from "../edit/use-edit";
 import type { Compiled } from "../views/compiled";
 import { dslPath } from "../views/text";
 import { Findings, Gate } from "./promote-local-dialog";
@@ -62,6 +62,7 @@ export function OperationDialog(props: {
   readonly since?: (now: CompanyModel) => Since;
   /** What the operation deletes: all that somebody else has changed of it since is said. `also`: names that refer to it by now. */
   readonly deletes?: {
+    /** Beside the documents that the person has chosen to delete with it. */
     readonly element: ElementKey;
     readonly also?: (now: CompanyModel) => readonly string[];
   };
@@ -111,11 +112,6 @@ export function OperationDialog(props: {
     props.deletes !== undefined
       ? newest
       : undefined;
-  const gone = useDeletedSince(
-    newest,
-    props.deletes?.element,
-    props.deletes?.also?.(newest.now.model),
-  );
   const { state, retry } = useEditPreview({
     ref: currentRef,
     operations:
@@ -125,6 +121,17 @@ export function OperationDialog(props: {
     context,
     newest: compared,
   });
+  // Of the documents the person has chosen to delete only those the plan removes: one that belongs elsewhere as well by now stays.
+  const chosen = answer?.removeDocuments ?? [];
+  const removed = state.status === "ready" ? state.preview.changes.removed : [];
+  const going = chosen.filter((key) => removed.some((entry) => entry.key === key)).join("\n");
+  const whole = props.deletes?.element;
+  const deleted = useMemo(
+    () =>
+      (whole === undefined ? [] : [whole, ...going.split("\n").filter(Boolean)]) as ElementKey[],
+    [whole, going],
+  );
+  const gone = useDeletedSince(newest, deleted, props.deletes?.also?.(newest.now.model));
   const refused = state.status === "failed" ? unansweredDocuments(state.problem) : undefined;
   useEffect(() => {
     if (refused !== undefined) ask(refused.map((key) => ({ key })));
@@ -156,8 +163,13 @@ export function OperationDialog(props: {
           ...editProblem(gone.unread.error, { ...context, ref: currentRef, operations: [] }),
           retry: true,
         }) ??
-    submit.problem ??
-    (state.status === "failed" && refused === undefined ? state.problem : undefined);
+    // A question about documents is no failure: it stands in the dialog.
+    (refused === undefined ? shownFailure(submit.problem, state).problem : submit.problem);
+  /** The person does something: a refused save is over with it. */
+  const changed = () => {
+    submit.reset();
+    newest.typed();
+  };
   const suggestedTitle = reviewProposalTitle(preview, currentRef, textOptions);
   const shownTitle = title ?? suggestedTitle;
   const { submitted, submitting: busy } = submit;
@@ -195,7 +207,7 @@ export function OperationDialog(props: {
               className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-[18px] py-4"
               data-preview-state={state.status}
             >
-              {props.sections?.({ busy, changed: submit.reset, now: newest.now.model })}
+              {props.sections?.({ busy, changed, now: newest.now.model })}
               {asked.length > 0 && (
                 <LastDocumentsQuestion
                   documents={asked.map(({ key }) => ({
@@ -204,7 +216,7 @@ export function OperationDialog(props: {
                   }))}
                   answers={answers}
                   onAnswer={(key, next) => {
-                    submit.reset();
+                    changed();
                     onAnswer(key, next);
                   }}
                   disabled={busy}
@@ -233,7 +245,7 @@ export function OperationDialog(props: {
                 <ReviewProposalSection
                   title={shownTitle}
                   onTitle={(next) => {
-                    submit.reset();
+                    changed();
                     setTitle(next);
                   }}
                   disabled={busy}

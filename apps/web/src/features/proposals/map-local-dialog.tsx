@@ -27,7 +27,7 @@ import { type EditTextOptions, interpolate, NO_NAMES, plannedLabels } from "../e
 import { useNewest } from "../edit/newest";
 import { NOTHING_SINCE, type Since, SinceNote, useSincePause } from "../edit/since-note";
 import type { EditSubmitKind } from "../edit/submit";
-import { type EditContext, useEditPreview, useEditSubmit } from "../edit/use-edit";
+import { type EditContext, shownFailure, useEditPreview, useEditSubmit } from "../edit/use-edit";
 import { dslPath, nameOf } from "../views/names";
 import { enumLabel, usePlainT } from "../views/text";
 import { Chip } from "../views/ui/panel";
@@ -130,7 +130,8 @@ export function MapDialog(props: {
     return rewrittenReferences({ ...item, references: there }, target);
   }, [newest.now, item, element.key, target]);
   const known = new Set(rewrittenReferences(item, target).map(referenceId));
-  const gone = useDeletedSince(newest, element.key, [
+  const deleted = useMemo(() => [element.key], [element.key]);
+  const gone = useDeletedSince(newest, deleted, [
     ...new Set(
       references.filter((one) => !known.has(referenceId(one))).map((one) => one.element.name),
     ),
@@ -157,8 +158,12 @@ export function MapDialog(props: {
   const submit = useEditSubmit({ ref: currentRef, context, newest });
   const preview = state.status === "ready" ? state.preview : undefined;
   const textOptions: EditTextOptions = { t, locale, audience: "expert", model };
-  const problem: EditProblem | undefined =
-    submit.problem ?? (state.status === "failed" ? state.problem : undefined);
+  const { problem, isOfPreview } = shownFailure(submit.problem, state);
+  /** The person does something: a refused save is over with it. */
+  const changed = () => {
+    submit.reset();
+    newest.typed();
+  };
   const targetError = problem?.fields.some((issue) => issue.field === "target") ?? false;
 
   const close = () => {
@@ -174,7 +179,7 @@ export function MapDialog(props: {
     submit.submit(reviewSubmitRequest(kind, state, shownTitle, suggestedTitle));
   };
   const retry = () => {
-    if (submit.problem === undefined) retryPreview();
+    if (isOfPreview || submit.problem === undefined) retryPreview();
     else if (sending === "propose") submit.retryProposal();
     else send(sending);
   };
@@ -213,7 +218,7 @@ export function MapDialog(props: {
                   aria-invalid={targetError}
                   onChange={(event) => {
                     const value = event.currentTarget.value;
-                    submit.reset();
+                    changed();
                     setTarget(value === NONE ? undefined : (value as ElementKey));
                   }}
                   className="box-border min-h-10 rounded-lg border border-border-input bg-surface px-2.5 text-sm text-text aria-[invalid=true]:border-error-line"
@@ -294,7 +299,7 @@ export function MapDialog(props: {
                 <ReviewProposalSection
                   title={shownTitle}
                   onTitle={(next) => {
-                    submit.reset();
+                    changed();
                     setTitle(next);
                   }}
                   disabled={submit.submitting}

@@ -21,7 +21,13 @@ import { useNewest } from "../edit/newest";
 import { editPreviewText, MAX_PANEL_SUMMARIES, shownSummaries } from "../edit/preview-text";
 import { NOTHING_SINCE, type Since, SinceNote, useSincePause } from "../edit/since-note";
 import type { EditSubmitKind, EditSubmitModes, EditSubmitted } from "../edit/submit";
-import { type EditContext, useEditPreview, useEditSubmit, useRequestIds } from "../edit/use-edit";
+import {
+  type EditContext,
+  shownFailure,
+  useEditPreview,
+  useEditSubmit,
+  useRequestIds,
+} from "../edit/use-edit";
 import { PROPOSAL_TITLE_MAX, proposalTitle } from "../editor/save";
 import { sameGrants } from "../process-edit/held-session";
 import { Findings, Gate } from "../proposals/promote-local-dialog";
@@ -209,13 +215,14 @@ export function SaveDocumentDialog(props: {
   const busy = waiting || submit.submitting || save.isPending;
   const problemOf = (error: unknown) =>
     editProblem(error, { ...context, ref: currentRef, operations: [] });
+  const failure = shownFailure(submit.problem, state);
   const failed = alone
     ? save.error === null || save.error instanceof TextChangedError
       ? undefined
       : problemOf(save.error)
     : unread !== undefined
       ? { ...problemOf(unread.error), retry: true }
-      : (submit.problem ?? (state.status === "failed" ? state.problem : undefined));
+      : failure.problem;
   const problem = typeof unsent === "object" ? unsent : failed;
   /** Whether the writer is still the one signed in; else the dialog says why nothing goes out. */
   const isWriter = async () => {
@@ -334,6 +341,7 @@ export function SaveDocumentDialog(props: {
                   hint={t("documents.write.save.titleHint", { max: PROPOSAL_TITLE_MAX })}
                   onTitle={(next) => {
                     submit.reset();
+                    newest.typed();
                     save.reset();
                     setTitle(next);
                   }}
@@ -354,7 +362,7 @@ export function SaveDocumentDialog(props: {
                           ? undefined
                           : unsent === undefined && unread !== undefined
                             ? () => void unread.refetch()
-                            : alone || unsent !== undefined || submit.problem !== undefined
+                            : alone || unsent !== undefined || !failure.isOfPreview
                               ? () => void send(sending)
                               : retry
                       }

@@ -383,3 +383,17 @@ export function useEditSubmit(input: {
     reset: mutation.reset,
   };
 }
+
+/**
+ * What a form shows after a refused save, one rule for all of them (#1047). A save refused because the plan is another one by now is answered by the new preview: when that fails, or the
+ * newest state cannot be read, its problem is the one to show, since only its „Erneut versuchen“ leads on. `isOfPreview`: whose it is.
+ */
+export function shownFailure(
+  refusal: EditProblem | undefined,
+  state: EditPreviewState,
+): { readonly problem: EditProblem | undefined; readonly isOfPreview: boolean } {
+  const isAnswered = refusal === undefined || refusal.stale === true || replansPreview(refusal);
+  return state.status === "failed" && isAnswered
+    ? { problem: state.problem, isOfPreview: true }
+    : { problem: refusal, isOfPreview: false };
+}
