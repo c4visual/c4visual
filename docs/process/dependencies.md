@@ -64,7 +64,7 @@ adds its row in the same change, and a dropped one takes its row along.
 | Override | Why | Drop it when |
 |---|---|---|
 | `cross-spawn@<7.1.0` → `^7.1.2` | Command injection on Windows (Dependabot alert 10), through build and test tools | no dependency asks for the old range |
-| `glob@>=13.0.5 <14.0.6` → `^14.0.6` | Dependabot alert 9, through build and test tools | no dependency asks for the old range |
+| `@fastify/static>glob` → `^15.0.5` | Dependabot alert 17: a folder with a name like `a[b]` hides others when `includeChildMatches` is `false`; glob 14 has no repair. The server never reaches that code (`serve: false` in `web/spa.ts`) | `@fastify/static` depends on glob ≥ 15.0.5 |
 | `@ibm/telemetry-js` → `-` | Install telemetry ([Fonts](#fonts)) | never |
 | `monaco-editor@0.58.0>dompurify` → `3.5.0` | Monaco 0.58.0 pins DOMPurify 3.4.17, CVE-2026-144292 | Monaco ships a fixed dependency |
 | `vscode-languageclient>minimatch` → `^11.0.8` | The client (11.0.0, bundled into the `.vsix`) asks for minimatch ^10: a glob-pattern denial of service below 11.0.1, quadratic compile time and cache growth below 11.0.8 (Dependabot alerts 3, 11–13). `pnpm-lock.yaml` holds 11.0.27 since alert 14 (below 11.0.25) | the client depends on minimatch ≥ 11.0.8, together with the patch below |
