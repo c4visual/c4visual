@@ -7572,6 +7572,13 @@
       "title": "Knowledge",
       "today": "The knowledge sources are those of today, not of the time of this version."
     },
+    "since": {
+      "back": "Somebody had changed something in the meantime. What you saw holds again now.",
+      "notRead": "Nothing has been read yet",
+      "notSaved": "Not everything is saved yet",
+      "saveAgain": "Your own changes are still here. If they are to hold, save again.",
+      "uploadAgain": "Check the answers here before you try again."
+    },
     "site": {
       "address": "Address to read from",
       "addressHelp": "This page is read, and everything in its folder; of a MediaWiki all articles. Allowed by an admin: {{hosts}}.",

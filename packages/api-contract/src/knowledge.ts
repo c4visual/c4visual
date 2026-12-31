@@ -371,6 +371,16 @@ export const KnowledgeSourceFacts = z.strictObject({
 
 export type KnowledgeSourceFacts = z.infer<typeof KnowledgeSourceFacts>;
 
+/**
+ * Body of `updateKnowledgeSource`. `seen`: the facts as the person had them before their eyes (#1015). What they left as it was stays as it is stored by now, and
+ * what they and somebody else have changed to different things is refused with `knowledge_answers_changed`. Without it all of `facts` are written, as from a page of 0.6.6.
+ */
+export const UpdateKnowledgeSourceRequest = KnowledgeSourceFacts.extend({
+  seen: KnowledgeSourceFacts.optional(),
+});
+
+export type UpdateKnowledgeSourceRequest = z.infer<typeof UpdateKnowledgeSourceRequest>;
+
 /** The place a file was promised, by the small request before it. */
 export const KnowledgeUploadParams = z.strictObject({ place: z.uuid() });
 
@@ -403,8 +413,30 @@ export const KnowledgeBasisRequest = z.strictObject({
 
 export type KnowledgeBasisRequest = z.infer<typeof KnowledgeBasisRequest>;
 
+/**
+ * What held for a source when the person answered (#1015); `null` for a question nobody had answered. An answer is refused with `knowledge_answers_changed` when something holds
+ * by now that is neither what they saw nor what they say; a "no" on AI never is. Left out by a page of 0.6.6: then nothing is compared.
+ */
+export const KnowledgeSeenAnswers = z.strictObject({
+  basis: KnowledgeBasisRequest.nullable(),
+  ai: z.boolean().nullable(),
+  rightsHolder: line(KNOWLEDGE_BATCH_LIMITS.label).nullable().optional(),
+});
+
+export type KnowledgeSeenAnswers = z.infer<typeof KnowledgeSeenAnswers>;
+
+/** Body of `setKnowledgeBasis`. */
+export const SetKnowledgeBasisRequest = KnowledgeBasisRequest.extend({
+  seen: KnowledgeSeenAnswers.shape.basis.optional(),
+});
+
+export type SetKnowledgeBasisRequest = z.infer<typeof SetKnowledgeBasisRequest>;
+
 /** „Dürfen Auszüge an eine KI gehen?“ A "no" holds from the next request on. */
-export const KnowledgeAiRequest = z.strictObject({ ai: z.boolean() });
+export const KnowledgeAiRequest = z.strictObject({
+  ai: z.boolean(),
+  seen: KnowledgeSeenAnswers.shape.ai.optional(),
+});
 
 export type KnowledgeAiRequest = z.infer<typeof KnowledgeAiRequest>;
 
@@ -506,6 +538,7 @@ export type KnowledgeHoldingAnswers = z.infer<typeof KnowledgeHoldingAnswers>;
  */
 export const PlaceDictionaryFileRequest = KnowledgeFileAnswers.extend({
   bytes: z.int().positive(),
+  seen: KnowledgeSeenAnswers.optional(),
 });
 
 export type PlaceDictionaryFileRequest = z.infer<typeof PlaceDictionaryFileRequest>;

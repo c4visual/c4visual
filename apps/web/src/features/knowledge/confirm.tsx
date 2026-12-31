@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
+import { usePause } from "./changed-since";
 
 /** A question before something that cannot be taken back. After a success the card or the state goes, and the dialog with it. */
 export function Confirm(props: {
@@ -14,11 +15,15 @@ export function Confirm(props: {
   readonly action?: string;
   /** It failed; anything else than `true` says what did when that is not the deletion of a source. */
   readonly error?: ReactNode;
+  /** With `error` the question is about something else than before: the second half of a double click must not confirm that. */
+  readonly asksAnew?: boolean;
   readonly busy?: boolean;
   readonly onConfirm?: () => void;
   readonly onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const hasError = props.error != null && props.error !== false;
+  const isPaused = usePause(hasError && props.asksAnew === true);
   return (
     <Dialog open onOpenChange={(open) => !open && !props.busy && props.onClose()}>
       <DialogContent className="w-[480px]">
@@ -26,7 +31,7 @@ export function Confirm(props: {
           <DialogTitle>{props.title}</DialogTitle>
           <DialogDescription>{props.text}</DialogDescription>
           {props.children}
-          {props.error != null && props.error !== false && (
+          {hasError && (
             <DialogNote role="alert">
               {props.error === true ? t("knowledge.error.delete") : props.error}
             </DialogNote>
@@ -37,7 +42,7 @@ export function Confirm(props: {
             {t(props.action === undefined ? "knowledge.close" : "knowledge.cancel")}
           </Button>
           {props.action !== undefined && (
-            <Button variant="primary" onClick={props.onConfirm} disabled={props.busy}>
+            <Button variant="primary" onClick={props.onConfirm} disabled={props.busy || isPaused}>
               {props.action}
             </Button>
           )}
