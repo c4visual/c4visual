@@ -1,0 +1,11 @@
+{
+  "catalog/anleitungen/erp-fehlermeldungen.md": "854d7ce76c1e4b5a5acddb79cafc4513f565f88017eceab8c93d4d8ad88995f8",
+  "departments/arbeitsvorbereitung/anleitungen/neuteil-anlegen.md": "fdc283817a8d552a8c6e72e87eb9bfd4bd0da7c4078827543366836957be8474",
+  "departments/auftragsabwicklung/anleitungen/kundenauftrag-anlegen.md": "257cb6253cf133bf29b9bbae9c54b828c4a2228d39e2c4063501401c4190406d",
+  "departments/einkauf/anleitungen/bestellung-anlegen.md": "052baafdf5c73a8011cc0000249575ed5b0395b5b69a48281c969f11ddc8e30f",
+  "departments/einkauf/anleitungen/bestellung-freigeben.md": "b4f0b9b8f8b93bfb7582b28daa0cdbb375994f64411e8e18c86cc6f6e9d76950",
+  "departments/einkauf/testfaelle/bestellung-anlegen.md": "28e23c2bc9e84381b48d38ce805982532a1963c0aab68fd690ab9ec21f762bde",
+  "departments/logistik/anleitungen/lieferung-annehmen.md": "19a3838b36e46c7e7d1405bbbf800c6bf7e362e08369eaaaf9ba9415ab204784",
+  "departments/logistik/testfaelle/teillieferung.md": "d5e3686796f6837ac15aefb6603c54c8f37a8b91224158008e99445402003609",
+  "departments/qualitaet/anleitungen/endpruefung-am-pruefstand.md": "e7dc51c65e8944ddfbb17d86e54fc270cacc7e86a7b6ec19a3f3ac4ac599747f"
+}

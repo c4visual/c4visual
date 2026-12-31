@@ -23,6 +23,9 @@ Anmeldeseite von C4visual mit [lokalen Konten](sign-in.md) an (es ist kein
 Firmen-Login eingerichtet). Das vorbereitete Interview lief gegen einen Ersatz für das SDK, nicht
 gegen einen kostenpflichtigen KI-Aufruf; danach ist der KI-Assistent wieder aus.
 
+Das Beispielunternehmen kommt auf Deutsch. `pnpm demo up --language en` richtet es auf Englisch ein, mit seinen Vorschlägen und seinem
+Interview; das erste `up` entscheidet, und eine andere Sprache braucht ein Zurücksetzen.
+
 Voraussetzungen: Docker mit Compose v2, Node 24 oder neuer, pnpm über `corepack enable` und ein
 Checkout dieser Quellversion. Führen Sie im Repository aus:
 

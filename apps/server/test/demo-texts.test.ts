@@ -34,8 +34,8 @@ describe("the lists", () => {
   test("every text has an English one or stays on purpose, but for the pieces that are still open", async () => {
     const open = new Set<string>(english.missing.map(({ piece }) => piece));
     for (const file of await missingFiles(LAYER, "en")) open.add(file.split("/")[0] as string);
-    // An entry of `todo.json` goes with the last text of its piece. The proposals belong to `pnpm demo`.
-    expect(todo.filter((piece) => piece !== "proposals").sort()).toEqual([...open].sort());
+    // An entry of `todo.json` goes with the last text of its piece. "guides" is no text: it keeps English back until the guides and the browser tests know of it.
+    expect(todo.filter((piece) => piece !== "guides").sort()).toEqual([...open].sort());
   });
 
   test("a document names only English pictures", async () => {
@@ -62,8 +62,10 @@ describe("the lists", () => {
     for (const [text, { text: other }] of translation.texts)
       expect([text, figures(other)]).toEqual([text, figures(text.split(" @")[0] as string)]);
     const files = commits(german).at(-1)?.files;
+    // A picture's address is no figure of the text, and each language has its own pictures.
+    const read = (text = "") => figures(text.replace(/picture:[0-9a-f]{64}/g, ""));
     for (const [path, { text }] of translation.documents)
-      expect([path, figures(text)]).toEqual([path, figures(files?.get(path) ?? "")]);
+      expect([path, read(text)]).toEqual([path, read(files?.get(path))]);
   });
 
   test("no German is left in what was translated", () => {
