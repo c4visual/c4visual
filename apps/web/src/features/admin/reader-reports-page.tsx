@@ -16,6 +16,7 @@ import { isForbidden } from "../../lib/auth";
 import {
   ChangedMeanwhile,
   hasComeIn,
+  knownSince,
   type LostSave,
   mayHaveComeIn,
   saveSeen,
@@ -52,7 +53,11 @@ export function ReaderReportsPage() {
       <AdminNote role="note">{t("admin.readerReports.note")}</AdminNote>
       <Panel title={t("admin.readerReports.help")} hint={t("admin.readerReports.helpHint")}>
         {help.data !== undefined ? (
-          <HelpForm help={help.data} onForbidden={() => setRefused(true)} />
+          <HelpForm
+            help={help.data}
+            loadedAt={help.dataUpdatedAt}
+            onForbidden={() => setRefused(true)}
+          />
         ) : help.isError ? (
           <div className="flex flex-col items-start gap-3 p-[18px]">
             <p role="alert" className="text-sm">
@@ -73,6 +78,7 @@ const isSame = (a: ReaderReportHelp, b: ReaderReportHelp) =>
 
 function HelpForm(props: {
   readonly help: ReaderReportHelp;
+  readonly loadedAt: number;
   /** The role was dropped meanwhile. */
   readonly onForbidden: () => void;
 }) {
@@ -92,8 +98,19 @@ function HelpForm(props: {
   }>();
   const { text, link } = draft ?? { text: props.help.text ?? "", link: props.help.link ?? "" };
   /** The save before, when nobody knows yet whether it came in. */
-  const [lost, setLost] = useState<LostSave<ReaderReportHelp>>();
-  const isIn = lost !== undefined && hasComeIn(lost, props.help);
+  const [lost, setLost] = useState<LostSave<ReaderReportHelp> & { readonly at?: number }>();
+  /** What was loaded since says that it did. */
+  const [isIn, setIsIn] = useState(false);
+  if (lost !== undefined && lost.at !== props.loadedAt) {
+    const isStored = hasComeIn(lost, props.help);
+    setLost(undefined);
+    setIsIn(isStored);
+    setDraft((was) =>
+      was === undefined || (isStored && isSame(was, lost.said))
+        ? undefined
+        : { ...was, seen: knownSince(was.seen, lost, props.help) },
+    );
+  }
   const seen = draft?.seen ?? props.help;
   const isPaused = usePause(since);
   const stored = (now: ReaderReportHelp) => client.setQueryData(helpQuery.queryKey, now);
@@ -105,7 +122,13 @@ function HelpForm(props: {
   const save = useMutation({
     mutationFn: (values: LostSave<ReaderReportHelp>) =>
       saveSeen<ReaderReportHelp, ReaderReportHelp>({
-        ...{ ...values, lost, onLost: setLost, valuesOf: (answer) => answer },
+        ...{ ...values, lost, valuesOf: (answer) => answer },
+        onLost: (next) =>
+          setLost({ ...next, at: client.getQueryState(helpQuery.queryKey)?.dataUpdatedAt ?? 0 }),
+        onKnown: (known) => {
+          setLost(undefined);
+          setDraft((was) => was && { ...was, seen: known });
+        },
         put: (against) =>
           callApi(ROUTES.setReaderReportHelp, { body: { ...values.said, seen: against } }),
         load: () => callApi(ROUTES.readerReportHelp, {}),
@@ -121,7 +144,7 @@ function HelpForm(props: {
     onSuccess: (saved, { said }) => {
       stored(saved);
       // Typed back to what it was, so the server kept what somebody else has changed.
-      if (!isSame(saved, said)) showSince(seen, saved);
+      if (!isSame(saved, said)) showSince(said, saved);
       else {
         setSince(undefined);
         // What was typed while it was being saved is still to be saved.
@@ -134,12 +157,12 @@ function HelpForm(props: {
   const next = { text: text.trim() || null, link: link.trim() || null };
   const invalid = next.link !== null && !HelpLink.safeParse(next.link).success;
   // As long as nobody knows what came in, the last word is still to be saved, also when it is the old one.
-  const changed =
-    draft !== undefined && (!isSame(next, props.help) || (lost !== undefined && !isIn));
+  const changed = draft !== undefined && (!isSame(next, props.help) || lost !== undefined);
   // Back at what is stored there is nothing left to say, and the note must not come up again under the hand of whoever types on.
   if (since !== undefined && !changed) setSince(undefined);
   const edit = (change: { readonly text: string } | { readonly link: string }) => {
     setDraft({ text, link, seen, ...change });
+    setIsIn(false);
     if (!save.isPending) save.reset();
   };
   const said = (value: string | null) => value ?? t("knowledge.page.difference.none");

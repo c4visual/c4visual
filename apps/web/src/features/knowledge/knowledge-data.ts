@@ -497,7 +497,8 @@ type ChangeFile = ChangeKnowledgeFileRequest & {
   readonly was: FileWords;
   /** The save before, when nobody knows yet whether it came in; with `onLost` of a dialog that stays open. */
   readonly lost?: LostSave<Partial<FileWords>> | undefined;
-  readonly onLost?: (lost: LostSave<Partial<FileWords>> | undefined) => void;
+  readonly onLost?: (lost: LostSave<Partial<FileWords>>) => void;
+  readonly onKnown?: (seen: FileWords) => void;
 };
 
 export function useKnowledgeFileWrites(source: string) {
@@ -519,7 +520,7 @@ export function useKnowledgeFileWrites(source: string) {
     onSettled,
   });
   const change = useMutation({
-    mutationFn: ({ file, name: _name, lost, onLost, ...body }: ChangeFile) => {
+    mutationFn: ({ file, name: _name, lost, onLost, onKnown, ...body }: ChangeFile) => {
       const put = (was: FileWords) =>
         callApi(ROUTES.changeKnowledgeFile, {
           ...{ params: { id: source, file }, body: { ...body, was } },
@@ -528,8 +529,13 @@ export function useKnowledgeFileWrites(source: string) {
       return saveSeen<Partial<FileWords>, KnowledgeFilesResponse>({
         ...{ seen: body.was, said: wordsOfFile(body), lost, onLost },
         put: (against) => put(against as FileWords),
-        load: () => callApi(ROUTES.knowledgeFiles, { params }),
-        // None when it has gone meanwhile.
+        onKnown: (known) => onKnown?.(known as FileWords),
+        load: async () => {
+          const answer = await callApi(ROUTES.knowledgeFiles, { params });
+          // Of one that has gone nobody can say what is stored.
+          if (fileIn(answer, file) === undefined) throw new Error("The file is gone");
+          return answer;
+        },
         valuesOf: (answer) => {
           const now = fileIn(answer, file);
           return now ? wordsOfFile(now) : {};

@@ -15,7 +15,7 @@ import {
   type ViewPropertyFacet,
 } from "@c4visual/views";
 import { standardColours } from "@c4visual/views/export";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useBlocker } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -26,7 +26,7 @@ import { Button } from "../../components/ui/button";
 import { orUnknown } from "../../lib/api";
 import { useAreas } from "../../lib/areas";
 import { isForbidden } from "../../lib/auth";
-import { ChangedMeanwhile, hasComeIn, whySaveFailed } from "../../lib/changed-meanwhile";
+import { ChangedMeanwhile, knownSince, whySaveFailed } from "../../lib/changed-meanwhile";
 import { DEFAULT_REF } from "../../lib/refs";
 import { cn } from "../../lib/utils";
 import { colourProfilesQuery, useColourProfile } from "../../preferences/colour-profile";
@@ -44,6 +44,7 @@ import {
   type ColourClash,
   type ColourProperty,
   changedTo,
+  changesFrom,
   changesSince,
   colourProperties,
   flatProfile,
@@ -74,6 +75,8 @@ interface Draft {
   readonly changes: ColourChanges;
   /** The save before, when nobody knows yet whether it came in. */
   readonly lost?: LostProfile | undefined;
+  /** When the list had been loaded then: anything loaded later settles it. */
+  readonly lostAt?: number | undefined;
 }
 
 /**
@@ -94,6 +97,7 @@ interface Draft {
  */
 export function ColoursPage() {
   const { t } = useTranslation();
+  const client = useQueryClient();
   const admin = useIsAdmin();
   const query = useQuery({ ...colourProfilesQuery, enabled: admin });
   const compiled = useCompiled(useLastRef());
@@ -116,13 +120,23 @@ export function ColoursPage() {
   const standardName = t("admin.colours.standard");
   const saved: ProfileColours = current?.colours ?? {};
   const changes = current !== undefined && draft?.id === current.id ? draft.changes : NO_CHANGES;
+  /** The draft of this very profile: a save that ends late finds another one open. */
+  const setOwn = (id: string, next: (was: Draft) => Partial<Draft>) =>
+    setDraft((was) => (was?.id === id ? { ...was, ...next(was) } : was));
+  if (
+    current !== undefined &&
+    draft?.id === current.id &&
+    draft.lost !== undefined &&
+    draft.lostAt !== query.dataUpdatedAt
+  ) {
+    const seen = { name: current.name, colours: withChanges(saved, changes, "seen") };
+    const known = knownSince(flatProfile(seen), draft.lost, flatProfile(current));
+    setDraft({ id: draft.id, changes: changesFrom(changes, profileOf(known).colours) });
+  }
   const colours = withChanges(saved, changes, "to");
   const lost = draft?.id === current?.id ? draft?.lost : undefined;
   // As long as nobody knows what came in, the last word is still to be saved, also when it is the old one.
-  const changed =
-    current !== undefined &&
-    (!sameColours(colours, saved) ||
-      (lost !== undefined && !hasComeIn(lost, flatProfile(current))));
+  const changed = current !== undefined && (!sameColours(colours, saved) || lost !== undefined);
   const nameOf = (id: ColourProfileId) =>
     id === STANDARD_COLOUR_PROFILE
       ? standardName
@@ -255,12 +269,20 @@ export function ColoursPage() {
             standardName={standardName}
             model={compiled.data?.model}
             onDraft={(next) => {
-              if (current !== undefined) setDraft({ id: current.id, changes: next, lost });
+              if (current === undefined) return;
+              const { id } = current;
+              setDraft((was) => ({ ...(was?.id === id ? was : { id }), changes: next }));
             }}
             lost={lost}
-            onLost={(next) => {
-              if (current !== undefined) setDraft({ id: current.id, changes, lost: next });
-            }}
+            onLost={(id, next) =>
+              setOwn(id, () => ({
+                lost: next,
+                lostAt: client.getQueryState(colourProfilesQuery.queryKey)?.dataUpdatedAt,
+              }))
+            }
+            onKnown={(id, seen) =>
+              setOwn(id, (was) => ({ lost: undefined, changes: changesFrom(was.changes, seen) }))
+            }
             onSaved={({ name }) => {
               setDraft(undefined);
               setStatus(t("admin.colours.saved", { name }));
@@ -406,7 +428,8 @@ function ProfileEditor(props: {
   readonly colours: ProfileColours;
   readonly changes: ColourChanges;
   readonly lost: LostProfile | undefined;
-  readonly onLost: (lost: LostProfile | undefined) => void;
+  readonly onLost: (id: string, lost: LostProfile) => void;
+  readonly onKnown: (id: string, seen: ProfileColours) => void;
   readonly changed: boolean;
   readonly standardName: string;
   readonly model: Parameters<typeof colourProperties>[0];
@@ -434,7 +457,7 @@ function ProfileEditor(props: {
       : undefined;
   const edit = (next: ProfileColours) => {
     update.reset();
-    props.onDraft(changedTo(profile?.colours ?? {}, props.changes, next));
+    props.onDraft(changedTo(profile?.colours ?? {}, props.changes, next, props.lost));
   };
 
   const save = () => {
@@ -444,7 +467,11 @@ function ProfileEditor(props: {
     const said = { name, colours: draft };
     const seen = { name, colours: withChanges(colours, changes, "seen") };
     update.mutate(
-      { ...{ id: profile.id, said, seen }, lost: props.lost, onLost: props.onLost },
+      {
+        ...{ id: profile.id, said, seen, lost: props.lost },
+        onLost: (next) => props.onLost(profile.id, next),
+        onKnown: (known) => props.onKnown(profile.id, known.colours),
+      },
       {
         onSuccess: (stored) => {
           setSince(undefined);

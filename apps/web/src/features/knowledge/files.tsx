@@ -774,6 +774,8 @@ function CorrectDialog(props: {
   const { change } = useKnowledgeFileWrites(props.source);
   /** The file and its words when the dialog was opened: another edition may take its place meanwhile. */
   const [opened] = useState(file);
+  /** Its words as this person has seen them. */
+  const [base, setBase] = useState(() => wordsOfFile(file));
   /** What was typed, also when it is the same as before (#1040); the rest shows what is stored, as far as the dialog has said so. */
   const [typed, setTyped] = useState<Partial<Record<keyof FileWords, string>>>({});
   const type = (name: keyof FileWords, value: string) =>
@@ -791,7 +793,7 @@ function CorrectDialog(props: {
     (passedOver !== undefined || code === (isInUse ? "conflict" : "changed_meanwhile"));
   /** What the dialog names as stored now. */
   const held = passedOver ?? wordsOfFile(file);
-  const was = isChanged ? held : wordsOfFile(opened);
+  const was = isChanged ? held : base;
   const title = typed.title ?? was.title;
   const version = typed.version ?? was.version ?? "";
   const edition = typed.edition ?? was.edition ?? "";
@@ -807,6 +809,10 @@ function CorrectDialog(props: {
         ...{ file: file.id, name: file.name, ...said, leftOut: false },
         // Once the words of somebody else stand in the dialog, saving again replaces those.
         ...{ was, lost, onLost: setLost },
+        onKnown: (known) => {
+          setLost(undefined);
+          setBase(known);
+        },
       },
       {
         onSuccess: (answer) => {

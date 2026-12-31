@@ -108,7 +108,13 @@ function NameForm(props: Parameters<typeof ProfileNameDialog>[0]) {
       };
       const said = { name, colours: seen.colours };
       update.mutate(
-        { ...{ id: profile.id, said, seen, lost }, onLost: setLost },
+        {
+          ...{ id: profile.id, said, seen, lost, onLost: setLost },
+          onKnown: (known) => {
+            setLost(undefined);
+            setSeen(known);
+          },
+        },
         {
           // Typed as it was before, so the server kept the name another admin has given it.
           onSuccess: (saved) =>

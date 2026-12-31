@@ -48,10 +48,23 @@ export function knownSince<T extends object>(seen: T, lost: LostSave<T> | undefi
   return Object.fromEntries(known) as T;
 }
 
+/** Two of them, neither settled: of a value both have changed the later one counts. */
+export function mergedLost<T extends object>(
+  before: LostSave<T> | undefined,
+  { seen, said }: LostSave<T>,
+): LostSave<T> {
+  if (before === undefined) return { seen, said };
+  const names = changedValues(seen, said) as (keyof T)[];
+  const pick = (values: T) => Object.fromEntries(names.map((name) => [name, values[name]]));
+  return { seen: { ...before.seen, ...pick(seen) }, said: { ...before.said, ...pick(said) } };
+}
+
 interface SeenSave<T, A> extends LostSave<T> {
   /** The save before, when nobody knows yet whether it came in. */
   readonly lost: LostSave<T> | undefined;
-  readonly onLost: (lost: LostSave<T> | undefined) => void;
+  readonly onLost: (lost: LostSave<T>) => void;
+  /** It is known now what became of the save before: with what counts as seen from here on. */
+  readonly onKnown: (seen: T) => void;
   readonly put: (seen: T) => Promise<A>;
   readonly load: () => Promise<A>;
   readonly valuesOf: (answer: A) => T;
@@ -60,17 +73,18 @@ interface SeenSave<T, A> extends LostSave<T> {
 /**
  * Saves what somebody says against what they saw (#1047).
  * - **A save whose end is unknown is asked for at once:** what came in is saved, whatever became of the answer.
- * - When that cannot be asked either, `onLost` keeps it, and **the next save asks first** and sends nothing before it knows. So nobody else is named for one's own save, and one that did
+ * - When that cannot be asked either, `onLost` keeps it, and **the next save asks first** and sends nothing before it knows, unless the page has loaded what is stored since: that settles
+ *   it as well (`knownSince`). So nobody else is named for one's own save, and one that did
  *   not come in is not taken for one that did.
  *
  * @throws ChangedMeanwhile when somebody else has changed the same; without an answer to what holds now, the refusal stays what it is
  */
 export async function saveSeen<T extends object, A>(save: SeenSave<T, A>): Promise<A> {
-  const { said, lost, onLost, put, load, valuesOf } = save;
+  const { said, lost, onLost, onKnown, put, load, valuesOf } = save;
   let { seen } = save;
   if (lost !== undefined) {
     seen = knownSince(seen, lost, valuesOf(await load()));
-    onLost(undefined);
+    onKnown(seen);
   }
   try {
     return await put(seen);

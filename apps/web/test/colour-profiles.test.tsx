@@ -82,6 +82,9 @@ function server(initial: ColourProfilesResponse, options: { readonly createStatu
     if (request.method === "PUT" && request.url.startsWith(`${ADMIN}/`)) {
       const id = request.url.slice(ADMIN.length + 1);
       const now = list.profiles.find((one) => one.id === id) ?? profile();
+      const { name } = request.body as UpdateColourProfileRequest;
+      if (list.profiles.some((one) => one.id !== id && one.name === name))
+        return apiErrorResponse(409, "conflict");
       const kept = savedOf(now, request.body as UpdateColourProfileRequest);
       if (kept === undefined) return apiErrorResponse(409, "changed_meanwhile");
       const saved = profile({ id, ...kept });
@@ -813,9 +816,9 @@ describe("two admins at one profile: only what somebody changed is written (#104
     };
 
     /** The first save comes in, its answer is lost, and the page cannot ask either until `heal`. */
-    const openCut = async () => {
+    const openCut = async (more: ColourProfile[] = []) => {
       let list: ColourProfilesResponse = {
-        ...{ defaultProfile: "standard", profiles: [profile({ colours: COLOURS })] },
+        ...{ defaultProfile: "standard", profiles: [profile({ colours: COLOURS }), ...more] },
       };
       const api = server(list);
       let state: "whole" | "loses" | "cut" = "whole";
@@ -831,7 +834,8 @@ describe("two admins at one profile: only what somebody changed is written (#104
       });
       const user = userEvent.setup();
       await screen.findByRole("heading", { level: 2, name: "Profile" });
-      await user.click(await screen.findByRole("button", { name: "Bearbeiten" }));
+      const [first] = await screen.findAllByRole("button", { name: "Bearbeiten" });
+      await user.click(first as HTMLElement);
       state = "loses";
       const stored = async () => {
         const answer = await api.routes({ method: "GET", url: LIST } as ApiRequest)?.json();
@@ -892,6 +896,98 @@ describe("two admins at one profile: only what somebody changed is written (#104
       await waitFor(async () =>
         expect(await w.stored()).toEqual({ name: "Ihrer", colours: COLOURS }),
       );
+    });
+
+    /** The first save comes in and its answer is lost. The question after it fails, and the list comes only with `arrive`. */
+    const openGap = async (more: ColourProfile[] = []) => {
+      const api = server({
+        ...{ defaultProfile: "standard", profiles: [profile({ colours: COLOURS }), ...more] },
+      });
+      let arrive = () => {};
+      const arrived = new Promise<void>((resolve) => {
+        arrive = resolve;
+      });
+      let asked = -1;
+      const rendered = await renderApp({
+        ...{ url: "/admin/colours", session: session({ role: "admin" }) },
+        routes: async (request) => {
+          const answer = api.routes(request);
+          if (request.method === "PUT" && asked < 0) {
+            asked = 0;
+            throw new TypeError("Failed to fetch");
+          }
+          if (request.url !== LIST || asked < 0) return answer;
+          asked += 1;
+          if (asked === 1) throw new TypeError("Failed to fetch");
+          await arrived;
+          return answer;
+        },
+      });
+      const user = userEvent.setup();
+      await screen.findByRole("heading", { level: 2, name: "Profile" });
+      const [first] = await screen.findAllByRole("button", { name: "Bearbeiten" });
+      await user.click(first as HTMLElement);
+      const stored = async () => {
+        const answer = await api.routes({ method: "GET", url: LIST } as ApiRequest)?.json();
+        return (answer as ColourProfilesResponse).profiles[0]?.colours;
+      };
+      const save = () => user.click(screen.getByRole("button", { name: "Speichern" }));
+      return { ...rendered, user, stored, save, arrive, asked: () => asked };
+    };
+
+    test("a colour clicked back before the list came in stays the last word when it does", async () => {
+      const w = await openGap();
+      await w.user.click(radio("saas", "Blau"));
+      await w.save();
+      await screen.findByRole("alert");
+      await w.user.click(radio("saas", "Rot"));
+      w.arrive();
+      await queriesSettled(w.queryClient);
+      expect(await w.stored()).toEqual({ hosting: { saas: "blue", on_premises: "green" } });
+      expect(radio("saas", "Rot").checked).toBe(true);
+      await w.save();
+      await waitFor(async () => expect(await w.stored()).toEqual(COLOURS));
+    });
+
+    test("a save that ends unknown after another profile was opened leaves what was clicked there", async () => {
+      const w = await openGap([profile({ id: PHASE_ID, name: "Zweites", colours: {} })]);
+      const put = holdRequest(w.fetchMock, `${ADMIN}/${CLOUD_ID}`, "PUT");
+      await w.user.click(radio("saas", "Blau"));
+      await w.save();
+      await put.requested;
+      const second = document.querySelector<HTMLElement>('[data-profile="Zweites"]') as HTMLElement;
+      await w.user.click(within(second).getByRole("button", { name: "Bearbeiten" }));
+      await w.user.click(
+        within(await screen.findByRole("dialog")).getByRole("button", { name: "Verwerfen" }),
+      );
+      await screen.findByRole("heading", { name: "Farben von „Zweites“" });
+      await w.user.click(radio("saas", "Pink"));
+      put.release();
+      // The question has failed, and the list is asked for.
+      await waitFor(() => expect(w.asked()).toBe(2));
+      w.arrive();
+      await queriesSettled(w.queryClient);
+      expect(radio("saas", "Pink").checked).toBe(true);
+      expect(screen.queryByText("Keine ungespeicherten Änderungen")).toBeNull();
+    });
+
+    test("a name that came in unknown, then one that is taken, then a good one: nobody else is named", async () => {
+      const w = await openCut([profile({ id: PHASE_ID, name: "Vergeben", colours: {} })]);
+      const [open] = screen.getAllByRole("button", { name: "Umbenennen" });
+      await w.user.click(open as HTMLElement);
+      const dialog = within(await screen.findByRole("dialog"));
+      const rename = async (name: string) => {
+        await w.user.clear(dialog.getByRole("textbox"));
+        await w.user.type(dialog.getByRole("textbox"), name);
+        await w.user.click(dialog.getByRole("button", { name: "Umbenennen" }));
+      };
+      await rename("Falsch");
+      await dialog.findByRole("alert");
+      w.heal();
+      await rename("Vergeben");
+      await dialog.findByText("Ein Profil mit diesem Namen gibt es schon.");
+      await rename("Richtig");
+      await screen.findByText("Das Profil heißt jetzt „Richtig“.");
     });
 
     test("a colour clicked back is saved as such", async () => {

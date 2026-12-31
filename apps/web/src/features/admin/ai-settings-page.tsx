@@ -5,7 +5,7 @@ import {
   type AiUseSwitch,
 } from "@c4visual/api-contract";
 import type { Locale } from "@c4visual/i18n";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { usePause } from "../../components/changed-note";
@@ -14,7 +14,12 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../com
 import { useLocale } from "../../i18n/use-locale";
 import { useAreas } from "../../lib/areas";
 import { isForbidden } from "../../lib/auth";
-import { ChangedMeanwhile, knownSince, whySaveFailed } from "../../lib/changed-meanwhile";
+import {
+  ChangedMeanwhile,
+  type LostSave,
+  mergedLost,
+  whySaveFailed,
+} from "../../lib/changed-meanwhile";
 import { docsUrl } from "../../lib/help";
 import { DEFAULT_REF } from "../../lib/refs";
 import { formatDateTime } from "../account/api-tokens";
@@ -25,7 +30,6 @@ import {
   editedForm,
   type FieldErrors,
   type FlatSettings,
-  flatSettings,
   isPassedOver,
   offRequest,
   rebasedForm,
@@ -36,6 +40,7 @@ import {
   settingsForm,
   settingsOf,
   settingsRequest,
+  settledForm,
   switchedOff,
 } from "./ai-settings";
 import { AiSettingsChanged } from "./ai-settings-changed";
@@ -99,6 +104,7 @@ export function AiSettingsPage() {
           />
           <SettingsForm
             data={query.data}
+            loadedAt={query.dataUpdatedAt}
             ownModel={ownModel}
             onForbidden={() => setSaveForbidden(true)}
           />
@@ -117,14 +123,17 @@ export function AiSettingsPage() {
 }
 function SettingsForm({
   data,
+  loadedAt,
   ownModel,
   onForbidden,
 }: {
   readonly data: AiSettingsResponse;
+  readonly loadedAt: number;
   readonly ownModel: string | undefined;
   readonly onForbidden: () => void;
 }) {
   const { t, i18n } = useTranslation();
+  const client = useQueryClient();
   // Their numbers stay as they are and are sent along; nobody has to look at them.
   const hasStreams = useAreas(DEFAULT_REF).isOn("valueStreams");
   // What stands in the form, what of it was touched, and what was seen then: a save says so, and
@@ -133,9 +142,10 @@ function SettingsForm({
   // When the saved settings change (a reload, a retry after a failed one, another admin's save),
   // untouched fields follow.
   const [loaded, setLoaded] = useState(data.settings);
-  if (loaded !== data.settings) {
+  const isSettled = state.lost !== undefined && state.lostAt !== loadedAt;
+  if (loaded !== data.settings || isSettled) {
     setLoaded(data.settings);
-    setState((old) => rebasedForm(old, data.settings, ownModel));
+    setState((old) => rebasedForm(settledForm(old, data.settings), data.settings, ownModel));
   }
   const { draft } = state;
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -201,9 +211,14 @@ function SettingsForm({
     const off = switchedOff(state);
     const names = new Set([...state.touched].filter((name) => !off.some((one) => one === name)));
     let form: SettingsState = { ...state, touched: names };
-    const onLost = (lost: SettingsState["lost"]) => {
-      form = { ...form, lost };
-      setState((old) => ({ ...old, lost }));
+    const onLost = (next: LostSave<FlatSettings>) => {
+      const lost = mergedLost(form.lost, next);
+      const lostAt = client.getQueryState(aiSettingsQuery.queryKey)?.dataUpdatedAt;
+      setState((old) => ({ ...old, lost, lostAt }));
+    };
+    const onKnown = (seen: AiSettings) => {
+      form = { ...form, seen, lost: undefined };
+      setState((old) => ({ ...old, seen, lost: undefined }));
     };
     const checked = settingsRequest(data.settings, form);
     const hasRest = off.length === 0 || names.size > 0;
@@ -222,8 +237,7 @@ function SettingsForm({
                 ...{ body: offRequest(data.settings, off), onLost },
                 onSaved: (now: AiSettings) => {
                   // The answer says as well what became of a save before.
-                  const seen = knownSince(flatSettings(form.seen), form.lost, flatSettings(now));
-                  form = rebasedForm({ ...form, seen: settingsOf(seen), lost: undefined }, now);
+                  form = rebasedForm(settledForm(form, now), now);
                   setState(form);
                   setSaved("off");
                   setConfirming(false);
@@ -233,7 +247,7 @@ function SettingsForm({
         rest: (stored) => {
           const { settings } = settingsRequest(stored ?? data.settings, form);
           return hasRest && !checked.errors && settings !== undefined
-            ? { body: settings, lost: form.lost, onLost }
+            ? { body: settings, lost: form.lost, onLost, onKnown }
             : undefined;
         },
       });

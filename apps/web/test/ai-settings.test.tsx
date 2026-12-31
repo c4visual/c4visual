@@ -1186,6 +1186,39 @@ describe("two admins at the settings: only what somebody changed is written (#10
     expect((await w.now()).enabled).toBe(false);
   });
 
+  test("a no that did not come in, of which the page has heard by a later load: taken back, another admin's no after it stays", async () => {
+    const DRAFTS = "Dokumente mit KI entwerfen";
+    const loaded = settings({ enabled: true, key: true });
+    const api = server({
+      ...{ ...loaded, settings: { ...loaded.settings, documentDraftsEnabled: true } },
+    });
+    let left = 2;
+    const { user, queryClient } = await renderApp({
+      ...{ url: URL, session: api.auth, workspace: "ref_not_found" },
+      routes: (request) => {
+        if (request.url !== API || (left === 2 && request.method === "GET") || left === 0)
+          return api.routes(request);
+        // The save fails, and so does the question after it.
+        left -= 1;
+        return apiErrorResponse(500, "internal_error");
+      },
+    });
+    const drafts = () => screen.getByRole<HTMLInputElement>("checkbox", { name: DRAFTS });
+    await user.click(await screen.findByRole("checkbox", { name: DRAFTS }));
+    await user.click(screen.getByRole("button", { name: SAVE }));
+    await screen.findByText("Die Einstellungen konnten nicht gespeichert werden.");
+    await queryClient.refetchQueries({ queryKey: aiSettingsQuery.queryKey, exact: true });
+    await queriesSettled(queryClient);
+    await user.click(drafts());
+    api.replace(loaded);
+    const month = screen.getByRole("spinbutton", { name: MONTH });
+    await user.clear(month);
+    await user.type(month, "900000");
+    await user.click(screen.getByRole("button", { name: SAVE }));
+    await screen.findByText("Einstellungen gespeichert.");
+    expect(drafts().checked).toBe(false);
+  });
+
   test("a no that did not come in, taken back: another admin's no after it stays (#1047)", async () => {
     const DRAFTS = "Dokumente mit KI entwerfen";
     const loaded = settings({ enabled: true, key: true });

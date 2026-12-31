@@ -8,7 +8,7 @@ import {
   type AiSettings as Settings,
   type UpdateAiSettingsRequest,
 } from "@c4visual/api-contract";
-import type { LostSave } from "../../lib/changed-meanwhile";
+import { knownSince, type LostSave } from "../../lib/changed-meanwhile";
 
 export const EDITABLE_NUMBERS = [
   "interviewTokenLimit",
@@ -69,7 +69,16 @@ export interface SettingsState {
   readonly seen: Settings;
   /** The save before, when nobody knows yet whether it came in. */
   readonly lost?: LostSave<FlatSettings> | undefined;
+  /** When the settings of the page had been loaded then: anything loaded later settles it. */
+  readonly lostAt?: number | undefined;
 }
+
+/** The form once it is known what is stored after a save whose end was open. */
+export const settledForm = (form: SettingsState, now: Settings): SettingsState => ({
+  ...form,
+  seen: settingsOf(knownSince(flatSettings(form.seen), form.lost, flatSettings(now))),
+  lost: undefined,
+});
 
 export const settingsForm = (settings: Settings): SettingsState => ({
   ...{ draft: settingsDraft(settings), touched: new Set(), seen: settings },
@@ -80,7 +89,7 @@ export const settingsForm = (settings: Settings): SettingsState => ({
  * tell that somebody else has changed the same.
  */
 export function rebasedForm(
-  { draft, touched, seen, lost }: SettingsState,
+  { draft, touched, seen, lost, lostAt }: SettingsState,
   now: Settings,
   /** The model this admin has just chosen beside the form: they know of it. */
   ownModel?: string,
@@ -89,7 +98,7 @@ export function rebasedForm(
   const known = withValues(now, settingsDraft(seen), touched);
   return {
     draft: { ...settingsDraft(now), ...kept },
-    ...{ touched, lost },
+    ...{ touched, lost, lostAt },
     seen: now.model === ownModel ? { ...known, model: now.model } : known,
   };
 }
@@ -103,21 +112,18 @@ const isSwitch = (name: keyof SettingsDraft): name is AiSwitch =>
  * theirs, the save names it (`isPassedOver`). But it is one when that „no“ was sent and nobody knows whether it came in. Of the other fields what was seen stays that of the first letter: a reload in between is not noticed by whoever is typing.
  */
 export function editedForm<K extends keyof SettingsDraft>(
-  { draft, touched, seen, lost }: SettingsState,
+  { draft, touched, seen, lost, lostAt }: SettingsState,
   stored: Settings,
   name: K,
   value: SettingsDraft[K],
 ): SettingsState {
   const names = new Set([...touched, name]);
-  if (!isSwitch(name)) return { draft: { ...draft, [name]: value }, touched: names, seen, lost };
+  const next = { draft: { ...draft, [name]: value }, touched: names, seen, lost, lostAt };
+  if (!isSwitch(name)) return next;
   const before = touched.has(name) ? seen[name] : stored[name];
   const isOpen = lost !== undefined && lost.seen[name] !== lost.said[name];
   if (value === true && before && stored[name] && !isOpen) names.delete(name);
-  return {
-    draft: { ...draft, [name]: value },
-    ...{ touched: names, lost },
-    seen: { ...seen, [name]: before },
-  };
+  return { ...next, seen: { ...seen, [name]: before } };
 }
 
 /** The switches the admin has turned off here. */

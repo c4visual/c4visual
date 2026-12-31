@@ -5,6 +5,7 @@ import {
   hasComeIn,
   knownSince,
   type LostSave,
+  mergedLost,
   saveSeen,
 } from "../src/lib/changed-meanwhile";
 
@@ -18,11 +19,16 @@ function world(stored: Values, answers: (Error | "lost" | undefined)[], asks: bo
   let now = stored;
   let lost: LostSave<Values> | undefined;
   const seenBy: Values[] = [];
+  const told: Values[] = [];
   const save = (seen: Values, said: Values) =>
     saveSeen<Values, Values>({
       ...{ seen, said, lost, valuesOf: (answer) => answer },
       onLost: (next) => {
         lost = next;
+      },
+      onKnown: (known) => {
+        lost = undefined;
+        told.push(known);
       },
       put: async (against) => {
         seenBy.push(against);
@@ -38,7 +44,7 @@ function world(stored: Values, answers: (Error | "lost" | undefined)[], asks: bo
       },
     });
   return {
-    ...{ save, seenBy },
+    ...{ save, seenBy, told },
     lost: () => lost,
     other: (next: Values) => {
       now = next;
@@ -67,6 +73,7 @@ describe("a save whose end is unknown (#1047)", () => {
     w.other({ a: 2, b: 7 });
     await w.save({ a: 1, b: 1 }, { a: 3, b: 1 });
     expect(w.seenBy.at(-1)).toEqual({ a: 2, b: 1 });
+    expect(w.told).toEqual([{ a: 2, b: 1 }]);
     expect(w.lost()).toBeUndefined();
   });
 
@@ -84,6 +91,13 @@ test("a refusal says what holds now, and what counted as seen", async () => {
   const error = await w.save({ a: 1 }, { a: 2 }).catch((one: unknown) => one);
   expect(error).toBeInstanceOf(ChangedMeanwhile);
   expect(error).toMatchObject({ now: { a: 5 }, seen: { a: 1 } });
+});
+
+test("two open saves: the later one counts for what both have changed", () => {
+  const first: LostSave<Values> = { seen: { a: 1, b: 1 }, said: { a: 2, b: 1 } };
+  const second: LostSave<Values> = { seen: { a: 1, b: 1 }, said: { a: 1, b: 5 } };
+  expect(mergedLost(undefined, first)).toEqual(first);
+  expect(mergedLost(first, second)).toEqual({ seen: { a: 1, b: 1 }, said: { a: 2, b: 5 } });
 });
 
 test("each value for itself: one taken away, and one of somebody else", () => {

@@ -83,7 +83,8 @@ interface UpdateProfile {
   readonly seen: SaveColourProfileRequest;
   /** The save before, when nobody knows yet whether it came in. */
   readonly lost: LostProfile | undefined;
-  readonly onLost: (lost: LostProfile | undefined) => void;
+  readonly onLost: (lost: LostProfile) => void;
+  readonly onKnown: (seen: SaveColourProfileRequest) => void;
 }
 
 /** Saves what was changed against what was seen (#1047). */
@@ -91,9 +92,10 @@ export function useUpdateColourProfile() {
   const client = useQueryClient();
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: ({ id, said, seen, lost, onLost }: UpdateProfile) =>
+    mutationFn: ({ id, said, seen, lost, onLost, onKnown }: UpdateProfile) =>
       saveSeen<FlatProfile, ColourProfile>({
         ...{ said: flatProfile(said), seen: flatProfile(seen), lost, onLost },
+        onKnown: (known) => onKnown(profileOf(known)),
         put: (against) =>
           callApi(ROUTES.updateColourProfile, {
             ...{ params: { id }, body: { ...said, seen: profileOf(against) } },
@@ -285,19 +287,32 @@ export function changedTo(
   stored: ProfileColours,
   changes: ColourChanges,
   next: ProfileColours,
+  /** As long as nobody knows whether it came in, what it changed stays a change, also when it is chosen back. */
+  lost?: LostProfile,
 ): ColourChanges {
+  const isOpen = (name: string) => lost !== undefined && lost.seen[name] !== lost.said[name];
   const shown = flatColours(withChanges(stored, changes, "to"));
   const wanted = flatColours(next);
   const held = flatColours(stored);
   // What is stored just as it was chosen is no change any more: the save came in although its answer got lost, and the next click is said against that.
-  const now = new Map([...changes].filter(([name, { to }]) => held[name] !== to));
+  const now = new Map([...changes].filter(([name, { to }]) => held[name] !== to || isOpen(name)));
   for (const name of new Set([...Object.keys(shown), ...Object.keys(wanted)])) {
     if (shown[name] === wanted[name]) continue;
     const change = { seen: (now.get(name) ?? { seen: shown[name] }).seen, to: wanted[name] };
-    if (change.seen === change.to) now.delete(name);
+    if (change.seen === change.to && !isOpen(name)) now.delete(name);
     else now.set(name, change);
   }
   return now;
+}
+
+/** The changes against what counts as seen from here on; what is as it was seen is none. */
+export function changesFrom(changes: ColourChanges, seen: ProfileColours): ColourChanges {
+  const flat = flatColours(seen);
+  return new Map(
+    [...changes].flatMap(([name, { to }]) =>
+      flat[name] === to ? [] : [[name, { seen: flat[name], to }] as const],
+    ),
+  );
 }
 
 /** After a refusal: what somebody else has changed to something else, by name, and the changes from here on, when they have been seen. */

@@ -57,13 +57,15 @@ function store(client: QueryClient, data: AiSettingsResponse) {
 interface SaveSettings {
   readonly body: UpdateAiSettingsRequest & { readonly seen: AiSettings };
   readonly lost?: LostSave<FlatSettings> | undefined;
-  readonly onLost?: (lost: LostSave<FlatSettings> | undefined) => void;
+  readonly onLost?: (lost: LostSave<FlatSettings>) => void;
+  readonly onKnown?: (seen: AiSettings) => void;
 }
 
-const save = ({ body: { seen, ...said }, lost, onLost }: SaveSettings) =>
+const save = ({ body: { seen, ...said }, lost, onLost, onKnown }: SaveSettings) =>
   saveSeen<FlatSettings, AiSettingsResponse>({
     ...{ seen: flatSettings(seen), said: flatSettings(said), lost },
     onLost: (next) => onLost?.(next),
+    onKnown: (known) => onKnown?.(settingsOf(known)),
     put: (against) =>
       callApi(ROUTES.updateAiSettings, { body: { ...said, seen: settingsOf(against) } }),
     load: () => callApi(ROUTES.aiSettings, {}),
