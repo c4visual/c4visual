@@ -1151,6 +1151,7 @@
         "count_one": "{{count}} Ref",
         "count_other": "{{count}} Refs",
         "empty": "Noch keine erfolgreiche Spiegelung seit dem Start des Servers.",
+        "nothing": "Das Repository ist noch leer. Ob das Ziel erreichbar ist, zeigt erst die erste Spiegelung.",
         "panel": "Gespiegelte Refs",
         "ref": "Ref"
       },
@@ -1158,6 +1159,7 @@
       "started": "Spiegelung gestartet.",
       "state": {
         "failing": "Fehlgeschlagen",
+        "nothing": "Noch nichts zu spiegeln",
         "off": "Aus",
         "ok": "Aktuell",
         "running": "Läuft …"

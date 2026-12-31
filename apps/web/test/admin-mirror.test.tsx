@@ -151,6 +151,29 @@ describe("Administration · Spiegelung", () => {
     expect(sync.disabled).toBe(false);
   });
 
+  test.each([
+    [
+      "de",
+      ["Zustand", "Noch nichts zu spiegeln"],
+      ["Letzter Erfolg", "noch keiner seit dem Start"],
+      "Das Repository ist noch leer. Ob das Ziel erreichbar ist, zeigt erst die erste Spiegelung.",
+    ],
+    [
+      "en",
+      ["State", "Nothing to mirror yet"],
+      ["Last success", "none since the start"],
+      "The repository is still empty. Whether the target can be reached shows only with the first push.",
+    ],
+  ] as const)(
+    "an empty repository is not up to date but has nothing to mirror (%s, #1076)",
+    async (locale, state, success, note) => {
+      await openPage(status({ lastSuccessAt: null, refs: [] }), { locale });
+      for (const [label, value] of [state, success]) expect(fact(label).textContent).toBe(value);
+      expect(screen.getByText(note)).toBeTruthy();
+      expect(screen.queryByRole("alert")).toBeNull();
+    },
+  );
+
   test("failing: since when, the sanitised message, and the refs of the last success", async () => {
     await openPage(
       status({

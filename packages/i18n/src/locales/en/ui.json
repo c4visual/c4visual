@@ -1151,6 +1151,7 @@
         "count_one": "{{count}} ref",
         "count_other": "{{count}} refs",
         "empty": "No successful push since the server started.",
+        "nothing": "The repository is still empty. Whether the target can be reached shows only with the first push.",
         "panel": "Mirrored refs",
         "ref": "Ref"
       },
@@ -1158,6 +1159,7 @@
       "started": "Mirroring started.",
       "state": {
         "failing": "Failing",
+        "nothing": "Nothing to mirror yet",
         "off": "Off",
         "ok": "Up to date",
         "running": "Running …"
