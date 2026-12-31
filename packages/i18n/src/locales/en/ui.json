@@ -7574,8 +7574,10 @@
     },
     "since": {
       "back": "Somebody had changed something in the meantime. What you saw holds again now.",
-      "saveAgain": "What you changed yourself is still here. Save again if it is to hold.",
-      "uploadAgain": "Nothing has been read yet. Check the answers here before you try again."
+      "notRead": "Nothing has been read yet",
+      "notSaved": "Not everything is saved yet",
+      "saveAgain": "Your own changes are still here. If they are to hold, save again.",
+      "uploadAgain": "Check the answers here before you try again."
     },
     "site": {
       "address": "Address to read from",

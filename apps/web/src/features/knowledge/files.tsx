@@ -267,7 +267,12 @@ export function FilesDialog(props: {
           <DialogNote>{t("knowledge.files.look")}</DialogNote>
         </div>
         {form.since !== undefined && (
-          <AnsweredNote since={form.since} of={["ai", "basis", "rightsHolder"]} model={undefined}>
+          <AnsweredNote
+            since={form.since}
+            title={t("knowledge.since.notRead")}
+            of={["ai", "basis", "rightsHolder"]}
+            model={undefined}
+          >
             {t("knowledge.since.uploadAgain")}
           </AnsweredNote>
         )}

@@ -1,9 +1,10 @@
 /** What somebody else has changed since a person saw it, from what to what, and how a window goes on after such a refusal (#943, #1015). */
 import type { KnowledgeSource } from "@c4visual/api-contract";
 import type { CompanyModel } from "@c4visual/model";
+import { HistoryIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
-import { DialogAnswer, DialogNote } from "../../components/dialog-parts";
+import { DialogAnswer } from "../../components/dialog-parts";
 import { useLocale } from "../../i18n/use-locale";
 import { findElement } from "../views/text";
 import {
@@ -108,9 +109,13 @@ export function useSeenForm(source: KnowledgeSource | undefined) {
   };
 }
 
-/** The note after a refusal. It gets the focus: the button that was pressed does something else from now on. `of`: the fields this window asks for. */
+/**
+ * The note after a refusal, in the look of a document whose step has changed: something has just happened, unlike what the grey notes of the same window say. It gets the focus: the button
+ * that was pressed does something else from now on. `title`: what did not happen. `of`: the fields this window asks for.
+ */
 export function AnsweredNote(props: {
   readonly since: Since;
+  readonly title: string;
   readonly of: readonly SeenField[] | undefined;
   readonly model: CompanyModel | undefined;
   readonly children: ReactNode;
@@ -148,12 +153,19 @@ export function AnsweredNote(props: {
   return (
     <DialogAnswer>
       <div ref={note} tabIndex={-1} className="outline-none">
-        <DialogNote role="alert">
+        <div
+          role="alert"
+          className="flex flex-col gap-1.5 rounded-md border border-warning-card-border bg-warning-card px-3.5 py-3 text-[13px] leading-[19px]"
+        >
+          <p className="m-0 flex items-start gap-1.5 font-semibold text-sm text-warning-text">
+            <HistoryIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+            {props.title}
+          </p>
           <Changes all={all}>
             {all.length === 0 && `${t("knowledge.since.back")} `}
             {props.children}
           </Changes>
-        </DialogNote>
+        </div>
       </div>
     </DialogAnswer>
   );

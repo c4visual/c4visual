@@ -99,7 +99,12 @@ export function DictionaryUploadDialog(props: {
           {busy && <DialogNote role="status">{t("knowledge.dictionary.sending")}</DialogNote>}
         </div>
         {form.since !== undefined && (
-          <AnsweredNote since={form.since} of={["ai", "basis"]} model={undefined}>
+          <AnsweredNote
+            since={form.since}
+            title={t("knowledge.since.notRead")}
+            of={["ai", "basis"]}
+            model={undefined}
+          >
             {t("knowledge.since.uploadAgain")}
           </AnsweredNote>
         )}

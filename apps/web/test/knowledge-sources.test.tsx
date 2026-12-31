@@ -460,9 +460,10 @@ describe("two people correct one source (#1015)", () => {
     await user.dblClick(save);
     const note = await form.findByRole("alert");
     expect([...note.querySelectorAll("p")].map(({ textContent }) => textContent)).toEqual([
+      "Noch nicht alles gespeichert",
       "Inzwischen geändert: Auszüge an eine KI, vorher Nein, jetzt Ja.",
       "Inzwischen geändert: Grundlage der Kopie, vorher Lizenz (CC BY 4.0), jetzt Schriftliche Zustimmung (Mail <1> & Anlage).",
-      "Was Sie selbst geändert haben, steht noch hier. Speichern Sie noch einmal, wenn es gelten soll.",
+      "Ihre eigenen Änderungen stehen noch hier. Wenn sie gelten sollen, speichern Sie noch einmal.",
     ]);
     expect(note.contains(document.activeElement) || document.activeElement?.contains(note)).toBe(
       true,

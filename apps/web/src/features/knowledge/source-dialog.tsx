@@ -305,7 +305,12 @@ export function SourceDialog(props: {
           />
         </div>
         {form.since !== undefined && (
-          <AnsweredNote since={form.since} of={undefined} model={props.model}>
+          <AnsweredNote
+            since={form.since}
+            title={t("knowledge.since.notSaved")}
+            of={undefined}
+            model={props.model}
+          >
             {t("knowledge.since.saveAgain")}
           </AnsweredNote>
         )}

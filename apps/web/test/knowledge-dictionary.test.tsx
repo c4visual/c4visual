@@ -289,7 +289,7 @@ test("a „Nein“ of somebody else stops the list: it is not sent again by itse
   await world.user.click(send);
   const note = await dialog.findByRole("alert");
   expect(note.textContent).toBe(
-    "Inzwischen geändert: Auszüge an eine KI, vorher Ja, jetzt Nein.Es wurde noch nichts eingelesen. Prüfen Sie die Antworten hier, bevor Sie noch einmal auf „Einlesen“ klicken.",
+    "Noch nichts eingelesenInzwischen geändert: Auszüge an eine KI, vorher Ja, jetzt Nein.Prüfen Sie die Antworten hier, bevor Sie noch einmal auf „Einlesen“ klicken.",
   );
   expect(world.asked.map(({ method }) => method)).toEqual(["POST", "PUT"]);
   expect(dialog.getByRole<HTMLInputElement>("radio", { name: "Nein" }).checked).toBe(true);
