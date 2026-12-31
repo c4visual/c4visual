@@ -1,7 +1,7 @@
 // The support file (ADR-0056): numbers and words of closed lists, whatever a line of the log, a setting or a part of the server says.
 import { describe, expect, test, vi } from "vitest";
 import { CONFIG_VARIABLES } from "../src/config.ts";
-import { rowsOf, setUpSection } from "../src/support/checks.ts";
+import { Parts, setUpSection } from "../src/support/checks.ts";
 import { type Row, supportText } from "../src/support/file.ts";
 import { linesOf, SUPPORT_ENTRIES_MAX, SupportLog } from "../src/support/log.ts";
 import { Shown } from "../src/support/shown.ts";
@@ -155,6 +155,24 @@ describe("a line of the log", () => {
       first: Date.UTC(2027, 0, 12),
       last: Date.UTC(2027, 0, 12),
     });
+  });
+
+  test("of a report in the middle of an outage the file has the day, not the time (#1038)", () => {
+    const err = { type: "DatabaseError", code: "ECONNREFUSED" };
+    const failed = (route: string, time: number) =>
+      line({ msg: "database unavailable", err, route, time });
+    const log = read(
+      failed("GET /api/v1/refs/:ref/waiting", AT),
+      failed("POST /api/v1/refs/:ref/reader-reports", AT + 60_000),
+      failed("GET /api/v1/refs/:ref/waiting", AT + 120_000),
+    );
+    expect(textOf(log)).toContain(
+      "  2027-01-12 14:32 to 2027-01-12 14:34  error  2 x  database unavailable\n" +
+        "      DatabaseError, ECONNREFUSED, GET /api/v1/refs/:ref/waiting\n" +
+        "  2027-01-12  error  1 x  database unavailable\n" +
+        "      DatabaseError, ECONNREFUSED, POST /api/v1/refs/:ref/reader-reports\n",
+    );
+    expect(textOf(log)).not.toContain("14:33");
   });
 
   test("a place is one of the stack, not of the message before it", () => {
@@ -421,6 +439,17 @@ describe("the parts of the server", () => {
     expect(text).not.toMatch(LEAK);
   });
 
+  test("a mirror that has failed for days is failing, also while it tries again", async () => {
+    const lastError = { message: "x", since: new Date(AT - 3 * 24 * 60 * 60_000) };
+    const status = () => ({ state: "running", lastError, lastSuccessAt: null }) as never;
+    const { text } = await (await file({ mirror: { status } })).make();
+    expect(text).toMatch(/mirror +failing, since 2027-01-09 14:32\n/);
+    const first = () => ({ state: "running", lastError: null, lastSuccessAt: null }) as never;
+    expect((await (await file({ mirror: { status: first } })).make()).text).toMatch(
+      /mirror +running\n/,
+    );
+  });
+
   test("two admins at once share the checks, the next one gets new ones", async () => {
     const list = vi.fn(async () => ({ jobs: [], selfTest: null }));
     const made = await file({ jobs: { list } });
@@ -432,14 +461,18 @@ describe("the parts of the server", () => {
   });
 });
 
-test("a part that answers too late says no more", async () => {
-  const rows = await rowsOf(
-    "reading jobs",
-    () => new Promise((_, reject) => setTimeout(reject, 30)),
-    5,
-  );
-  expect(rows.map(({ label, says }) => [label, String(says)])).toEqual([
-    ["reading jobs", "no answer in time"],
-  ]);
-  await new Promise((resolve) => setTimeout(resolve, 40));
+test("a part that answers too late says no more, and is asked again only once it has ended", async () => {
+  const parts = new Parts();
+  const said = async (work: () => Promise<never>) =>
+    (await parts.rowsOf("reading jobs", work, 5)).map(({ says }) => String(says));
+  let end = (_: Error) => {};
+  const hangs = vi.fn(() => new Promise<never>((_, reject) => (end = reject)));
+  for (let click = 0; click < 3; click++) expect(await said(hangs)).toEqual(["no answer in time"]);
+  // Another part has its own question.
+  expect(String((await parts.rowsOf("email", async () => []))[0])).toBe("undefined");
+  expect(hangs).toHaveBeenCalledTimes(1);
+  end(Object.assign(new Error("x"), { code: "ECONNRESET" }));
+  await new Promise((resolve) => setTimeout(resolve));
+  expect(await said(() => Promise.reject(new TypeError("x")))).toEqual(["failed,TypeError"]);
+  expect(hangs).toHaveBeenCalledTimes(1);
 });

@@ -24,7 +24,7 @@ knows.
 
 - **The type closes it, not care.** The file is written from values that only one module can make (`Shown`). A text from elsewhere does not compile.
 - **A test reads the source** and fails when a warning or error has a message that is not in the list.
-- **For an anonymous route** (ADR-0052) only the day is told, neither the time nor, by its place between the others, what came before it.
+- **For an anonymous route** (ADR-0052) only the day is told, neither the time nor, by its place between the others, what came before it. Another error of the same day, such as an outage of the database, can narrow the time down.
 
 ### 2. Nothing is sent and nothing is kept
 

@@ -153,8 +153,11 @@ const ROUTE_NAMES = closed([
 const BUNDLES = closed([
   ...["server", "compile-worker", "import-worker", "page-worker", "vector-worker", "support"],
 ]);
-/** A line of a stack that names a place, never one of the message before it. */
-const PLACE = /^\s+at [^\n]*[/\\]([a-z-]{1,20})\.mjs:(\d{1,7}):\d{1,7}\)?\r?$/gm;
+/**
+ * A line of a stack that names a place, never one of the message before it. Nothing in it may take the end of a line, neither `\r` nor U+2028, or many empty lines
+ * are read again and again, while a line of the log is being written (#1038).
+ */
+const PLACE = /^[ \t]+at .*[/\\]([a-z-]{1,20})\.mjs:(\d{1,7}):\d{1,7}\)?$/gm;
 /** A version of C4visual: numbers, and for a build from a checkout its commit. */
 const BUILD =
   /^\d{1,4}(?:\.\d{1,4}){2}(?:-(?:alpha|beta|rc)\.\d{1,4})?(?:[-.]dev)?(?:\+(?:unknown|[0-9a-f]{12}))?$/;
