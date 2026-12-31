@@ -8,6 +8,7 @@ import {
   TooManyAttemptsDetails,
 } from "@c4visual/api-contract";
 import type { ResourceKey } from "@c4visual/i18n";
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
@@ -17,12 +18,16 @@ import { newPasswordProblems, serverPasswordProblem } from "../../features/accou
 import { ApiRequestError, isOutcomeUnknown } from "../../lib/api";
 import {
   browserNavigation,
+  isUsedPage,
+  leaveForGood,
+  loadSignIn,
   oidcLoginUrl,
   SessionNotKeptError,
   useAuthMethods,
   useLocalLogin,
   useLoginWithNewPassword,
 } from "../../lib/auth";
+import { useDrafts } from "../../lib/drafts-context";
 import { StatusPanel } from "../shell/status-page";
 import { Button } from "../ui/button";
 
@@ -99,7 +104,8 @@ function Progress({ children }: { readonly children: ReactNode }) {
 
 /**
  * Sign-in without the shell: starts the server's OIDC flow or shows the local admin form, and
- * returns to the page the user wanted (`returnTo`).
+ * returns to the page the user wanted (`returnTo`). A page somebody was signed in on is loaded anew before it shows a form (`isUsedPage`); after a sign-out `useLogout` does that itself, once
+ * the user's drafts are gone.
  */
 export function SignInPage({ search }: { readonly search: SignInSearch }) {
   const { t } = useTranslation();
@@ -109,12 +115,27 @@ export function SignInPage({ search }: { readonly search: SignInSearch }) {
   const oidcUrl = plan?.oidc == null ? undefined : oidcLoginUrl(plan.oidc, returnTo);
   const redirect = plan?.redirect === true && oidcUrl !== undefined ? oidcUrl : undefined;
 
+  const router = useRouter();
+  const drafts = useDrafts();
+  const queryClient = useQueryClient();
+  // As the page was entered: whoever signs in here has not used it before, though it is still on the screen while the next one is loaded.
+  const [isUsed] = useState(() => isUsedPage(queryClient));
   useEffect(() => {
-    if (redirect !== undefined) browserNavigation.replace(redirect);
-  }, [redirect]);
+    if (redirect === undefined) return;
+    const leave = () => browserNavigation.replace(redirect);
+    if (isUsed) leaveForGood(leave);
+    else leave();
+  }, [redirect, isUsed]);
+  const loads = isUsed && plan !== undefined && redirect === undefined && search.signedOut !== true;
+  useEffect(() => {
+    if (!loads) return;
+    const stay = new AbortController();
+    void loadSignIn(drafts, router.state.location.href, stay.signal);
+    return () => stay.abort();
+  }, [loads, drafts, router]);
 
   let content: ReactNode;
-  if (methods.isPending) {
+  if (methods.isPending || loads) {
     content = <Progress>{t("shell.signIn.loading")}</Progress>;
   } else if (methods.isError || plan === undefined) {
     content = (
@@ -137,7 +158,14 @@ export function SignInPage({ search }: { readonly search: SignInSearch }) {
             </a>
           </Button>
         )}
+        {/* After a sign-out the page goes by itself. When it does not, since the provider's page never came, this is the way to the form: no timer, which could cut a slow one off. */}
+        {plan.local && isUsed && (
+          <Button onClick={() => void loadSignIn(drafts, router.state.location.href)}>
+            {t("shell.error.reload")}
+          </Button>
+        )}
         {plan.local &&
+          !isUsed &&
           (plan.oidc === null ? (
             <LocalLoginForm returnTo={returnTo} primary />
           ) : (
