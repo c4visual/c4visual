@@ -23,16 +23,19 @@ import { useLocale } from "../../i18n/use-locale";
 import { useAudience } from "../../preferences/audience-provider";
 import { ErrorNote, ProblemNote } from "../edit/edit-panel";
 import { editProblemText } from "../edit/errors";
+import { useNewest } from "../edit/newest";
 import {
   SectionEditFooter,
   type SectionOpenForm,
   sectionErrors,
   useSectionEdit,
 } from "../edit/section-edit";
+import { NOTHING_SINCE, type Since, SinceNote, useSincePause } from "../edit/since-note";
 import type { EditSubmitModes, EditSubmitted } from "../edit/submit";
 import {
   type LinkOptions,
   linkOptions,
+  type StepLinkField,
   type StepLinkValue,
   stepLinkValue,
   stepOf,
@@ -42,13 +45,14 @@ import {
   nextStepLinkValue,
   PerformerMenuItems,
   performerMenuClassName,
+  type StepLinkChange,
   StepLinkForm,
   usePerformerSearch,
 } from "../process-edit/step-link-form";
 import type { Compiled } from "../views/compiled";
-import { dslPath } from "../views/names";
+import { dslPath, findElement } from "../views/names";
 import { Label } from "../views/ui/panel";
-import { stepLinkOperations } from "./step-links";
+import { replacedLinks, stepLinkOperations, type TouchedLinks } from "./step-links";
 
 export interface StepLinkEditProps {
   readonly compiled: Compiled;
@@ -74,13 +78,47 @@ export function StepLinkEdit(props: StepLinkEditProps) {
   const technical = audience === "expert";
   const options = useMemo(() => linkOptions(compiled.model, locale), [compiled.model, locale]);
   // The step as the form opened on it: a model refetched meanwhile (another user's commit) moves
-  // neither the base nor the picks, so only what this user changed becomes the operation.
+  // neither the base nor the picks, so only what this user changed becomes the operation, on the
+  // step as it is by now.
   const [initial] = useState(() => stepLinkValue(stepOf(process, step.id)));
   const [value, setValue] = useState<StepLinkValue>(initial);
+  const [touched, setTouched] = useState<TouchedLinks>(new Set());
+  const newest = useNewest(compiled);
+  const now = useMemo(() => {
+    const there = findElement(newest.now.model, process.key);
+    const found = there?.kind === "process" ? stepOf(there, step.id) : undefined;
+    // Gone: the server says so.
+    return found === undefined ? initial : stepLinkValue(found);
+  }, [newest.now, process.key, step.id, initial]);
   const operations = useMemo(
-    () => stepLinkOperations(process.key, step.id, initial, value),
-    [process.key, step.id, initial, value],
+    () => stepLinkOperations(process.key, step.id, initial, value, now, touched),
+    [process.key, step.id, initial, value, now, touched],
   );
+  const pick = (change: StepLinkChange, next: StepLinkValue) => {
+    setValue(next);
+    setTouched(new Set([...touched, ...(Object.keys(change) as StepLinkField[])]));
+  };
+  const nameIn = (key: string | undefined, none: string) =>
+    key === undefined ? none : (findElement(newest.now.model, key)?.name ?? dslPath(key));
+  const said = (field: StepLinkField, links: StepLinkValue): string => {
+    if (field === "performer") return nameIn(links.performer, t("processEdit.lane.none"));
+    if (field === "calls") return nameIn(links.calls, t("processEdit.link.noProcess"));
+    if (links.manual) return t("processEdit.link.manual");
+    return nameIn(links.system, t("processEdit.link.noSystem"));
+  };
+  const since: Since = {
+    ...NOTHING_SINCE,
+    replaced: replacedLinks(initial, value, now, touched).map((field) => ({
+      what:
+        field === "performer"
+          ? t("processEdit.link.role")
+          : field === "calls"
+            ? t("processEdit.link.calls")
+            : t("processEdit.link.system"),
+      ...{ before: said(field, initial), now: said(field, now) },
+    })),
+  };
+  const isPaused = useSincePause(newest, since);
   const context = useMemo(
     () => ({ role: props.role, department: process.department, technical }),
     [props.role, process.department, technical],
@@ -93,6 +131,7 @@ export function StepLinkEdit(props: StepLinkEditProps) {
     open: true,
     primary: modes.primary,
     openForm: props.openForm,
+    newest,
   });
   const { text, names, problem, submitted } = edit;
   const textOptions = edit.options;
@@ -136,18 +175,19 @@ export function StepLinkEdit(props: StepLinkEditProps) {
           value={value}
           options={options}
           technical={technical}
-          onChange={(_change, next) => setValue(next)}
+          onChange={pick}
           afterSystem={
             <RoleField
               performer={value.performer}
               options={options}
               label={performerLabel}
               technical={technical}
-              onChange={(performer) => setValue(nextStepLinkValue(value, { performer }))}
+              onChange={(performer) => pick({ performer }, nextStepLinkValue(value, { performer }))}
             />
           }
         />
       </div>
+      <SinceNote newest={newest} since={since} />
       {text !== undefined && text.introducedErrors > 0 && problem === undefined && (
         <ErrorNote
           text={t("edit.errors.compileErrors")}
@@ -171,7 +211,7 @@ export function StepLinkEdit(props: StepLinkEditProps) {
           />
         ))}
       {edit.state.status === "invalid" && <ProblemNote text={t("edit.errors.badRequest")} />}
-      <SectionEditFooter modes={modes} edit={edit} onCancel={props.onCancel} />
+      <SectionEditFooter modes={modes} edit={edit} isPaused={isPaused} onCancel={props.onCancel} />
     </section>
   );
 }

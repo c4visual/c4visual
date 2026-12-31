@@ -20,10 +20,12 @@ import { useSession } from "../../lib/api";
 import { useAudience } from "../../preferences/audience-provider";
 import { fieldClass, LABEL } from "../edit/fields";
 import { editPanelAccess } from "../edit/panel-access";
+import { NOTHING_SINCE, type Since } from "../edit/since-note";
 import type { EditSubmitModes } from "../edit/submit";
 import { useProposalAuthor } from "../process-edit/proposal-author";
 import { OperationDialog } from "../proposals/operation-dialog";
 import type { Compiled } from "../views/compiled";
+import { findElement } from "../views/names";
 
 export function ProcessOwner(props: {
   readonly compiled: Compiled;
@@ -82,7 +84,13 @@ export function ProcessOwner(props: {
   );
 }
 
-/** The one change of the dialog; `undefined` while it is what the process says already. */
+/** The process as another model has it; as it is known where that has none any more, so the server says so. */
+function processIn(model: CompanyModel, process: Process): Process {
+  const there = findElement(model, process.key);
+  return there?.kind === "process" ? there : process;
+}
+
+/** The one change of the dialog; `undefined` while it is what the process says already (`now`: as it is by now). */
 export function ownerOperation(process: Process, text: string): EditOperation | undefined {
   const value = text.trim() || null;
   if (value === (processOwner(process) ?? null)) return undefined;
@@ -110,14 +118,25 @@ export function ProcessOwnerDialog(props: {
   const { compiled } = props;
   const [process] = useState(props.process);
   const [text, setText] = useState(() => processOwner(process) ?? "");
-  const operation = useMemo(() => ownerOperation(process, text), [process, text]);
+  // Typed in, also when it says the same again: that is what the person wants it to say.
+  const [isTouched, setTouched] = useState(false);
+  const operation = (now: CompanyModel) =>
+    isTouched ? ownerOperation(processIn(now, process), text) : undefined;
+  const since = (now: CompanyModel): Since => {
+    const [before, there] = [processOwner(process), processOwner(processIn(now, process))];
+    if (operation(now) === undefined || before === there) return NOTHING_SINCE;
+    const said = (owner: string | undefined) => owner ?? t("explore.processOwner.none");
+    const what = t("explore.processOwner.field");
+    return { ...NOTHING_SINCE, replaced: [{ what, before: said(before), now: said(there) }] };
+  };
   const used = useMemo(() => ownersInUse(compiled.model), [compiled.model]);
   return (
     <OperationDialog
       currentRef={props.currentRef}
       compiled={compiled}
       operation={operation}
-      unchanged={operation === undefined && processOwner(process) !== undefined}
+      since={since}
+      unchanged={text.trim() !== "" || processOwner(process) !== undefined}
       title={t("explore.processOwner.title")}
       description={t("explore.processOwner.description", { process: process.name })}
       changesTitle={t("explore.processOwner.changes")}
@@ -137,6 +156,7 @@ export function ProcessOwnerDialog(props: {
             aria-describedby={`${id}-hint`}
             onChange={(event) => {
               setText(event.currentTarget.value);
+              setTouched(true);
               changed();
             }}
             className={fieldClass(undefined, "min-h-10 px-3")}

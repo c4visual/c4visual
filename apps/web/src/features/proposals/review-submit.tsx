@@ -212,6 +212,8 @@ export function ReviewFooter(props: {
   readonly blockers: ReviewBlockers;
   readonly modes: EditSubmitModes;
   readonly submitting: EditSubmitKind | undefined;
+  /** What somebody else has changed was said a moment ago (`usePause`). */
+  readonly isPaused?: boolean;
   /** The dialog's own texts ("Übernehmen"); the guided forms' (`SUBMIT_LABELS`) for the rest. */
   readonly labels?: Partial<Record<EditSubmitKind, SubmitLabel>>;
   readonly onCancel: () => void;
@@ -233,7 +235,7 @@ export function ReviewFooter(props: {
     return (
       <Button
         {...(primary ? { variant: "primary" as const } : {})}
-        disabled={blocker !== undefined || busy}
+        disabled={blocker !== undefined || busy || props.isPaused === true}
         aria-describedby={blocker === undefined ? undefined : reasonId}
         onClick={() => props.onSubmit(kind)}
       >

@@ -16,6 +16,7 @@ import {
   type RoleKey,
   type SourceLocation,
 } from "@c4visual/model";
+import { sameKeys } from "../../process-edit/link-options";
 import type { ChipsGroup } from "../../process-edit/step-link-form";
 import type { Translate } from "../../views/names";
 import { dslPath, findElement, qualifiedName } from "../../views/names";
@@ -34,6 +35,8 @@ export interface RoleDraft {
   readonly uses: readonly LandscapeKey[];
   /** "Rolle entfernen" on a role of the department ("wird entfernt", "Rückgängig"). */
   readonly removed: boolean;
+  /** The fields somebody typed in, also when they say the same again: that is what the person wants them to say. */
+  readonly touched?: readonly ("name" | "count")[];
 }
 
 /** A role as Mein Bereich lists it (`RoleUsage` of `my-area-data.ts`). */
@@ -75,6 +78,51 @@ export function parseCount(text: string): number | undefined {
   return Number.isFinite(value) ? value : -1;
 }
 
+const isMine = (draft: RoleDraft, old: RoleDraft, field: "name" | "count"): boolean =>
+  draft.touched?.includes(field) === true ||
+  (field === "name"
+    ? draft.name.trim() !== old.name
+    : parseCount(draft.count) !== parseCount(old.count));
+
+/** A field of a role that somebody else has changed since the form was opened, and what the form does to it. */
+export interface RoleSince {
+  readonly by: "replaced" | "deleted";
+  readonly old: RoleDraft;
+  readonly now: RoleDraft;
+  readonly field: RoleField;
+}
+
+/** What the drafts take back of `now`: a name or a number both have changed, and all that changed of a role that is removed. Systems are added and taken away one by one, so none of them is. */
+export function rolesSince(
+  initial: readonly RoleDraft[],
+  drafts: readonly RoleDraft[],
+  now: readonly RoleDraft[],
+): RoleSince[] {
+  const present = new Map(now.map((draft) => [draft.id, draft]));
+  const before = new Map(initial.map((draft) => [draft.id, draft]));
+  return drafts.flatMap((draft): RoleSince[] => {
+    const [old, there] = [before.get(draft.id), present.get(draft.id)];
+    if (old === undefined || there === undefined) return [];
+    const changed = {
+      name: old.name !== there.name,
+      count: parseCount(old.count) !== parseCount(there.count),
+      systems: !sameKeys(old.uses, there.uses),
+    };
+    const isTold = (field: RoleField) => {
+      if (!changed[field]) return false;
+      if (draft.removed) return true;
+      if (field === "systems" || !isMine(draft, old, field)) return false;
+      return field === "name"
+        ? draft.name.trim() !== there.name
+        : parseCount(draft.count) !== parseCount(there.count);
+    };
+    const by = draft.removed ? "deleted" : "replaced";
+    return (["name", "count", "systems"] as const)
+      .filter(isTold)
+      .map((field) => ({ by, old, now: there, field }));
+  });
+}
+
 /** The form's batch and, per operation, the id of the box it comes from. */
 export interface RolesUsageOperations {
   readonly operations: readonly EditOperation[];
@@ -87,14 +135,17 @@ export interface RolesUsageOperations {
  * `removeDeclaration` when it is removed, else `updateRole` (a changed name, trimmed; a changed
  * head count, `null` when emptied), `removeUsage` for each system taken away and `addUsage` for
  * each one added; for a new box `addRole` with its head count and systems as `uses`. Nothing for
- * a box as it was, or a new box that was removed again.
+ * a box as it was, or a new box that was removed again. `now`: the roles as they are by now; what somebody else did to
+ * them in the same way is not done again, and a role that is gone is held against what the form showed.
  */
 export function rolesUsageOperations(
   department: OrgKey,
   initial: readonly RoleDraft[],
   drafts: readonly RoleDraft[],
+  now: readonly RoleDraft[] = initial,
 ): RolesUsageOperations {
   const before = new Map(initial.map((draft) => [draft.id, draft]));
+  const present = new Map(now.map((draft) => [draft.id, draft]));
   const operations: EditOperation[] = [];
   const rows: string[] = [];
   const push = (row: string, operation: EditOperation) => {
@@ -117,21 +168,26 @@ export function rolesUsageOperations(
       continue;
     }
     const role = draft.role;
+    const there = present.get(draft.id);
     if (draft.removed) {
-      push(draft.id, { op: "removeDeclaration", element: role });
+      if (there !== undefined) push(draft.id, { op: "removeDeclaration", element: role });
       continue;
     }
-    const oldCount = parseCount(old.count);
+    const { name: nameNow, count: countNow, uses: usesNow } = there ?? old;
     const update = {
-      ...(name === old.name ? {} : { name }),
-      ...(count === oldCount ? {} : { count: count ?? null }),
+      ...(isMine(draft, old, "name") && name !== nameNow ? { name } : {}),
+      ...(isMine(draft, old, "count") && count !== parseCount(countNow)
+        ? { count: count ?? null }
+        : {}),
     };
     if (Object.keys(update).length > 0) push(draft.id, { op: "updateRole", role, ...update });
     for (const target of old.uses) {
-      if (!draft.uses.includes(target)) push(draft.id, { op: "removeUsage", by: role, target });
+      if (!draft.uses.includes(target) && usesNow.includes(target))
+        push(draft.id, { op: "removeUsage", by: role, target });
     }
     for (const target of draft.uses) {
-      if (!old.uses.includes(target)) push(draft.id, { op: "addUsage", by: role, target });
+      if (!old.uses.includes(target) && !usesNow.includes(target))
+        push(draft.id, { op: "addUsage", by: role, target });
     }
   }
   return { operations, rows };
