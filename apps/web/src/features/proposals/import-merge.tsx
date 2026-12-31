@@ -18,6 +18,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
+import { useLocale } from "../../i18n/use-locale";
 import {
   ApiRequestError,
   callApi,
@@ -35,6 +36,8 @@ export interface ImportMarks {
   /** The proposals that can be marked. */
   readonly offers: readonly ProposalListItem[];
   readonly marked: ReadonlySet<number>;
+  /** Marked, and changed since: they are not taken along until somebody marks them again (#1046). */
+  readonly moved: readonly ProposalListItem[];
   readonly mark: (numbers: readonly number[], on: boolean) => void;
   readonly pending: { readonly done: number; readonly count: number } | undefined;
 }
@@ -61,7 +64,8 @@ export function useImportMerge(
   const { audience } = useAudience();
   const session = useSession().data;
   const role = session?.role;
-  const [chosen, setChosen] = useState<ReadonlySet<number>>(new Set());
+  /** By number, with the head the list showed at the mark. */
+  const [chosen, setChosen] = useState<ReadonlyMap<number, string>>(new Map());
   const [pending, setPending] = useState<ImportMarks["pending"]>();
   const [outcome, setOutcome] = useState<{ of: string; outcome: ImportMergeOutcome }>();
   const may =
@@ -75,15 +79,25 @@ export function useImportMerge(
   );
   // One that was closed meanwhile, or is of another import, is not marked any more.
   const marked = useMemo(
-    () => new Set(offers.map(({ number }) => number).filter((number) => chosen.has(number))),
+    () =>
+      new Set(
+        offers
+          .filter(({ number, head }) => chosen.get(number) === head)
+          .map(({ number }) => number),
+      ),
+    [offers, chosen],
+  );
+  const moved = useMemo(
+    () => offers.filter(({ number, head }) => (chosen.get(number) ?? head) !== head),
     [offers, chosen],
   );
   const mark = (numbers: readonly number[], on: boolean) => {
-    const next = new Set(marked);
-    for (const number of numbers) {
-      if (on) next.add(number);
-      else next.delete(number);
-    }
+    const next = new Map(chosen);
+    for (const { number, head } of offers)
+      if (numbers.includes(number)) {
+        if (on) next.set(number, head);
+        else next.delete(number);
+      }
     setChosen(next);
   };
 
@@ -124,7 +138,7 @@ export function useImportMerge(
             ? "forbidden"
             : "failed";
     }
-    setChosen(new Set(left.map(({ number }) => number)));
+    setChosen(new Map(left.map(({ number, expectedHead }) => [number, expectedHead])));
     setOutcome({ of: wordImport, outcome: { merged, refused, broken } });
     setPending(undefined);
     await Promise.all([
@@ -140,6 +154,7 @@ export function useImportMerge(
     offered: offers.length > 0 || pending !== undefined,
     offers,
     marked,
+    moved,
     mark,
     pending,
     run,
@@ -208,6 +223,7 @@ export function ImportMergeBar(props: {
 }) {
   const { merge } = props;
   const { t } = useTranslation();
+  const { locale } = useLocale();
   const [asking, setAsking] = useState(false);
   const cancel = useRef<HTMLButtonElement>(null);
   const count = merge.marked.size;
@@ -218,8 +234,17 @@ export function ImportMergeBar(props: {
       </span>
     );
   }
+  const moved = merge.moved.length > 0 && (
+    <span role="status" className="text-[13px] text-text-2">
+      {t("proposals.import.moved", {
+        count: merge.moved.length,
+        numbers: new Intl.ListFormat(locale).format(merge.moved.map(({ number }) => `#${number}`)),
+      })}
+    </span>
+  );
   return (
     <>
+      {moved}
       {count === 0 ? (
         <span className="text-[13px] text-text-3">{t("proposals.import.none")}</span>
       ) : (
@@ -243,6 +268,7 @@ export function ImportMergeBar(props: {
               {t("proposals.import.dialogText")}
             </DialogDescription>
           </div>
+          {moved && <div className="px-[18px] pt-4">{moved}</div>}
           {merge.takenOver.length > 0 && (
             <div className="px-[18px] py-4">
               <TakenOverNote departments={merge.takenOver.map(props.departmentName)} />

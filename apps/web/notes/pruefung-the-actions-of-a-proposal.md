@@ -47,6 +47,8 @@ designs; ADR-0023 "Permissions"). Texts: `proposals.actions.*` of `ui.json`.
   `proposal/<n>` by its title); no head moved, so nothing compiled. A 400 reads
   `problem.invalidTexts` (`actionProblem(error, target, "edit")`). Tests:
   `test/proposal-edit-texts.test.tsx`.
+  What is sent is what differs from the texts at the opening, not from what is loaded meanwhile (#1046); where somebody else has changed the same text, the dialog shows it once
+  before it is replaced (`overtakenTexts`). The server compares nothing.
 - **Refusals** (`actionProblem`): every 409 (`proposal_changed`, `ref_changed`, `merge_conflict`,
   `proposal_not_open`), `compile_errors`, a gone proposal or target and `invalid_changes` reload
   the proposal (`reloadProposal`: the proposal queries, the ref list, the proposal branch's and the

@@ -16,7 +16,7 @@ import type { CompanyModel, ModelDocument } from "@c4visual/model";
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { HistoryIcon } from "lucide-react";
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { useLocale } from "../../i18n/use-locale";
@@ -30,6 +30,7 @@ import { portfolioWord } from "../portfolio/portfolio";
 import { type Translate, usePlainT } from "../views/text";
 import { refreshWaiting } from "../waiting/queries";
 import { documentChangeOriginsQuery, documentStatesQuery, isStandingQuery } from "./queries";
+import { seesStanding } from "./seen-standing";
 
 type Answer = Pick<DocumentTextResponse, "approval" | "standing">;
 type Change = DocumentTextResponse["standing"]["changes"][number];
@@ -161,6 +162,11 @@ export function StandingNote(props: {
   const lines = useMemo(() => changeLines(pt, props.model, changes), [pt, props.model, changes]);
   const box = useRef<HTMLDivElement>(null);
   const click = useConfirmation(currentRef, document, () => box.current?.focus());
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    // The text stands below: from here on it is the one „Zu erledigen“ may confirm.
+    if (page && confirm !== null) seesStanding(queryClient, currentRef, document.key, confirm);
+  }, [page, queryClient, currentRef, document.key, confirm]);
   if (approval === null) return null;
   const since = {
     at: (confirmation ?? approval).at,

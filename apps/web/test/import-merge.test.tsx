@@ -251,6 +251,43 @@ describe("the proposals of one Word import", () => {
     expect([21, 22, 23].map(isMarked)).toEqual([true, undefined, true]);
   });
 
+  test("one that has moved on since the mark is not taken along, and the page says so (#1046)", async () => {
+    const list = [...LIST];
+    const { queryClient, user, merges } = await app(
+      ({ proposals }) =>
+        json(200, {
+          merged: merged(proposals.map(({ number }) => number)),
+          refused: [],
+          waiting: [],
+        }),
+      "expert",
+      undefined,
+      list,
+    );
+    await screen.findByRole("link", { name: "Dokumente 21" });
+    await user.click(screen.getByRole("checkbox", { name: /^Alle markieren/ }));
+    list[1] = item(22, { head: "f".repeat(40) });
+    await act(() => queryClient.invalidateQueries());
+    const moved =
+      /^#22 hat sich geändert, seit Sie ihn markiert haben, und wird nicht mit übernommen/;
+    await shown(() => screen.queryByText(moved));
+    expect([21, 22, 23].map(isMarked)).toEqual([true, false, true]);
+    // The question names it as well.
+    await user.click(screen.getByRole("button", { name: "2 Vorschläge übernehmen" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getByText(moved)).toBeDefined();
+    await user.click(dialog.getByRole("button", { name: "Abbrechen" }));
+    // Marked anew, it goes with the head that is shown now.
+    await user.click(screen.getByRole("checkbox", { name: "Vorschlag #22 markieren" }));
+    expect(screen.queryByText(moved)).toBeNull();
+    await user.click(screen.getByRole("button", { name: "3 Vorschläge übernehmen" }));
+    await user.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Übernehmen" }),
+    );
+    await waitFor(() => expect(merges).toHaveLength(1));
+    expect(merges[0]?.proposals.map(({ expectedHead }) => expectedHead)[1]).toBe("f".repeat(40));
+  });
+
   test("the list without the filter offers no marks", async () => {
     await app(() => json(500, {}), "expert", "/r/main/review");
     await screen.findByRole("link", { name: "Dokumente 21" });

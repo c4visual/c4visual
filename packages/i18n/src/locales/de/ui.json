@@ -8409,6 +8409,12 @@
         "confirm": "Speichern",
         "description": "Beide Texte sehen alle, die den Vorschlag lesen. Was der Vorschlag ändert, bleibt gleich.",
         "descriptionLabel": "Beschreibung",
+        "overtaken": {
+          "description": "Jemand hat inzwischen diese Beschreibung gespeichert:",
+          "empty": "(leer)",
+          "then": "„Speichern“ ersetzt das jetzt durch Ihre Eingabe.",
+          "title": "Jemand hat inzwischen diesen Titel gespeichert:"
+        },
         "pending": "Wird gespeichert …",
         "title": "Titel und Beschreibung von Vorschlag #{{number}}",
         "titleEmpty": "Bitte einen Titel angeben.",
@@ -8567,6 +8573,8 @@
       "failed": "Das hat nicht geklappt. Die übrigen Vorschläge sind noch markiert.",
       "forbidden": "Dafür fehlen Ihnen die Rechte.",
       "mark": "Vorschlag #{{number}} markieren",
+      "moved_one": "{{numbers}} hat sich geändert, seit Sie ihn markiert haben, und wird nicht mit übernommen. Sehen Sie ihn sich noch einmal an und markieren Sie ihn neu.",
+      "moved_other": "{{numbers}} haben sich geändert, seit Sie sie markiert haben, und werden nicht mit übernommen. Sehen Sie sie sich noch einmal an und markieren Sie sie neu.",
       "network": "Die Verbindung zum Server ist abgebrochen. Was schon übernommen ist, zeigt die Liste; die übrigen Vorschläge sind noch markiert.",
       "none": "Markieren Sie Vorschläge, um sie zusammen zu übernehmen.",
       "origin": "Word-Import",
@@ -10878,6 +10886,7 @@
       "unnamedStep": "Schritt ohne Namen"
     },
     "revised": {
+      "other": "Der Text ist ein anderer, seit Sie ihn hier gesehen haben. Lesen Sie ihn noch einmal.",
       "outdated": "Das Dokument oder das, was es beschreibt, hat sich gerade geändert. Lesen Sie es noch einmal.",
       "step": {
         "again": "Danach hat sich der Schritt noch einmal geändert. Was sich geändert hat, steht beim Dokument.",

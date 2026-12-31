@@ -8409,6 +8409,12 @@
         "confirm": "Save",
         "description": "Everyone who reads the proposal sees both texts. What the proposal changes stays the same.",
         "descriptionLabel": "Description",
+        "overtaken": {
+          "description": "Somebody has saved this description meanwhile:",
+          "empty": "(empty)",
+          "then": "“Save” now replaces this with your input.",
+          "title": "Somebody has saved this title meanwhile:"
+        },
         "pending": "Saving …",
         "title": "Title and description of proposal #{{number}}",
         "titleEmpty": "Please enter a title.",
@@ -8567,6 +8573,8 @@
       "failed": "That did not work. The other proposals are still marked.",
       "forbidden": "You do not have the rights for this.",
       "mark": "Mark proposal #{{number}}",
+      "moved_one": "{{numbers}} has changed since you marked it and is not accepted with the others. Look at it again and mark it anew.",
+      "moved_other": "{{numbers}} have changed since you marked them and are not accepted with the others. Look at them again and mark them anew.",
       "network": "The connection to the server broke. The list shows what has been accepted; the other proposals are still marked.",
       "none": "Mark proposals to accept them together.",
       "origin": "Word import",
@@ -10878,6 +10886,7 @@
       "unnamedStep": "step without a name"
     },
     "revised": {
+      "other": "The text is another one since you saw it here. Please read it again.",
       "outdated": "The document, or what it describes, has just changed. Read it again.",
       "step": {
         "again": "The step changed once more after that. The document says what changed.",

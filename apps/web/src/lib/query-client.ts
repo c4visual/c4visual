@@ -1,4 +1,5 @@
 import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
+import { SEEN_STANDINGS } from "../features/documents/seen-standing";
 import { ApiRequestError, isClientError, requestStamp, sessionQuery, sessionStamps } from "./api";
 
 /** A 401: the session ended. */
@@ -57,5 +58,7 @@ export function createQueryClient(): QueryClient {
       },
     },
   });
+  // What somebody has seen stays known while the page is open, without anything that observes it.
+  client.setQueryDefaults(SEEN_STANDINGS, { gcTime: Number.POSITIVE_INFINITY });
   return client;
 }
