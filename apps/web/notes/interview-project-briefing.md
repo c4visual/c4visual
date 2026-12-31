@@ -7,10 +7,11 @@ queries in `interview-briefing-query.ts`, the form's rules in `interview-briefin
 renders them for admins only (`AdminPage`), so a non-admin fetches nothing. Once the briefing
 has loaded, the form stays: a failed background reload (TanStack keeps the data, `isError`) shows
 `reloadError` with „Erneut versuchen“ above the form and keeps the draft, which lives only in the
-form; the load error replaces the panel only before any data. When the saved version changes
-under the form (a reload, a retry, another admin's save), `rebaseBriefingDraft` gives the briefing
+form; the load error replaces the panel only before any data. When a newer version is loaded
+under the form (a reload, a retry, the network that comes back), `rebaseBriefingDraft` gives the briefing
 and each note the admin left as loaded the new text and keeps the edited ones, so a save never
-writes an old text back.
+writes an old text back. **Not where that could replace another admin's text without a word** (`BriefingForm` in `interview-briefing.ts`, the only place that moves the version a save names, #1041): when both have changed the same text, or the answer to a write of one's own got lost and the
+version is not the draft, the draft keeps its version, the page says that there is a newer one, and the server refuses the save.
 
 - **Form.** One textarea „Briefing (Markdown oder Text)“ (`min-h-[16rem]`) with a live counter
   „n von 20.000 Bytes“ (`utf8Bytes` of the contract, `INTERVIEW_BRIEFING_MAX_BYTES`), then
@@ -18,7 +19,7 @@ writes an old text back.
   against `INTERVIEW_DEPARTMENT_NOTE_MAX_BYTES`. `briefingRequest` mirrors the contract (bytes, no NUL):
   a refused field shows its error, takes the focus and nothing is sent. The PUT carries the
   briefing and only the non-blank notes, sorted by department key. „Briefing speichern“ is
-  disabled while the draft equals the current version (`briefingUnchanged`); a failed write keeps
+  disabled while the draft equals the version it was made of (`briefingUnchanged`) and there is no newer one; a failed write keeps
   the draft. Save, reset and restore share one mutation, and each shows only its own failure
   (`write.variables.kind`): the panel a failed save's `saveError`, the reset dialog a failed
   reset's, the version dialog `restoreError`.

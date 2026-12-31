@@ -38,10 +38,16 @@ export function briefingDraft(current: InterviewBriefingVersion | null): Briefin
   };
 }
 
+/** A note as it is saved: a blank one is none. */
+const noteText = ({ notes }: BriefingDraft, department: string): string => {
+  const note = notes[department] ?? "";
+  return note.trim() === "" ? "" : note;
+};
+
 /**
  * The draft once the saved briefing changed from `before` to `after` (a reload, another admin's
  * save): the briefing and each note the admin left as loaded take the new text, an edited one
- * stays, and a note the admin removed stays removed.
+ * stays, and a note the admin removed stays removed. A blank note is none, as for the save.
  */
 export function rebaseBriefingDraft(
   draft: BriefingDraft,
@@ -54,18 +60,86 @@ export function rebaseBriefingDraft(
   const departments = new Set([...Object.keys(draft.notes), ...Object.keys(next.notes)]);
   for (const department of [...departments].sort()) {
     const mine = draft.notes[department] ?? "";
-    const edited = mine !== (old.notes[department] ?? "");
+    const was = noteText(old, department);
     // A note the saved version dropped leaves the form unless the admin edited it; one the admin
-    // removed stays removed.
-    if (edited) {
+    // removed stays removed, and one they have only opened stays open.
+    if (noteText(draft, department) !== was) {
       if (department in draft.notes) notes[department] = mine;
-    } else if (department in next.notes) notes[department] = next.notes[department] ?? "";
+    } else if (noteText(next, department) !== "") notes[department] = next.notes[department] ?? "";
+    else if (was === "" && department in draft.notes) notes[department] = mine;
   }
   return {
     briefing: draft.briefing === old.briefing ? next.briefing : draft.briefing,
     notes,
   };
 }
+
+/**
+ * What the form holds, and the rules by which it moves (#428, #1041). **`loaded` is the version the draft was made of, and a save names it:** the server refuses
+ * the save when there is a newer one. So `loaded` never moves where the save after it would replace what another admin wrote and the page has neither shown nor
+ * told it.
+ */
+export interface BriefingForm {
+  readonly draft: BriefingDraft;
+  readonly loaded: InterviewBriefingVersion | null;
+  /** The version that was looked at last: each once, when it comes, so that no text changes while somebody types. */
+  readonly seen: InterviewBriefingVersion | null;
+  /** Nobody knows whether a write of one's own came in. */
+  readonly isLost: boolean;
+  /** It did: the version that was loaded since is the draft. */
+  readonly cameIn: boolean;
+}
+
+/** At the opening, and after a write that was answered. */
+export const briefingForm = (current: InterviewBriefingVersion | null): BriefingForm => ({
+  ...{ draft: briefingDraft(current), loaded: current, seen: current },
+  ...{ isLost: false, cameIn: false },
+});
+
+/** The draft starts from `next`: untouched texts are the newer ones, edited ones stay. */
+const startFrom = (form: BriefingForm, next: InterviewBriefingVersion | null): BriefingForm => ({
+  draft: rebaseBriefingDraft(form.draft, form.loaded, next),
+  ...{ loaded: next, seen: next, isLost: false, cameIn: false },
+});
+
+const versionOf = (one: InterviewBriefingVersion | null) => one?.version ?? 0;
+
+/** A version was loaded without anybody asking for it: a reload, the network that comes back. */
+export function briefingArrived(
+  form: BriefingForm,
+  next: InterviewBriefingVersion | null,
+): BriefingForm {
+  if (next === form.seen) return form;
+  const { draft, loaded, isLost } = form;
+  const kept = { ...form, seen: next };
+  // An answer that was on its way when a newer version was saved.
+  if (versionOf(next) < versionOf(loaded)) return kept;
+  if (briefingUnchanged(draft, next)) return { ...startFrom(form, next), cameIn: isLost };
+  if (briefingUnchanged(draft, loaded)) return startFrom(form, next);
+  // One's own write may be behind it, and a version that looks like the old one somebody who has taken it back.
+  if (isLost) return kept;
+  const [old, now] = [briefingDraft(loaded), briefingDraft(next)];
+  const isReplaced = (text: (of: BriefingDraft) => string) =>
+    text(draft) !== text(old) && text(now) !== text(old) && text(draft) !== text(now);
+  const departments = new Set([draft, old, now].flatMap(({ notes }) => Object.keys(notes)));
+  return isReplaced(({ briefing }) => briefing) ||
+    [...departments].some((department) => isReplaced((of) => noteText(of, department)))
+    ? kept
+    : startFrom(form, next);
+}
+
+/** The server refused the save, which the page tells, and this is the version it has. */
+export const briefingRefused = startFrom;
+
+export const briefingLost = (form: BriefingForm): BriefingForm => ({
+  ...form,
+  ...{ isLost: true, cameIn: false },
+});
+
+export const briefingEdited = (
+  form: BriefingForm,
+  change: (draft: BriefingDraft) => BriefingDraft,
+): BriefingForm => ({ ...form, draft: change(form.draft), cameIn: false });
 
 function fieldError(text: string, max: number): BriefingFieldError | undefined {
   if (text.includes("\u0000")) return "nul";

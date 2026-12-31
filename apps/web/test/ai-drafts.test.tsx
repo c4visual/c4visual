@@ -356,8 +356,13 @@ describe("asking for a draft", () => {
   test.each([
     ["arrived: the draft that runs is shown", true, false, undefined],
     ["did not arrive: once more is right", false, false, /Versuchen Sie es noch einmal/],
-    // It may run, and be done before the next click: that would throw it away and pay for another one.
-    ["and the draft cannot be read either: look first", true, true, /Laden Sie die Seite neu/],
+    // The server refuses to start one that runs or is ready (#1041).
+    [
+      "and the draft cannot be read either: once more does no harm",
+      true,
+      true,
+      /Versuchen Sie es noch einmal/,
+    ],
   ])("the answer to the start got lost, and it %s (#1020)", async (_, arrives, breaks, says) => {
     let isBroken = false;
     const lost = () => new Response("<h1>504</h1>", { status: 504 });
@@ -380,6 +385,114 @@ describe("asking for a draft", () => {
     }
     expect((await screen.findByRole("alert")).textContent).toMatch(says);
     expect((await button("Entwurf erstellen")).disabled).toBe(true);
+  });
+
+  test("a start whose answer got lost comes in late, and the draft is done before the next click: it opens (#1041)", async () => {
+    let starts = 0;
+    const fake = server({
+      draft: draftOf({ files: [WORD] }),
+      answer: ({ url }) => {
+        if (!url.endsWith("/start")) return undefined;
+        starts++;
+        // The second one the server refuses: it is ready.
+        return starts === 1
+          ? new Response("<h1>504</h1>", { status: 504 })
+          : apiErrorResponse(409, "conflict");
+      },
+    });
+    const { user, router } = await open(`${NEW}&draft=${ID}`, fake.routes);
+    const box = await screen.findByRole<HTMLInputElement>("checkbox", { name: CONFIRM });
+    await user.click(box);
+    await user.click(await button("Entwurf erstellen"));
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Versuchen Sie es noch einmal",
+    );
+    fake.set({ state: "ready", result: RESULT });
+    await user.click(box);
+    await user.click(await button("Entwurf erstellen"));
+    await waitFor(() => expect(currentPath(router)).toBe("/r/main/instructions/new"));
+    // It was looked at first; the server would refuse the start as well.
+    expect(starts).toBe(1);
+  });
+
+  describe("a start whose answer got lost came in late and failed (#1041)", () => {
+    const REFUSED = { state: "failed", failure: { reason: "files_refused" } } as const;
+    async function lostStart(before: Partial<DocumentDraft> = {}) {
+      let starts = 0;
+      const reads: { answer: (() => Response) | undefined } = { answer: undefined };
+      const fake = server({
+        draft: draftOf({ files: [WORD], ...before }),
+        answer: ({ url, method }) => {
+          if (method === "GET" && url.endsWith(ID)) return reads.answer?.();
+          if (!url.endsWith("/start")) return undefined;
+          starts++;
+          return starts === 1 ? new Response("<h1>504</h1>", { status: 504 }) : undefined;
+        },
+      });
+      const { user, queryClient } = await open(`${NEW}&draft=${ID}`, fake.routes);
+      const click = async () => {
+        const box = await screen.findByRole<HTMLInputElement>("checkbox", { name: CONFIRM });
+        if (!box.checked) await user.click(box);
+        await user.click(
+          await screen.findByRole("button", {
+            name: /^(Entwurf erstellen|Noch einmal versuchen)$/,
+          }),
+        );
+      };
+      await click();
+      expect(await screen.findByText(LOST)).toBeTruthy();
+      return { fake, user, queryClient, click, reads, starts: () => starts };
+    }
+    const LOST = /^Ob der Entwurf begonnen wurde, ist nicht bekannt.* fehlt darin\.$/;
+
+    test("it says why before another one is paid for, and what was typed since stays", async () => {
+      const { fake, user, click, starts } = await lostStart();
+      await user.type(screen.getByRole("textbox", { name: /Hinweis/ }), "Nur Werk B");
+      fake.set(REFUSED);
+      await click();
+      expect(await screen.findByText(/kann eine Datei nicht lesen/)).toBeTruthy();
+      expect(screen.queryByText(LOST)).toBeNull();
+      expect(starts()).toBe(1);
+      expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: /Hinweis/ }).value).toBe(
+        "Nur Werk B",
+      );
+      // Whoever has read that can start it once more.
+      await click();
+      await screen.findByText("Entwurf wird erstellt …");
+      expect(starts()).toBe(2);
+      expect(fake.sent.at(-1)?.body).toMatchObject({ note: "Nur Werk B" });
+    });
+
+    test("or is loaded by itself: then only the reason stands there", async () => {
+      const { fake, queryClient } = await lostStart();
+      fake.set(REFUSED);
+      await queryClient.invalidateQueries();
+      expect(await screen.findByText(/kann eine Datei nicht lesen/)).toBeTruthy();
+      expect(screen.queryByText(LOST)).toBeNull();
+    });
+
+    test("also when it had failed before, for another reason", async () => {
+      const { fake, click, starts } = await lostStart({
+        state: "failed",
+        failure: { reason: "provider" },
+      });
+      fake.set(REFUSED);
+      await click();
+      expect(await screen.findByText(/kann eine Datei nicht lesen/)).toBeTruthy();
+      expect(starts()).toBe(1);
+    });
+
+    test("and as long as nobody could look, nothing is started", async () => {
+      const { fake, click, reads, starts } = await lostStart();
+      fake.set(REFUSED);
+      reads.answer = () => apiErrorResponse(500, "internal_error");
+      await click();
+      expect(await screen.findByText(/^Das hat nicht geklappt/)).toBeTruthy();
+      reads.answer = undefined;
+      await click();
+      expect(await screen.findByText(/kann eine Datei nicht lesen/)).toBeTruthy();
+      expect(starts()).toBe(1);
+    });
   });
 
   test("another file that is loaded meanwhile takes the tick back", async () => {

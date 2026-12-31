@@ -8,7 +8,7 @@ import {
   type DocumentDraftFailure,
   type DocumentDraftFullDetails,
 } from "@c4visual/api-contract";
-import { and, eq, gt, inArray, lte, ne, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, lte, notInArray, sql } from "drizzle-orm";
 import type { Database } from "../db/client.ts";
 import { documentDrafts } from "../db/schema.ts";
 import { ApiProblem } from "../errors.ts";
@@ -44,6 +44,8 @@ export const draftFull = (limit: DocumentDraftFullDetails["limit"], max: number)
     max,
   } satisfies DocumentDraftFullDetails);
 export const draftRunning = () => new ApiProblem("conflict", "The draft is being made");
+/** Its answer was paid for and nobody has seen it: whoever starts it again does not know that it is there (#1041). */
+export const draftReady = () => new ApiProblem("conflict", "The draft is ready");
 
 export interface DraftRunsDeps {
   readonly db: Database;
@@ -101,7 +103,7 @@ export class DraftRuns {
    * share the provider's limits with them. `check` runs once it is set and before that is stored: from there on nothing
    * joins the draft or leaves it, and what it throws leaves the draft as it was. {@link run} has to follow at once.
    *
-   * @throws ApiProblem `conflict` when it runs already, `document_draft_full` (`running`, `busy`)
+   * @throws ApiProblem `conflict` when it runs already or is ready, `document_draft_full` (`running`, `busy`)
    */
   async begin(
     row: Pick<DraftRow, "id" | "createdBy">,
@@ -128,9 +130,15 @@ export class DraftRuns {
       const [started] = await tx
         .update(documentDrafts)
         .set({ ...set, state: "running", failure: null, result: null })
-        .where(and(eq(documentDrafts.id, row.id), ne(documentDrafts.state, "running")))
+        .where(
+          and(
+            eq(documentDrafts.id, row.id),
+            notInArray(documentDrafts.state, ["running", "ready"]),
+          ),
+        )
         .returning();
-      if (started === undefined) throw draftRunning();
+      // It does not run, as was just seen: another start was faster and it is done, or it was discarded. The page loads it and sees which.
+      if (started === undefined) throw draftReady();
       await check?.(tx);
       // Before anybody else can read the row as running.
       this.starting.set(row.id, abort);
