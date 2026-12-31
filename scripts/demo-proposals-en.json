@@ -1,0 +1,174 @@
+{
+  "proposals": [
+    {
+      "author": "vertrieb",
+      "title": "Record the local tool “Quotation costing.xlsx” for Sales, used by Inside Sales",
+      "note": "We cost special designs in an Excel workbook and then enter the price in the CRM by hand.",
+      "operations": [
+        {
+          "op": "addLocalSystem",
+          "department": "org:vertrieb",
+          "name": "Quotation costing.xlsx",
+          "id": "angebotskalkulation",
+          "category": "spreadsheet",
+          "description": "Costing of the quotations for special designs; the price is transferred to the CRM by hand",
+          "usedBy": ["role:vertrieb.innendienst"]
+        }
+      ]
+    },
+    {
+      "author": "einkauf",
+      "title": "Buyer: 8 people, uses EDI Converter",
+      "note": "Since October there are eight of us, and we check the status of our purchase orders with the suppliers directly in the EDI Converter.",
+      "operations": [
+        {
+          "op": "updateRole",
+          "role": "role:einkauf.einkaeufer",
+          "count": 8
+        },
+        {
+          "op": "addUsage",
+          "by": "role:einkauf.einkaeufer",
+          "target": "element:edi",
+          "purpose": "Check the status of our purchase orders with the suppliers"
+        }
+      ]
+    }
+  ],
+  "rueckfrage": {
+    "author": "expert",
+    "proposal": 0,
+    "elementKey": "element:vertrieb.angebotskalkulation",
+    "body": "Is there one central workbook, or does everybody keep a copy of their own? And which prices come from the ERP? Then we can decide whether it belongs in the catalog or moves into the CRM."
+  },
+  "interview": {
+    "author": "einkauf",
+    "department": "org:einkauf",
+    "turns": [
+      {
+        "answer": "Once a quarter we rate our suppliers. For that I export the purchasing volume per supplier from the ERP and paste it into our Excel workbook Supplier rating.",
+        "steps": [
+          {
+            "text": "Thank you, that is a good start. Who rates the suppliers in the workbook, by which criteria, and what happens to the result afterwards?"
+          }
+        ]
+      },
+      {
+        "answer": "We buyers rate quality, on-time delivery and price. We hold a meeting with suppliers that score poorly. After that we file the rating in the DMS. We have not defined the score that triggers a supplier meeting.",
+        "steps": [
+          {
+            "tool": {
+              "name": "draft_process",
+              "input": {
+                "description": {
+                  "id": "lieferanten_bewerten",
+                  "name": "Rate suppliers",
+                  "department": "org:einkauf",
+                  "pool": {
+                    "id": "Pool_Lieferantenbewertung"
+                  },
+                  "lanes": [
+                    {
+                      "id": "Lane_Einkauf",
+                      "name": "Buyer",
+                      "performer": "role:einkauf.einkaeufer"
+                    }
+                  ],
+                  "nodes": [
+                    {
+                      "id": "Start_Quartal",
+                      "kind": "noneStart",
+                      "lane": "Lane_Einkauf",
+                      "name": "End of the quarter"
+                    },
+                    {
+                      "id": "Task_Export",
+                      "kind": "task",
+                      "lane": "Lane_Einkauf",
+                      "name": "Export the purchasing volume per supplier from the ERP",
+                      "links": {
+                        "system": "element:erp.einkauf",
+                        "reads": ["data:lieferant"]
+                      }
+                    },
+                    {
+                      "id": "Task_Bewerten",
+                      "kind": "task",
+                      "lane": "Lane_Einkauf",
+                      "name": "Rate quality, on-time delivery and price",
+                      "links": {
+                        "system": "element:einkauf.lieferantenbewertung",
+                        "reads": ["data:lieferant"],
+                        "via": ["interface:einkauf.erp_bewertung"]
+                      }
+                    },
+                    {
+                      "id": "Task_Gespraech",
+                      "kind": "task",
+                      "lane": "Lane_Einkauf",
+                      "name": "Meet with weak suppliers",
+                      "links": {
+                        "manual": true
+                      }
+                    },
+                    {
+                      "id": "Task_Ablegen",
+                      "kind": "task",
+                      "lane": "Lane_Einkauf",
+                      "name": "File the rating in the DMS",
+                      "links": {
+                        "system": "element:dms"
+                      }
+                    },
+                    {
+                      "id": "End_Bewertet",
+                      "kind": "noneEnd",
+                      "lane": "Lane_Einkauf",
+                      "name": "Suppliers rated"
+                    }
+                  ],
+                  "flows": [
+                    {
+                      "id": "Flow_1",
+                      "source": "Start_Quartal",
+                      "target": "Task_Export"
+                    },
+                    {
+                      "id": "Flow_2",
+                      "source": "Task_Export",
+                      "target": "Task_Bewerten"
+                    },
+                    {
+                      "id": "Flow_3",
+                      "source": "Task_Bewerten",
+                      "target": "Task_Gespraech"
+                    },
+                    {
+                      "id": "Flow_4",
+                      "source": "Task_Gespraech",
+                      "target": "Task_Ablegen"
+                    },
+                    {
+                      "id": "Flow_5",
+                      "source": "Task_Ablegen",
+                      "target": "End_Bewertet"
+                    }
+                  ],
+                  "openPoints": [
+                    {
+                      "reason": "unstructured_choice",
+                      "statement": "The score that triggers a supplier meeting is not defined; for now the step applies after every rating."
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "text": "I have drafted the process “Rate suppliers” with four steps: export the purchasing volume from the ERP, rate the suppliers in the Supplier rating workbook, meet with weak suppliers and file the rating in the DMS. The score that triggers a meeting is still open. Please check the summary before you send the proposal."
+          }
+        ]
+      }
+    ]
+  }
+}

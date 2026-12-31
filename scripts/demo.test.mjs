@@ -16,6 +16,7 @@ import { createStack } from "./compose-stack.mjs";
 import {
   accountPassword,
   DEMO,
+  demoLanguage,
   demoStack,
   down,
   loginLines,
@@ -32,6 +33,7 @@ import {
   contentLines,
   DEMO_USERS,
   demoHoldings,
+  ENGLISH_PROPOSALS_FILE,
   interviewScript,
   proposalRequests,
   readDemoProposals,
@@ -122,6 +124,12 @@ test("up [--no-build], down [--reset], status; nothing else", () => {
   expect(parseArgs(["down"])).toEqual({ command: "down", build: true, reset: false });
   expect(parseArgs(["down", "--reset"])).toEqual({ command: "down", build: true, reset: true });
   expect(parseArgs(["status"])).toMatchObject({ command: "status" });
+  expect(parseArgs(["up", "--language", "en", "--no-build"])).toEqual({
+    ...{ command: "up", build: false, reset: false, language: "en" },
+  });
+  for (const rest of [["--language"], ["--language", "fr"], ["--language", "--no-build"]])
+    expect(() => parseArgs(["up", ...rest])).toThrow(/takes de or en/);
+  expect(() => parseArgs(["down", "--language", "en"])).toThrow(/unknown argument --language/);
   expect(() => parseArgs([])).toThrow(/usage: pnpm demo up/);
   expect(() => parseArgs(["start"])).toThrow(/usage/);
   expect(() => parseArgs(["up", "--reset"])).toThrow(/unknown argument --reset/);
@@ -171,6 +179,11 @@ test("the printed logins: the URL, every username with its password, the setup a
   const lines = loginLines({ baseUrl: "http://127.0.0.1:4100", accounts, adminPassword: "pw-123" });
   expect(lines[0]).toBe("C4visual demo: http://127.0.0.1:4100");
   expect(lines).toContain("Sign in with username and password:");
+  expect(lines.join("\n")).toContain("Markus Becker (Key-User Einkauf, role keyuser)");
+  const english = loginLines({
+    ...{ baseUrl: "http://127.0.0.1:4100", accounts, adminPassword: "pw-123", language: "en" },
+  });
+  expect(english.join("\n")).toContain("Markus Becker (Key user of Purchasing, role keyuser)");
   for (const user of DEMO_USERS) {
     const line = lines.find((candidate) => candidate.trim().startsWith(`${user.username} `));
     expect(line).toContain(`  pw-${user.username}  `);
@@ -311,6 +324,36 @@ test("the demo company goes in through the product's loader, not an upload of it
   expect(script).toContain('"POST", "/api/v1/admin/demo"');
   // ... and no upload, no example folder of its own: the image carries the demo layer.
   expect(script).not.toMatch(/\/uploads|examples/);
+});
+
+test("the demo keeps the language of its first up (#1027)", () => {
+  expect(demoLanguage(undefined, undefined)).toBe("de");
+  expect(demoLanguage(undefined, "en")).toBe("en");
+  // A demo from before there was a choice is German.
+  expect(demoLanguage({}, undefined)).toBe("de");
+  expect(demoLanguage({ language: "en" }, undefined)).toBe("en");
+  expect(demoLanguage({ language: "en" }, "en")).toBe("en");
+  expect(() => demoLanguage({}, "en")).toThrow(/set up in "de": pnpm demo down --reset/);
+});
+
+test("the English proposals and interview are the German ones with other texts", () => {
+  const [german, english] = [readDemoProposals(), readDemoProposals(ENGLISH_PROPOSALS_FILE)];
+  const read = /^(title|note|name|description|purpose|body|answer|text|statement)$/;
+  const texts = [];
+  const shape = (value) =>
+    JSON.parse(
+      JSON.stringify(value, (key, one) => {
+        if (typeof one !== "string" || !read.test(key)) return one;
+        // The name of a tool is no text.
+        if (one === "draft_process") return one;
+        texts.push(one);
+        return "a text";
+      }),
+    );
+  expect(shape(english)).toEqual(shape(german));
+  const [mine, others] = [texts.slice(0, texts.length / 2), texts.slice(texts.length / 2)];
+  expect(mine.filter((text) => /[äöüßÄÖÜ„]|\b(der|die|und|den|mit|wir)\b/i.test(text))).toEqual([]);
+  expect(mine.filter((text) => others.includes(text))).toEqual([]);
 });
 
 test("two KeyUser proposals, of Vertrieb and Einkauf, and the Expert's Rückfrage on the first", () => {
