@@ -201,4 +201,32 @@ describe("the ref switcher", () => {
       "The demo company is loaded already: find it under “Demo” in the ref switcher.",
     );
   });
+
+  test("it asks for the language, too, and sends the chosen one (#1027)", async () => {
+    const bodies: unknown[] = [];
+    const { user } = await renderApp({
+      session: ADMIN,
+      refs: REFS,
+      workspace: "ref_not_found",
+      routes: (request) => {
+        if (request.url === "/api/v1/admin/demo") return json(200, { languages: ["de", "en"] });
+        if (request.url !== "/api/v1/admin/demo-refs") return undefined;
+        bodies.push(request.body);
+        return json(409, { code: "conflict", message: "no", details: { reason: "language" } });
+      },
+    });
+    const popover = await openSwitcher(user);
+    await user.click(
+      within(popover).getByRole("button", { name: "Beispielunternehmen daneben laden" }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Beispielunternehmen daneben laden?",
+    });
+    await user.click(await within(dialog).findByRole("radio", { name: "Englisch" }));
+    await user.click(within(dialog).getByRole("button", { name: "Laden" }));
+    expect((await within(dialog).findByRole("alert")).textContent).toBe(
+      "Dieses Beispielunternehmen gibt es in der gewählten Sprache nicht oder nicht vollständig. Es wurde nichts geladen.",
+    );
+    expect(bodies).toEqual([{ language: "en" }]);
+  });
 });

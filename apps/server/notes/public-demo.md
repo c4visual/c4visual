@@ -49,7 +49,7 @@ details *following invariant 8*.
   answer names the verified commits, their roots and the language (`kind: "demo"`, `commits`, `roots`, `language`).
   **One language each (#1027):** `defaultLocale` of `c4visual.json` on `main` says which of the image's demo companies to compare with (`languageOf`), and
   pictures, knowledge sources and texts are then those of the same one. That word comes from the repository that is checked, so it proves nothing: a foreign repository can only
-  choose between two companies that are both the image's own, and both sides of the comparison come from the image. Pinned in `test/demo-language.test.ts`. An empty
+  choose between two companies that are both the image's own, and both sides of the comparison come from the image. The pictures of every language of the image are admitted: a load stores them before its first commit, so one that was cut off leaves them, and the next one may be in another language. An approval counts only with the word of the repository's own language. Pinned in `test/demo-language.test.ts`. An empty
   repository passes only with `adminLogin`. A demo of an older image whose layer differs is
   refused: a public demo is upgraded by loading it again into empty volumes. Then
   `requireNoForeignAppData(db)`: any row in `proposals`, `element_comments`,

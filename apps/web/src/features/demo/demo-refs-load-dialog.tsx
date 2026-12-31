@@ -14,7 +14,7 @@ import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { callApi, refsQuery } from "../../lib/api";
 import { useOtherRefSearch } from "../scenarios/ref-search";
-import { DemoLanguageChoice, useDemoLanguage } from "./demo-language";
+import { DemoLanguageChoice, demoLanguagesQuery, useDemoLanguage } from "./demo-language";
 import { DEMO_MAIN, demoRefsProblem } from "./demo-refs-load";
 
 /**
@@ -32,7 +32,8 @@ export function DemoRefsLoadDialog(props: {
   const navigate = useNavigate();
   // A comparison names the ref it was picked on: another ref opens without it.
   const otherRefSearch = useOtherRefSearch();
-  const { languages, language, choose, isPending } = useDemoLanguage(props.open);
+  const demoLanguage = useDemoLanguage(props.open);
+  const { language, isPending } = demoLanguage;
   const load = useMutation({
     mutationFn: () =>
       callApi(ROUTES.loadDemoRefs, { body: language === undefined ? undefined : { language } }),
@@ -47,6 +48,7 @@ export function DemoRefsLoadDialog(props: {
     },
     onError: () => {
       void queryClient.invalidateQueries({ queryKey: refsQuery.queryKey });
+      void queryClient.invalidateQueries({ queryKey: demoLanguagesQuery.queryKey });
     },
   });
   const close = (open: boolean) => {
@@ -64,12 +66,7 @@ export function DemoRefsLoadDialog(props: {
           </DialogDescription>
         </div>
         <div className="flex flex-col gap-3 px-[18px] py-4">
-          <DemoLanguageChoice
-            languages={languages}
-            language={language}
-            disabled={load.isPending}
-            onChange={choose}
-          />
+          <DemoLanguageChoice state={demoLanguage} disabled={load.isPending} />
           <DialogNote>{t("explore.demo.beside.note")}</DialogNote>
           {load.isError && <DialogNote role="alert">{t(demoRefsProblem(load.error))}</DialogNote>}
         </div>

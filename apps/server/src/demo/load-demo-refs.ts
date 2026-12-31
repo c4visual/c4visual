@@ -1,4 +1,4 @@
-import type { DemoLanguage, RefInfo } from "@c4visual/api-contract";
+import type { RefInfo } from "@c4visual/api-contract";
 import type { FileSet, GitWorkspace, Signature } from "@c4visual/workspace";
 import type { Principal } from "../auth/permissions.ts";
 import { ApiProblem } from "../errors.ts";
@@ -6,7 +6,7 @@ import type { ModelService } from "../model/model-service.ts";
 import type { PictureService } from "../pictures/service.ts";
 import { type RecordAudit, recordAuditSafely } from "../write/audit.ts";
 import { withTrailers } from "../write/trailers.ts";
-import type { DemoStep } from "./demo-layer.ts";
+import type { DemoStep, InOtherLanguage } from "./demo-layer.ts";
 import { storeDemoPictures } from "./demo-pictures.ts";
 import {
   DEMO_TRANSPORT,
@@ -22,7 +22,7 @@ import {
 // `refs/heads/` (`unmanaged-ref`), and the mirror's refspecs name `main`, `scenario/*` and
 // `snapshot/*` only (ADR-0031).
 
-export interface DemoRefsDependencies extends Pick<DemoDependencies, "demoDir" | "translateDemo"> {
+export interface DemoRefsDependencies extends Pick<DemoDependencies, "demoDir"> {
   /** The ref list after the load (`ModelService.listRefs`). */
   readonly models: Pick<ModelService, "listRefs">;
   /** The picture store: the demo's documents name its pictures. */
@@ -38,7 +38,8 @@ export interface LoadDemoRefsInput {
   readonly principal: Principal;
   /** The commit author: the caller (`authorOf`). */
   readonly author: Signature;
-  readonly language: DemoLanguage;
+  /** The language to load it in; German without. */
+  readonly other?: InOtherLanguage | undefined;
 }
 
 /** A demo ref while the load builds it: its commit and that commit's workspace files. */
@@ -154,7 +155,7 @@ export async function loadDemoRefs(
   const workspace = await deps.workspace();
   if ((await workspace.listDemoRefs()).length > 0) throw demoPresent();
   if (!(await workspace.hasRefs())) throw repositoryEmpty();
-  const { steps, pictures } = await readDemoCompany(deps, input.language);
+  const { steps, pictures } = await readDemoCompany(deps.demoDir, input.other);
   await storeDemoPictures(deps.pictures, input.principal, pictures, log);
   const heads = await buildDemoHeads(workspace, steps, input.author);
   const created = await workspace.createDemoRefs(

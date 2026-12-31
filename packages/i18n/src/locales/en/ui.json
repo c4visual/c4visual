@@ -2431,7 +2431,7 @@
       "approved": "Approved by {{person}} on {{date}}",
       "approvedOwn": "The text and its approval are by the same person.",
       "approvedUnnamed": "Approved on {{date}}",
-      "byDemo": "Approved by {{department}} (Beispielunternehmen)",
+      "byDemo": "Approved by {{department}} (demo company)",
       "byDepartment": "Approved by {{department}}",
       "byIt": "Approved by IT",
       "git": "(through git)",
@@ -4579,7 +4579,8 @@
         "de": "German",
         "en": "English",
         "help": "Names, processes and instructions are in this language. It cannot be changed later.",
-        "title": "Language of the demo company"
+        "title": "Language of the demo company",
+        "unknown": "The languages it exists in could not be read. The demo company is loaded in German."
       },
       "loading": "Loading …",
       "note": "For test installs. The data stays in the history for good; starting over needs new volumes.",

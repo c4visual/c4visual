@@ -4579,7 +4579,8 @@
         "de": "Deutsch",
         "en": "Englisch",
         "help": "Namen, Prozesse und Anleitungen sind in dieser Sprache. Später lässt sie sich nicht ändern.",
-        "title": "Sprache des Beispielunternehmens"
+        "title": "Sprache des Beispielunternehmens",
+        "unknown": "Welche Sprachen es gibt, ließ sich nicht lesen. Geladen wird das Beispielunternehmen auf Deutsch."
       },
       "loading": "Wird geladen …",
       "note": "Für Testinstallationen. Die Daten bleiben dauerhaft in der Historie; neu beginnen geht nur mit neuen Volumes.",

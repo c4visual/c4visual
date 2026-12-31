@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { DocumentKeySchema } from "@c4visual/api-contract";
+import { type DemoLanguage, DocumentKeySchema } from "@c4visual/api-contract";
 import { contentIdOf, documentFacts, isDocumentPath } from "@c4visual/model";
 import { z } from "zod";
 import type { Database } from "../db/client.ts";
@@ -123,7 +123,7 @@ export async function readDemoTexts(
 }
 
 /**
- * Whether the database holds no confirmation but the demo company's own. They are told by what they carry: no person, the name with „(Beispielunternehmen)“, for one
+ * Whether the database holds no confirmation but the demo company's own. They are told by what they carry: no person, the name with „(Beispielunternehmen)“ in the demo's own `language`, for one
  * of its `texts` and on one of its `commits`. Not by the list of this image: another release may approve other texts, and a public demo that did nothing but
  * upgrade has to start. What a person confirmed has their id, or their name once the account is gone.
  */
@@ -131,6 +131,7 @@ export async function holdsOnlyDemoApprovals(
   db: Database,
   texts: ReadonlySet<string>,
   commits: ReadonlySet<string>,
+  language: DemoLanguage = "de",
 ): Promise<boolean> {
   const { content, commit, state, personId, personName } = documentConfirmations;
   const rows = await db
@@ -138,7 +139,7 @@ export async function holdsOnlyDemoApprovals(
     .from(documentConfirmations);
   return rows.every(
     (row) =>
-      isDemoWord(row) &&
+      isDemoWord(row, language) &&
       row.state === "approved" &&
       texts.has(row.content) &&
       commits.has(row.commit),

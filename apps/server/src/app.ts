@@ -65,6 +65,7 @@ import { readDemoTexts } from "./demo/demo-approvals.ts";
 import { readDemoKnowledge } from "./demo/demo-knowledge.ts";
 import { inLanguage } from "./demo/demo-layer.ts";
 import { readDemoPictures } from "./demo/demo-pictures.ts";
+import { demoLanguages } from "./demo/demo-texts.ts";
 import {
   PublicDemoCommits,
   requireNoForeignAppData,
@@ -1661,13 +1662,21 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
       // a visitor would read (#420).
       await requireNoForeignAppData(
         db,
-        await readDemoPictures(config.demoDir, language),
+        // Of every language: a load stores them before its first commit, so one that was cut off leaves them, and the next one may be in another language.
+        (
+          await Promise.all(
+            (
+              await demoLanguages(config.demoDir)
+            ).map((one) => readDemoPictures(config.demoDir, one)),
+          )
+        ).flat(),
         await readDemoKnowledge(config.demoDir, language),
         await readDemoTexts(
           config.demoDir,
           inLanguage(language, (compilePool ?? interviewPool).translateDemo),
         ),
         content.kind === "demo" ? content.commits : new Set(),
+        language,
       );
       publicDemoCommits?.update(content);
       publicDemo.setVisitor(await upsertPublicDemoVisitor(db));

@@ -15,7 +15,7 @@ import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { callApi, refsQuery, useRefs, useSession } from "../../lib/api";
 import { useOtherRefSearch } from "../scenarios/ref-search";
-import { DemoLanguageChoice, useDemoLanguage } from "./demo-language";
+import { DemoLanguageChoice, demoLanguagesQuery, useDemoLanguage } from "./demo-language";
 import { demoMayHaveWritten, demoProblem, offersDemo } from "./demo-load";
 
 /** True when the empty landscape offers the demo load to this session (`offersDemo`). */
@@ -60,7 +60,8 @@ export function DemoLoadDialog(props: {
   // A comparison names the ref it was picked on: another ref opens without it.
   const otherRefSearch = useOtherRefSearch();
   const landscape = useMatch({ from: "/r/$ref/landscape", shouldThrow: false });
-  const { languages, language, choose, isPending } = useDemoLanguage(props.open);
+  const demoLanguage = useDemoLanguage(props.open);
+  const { language, isPending } = demoLanguage;
   const load = useMutation({
     mutationFn: () =>
       callApi(ROUTES.loadDemo, { body: language === undefined ? undefined : { language } }),
@@ -81,6 +82,8 @@ export function DemoLoadDialog(props: {
     onError: (error) => {
       // A failed step leaves the steps before it: show what landed.
       if (demoMayHaveWritten(error)) void queryClient.invalidateQueries();
+      // The server may have refused a language it does not offer any more.
+      void queryClient.invalidateQueries({ queryKey: demoLanguagesQuery.queryKey });
     },
   });
   const close = (open: boolean) => {
@@ -98,12 +101,7 @@ export function DemoLoadDialog(props: {
           </DialogDescription>
         </div>
         <div className="flex flex-col gap-3 px-[18px] py-4">
-          <DemoLanguageChoice
-            languages={languages}
-            language={language}
-            disabled={load.isPending}
-            onChange={choose}
-          />
+          <DemoLanguageChoice state={demoLanguage} disabled={load.isPending} />
           <DialogNote>{t("explore.demo.note")}</DialogNote>
           {load.isError && <DialogNote role="alert">{t(demoProblem(load.error))}</DialogNote>}
         </div>

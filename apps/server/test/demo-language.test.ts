@@ -3,12 +3,13 @@ import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { FastifyInstance } from "fastify";
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, onTestFinished, test } from "vitest";
 import { documentConfirmations, knowledgeSources, pictures } from "../src/db/schema.ts";
 import { hashOf, translateDemo } from "../src/demo/demo-exchange.ts";
 import { type DemoCommit, inLanguage, readDemoLayer } from "../src/demo/demo-layer.ts";
 import { readDemoPictures } from "../src/demo/demo-pictures.ts";
 import { publicDemoContent } from "../src/demo/public-demo-content.ts";
+import { CompilePool } from "../src/model/compile-pool.ts";
 import { DEMO_DIR } from "./demo-company.ts";
 import { useSeededRepository, writeCommits } from "./git-seed.ts";
 import { login, useTestServer } from "./helpers.ts";
@@ -63,7 +64,7 @@ const FILES: Readonly<Record<string, unknown>> = {
 
 let dir: string;
 /** A layer that is changed in one file, beside the complete one. */
-const layers = { both: "", open: "", missing: "", german: "" };
+const layers = { both: "", open: "", missing: "", german: "", broken: "", noPicture: "" };
 beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), "c4v-demo-language-"));
   const layer = async (name: string, change: Readonly<Record<string, unknown>> = {}) => {
@@ -84,6 +85,9 @@ beforeAll(async () => {
   layers.both = await layer("both");
   layers.open = await layer("open", { [`${EN}/todo.json`]: ["pictures"] });
   layers.missing = await layer("missing", { [`${EN}/texts.json`]: { Laden: "Shop" } });
+  layers.broken = await layer("broken", { [`${EN}/todo.json`]: "[" });
+  layers.noPicture = await layer("noPicture");
+  await rm(join(layers.noPicture, "translations", "en", "pictures"), { recursive: true });
   layers.german = await layer("german");
   await rm(join(layers.german, "translations"), { recursive: true });
 });
@@ -105,7 +109,6 @@ describe("loading", () => {
   test.each([
     ["en", "en", "Shop", "Shop (demo company)", "Till database"],
     ["de", "de", "Laden", "Laden (Beispielunternehmen)", "Kassendatenbank"],
-    [undefined, "de", "Laden", "Laden (Beispielunternehmen)", "Kassendatenbank"],
   ] as const)(
     "%s: texts, pictures, approvals and knowledge of one language",
     async (asked, language, name, word, knowledge) => {
@@ -142,23 +145,83 @@ describe("loading", () => {
     ["a piece is not translated yet", "open", ["de"]],
     // Its list says that all is there, and one text is not: an old list beside a changed company.
     ["a text has no translation", "missing", ["de", "en"]],
-  ] as const)(
-    "%s: refused before anything is written, and German loads",
-    async (_, name, offered) => {
-      const { app, db, workspace, cookie } = await serverWith(layers[name]);
-      const url = "/api/v1/admin/demo";
-      const languages = await app.inject({ method: "GET", url, headers: { cookie } });
-      expect(languages.json()).toEqual({ languages: offered });
-      const refused = await post(app, cookie, url, "en");
-      expect([refused.statusCode, refused.json().details]).toEqual([409, { reason: "language" }]);
-      expect(await workspace.hasRefs()).toBe(false);
-      expect(await db.select().from(pictures)).toEqual([]);
-      expect((await post(app, cookie, url)).statusCode).toBe(201);
-    },
-  );
+    ["a picture is missing", "noPicture", ["de", "en"]],
+    ["the list of what is missing cannot be read", "broken", ["de"]],
+  ] as const)("%s: refused before anything is written", async (_, name, offered) => {
+    const { app, db, workspace, cookie } = await serverWith(layers[name]);
+    const url = "/api/v1/admin/demo";
+    const languages = await app.inject({ method: "GET", url, headers: { cookie } });
+    expect(languages.json()).toEqual({ languages: offered });
+    const refused = await post(app, cookie, url, "en");
+    expect([refused.statusCode, refused.json().details]).toEqual([409, { reason: "language" }]);
+    expect(await workspace.hasRefs()).toBe(false);
+    expect(await db.select().from(pictures)).toEqual([]);
+    expect((await post(app, cookie, url)).statusCode).toBe(201);
+  });
 });
 
 describe("a public demo", () => {
+  const PUBLIC = {
+    ...{ adminLogin: true, noindex: true, imprintUrl: null, privacyUrl: null },
+    otherLanguageUrl: "https://demo-other.example.com/",
+  };
+  const linksOf = async (app: FastifyInstance) =>
+    (await app.inject({ method: "GET", url: "/api/v1/auth/methods" })).json().publicDemoLinks;
+
+  test("loads English with one use of the compile worker, links the German one, and starts again", async () => {
+    const { repoPath, workspace } = await empty().copy();
+    // Busy from the second time on, when the commits are written already.
+    let asked = 0;
+    const pool = new CompilePool({ size: 1 });
+    onTestFinished(() => pool.close());
+    Object.assign(pool, {
+      translateDemo: async (...args: Parameters<typeof translateDemo>) => {
+        asked += 1;
+        if (asked > 1) throw new Error("overloaded");
+        return translateDemo(...args);
+      },
+    });
+    const config = { repoPath, demoDir: layers.both, publicDemo: PUBLIC };
+    const first = await startServer({ config, deps: { workspace, interviewPool: pool } });
+    await first.app.ready();
+    expect(await linksOf(first.app)).toBeUndefined();
+    const loaded = await post(first.app, await login(first.app), "/api/v1/admin/demo", "en");
+    expect(loaded.statusCode).toBe(201);
+    expect(asked).toBe(1);
+    const approvals = await first.db.select().from(documentConfirmations);
+    expect(approvals.map(({ personName }) => personName)).toEqual(["Shop (demo company)"]);
+    const other = { url: PUBLIC.otherLanguageUrl, language: "de" };
+    expect(await linksOf(first.app)).toEqual({ other });
+    const second = await startServer({ config, database: first, deps: { workspace } });
+    await second.app.ready();
+    expect(await linksOf(second.app)).toEqual({ other });
+    // The word of the other demo company is no word of this one.
+    await first.db.update(documentConfirmations).set({ personName: "Laden (Beispielunternehmen)" });
+    const third = await startServer({ config, database: first, deps: { workspace } });
+    await expect(third.app.ready()).rejects.toThrow("confirmations of documents");
+  });
+
+  test("starts with pictures that a load in the other language left behind", async () => {
+    const { repoPath, workspace } = await empty().copy();
+    const config = { repoPath, demoDir: layers.both, publicDemo: PUBLIC };
+    const first = await startServer({ config, deps: { workspace } });
+    await first.app.ready();
+    const [picture] = await readDemoPictures(layers.both, "en");
+    if (picture === undefined) throw new Error("no picture");
+    await first.db.insert(pictures).values({
+      ...picture,
+      purpose: "document",
+      bytes: picture.content.length,
+      createdAt: new Date(),
+      uploadedAt: new Date(),
+    });
+    const second = await startServer({ config, database: first, deps: { workspace } });
+    await second.app.ready();
+    await first.db.update(pictures).set({ hash: "0".repeat(64) });
+    const third = await startServer({ config, database: first, deps: { workspace } });
+    await expect(third.app.ready()).rejects.toThrow("pictures of documents");
+  });
+
   /** A repository with the files of a language on `main` and in the snapshot, and what a check of it against `demoDir` says. */
   const contentOf = async (
     language: "de" | "en",

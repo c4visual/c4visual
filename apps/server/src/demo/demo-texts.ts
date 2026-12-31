@@ -15,22 +15,49 @@ export const translationsIn = (dir: string, language: OtherDemoLanguage) =>
 
 /**
  * The languages the demo company in `dir` can be loaded in: German, and each whose `todo.json` names no open piece. A layer of somebody's own (`C4V_DEMO_DIR`) without translations has German only.
+ * German depends on no file of another language: one that cannot be read goes to `unreadable`, and that language is not offered.
  */
-export async function demoLanguages(dir: string): Promise<DemoLanguage[]> {
+export async function demoLanguages(
+  dir: string,
+  unreadable: (error: unknown) => void = () => {},
+): Promise<DemoLanguage[]> {
   const languages: DemoLanguage[] = [];
   for (const language of DEMO_LANGUAGES) {
-    if (language === "de" || (await isComplete(dir, language))) languages.push(language);
+    if (language === "de" || (await isComplete(dir, language, unreadable)))
+      languages.push(language);
   }
   return languages;
 }
 
-async function isComplete(dir: string, language: OtherDemoLanguage): Promise<boolean> {
-  const file = join(translationsIn(dir, language), "todo.json");
-  const todo = await readFile(file, "utf8").catch((error: NodeJS.ErrnoException) => {
-    if (error.code === "ENOENT") return undefined;
-    throw error;
-  });
-  return todo !== undefined && z.array(z.string()).parse(JSON.parse(todo)).length === 0;
+async function isComplete(
+  dir: string,
+  language: OtherDemoLanguage,
+  unreadable: (error: unknown) => void,
+): Promise<boolean> {
+  try {
+    const todo = await readFile(join(translationsIn(dir, language), "todo.json"), "utf8");
+    return z.array(z.string()).parse(JSON.parse(todo)).length === 0;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") unreadable(error);
+    return false;
+  }
+}
+
+/** The pictures and knowledge sources that the German demo company has and the one in `language` has not, by file name below the layer. */
+export async function missingFiles(dir: string, language: OtherDemoLanguage): Promise<string[]> {
+  const namesIn = (folder: string) => readdir(folder).catch(() => []);
+  const missing: string[] = [];
+  for (const [folder, ending] of [
+    ["pictures", ".png"],
+    ["knowledge", ".json"],
+  ] as const) {
+    const there = new Set(await namesIn(join(translationsIn(dir, language), folder)));
+    const german = (await namesIn(join(resolve(dir), folder))).filter((name) =>
+      name.endsWith(ending),
+    );
+    missing.push(...german.filter((name) => !there.has(name)).map((name) => `${folder}/${name}`));
+  }
+  return missing.sort();
 }
 
 const Texts = z.record(z.string().min(1), z.string().min(1));

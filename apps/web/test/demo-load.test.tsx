@@ -6,7 +6,7 @@
 
 import type { RefInfo } from "@c4visual/api-contract";
 import { screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, test } from "vitest";
+import { describe, expect, onTestFinished, test, vi } from "vitest";
 import { demoMayHaveWritten, demoProblem, offersDemo } from "../src/features/demo/demo-load";
 import { ApiRequestError } from "../src/lib/api";
 import { compiledExample, EXAMPLE_COMMIT, EXAMPLE_FILES } from "./example";
@@ -331,6 +331,49 @@ describe("the dialog", () => {
     await waitFor(() => expect(bodies).toEqual([{ language: "de" }]));
     expect(within(dialog).queryByRole("radio")).toBeNull();
   });
+
+  test("a language that is not offered any more is not chosen any more", async () => {
+    let languages = ["de", "en"];
+    const { bodies, fixture } = withLanguages(() => json(200, { languages }));
+    const { user } = await renderApp(fixture);
+    await user.click(await screen.findByRole("button", { name: "Beispielunternehmen laden" }));
+    const dialog = screen.getByRole("dialog");
+    await user.click(await within(dialog).findByRole("radio", { name: "Englisch" }));
+    languages = ["de"];
+    await confirm(user, dialog, "Laden");
+    // The refusal reads the languages again.
+    await waitFor(() => expect(within(dialog).queryByRole("radio")).toBeNull());
+    await confirm(user, dialog, "Laden");
+    await waitFor(() => expect(bodies).toEqual([{ language: "en" }, { language: "de" }]));
+  });
+
+  test.each([
+    ["an answer that is none", () => apiErrorResponse(503, "service_unavailable")],
+    [
+      "no answer in time",
+      // As `fetch` once its signal has run out.
+      () =>
+        new Promise<Response>((_, reject) => {
+          setTimeout(() => reject(new DOMException("late", "TimeoutError")), 50);
+        }),
+    ],
+  ])(
+    "%s: it says that German is loaded, and loads as before there was a choice",
+    async (_, answer) => {
+      const timeout = vi.spyOn(AbortSignal, "timeout");
+      onTestFinished(() => timeout.mockRestore());
+      const { bodies, fixture } = withLanguages(answer as () => Response, { locale: "en" });
+      const { user } = await renderApp(fixture);
+      await user.click(await screen.findByRole("button", { name: "Load the demo company" }));
+      const dialog = screen.getByRole("dialog");
+      expect((await within(dialog).findByRole("status")).textContent).toBe(
+        "The languages it exists in could not be read. The demo company is loaded in German.",
+      );
+      await confirm(user, dialog, "Load");
+      await waitFor(() => expect(bodies).toEqual([undefined]));
+      expect(timeout).toHaveBeenCalledWith(5000);
+    },
+  );
 
   test("in English", async () => {
     const { user } = await renderApp(

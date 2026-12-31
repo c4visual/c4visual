@@ -153,7 +153,7 @@ export async function publicDemoContent(
   const language = await languageOf(
     workspace,
     refs.find(({ ref }) => ref === "refs/heads/main")?.commit ?? null,
-    await demoLanguages(demoDir),
+    demoDir,
   );
   const expected = demoRefsOf(await readDemoLayer(demoDir, inLanguage(language, translate)));
   const expectedNames = new Set(expected.map((ref) => ref.ref));
@@ -213,12 +213,13 @@ export async function publicDemoContent(
 async function languageOf(
   workspace: GitWorkspace,
   main: string | null,
-  languages: readonly DemoLanguage[],
+  demoDir: string,
 ): Promise<DemoLanguage> {
   const text =
     main === null ? undefined : (await workspace.readFiles(main)).get(WORKSPACE_CONFIG_FILE);
   const said = workspaceLocale(text);
-  return languages.find((language) => language === said) ?? "de";
+  if (said === undefined || said === "de") return "de";
+  return (await demoLanguages(demoDir)).includes(said) ? said : "de";
 }
 
 /** What a public demo's content check verified: its commits and their roots. */
@@ -308,6 +309,7 @@ export async function requireNoForeignAppData(
   demoKnowledge: readonly DemoSource[],
   demoTexts: ReadonlySet<string> = new Set(),
   demoCommits: ReadonlySet<string> = new Set(),
+  language: DemoLanguage = "de",
 ): Promise<void> {
   const holds = async (table: AnyPgTable, where?: SQL): Promise<boolean> =>
     (await db.select({ one: sql<number>`1` }).from(table).where(where).limit(1)).length > 0;
@@ -318,7 +320,7 @@ export async function requireNoForeignAppData(
   if ((await holds(valueStreamReports)) || (await holds(valueStreamReportDrafts)))
     found.push("AI value stream reports");
   if (await holds(readerReports)) found.push("reports of readers");
-  if (!(await holdsOnlyDemoApprovals(db, demoTexts, demoCommits)))
+  if (!(await holdsOnlyDemoApprovals(db, demoTexts, demoCommits, language)))
     found.push("confirmations of documents");
   // Also one that is on its way out: its pages may still be there.
   if (!(await holdsOnlyDemoKnowledge(db, demoKnowledge))) found.push("knowledge sources");
