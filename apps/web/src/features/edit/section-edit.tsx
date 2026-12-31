@@ -49,6 +49,7 @@ import {
   type EditContext,
   type EditPreviewState,
   type EditSubmitRequest,
+  retryFailure,
   shownFailure,
   useEditPreview,
   useEditSubmit,
@@ -99,6 +100,11 @@ export interface SectionEditState {
   readonly names: PreviewNames;
   /** A refused submit, else a refused preview. */
   readonly problem: EditProblem | undefined;
+  /**
+   * The operations the problem is about. With `newest` the form can have made others since: then its field and index
+   * say nothing about them.
+   */
+  readonly problemOf: readonly EditOperation[] | undefined;
   /** What the last submit wrote, until `reset`. */
   readonly submitted: EditSubmitted | undefined;
   /** The button of the running submit. */
@@ -184,15 +190,16 @@ export function useSectionEdit(input: SectionEditInput): SectionEditState {
     text,
     names: state.status === "ready" ? state.preview : NO_NAMES,
     problem: failure.problem,
+    problemOf: failure.isOfPreview ? operations : submit.sent,
     submitted: submit.submitted,
     submitting: submit.submitting ? sending : undefined,
     options,
     send,
-    retry: () => {
-      if (failure.isOfPreview || submitProblem === undefined) preview.retry();
-      else if (sending === "propose") submit.retryProposal();
-      else send(sending);
-    },
+    retry: () =>
+      retryFailure({
+        ...{ isOfPreview: failure.isOfPreview, retryPreview: preview.retry },
+        ...{ submit, sending, send },
+      }),
     reset,
   };
 }

@@ -20,7 +20,13 @@ import { editProblemText } from "../edit/errors";
 import type { EditTextOptions } from "../edit/labels";
 import { editPreviewText, MAX_PANEL_SUMMARIES, shownSummaries } from "../edit/preview-text";
 import type { EditSubmitKind } from "../edit/submit";
-import { type EditContext, shownFailure, useEditPreview, useEditSubmit } from "../edit/use-edit";
+import {
+  type EditContext,
+  retryFailure,
+  shownFailure,
+  useEditPreview,
+  useEditSubmit,
+} from "../edit/use-edit";
 import { Findings, Gate } from "../proposals/promote-local-dialog";
 import {
   expertSubmitModes,
@@ -59,7 +65,7 @@ export function AttributesToFieldsDialog(props: {
     () => ({ role: session?.role ?? null, technical: true }),
     [session?.role],
   );
-  const { state, retry } = useEditPreview({ ref: currentRef, operations, context });
+  const { state, retry: retryPreview } = useEditPreview({ ref: currentRef, operations, context });
   const submit = useEditSubmit({ ref: currentRef, context });
   const [title, setTitle] = useState<string | undefined>(undefined);
   const [sending, setSending] = useState<EditSubmitKind>("commit");
@@ -69,7 +75,7 @@ export function AttributesToFieldsDialog(props: {
     preview === undefined ? undefined : editPreviewText(preview, currentRef, textOptions);
   const summaries =
     text === undefined ? undefined : shownSummaries(text, MAX_PANEL_SUMMARIES, textOptions);
-  const { problem } = shownFailure(submit.problem, state);
+  const { problem, isOfPreview } = shownFailure(submit.problem, state);
   const modes = expertSubmitModes(session?.role, currentRef);
   const suggestedTitle = reviewProposalTitle(preview, currentRef, textOptions);
   const shownTitle = title ?? suggestedTitle;
@@ -82,6 +88,8 @@ export function AttributesToFieldsDialog(props: {
     setSending(kind);
     submit.submit(reviewSubmitRequest(kind, state, shownTitle, suggestedTitle));
   };
+
+  const retry = () => retryFailure({ isOfPreview, retryPreview, submit, sending, send });
 
   return (
     <Dialog open onOpenChange={(open) => !open && close()}>

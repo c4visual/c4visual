@@ -55,6 +55,7 @@ export function usePause(since: unknown): boolean {
  * `isInPage`: in a form on a page, which has its own margins, and not above the buttons of a dialog.
  * `refusal`: with each one it gets the focus, since the button that was pressed does something else from now on. Without one it leaves the focus where it is. It takes it out of a field as well,
  * where Enter has saved: a second Enter would replace what nobody has read. `leavesFields`: for a form where Enter saves nothing and the note can come while somebody types on.
+ * Never make that the rule for all: it was once, and in the title of a proposal the second Enter replaced a colleague's (`test/changed-note.test.tsx`).
  */
 export function ChangedNote(props: {
   readonly title: string;

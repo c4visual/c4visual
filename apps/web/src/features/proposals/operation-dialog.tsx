@@ -24,7 +24,13 @@ import { useNewest } from "../edit/newest";
 import { editPreviewText, MAX_PANEL_SUMMARIES, shownSummaries } from "../edit/preview-text";
 import { NOTHING_SINCE, type Since, SinceNote, useSincePause } from "../edit/since-note";
 import type { EditSubmitKind, EditSubmitModes, EditSubmitted } from "../edit/submit";
-import { type EditContext, shownFailure, useEditPreview, useEditSubmit } from "../edit/use-edit";
+import {
+  type EditContext,
+  retryFailure,
+  shownFailure,
+  useEditPreview,
+  useEditSubmit,
+} from "../edit/use-edit";
 import type { Compiled } from "../views/compiled";
 import { dslPath } from "../views/text";
 import { Findings, Gate } from "./promote-local-dialog";
@@ -112,7 +118,7 @@ export function OperationDialog(props: {
     props.deletes !== undefined
       ? newest
       : undefined;
-  const { state, retry } = useEditPreview({
+  const { state, retry: retryPreview } = useEditPreview({
     ref: currentRef,
     operations:
       operation === undefined
@@ -150,12 +156,14 @@ export function OperationDialog(props: {
     t,
     locale,
     audience: audience === "expert" ? "expert" : "keyuser",
-    model: compiled.model,
+    // As it is by now, where the dialog compares: what a document still belongs to.
+    model: (compared?.now ?? compiled).model,
   };
   const text =
     preview === undefined ? undefined : editPreviewText(preview, currentRef, textOptions);
   const summaries =
     text === undefined ? [] : shownSummaries(text, MAX_PANEL_SUMMARIES, textOptions).shown;
+  const failure = shownFailure(submit.problem, state);
   const problem: EditProblem | undefined =
     (gone.unread === undefined
       ? undefined
@@ -164,7 +172,7 @@ export function OperationDialog(props: {
           retry: true,
         }) ??
     // A question about documents is no failure: it stands in the dialog.
-    (refused === undefined ? shownFailure(submit.problem, state).problem : submit.problem);
+    (refused === undefined ? failure.problem : submit.problem);
   /** The person does something: a refused save is over with it. */
   const changed = () => {
     submit.reset();
@@ -181,6 +189,9 @@ export function OperationDialog(props: {
     setSending(kind);
     submit.submit(reviewSubmitRequest(kind, state, shownTitle, suggestedTitle));
   };
+
+  const { isOfPreview } = failure;
+  const retry = () => retryFailure({ isOfPreview, retryPreview, submit, sending, send });
 
   return (
     <Dialog open onOpenChange={(open) => !open && close()}>

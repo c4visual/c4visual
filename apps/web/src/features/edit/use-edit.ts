@@ -35,6 +35,7 @@ import {
   appendOperationsRequest,
   approvedOutcome,
   commitEditsRequest,
+  type EditSubmitKind,
   type EditSubmitted,
   operationsProposalRequest,
 } from "./submit";
@@ -337,6 +338,8 @@ export function useEditSubmit(input: {
   readonly submitting: boolean;
   readonly submitted: EditSubmitted | undefined;
   readonly problem: EditProblem | undefined;
+  /** The operations of the last submit: what a refusal's field and index are about. */
+  readonly sent: readonly EditOperation[] | undefined;
   readonly reset: () => void;
 } {
   const queryClient = useQueryClient();
@@ -352,7 +355,7 @@ export function useEditSubmit(input: {
       const found = editProblem(error, { ...context, ref, operations: request.operations });
       const { operations, extraChanges } = request;
       const key = editPreviewKey(ref, operations, extraChanges, newest?.now.commit);
-      if (found.stale === true) newest?.refused();
+      if (found.stale === true || replansPreview(found)) newest?.refused();
       if (found.preview !== undefined) queryClient.setQueryData(key, found.preview);
       else if (found.stale === true || replansPreview(found)) {
         await queryClient.invalidateQueries({ queryKey: key });
@@ -380,6 +383,7 @@ export function useEditSubmit(input: {
     submitting: mutation.isPending,
     submitted: mutation.data,
     problem,
+    sent: mutation.variables?.operations,
     reset: mutation.reset,
   };
 }
@@ -396,4 +400,21 @@ export function shownFailure(
   return state.status === "failed" && isAnswered
     ? { problem: state.problem, isOfPreview: true }
     : { problem: refusal, isOfPreview: false };
+}
+
+/** „Erneut versuchen“ under such a problem: plans the preview again when it is the preview's, else sends once more what did not arrive. */
+export function retryFailure(input: {
+  readonly isOfPreview: boolean;
+  readonly retryPreview: () => void;
+  readonly submit: {
+    readonly problem: EditProblem | undefined;
+    readonly retryProposal: () => void;
+  };
+  readonly sending: EditSubmitKind | undefined;
+  readonly send: (kind: EditSubmitKind) => void;
+}): void {
+  const { isOfPreview, submit, sending } = input;
+  if (isOfPreview || submit.problem === undefined || sending === undefined) input.retryPreview();
+  else if (sending === "propose" || sending === "approve") submit.retryProposal();
+  else input.send(sending);
 }
