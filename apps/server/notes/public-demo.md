@@ -46,7 +46,10 @@ details *following invariant 8*.
   commit of it, followed from the head, has one parent (the root none) and exactly the files the
   load wrote at that step (`DemoRef.history`; else "the history of <ref> differs"), and a step
   that refs share (a snapshot or scenario from another ref) is the same commit in each. The
-  answer names the verified commits and their roots (`kind: "demo"`, `commits`, `roots`). An empty
+  answer names the verified commits, their roots and the language (`kind: "demo"`, `commits`, `roots`, `language`).
+  **One language each (#1027):** `defaultLocale` of `c4visual.json` on `main` says which of the image's demo companies to compare with (`languageOf`), and
+  pictures, knowledge sources and texts are then those of the same one. That word comes from the repository that is checked, so it proves nothing: a foreign repository can only
+  choose between two companies that are both the image's own, and both sides of the comparison come from the image. Pinned in `test/demo-language.test.ts`. An empty
   repository passes only with `adminLogin`. A demo of an older image whose layer differs is
   refused: a public demo is upgraded by loading it again into empty volumes. Then
   `requireNoForeignAppData(db)`: any row in `proposals`, `element_comments`,

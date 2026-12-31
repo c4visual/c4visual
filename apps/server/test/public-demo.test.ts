@@ -51,6 +51,7 @@ import {
   users,
 } from "../src/db/schema.ts";
 import { readDemoApprovals } from "../src/demo/demo-approvals.ts";
+import { translateDemo } from "../src/demo/demo-exchange.ts";
 import { readDemoLayer } from "../src/demo/demo-layer.ts";
 import { readDemoPictures } from "../src/demo/demo-pictures.ts";
 import {
@@ -174,16 +175,20 @@ describe("the content rule", () => {
   });
 
   test("an empty repository is empty, the loaded demo is the demo", async () => {
-    expect(await publicDemoContent(empty().shared.workspace, DEMO_DIR)).toEqual({ kind: "empty" });
-    expect(await publicDemoContent(demo().shared.workspace, DEMO_DIR)).toMatchObject({
-      kind: "demo",
+    expect(await publicDemoContent(empty().shared.workspace, DEMO_DIR, translateDemo)).toEqual({
+      kind: "empty",
     });
+    expect(await publicDemoContent(demo().shared.workspace, DEMO_DIR, translateDemo)).toMatchObject(
+      {
+        kind: "demo",
+      },
+    );
   });
 
   const DIFFERS = "refs/heads/main differs from the demo company of this version";
 
   test("another repository is not the demo", async () => {
-    expect(await publicDemoContent(other().shared.workspace, DEMO_DIR)).toEqual({
+    expect(await publicDemoContent(other().shared.workspace, DEMO_DIR, translateDemo)).toEqual({
       kind: "other",
       reason: expect.stringContaining("refs/heads/main differs from the demo company"),
     });
@@ -226,7 +231,10 @@ describe("the content rule", () => {
   ])("a repository with %s is not the demo", async (_, entries, reason) => {
     const { repoPath, workspace } = await demo().copy();
     await writeCommits(repoPath, entries());
-    expect(await publicDemoContent(workspace, DEMO_DIR)).toEqual({ kind: "other", reason });
+    expect(await publicDemoContent(workspace, DEMO_DIR, translateDemo)).toEqual({
+      kind: "other",
+      reason,
+    });
   });
 
   test("nor is a history of the same length whose older commit held other files", async () => {
@@ -249,7 +257,7 @@ describe("the content rule", () => {
       "refs/heads/main",
       tip as string,
     ]);
-    const same = await publicDemoContent(rewritten.workspace, DEMO_DIR);
+    const same = await publicDemoContent(rewritten.workspace, DEMO_DIR, translateDemo);
     expect(same.kind === "other" ? same.reason : same.kind).toBe(
       "the history of refs/heads/main differs from the demo company of this version",
     );
@@ -268,12 +276,12 @@ describe("the content rule", () => {
     }));
     const twinTip = (await writeCommits(twin.repoPath, chain)).at(-1) as string;
     await processGitRunner.run("git", twin.repoPath, ["update-ref", scenarioRef, twinTip]);
-    const separate = await publicDemoContent(twin.workspace, DEMO_DIR);
+    const separate = await publicDemoContent(twin.workspace, DEMO_DIR, translateDemo);
     expect(separate.kind === "other" ? separate.reason : separate.kind).toBe(
       `the history of ${scenarioRef} differs from the demo company of this version`,
     );
     // The verified commits: every commit of the demo's refs, on the one root.
-    const content = await publicDemoContent(demo().shared.workspace, DEMO_DIR);
+    const content = await publicDemoContent(demo().shared.workspace, DEMO_DIR, translateDemo);
     expect(content.kind === "demo" ? [...content.commits].sort() : []).toEqual(
       [...new Set(demo().commits)].filter((id) => /^[0-9a-f]{40}$/.test(id)).sort(),
     );
@@ -1041,7 +1049,9 @@ describe("what the visitor may call", () => {
         expect(answers.get(name)?.status, name).toBe(403);
       }
       // Nothing was written: no token, no comment, no ref beside the demo's.
-      expect(await publicDemoContent(demo().shared.workspace, DEMO_DIR)).toMatchObject({
+      expect(
+        await publicDemoContent(demo().shared.workspace, DEMO_DIR, translateDemo),
+      ).toMatchObject({
         kind: "demo",
       });
     });

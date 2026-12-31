@@ -145,7 +145,9 @@ describe("the ref switcher", () => {
         "Lädt Muster Antriebstechnik schreibgeschützt neben Ihre Daten: demo/main, demo/ist-2026-q3 und demo/soll-2027.",
       ),
     ).toBeTruthy();
-    await user.click(within(dialog).getByRole("button", { name: "Laden" }));
+    const load = within(dialog).getByRole<HTMLButtonElement>("button", { name: "Laden" });
+    await waitFor(() => expect(load.disabled).toBe(false));
+    await user.click(load);
     await waitFor(() => expect(currentPath(router)).toBe("/r/demo%2Fmain/landscape"));
     expect(
       apiCalls(fetchMock).filter((call) => call === "POST /api/v1/admin/demo-refs"),
@@ -172,7 +174,9 @@ describe("the ref switcher", () => {
     const dialog = await screen.findByRole("dialog", {
       name: "Beispielunternehmen daneben laden?",
     });
-    await user.click(within(dialog).getByRole("button", { name: "Laden" }));
+    const load = within(dialog).getByRole<HTMLButtonElement>("button", { name: "Laden" });
+    await waitFor(() => expect(load.disabled).toBe(false));
+    await user.click(load);
     await waitFor(() => expect(currentPath(router)).toBe("/r/demo%2Fmain/landscape"));
     expect(router.state.location.search).toEqual({});
   });

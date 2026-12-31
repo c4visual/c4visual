@@ -15,6 +15,8 @@ import {
   loadDemoKnowledge,
   readDemoKnowledge,
 } from "../demo/demo-knowledge.ts";
+import { inLanguage } from "../demo/demo-layer.ts";
+import { demoLanguages } from "../demo/demo-texts.ts";
 import { createDemoLoader, DEMO_TRANSPORT, type DemoDependencies } from "../demo/load-demo.ts";
 import { loadDemoRefs } from "../demo/load-demo-refs.ts";
 import { type PublicDemoCommits, publicDemoContent } from "../demo/public-demo-content.ts";
@@ -62,30 +64,44 @@ export interface DemoRouteDependencies extends DemoDependencies {
  */
 export function registerDemoRoutes(app: FastifyInstance, deps: DemoRouteDependencies): void {
   const load = createDemoLoader(deps);
-  addContractRoute(app, API.loadDemo, async (_input, request) => {
+  addContractRoute(app, API.demoLanguages, async () => ({
+    languages: await demoLanguages(deps.demoDir),
+  }));
+  addContractRoute(app, API.loadDemo, async ({ body }, request) => {
     const principal = principalOf(request);
-    request.log.info({ demoDir: deps.demoDir }, "demo load started");
+    const language = body?.language ?? "de";
+    const other = inLanguage(language, deps.translateDemo);
+    request.log.info({ demoDir: deps.demoDir, language }, "demo load started");
     const { refs, main } = await load(
-      { principal, author: await authorOf(deps.db, principal.userId) },
+      { principal, author: await authorOf(deps.db, principal.userId), language },
       request.log,
     );
     request.log.info({ refs: refs.map((ref) => ref.name) }, "demo loaded");
     try {
       if (main !== null)
-        await loadDemoApprovals(deps, await readDemoApprovals(deps.demoDir), main, request.log);
+        await loadDemoApprovals(
+          deps,
+          await readDemoApprovals(deps.demoDir, other),
+          main,
+          request.log,
+        );
     } catch (error) {
       request.log.error({ err: error }, "demo approvals not loaded");
     }
     // Only now that `main` has the systems. Never a reason to call the load failed: the company is there and loads only once.
     try {
-      const knowledge = await readDemoKnowledge(deps.demoDir);
+      const knowledge = await readDemoKnowledge(deps.demoDir, language);
       await loadDemoKnowledge(deps.knowledge, principal, knowledge, request.log);
     } catch (error) {
       request.log.error({ err: error }, "demo knowledge not loaded");
     }
     if (deps.publicDemoCommits !== null) {
       // A public demo serves by id only what the content check verifies, as at startup.
-      const content = await publicDemoContent(await deps.workspace(), deps.demoDir);
+      const content = await publicDemoContent(
+        await deps.workspace(),
+        deps.demoDir,
+        deps.translateDemo,
+      );
       deps.publicDemoCommits.update(content);
       if (content.kind === "other") {
         request.log.error({ reason: content.reason }, "public demo: the load is not the demo");
@@ -114,9 +130,10 @@ export function registerDemoRoutes(app: FastifyInstance, deps: DemoRouteDependen
   // company as the read-only refs `refs/demo/*` (`demo/load-demo-refs.ts`), as the calling admin
   // (author, `authorOf`); the company's refs stay untouched. 201 with the ref list; 409
   // `conflict` with `DemoRefsRefusedDetails` once a demo ref exists.
-  addContractRoute(app, API.loadDemoRefs, async (_input, request) => {
+  addContractRoute(app, API.loadDemoRefs, async ({ body }, request) => {
     const principal = principalOf(request);
-    request.log.info({ demoDir: deps.demoDir }, "demo refs load started");
+    const language = body?.language ?? "de";
+    request.log.info({ demoDir: deps.demoDir, language }, "demo refs load started");
     const refs = await loadDemoRefs(
       {
         models: deps.models,
@@ -124,8 +141,9 @@ export function registerDemoRoutes(app: FastifyInstance, deps: DemoRouteDependen
         pictures: deps.pictures,
         recordAudit: deps.recordAudit,
         demoDir: deps.demoDir,
+        translateDemo: deps.translateDemo,
       },
-      { principal, author: await authorOf(deps.db, principal.userId) },
+      { principal, author: await authorOf(deps.db, principal.userId), language },
       request.log,
     );
     request.log.info({ refs: refs.map((ref) => ref.name) }, "demo refs loaded");

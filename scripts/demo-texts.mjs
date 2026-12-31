@@ -26,8 +26,10 @@ export async function translatedDemo(language = "en") {
   return { translation, german, hashOf, ...(await translateDemo(german, translation)) };
 }
 
-async function run() {
+/** `read`: the layer in both languages; the test brings a small one. */
+export async function run(args = process.argv.slice(2), read = translatedDemo) {
   const { values } = parseArgs({
+    args,
     options: {
       language: { type: "string", default: "en" },
       list: { type: "string" },
@@ -36,7 +38,7 @@ async function run() {
     },
   });
   const folder = path.join(LAYER, "translations", values.language);
-  const { german, steps, missing, unused, hashOf } = await translatedDemo(values.language);
+  const { german, steps, missing, unused, hashOf } = await read(values.language);
   if (values.list !== undefined) {
     const texts = missing.filter(({ piece }) => piece === values.list);
     console.log(JSON.stringify(Object.fromEntries(texts.map(({ text }) => [text, ""])), null, 2));

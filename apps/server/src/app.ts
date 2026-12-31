@@ -63,6 +63,7 @@ import type { Config } from "./config.ts";
 import type { Database } from "./db/client.ts";
 import { readDemoTexts } from "./demo/demo-approvals.ts";
 import { readDemoKnowledge } from "./demo/demo-knowledge.ts";
+import { inLanguage } from "./demo/demo-layer.ts";
 import { readDemoPictures } from "./demo/demo-pictures.ts";
 import {
   PublicDemoCommits,
@@ -1459,6 +1460,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     workspace,
     mirrorConfigured: config.mirror.url !== null,
     demoDir: config.demoDir,
+    translateDemo: (compilePool ?? interviewPool).translateDemo,
     knowledge: { sources: knowledgeSourceService, entrance, files: uploadedFiles },
     records: approvals.records,
     publicDemoCommits,
@@ -1643,14 +1645,19 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
         await workspace(),
         config.demoDir,
         config.publicDemo.adminLogin,
+        (compilePool ?? interviewPool).translateDemo,
       );
+      const language = content.kind === "demo" ? content.language : "de";
       // Nor on a database with another install's proposals, comments, AI reports or pictures, which
       // a visitor would read (#420).
       await requireNoForeignAppData(
         db,
-        await readDemoPictures(config.demoDir),
-        await readDemoKnowledge(config.demoDir),
-        await readDemoTexts(config.demoDir),
+        await readDemoPictures(config.demoDir, language),
+        await readDemoKnowledge(config.demoDir, language),
+        await readDemoTexts(
+          config.demoDir,
+          inLanguage(language, (compilePool ?? interviewPool).translateDemo),
+        ),
         content.kind === "demo" ? content.commits : new Set(),
       );
       publicDemoCommits?.update(content);

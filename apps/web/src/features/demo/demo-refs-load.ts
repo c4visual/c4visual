@@ -36,6 +36,7 @@ export type DemoRefsProblemKey =
   | "explore.demo.beside.errors.empty"
   | "explore.demo.beside.errors.forbidden"
   | "explore.demo.errors.picturesFull"
+  | "explore.demo.errors.language"
   | "shell.unknown.page"
   | "explore.demo.beside.errors.failed";
 
@@ -52,6 +53,7 @@ export function demoRefsProblem(error: unknown): DemoRefsProblemKey {
   if (error.code === "conflict") {
     const details = DemoRefsRefusedDetails.safeParse(error.details);
     if (details.success) {
+      if (details.data.reason === "language") return "explore.demo.errors.language";
       return details.data.reason === "empty"
         ? "explore.demo.beside.errors.empty"
         : "explore.demo.beside.errors.present";

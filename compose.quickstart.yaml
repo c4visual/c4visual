@@ -57,8 +57,8 @@ services:
           printf '  login:    %-11s %s  %s, %s\n' "$$1" "$$(cat "login-$$1")" "$$4" "$$5"
         }
         login expert     expert  -        "Thomas Wagner"     "Expert"
-        login vertrieb   keyuser vertrieb "Julia Schneider"   "Key user of Vertrieb"
-        login einkauf    keyuser einkauf  "Markus Becker"     "Key user of Einkauf"
+        login vertrieb   keyuser vertrieb "Julia Schneider"   "Key user of Sales (Vertrieb)"
+        login einkauf    keyuser einkauf  "Markus Becker"     "Key user of Purchasing (Einkauf)"
         login management viewer  -        "Dr. Klaus Richter" "Viewer (read only)"
     security_opt:
       - no-new-privileges:true

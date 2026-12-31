@@ -1,7 +1,7 @@
 # Demo company
 
 `routes/demo.ts` registers `loadDemo` (`POST /api/v1/admin/demo`, admin, token scope `commit`,
-201, no body): "Beispielunternehmen laden" loads Muster Antriebstechnik with a snapshot and a scenario
+201, body `{ language }` or none for German): "Beispielunternehmen laden" loads Muster Antriebstechnik with a snapshot and a scenario
 onto an empty repository, without a checkout. `demo/load-demo.ts` does the work; the steps come
 from the demo layer `examples/demo-company-layer` on `examples/demo-company` ([its README](../../../examples/demo-company-layer/README.md)), read from `C4V_DEMO_DIR` (`Config.demoDir`; default the checkout's layer, the image sets
 `/app/demo/demo-company-layer`). Pinned in `test/demo.test.ts`.
@@ -9,7 +9,8 @@ from the demo layer `examples/demo-company-layer` on `examples/demo-company` ([i
 - **Refusals, before anything is written:** a configured push mirror (`config.mirror.url` set, with
   or without a token: it would publish the demo to the company's git host) is 409 `conflict` with
   `details.reason` `mirror-configured`; any ref (`GitWorkspace.hasRefs`: a branch, a tag, an
-  archive ref) is 409 `conflict`, `not-empty` (`DemoRefusedDetails`). The route role refuses
+  archive ref) is 409 `conflict`, `not-empty` (`DemoRefusedDetails`); a language the layer does not have completely
+  is 409 `conflict`, `language`. The route role refuses
   everyone below admin, the scope a token without `commit`. There is no remove action: starting
   over means new volumes (invariant 1).
 - **The layer:** `readDemoLayer(dir)` parses `demo.json` (`DemoManifest`, zod: `commit` with a
@@ -25,7 +26,9 @@ from the demo layer `examples/demo-company-layer` on `examples/demo-company` ([i
 - **Another language (#1027):** `readDemoLayer(dir, { language: "en", translate })` plays the German steps, patches included, reads the lists (`demo/demo-texts.ts`) and has the texts of the finished files exchanged (`demo/demo-exchange.ts`, the engine's `exchangeTexts`), in the compile worker (`CompilePool.translateDemo`), where the parser is: `.c4v` texts by their place in
   the syntax tree, names in drawings by their attribute, whole documents, messages and the snapshot's note, comments that are listed, and `defaultLocale`. A text is addressed by its German words, so nothing has to say that it has changed.
   **A text without a translation refuses the whole language, before anything is written:** half a company in each of two languages would look like a mistake of the model. So a layer of somebody's own (`C4V_DEMO_DIR`) without
-  `translations/en`, or with an old list, loads in German as before and not in English. German never touches this code. While `translations/en/todo.json` names a piece, nothing offers English yet.
+  `translations/en`, or with an old list, loads in German as before and not in English. German never touches this code. `demoLanguages(dir)` (`GET /api/v1/admin/demo`) names a language only once its `todo.json` is `[]`, and
+  `readDemoCompany` refuses another one with 409 `conflict`, `language`, also for a list that says it is complete and is not. Pictures and knowledge sources of a language are its own files (`translations/en/pictures`, `translations/en/knowledge`), the approvals the German list with
+  the translated names and the word "(demo company)" (`documents/demo-word.ts`, which knows both). The choice says nothing about AI: provider, model and prices are the install's, and a workspace's `defaultLocale` only names a language. Pinned in `test/demo-language.test.ts`, with a small company in two languages.
   Pinned in `test/demo-texts.test.ts`: the same elements, links and findings in all three states, the same figures, no German left.
 - **The pictures** the documents name are files beside the layer (`pictures/*.png`, since git holds none).
   `demo/demo-pictures.ts` cleans them like an upload and stores them after the check and before the first commit

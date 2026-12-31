@@ -8,7 +8,8 @@ import { documentConfirmations } from "../db/schema.ts";
 import { demoWordOf, isDemoWord } from "../documents/demo-word.ts";
 import type { TextRecordStore } from "../documents/text-records.ts";
 import type { ModelService } from "../model/model-service.ts";
-import { type DemoStep, readDemoLayer } from "./demo-layer.ts";
+import { type DemoStep, type InOtherLanguage, readDemoLayer } from "./demo-layer.ts";
+import { readDemoTranslation } from "./demo-texts.ts";
 import type { DemoLog } from "./load-demo.ts";
 
 // The demo company's approvals (#853, ADR-0049 update 2026-12-30): some of its texts are approved by their department, so that somebody who looks at the demo sees
@@ -37,7 +38,10 @@ export interface DemoApproval {
  *
  * @throws Error for a list that names a file the demo company does not have (a broken install)
  */
-export async function readDemoApprovals(dir: string): Promise<readonly DemoApproval[]> {
+export async function readDemoApprovals(
+  dir: string,
+  other?: InOtherLanguage,
+): Promise<readonly DemoApproval[]> {
   const json = await readFile(join(resolve(dir), "approvals.json"), "utf8").catch(
     (error: NodeJS.ErrnoException) => {
       if (error.code === "ENOENT") return undefined;
@@ -45,11 +49,18 @@ export async function readDemoApprovals(dir: string): Promise<readonly DemoAppro
     },
   );
   if (json === undefined) return [];
-  const files = mainFiles(await readDemoLayer(dir));
+  const files = mainFiles(await readDemoLayer(dir, other));
+  // The list names the department by its German name, as every text of the source.
+  const translation = other && (await readDemoTranslation(dir, other.language));
+  const nameOf = (department: string) => translation?.texts.get(department)?.text ?? department;
   return DemoApprovals.parse(JSON.parse(json)).map(({ document, file, department }) => {
     const text = files?.get(file);
     if (text === undefined) throw new Error(`The demo company has no file ${file}`);
-    return { document, content: contentIdOf(text), personName: demoWordOf(department) };
+    return {
+      document,
+      content: contentIdOf(text),
+      personName: demoWordOf(nameOf(department), other?.language),
+    };
   });
 }
 
@@ -101,8 +112,11 @@ export async function loadDemoApprovals(
 }
 
 /** The content ids of all texts the layer in `dir` brings, on any of its refs. */
-export async function readDemoTexts(dir: string): Promise<ReadonlySet<string>> {
-  const texts = (await readDemoLayer(dir)).flatMap((step) =>
+export async function readDemoTexts(
+  dir: string,
+  other?: InOtherLanguage,
+): Promise<ReadonlySet<string>> {
+  const texts = (await readDemoLayer(dir, other)).flatMap((step) =>
     step.kind === "commit" ? [...step.files].filter(([path]) => isDocumentPath(path)) : [],
   );
   return new Set(texts.map(([, text]) => contentIdOf(text)));

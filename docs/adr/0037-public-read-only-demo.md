@@ -167,6 +167,14 @@ new start with empty volumes as before, because the repository then differs.
 **The cost:** a release before 0.6.4 refuses every confirmation. A public demo loaded with 0.6.4 therefore does not start with 0.6.3; it
 has to be started over with empty volumes. Every other install can go back.
 
+## Update 2026-12-31 — one language each
+
+The demo company exists in German and in English (#1027). A public demo holds one of the two. Whoever wants both online runs two installs at
+two addresses. A visitor has no switch for it.
+
+**Why:** the start check admits the demo company and nothing else. It compares with exactly one of the two, the one the install holds, and
+stays as strict as it is. Two demo companies in one install would weaken it.
+
 ## Alternatives considered
 
 - **Answer anonymous requests as a viewer, without a session.** No rows, no cookie, but a branch

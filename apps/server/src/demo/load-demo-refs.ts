@@ -1,4 +1,4 @@
-import type { RefInfo } from "@c4visual/api-contract";
+import type { DemoLanguage, RefInfo } from "@c4visual/api-contract";
 import type { FileSet, GitWorkspace, Signature } from "@c4visual/workspace";
 import type { Principal } from "../auth/permissions.ts";
 import { ApiProblem } from "../errors.ts";
@@ -6,9 +6,14 @@ import type { ModelService } from "../model/model-service.ts";
 import type { PictureService } from "../pictures/service.ts";
 import { type RecordAudit, recordAuditSafely } from "../write/audit.ts";
 import { withTrailers } from "../write/trailers.ts";
-import { type DemoStep, readDemoLayer } from "./demo-layer.ts";
-import { readDemoPictures, storeDemoPictures } from "./demo-pictures.ts";
-import { DEMO_TRANSPORT, type DemoLog } from "./load-demo.ts";
+import type { DemoStep } from "./demo-layer.ts";
+import { storeDemoPictures } from "./demo-pictures.ts";
+import {
+  DEMO_TRANSPORT,
+  type DemoDependencies,
+  type DemoLog,
+  readDemoCompany,
+} from "./load-demo.ts";
 
 // The demo beside real data (ADR-0035): the demo company of "Beispielunternehmen laden"
 // as read-only refs below `refs/demo/`, next to the company's own refs, which it never touches.
@@ -17,7 +22,7 @@ import { DEMO_TRANSPORT, type DemoLog } from "./load-demo.ts";
 // `refs/heads/` (`unmanaged-ref`), and the mirror's refspecs name `main`, `scenario/*` and
 // `snapshot/*` only (ADR-0031).
 
-export interface DemoRefsDependencies {
+export interface DemoRefsDependencies extends Pick<DemoDependencies, "demoDir" | "translateDemo"> {
   /** The ref list after the load (`ModelService.listRefs`). */
   readonly models: Pick<ModelService, "listRefs">;
   /** The picture store: the demo's documents name its pictures. */
@@ -26,8 +31,6 @@ export interface DemoRefsDependencies {
   readonly workspace: () => Promise<GitWorkspace>;
   /** The audit port: one `ref-update` event (origin `ref`) per created demo ref. */
   readonly recordAudit: RecordAudit;
-  /** The demo layer's folder (`C4V_DEMO_DIR`); read when a load runs. */
-  readonly demoDir: string;
 }
 
 export interface LoadDemoRefsInput {
@@ -35,6 +38,7 @@ export interface LoadDemoRefsInput {
   readonly principal: Principal;
   /** The commit author: the caller (`authorOf`). */
   readonly author: Signature;
+  readonly language: DemoLanguage;
 }
 
 /** A demo ref while the load builds it: its commit and that commit's workspace files. */
@@ -150,8 +154,7 @@ export async function loadDemoRefs(
   const workspace = await deps.workspace();
   if ((await workspace.listDemoRefs()).length > 0) throw demoPresent();
   if (!(await workspace.hasRefs())) throw repositoryEmpty();
-  const steps = await readDemoLayer(deps.demoDir);
-  const pictures = await readDemoPictures(deps.demoDir);
+  const { steps, pictures } = await readDemoCompany(deps, input.language);
   await storeDemoPictures(deps.pictures, input.principal, pictures, log);
   const heads = await buildDemoHeads(workspace, steps, input.author);
   const created = await workspace.createDemoRefs(
