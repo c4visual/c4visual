@@ -110,9 +110,38 @@ export function useSeenForm(source: KnowledgeSource | undefined) {
 }
 
 /**
- * The note after a refusal, in the look of a document whose step has changed: something has just happened, unlike what the grey notes of the same window say. It gets the focus: the button
- * that was pressed does something else from now on. `title`: what did not happen. `of`: the fields this window asks for.
+ * The box of what somebody else has changed, in the look of a document whose step has changed: something has just happened, unlike what the grey notes of the same window say. `title`: what did not happen.
+ * `refusal`: with each one it gets the focus, since the button that was pressed does something else from now on. Without one it leaves the focus with whoever is typing.
  */
+export function ChangedNote(props: {
+  readonly title: string;
+  readonly refusal: unknown;
+  readonly children: ReactNode;
+}) {
+  const { refusal } = props;
+  const note = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (refusal) note.current?.focus();
+  }, [refusal]);
+  return (
+    <DialogAnswer>
+      <div ref={note} tabIndex={-1} className="outline-none">
+        <div
+          role="alert"
+          className="flex flex-col gap-1.5 rounded-md border border-warning-card-border bg-warning-card px-3.5 py-3 text-[13px] leading-[19px]"
+        >
+          <p className="m-0 flex items-start gap-1.5 font-semibold text-sm text-warning-text">
+            <HistoryIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+            {props.title}
+          </p>
+          {props.children}
+        </div>
+      </div>
+    </DialogAnswer>
+  );
+}
+
+/** The note after a refusal. `of`: the fields this window asks for. */
 export function AnsweredNote(props: {
   readonly since: Since;
   readonly title: string;
@@ -123,9 +152,6 @@ export function AnsweredNote(props: {
   const { t } = useTranslation();
   const { locale } = useLocale();
   const { since, of, model } = props;
-  const note = useRef<HTMLDivElement>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: each refusal is a new one, though the note stays
-  useEffect(() => note.current?.focus(), [since]);
   const said = (field: SeenField, { facts, basis, ai }: AsSeen): string => {
     const yes = (is: boolean) => t(is ? "knowledge.ai.yes" : "knowledge.ai.no");
     if (field === "ai") return ai === null ? t("knowledge.unanswered") : yes(ai);
@@ -151,22 +177,11 @@ export function AnsweredNote(props: {
       ...{ before: said(field, since.before), now: said(field, since.now) },
     }));
   return (
-    <DialogAnswer>
-      <div ref={note} tabIndex={-1} className="outline-none">
-        <div
-          role="alert"
-          className="flex flex-col gap-1.5 rounded-md border border-warning-card-border bg-warning-card px-3.5 py-3 text-[13px] leading-[19px]"
-        >
-          <p className="m-0 flex items-start gap-1.5 font-semibold text-sm text-warning-text">
-            <HistoryIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-            {props.title}
-          </p>
-          <Changes all={all}>
-            {all.length === 0 && `${t("knowledge.since.back")} `}
-            {props.children}
-          </Changes>
-        </div>
-      </div>
-    </DialogAnswer>
+    <ChangedNote title={props.title} refusal={since}>
+      <Changes all={all}>
+        {all.length === 0 && `${t("knowledge.since.back")} `}
+        {props.children}
+      </Changes>
+    </ChangedNote>
   );
 }

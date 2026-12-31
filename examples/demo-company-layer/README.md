@@ -134,6 +134,7 @@ when it reads the layer, after the patches. So neither the patches nor the files
 | `catalog.json`, `departments.json`, `drawings.json`, `layer.json` | The other texts of `catalog/`, of `departments/`, the names in the `.bpmn` files, and the messages of `demo.json` |
 | `kept.json` | What stays as it is, because it is no word of a language: `active`, `ERP`, a company's name |
 | `documents/…`, `documents.json` | The documents as whole files, below the paths of the German ones, and the hash of the German file each was made from |
+| `knowledge/` | The knowledge sources in English, see [below](#the-knowledge-sources) |
 | `comments.json` | Comments of the `.c4v` files that are German, and the first line of each drawing's comment, line by line |
 | `todo.json` | The pieces that are not translated yet. While there is one, nothing offers English; `[]` once all are. From the release after that on, a changed text here needs the public demo's step in the upgrade notes, as a changed German one does |
 
@@ -246,6 +247,10 @@ system, what is said about the source, the basis of the copy (invented for the d
 (`apps/server/src/demo/demo-knowledge.ts`); the demo beside real data (`demo/*`) has none, and a public demo starts only with exactly these or none.
 The manual and the slides are kept as the knowledge container would hand them out and take the way of an uploaded file, so an Expert finds them under „Diese Dateien bleiben“ and can replace the manual by
 its next edition (`../knowledge-material/mes-manual-7.3/`).
+
+The same command makes the English ones, under the same file names in `translations/en/knowledge/`: the wiki's German pages from their English counterparts in `erp-wiki-articles/`, the slides from `crm-basics-en.pptx`,
+the manual from its English edition, and the dictionary's descriptions from `erp-dictionary/phrases-en.json`, phrase by phrase; its tables and columns keep their names. The test holds page against page: figures, codes, headings, steps
+and rows. A phrase without an English one stops the command.
 
 The company's guide „ERP: bekannte Fehlermeldungen“ and the English page on `EK-2140` answer the same question. The page on releasing suppliers says something else than the company does: the company's
 own document counts.
