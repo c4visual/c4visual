@@ -560,6 +560,29 @@ test("the text of a document opens as plain text, is edited and saved as it is",
   }
 });
 
+test("nothing is lost of what is typed quickly, and undo takes it back (#1074)", async ({
+  page,
+}) => {
+  const path = SYSTEMS;
+  await signIn(page, "expert", editorUrl(path, { line: 1, column: 1 }));
+  await expect(statusAt(page, 1, 1)).toBeVisible();
+  await source(page, path).focus();
+  const text = "// The quick brown fox (1) jumps over 13 lazy dogs, and none of it is lost. ";
+  // Ten milliseconds between two keys: the page is still busy with the first one when the next ones come, as at a normal speed on a slow computer.
+  for (const round of [1, 2, 3]) {
+    await page.keyboard.type(text, { delay: 10 });
+    await expect(statusAt(page, 1, round * text.length + 1)).toBeVisible();
+  }
+  // The page has caught up and offers to save; where the cursor stands says that the editor still has every letter.
+  const save = page.getByRole("button", { name: t("editor.save.action"), exact: true });
+  await expect(save).toBeEnabled();
+  await expect(statusAt(page, 1, 3 * text.length + 1)).toBeVisible();
+  await expect(viewLine(page, /none\sof\sit\sis\slost/)).not.toHaveCount(0);
+  for (let undone = 0; undone < 60; undone++) await page.keyboard.press("Control+Z");
+  await expect(viewLine(page, /quick\sbrown\sfox/)).toHaveCount(0);
+  await expect(save).toBeDisabled();
+});
+
 test("a commit id opens read-only", async ({ page }) => {
   await signIn(page, "expert", "/r/main/landscape");
   const { commit } = await workspace(page, "main");
