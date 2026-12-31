@@ -3,7 +3,7 @@
 // README beside the questions has the numbers.
 import { readFileSync } from "node:fs";
 import { KnowledgeSearchResponse } from "@c4visual/api-contract";
-import { expect, test } from "vitest";
+import { beforeEach, describe, expect, test } from "vitest";
 import { readDemoKnowledge } from "../src/demo/demo-knowledge.ts";
 import { companyUpload, DEMO_DIR } from "./demo-company.ts";
 import { demoKnowledgeWorld } from "./demo-knowledge-world.ts";
@@ -77,28 +77,36 @@ test("the five answered by a document of the company", async () => {
   expect(message && answers.get(message)?.documents[0]).toBe("document:erp_fehlermeldungen");
 });
 
-test("the 16 answered by the documentation from outside or the list of tables", async () => {
-  const demo = await readDemoKnowledge(DEMO_DIR);
-  const w = await demoKnowledgeWorld(startServer, demo);
-  expect(w.failed).toEqual([]);
+describe("with the documentation from outside and the lists of tables", () => {
+  let demo: Awaited<ReturnType<typeof readDemoKnowledge>>;
+  let w: Awaited<ReturnType<typeof demoKnowledgeWorld>>;
+  // The sources come in before the test, in the hook's own time.
+  beforeEach(async () => {
+    demo = await readDemoKnowledge(DEMO_DIR);
+    w = await demoKnowledgeWorld(startServer, demo);
+  });
 
-  const byWords = questions.filter(
-    ({ layer, language }) => layer !== "documents" && language === "de",
-  );
-  expect(byWords).toHaveLength(16);
-  const answers = await askAll(w, byWords);
-  expect(notFound(answers)).toEqual([]);
-  // The manual has ten pages and the slides are eight: five of them would say little.
-  const small = [...answers].filter(([{ asked }]) =>
-    ["element:mes", "element:crm"].includes(asked),
-  );
-  expect(small).toHaveLength(9);
-  expect(notFound(new Map(small), 1)).toEqual([]);
-  // What the English questions ask for is there, for whoever measures them.
-  const titles = new Set(demo.flatMap(({ pages = [] }) => pages.map(({ title }) => title)));
-  const english = questions.filter(({ language }) => language === "en");
-  expect(english.filter(({ right }) => !right.some((title) => titles.has(title)))).toEqual([]);
-  // The number of a message finds the vendor's page in any language.
-  const [message] = questions;
-  expect(message && (await ask(w, message)).pages[0]).toMatch(/^EK-2140:/);
+  test("the 16 answered by the documentation from outside or the list of tables", async () => {
+    expect(w.failed).toEqual([]);
+
+    const byWords = questions.filter(
+      ({ layer, language }) => layer !== "documents" && language === "de",
+    );
+    expect(byWords).toHaveLength(16);
+    const answers = await askAll(w, byWords);
+    expect(notFound(answers)).toEqual([]);
+    // The manual has ten pages and the slides are eight: five of them would say little.
+    const small = [...answers].filter(([{ asked }]) =>
+      ["element:mes", "element:crm"].includes(asked),
+    );
+    expect(small).toHaveLength(9);
+    expect(notFound(new Map(small), 1)).toEqual([]);
+    // What the English questions ask for is there, for whoever measures them.
+    const titles = new Set(demo.flatMap(({ pages = [] }) => pages.map(({ title }) => title)));
+    const english = questions.filter(({ language }) => language === "en");
+    expect(english.filter(({ right }) => !right.some((title) => titles.has(title)))).toEqual([]);
+    // The number of a message finds the vendor's page in any language.
+    const [message] = questions;
+    expect(message && (await ask(w, message)).pages[0]).toMatch(/^EK-2140:/);
+  });
 });

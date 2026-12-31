@@ -8,7 +8,7 @@ import type {
   KnowledgeSource,
   KnowledgeSourceFacts,
 } from "@c4visual/api-contract";
-import { GitWorkspace } from "@c4visual/workspace";
+import { type GitRunResult, GitWorkspace } from "@c4visual/workspace";
 import { and, eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, onTestFinished } from "vitest";
 import { createApiToken } from "../src/auth/api-tokens.ts";
@@ -16,6 +16,13 @@ import type { KnowledgeConfig } from "../src/config.ts";
 import { knowledgeStatePages, knowledgeStates } from "../src/db/schema.ts";
 import { type CheckedPage, checkPage, type PageTexts } from "../src/knowledge/check-page.ts";
 import { type Preparer, pageKey } from "../src/knowledge/entrance.ts";
+import {
+  refsFollowed,
+  refsMovedOutside,
+  repeatsAnswered,
+  unflushed,
+  writeCommits,
+} from "./git-seed.ts";
 import {
   removeRepository,
   restoreTables,
@@ -71,6 +78,24 @@ const FACTS = {
   ended: false,
 };
 
+/** What git answered about objects, for every install of the file: their first commits are the same. */
+const answered = new Map<string, GitRunResult>();
+
+/**
+ * The repository of an install, opened beside its server as a push writes it. The server of {@link knowledgeWorld} asks git for its refs once and then follows
+ * its own moves, so whoever moves one beside it does it through this or says so with `refsMovedOutside`.
+ */
+export async function besideTheServer({ repoPath }: Pick<TestServer, "repoPath">) {
+  const git = unflushed();
+  const workspace = await GitWorkspace.open(repoPath, {
+    runner: {
+      ...git,
+      run: (...of) => git.run(...of).finally(() => refsMovedOutside(repoPath)),
+    },
+  });
+  return workspace;
+}
+
 export async function knowledgeWorld(
   startServer: ReturnType<typeof useTestServer>,
   options: {
@@ -111,7 +136,11 @@ export async function knowledgeWorld(
             knowledgeContainer: { token: options.container, hosts: options.hosts ?? [] },
           }),
     },
-    deps: { pageChecker: checker, ...(options.now ? { now: options.now } : {}) },
+    deps: {
+      pageChecker: checker,
+      gitRunner: refsFollowed(repeatsAnswered(unflushed(), answered)),
+      ...(options.now ? { now: options.now } : {}),
+    },
   });
   await server.app.ready();
   if (from === undefined) await firstCommit(server, options.files);
@@ -234,21 +263,18 @@ async function firstCommit(
   { repoPath }: TestServer,
   files: Readonly<Record<string, string>> = {},
 ): Promise<void> {
-  const workspace = await GitWorkspace.open(repoPath);
-  await workspace.commit({
-    ref: "main",
-    expectedParent: null,
-    changes: {
-      upsert: new Map([
-        ["c4visual.json", '{ "dslVersion": "0" }\n'],
-        ["catalog/org.c4v", 'company muster "Muster" { }\n'],
-        ["catalog/systems.c4v", 'system erp "ERP" {\n  category erp\n  module pps "PPS" { }\n}\n'],
-        ...Object.entries(files),
-      ]),
+  await writeCommits(repoPath, [
+    {
+      ...{ ref: "main", parent: null, message: "x", time: 1_700_000_000 },
+      files: {
+        "c4visual.json": '{ "dslVersion": "0" }\n',
+        "catalog/org.c4v": 'company muster "Muster" { }\n',
+        "catalog/systems.c4v": 'system erp "ERP" {\n  category erp\n  module pps "PPS" { }\n}\n',
+        ...files,
+      },
+      author: { name: "Jörg", email: "joerg@example.invalid" },
     },
-    author: { name: "Jörg", email: "joerg@example.invalid" },
-    message: "x",
-  });
+  ]);
 }
 
 export type KnowledgeWorld = Awaited<ReturnType<typeof knowledgeWorld>>;

@@ -7,6 +7,7 @@ import { knowledgeSources, users } from "../src/db/schema.ts";
 import { pageKey } from "../src/knowledge/entrance.ts";
 import { buildInfo } from "../src/version.ts";
 import * as files from "./fixtures/pictures.ts";
+import { refsMovedOutside } from "./git-seed.ts";
 import { login, sessionFor, useTestServer } from "./helpers.ts";
 import { batch, KNOWLEDGE_URL, knowledgeWorld, page } from "./knowledge-world.ts";
 
@@ -234,6 +235,7 @@ test("readers see what is in use only, and the demo company nothing", async () =
   const git = (...args: string[]) =>
     execFileSync("git", ["-C", w.server.repoPath, ...args], { encoding: "utf8" }).trim();
   git("update-ref", "refs/demo/main", git("rev-parse", "refs/heads/main"));
+  refsMovedOutside(w.server.repoPath);
   expect(await list(w.viewer, LIST.replace("main", "demo/main"))).toEqual([]);
   for (const ref of ["scenario/gibtsnicht", "demo/gibtsnicht"])
     expect((await w.call(w.viewer, "GET", LIST.replace("main", ref))).json.code).toBe(
