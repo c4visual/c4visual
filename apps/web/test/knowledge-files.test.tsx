@@ -1494,7 +1494,7 @@ describe("a „Nein“ on AI beside files (#1045)", () => {
     await w.send();
     expect((await w.dialog.findByRole("alert")).textContent).toContain("schon ein neuer Stand");
     expect(w.sent()).toEqual(["PUT ai", "POST files"]);
-    expect(w.asked[0]?.body).toEqual({ ai: false, seen: false });
+    expect(w.asked[0]?.body).toEqual({ ai: false });
     expect(w.asked[1]?.body).toMatchObject({ ai: false, seen: { ai: false } });
     expect(w.dialog.getByRole("status").textContent).toBe(`${NO} Neu eingelesen ist noch nichts.`);
   });

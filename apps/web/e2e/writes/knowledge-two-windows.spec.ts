@@ -94,6 +94,16 @@ test("an old window takes back no „Nein“, and says so when both have changed
       ai: false,
       details: { maintenance: { basis: { text: "Brief 7" } } },
     });
+
+    // And while a field is empty: only the „Nein“ goes out (#1059).
+    await put("ai", { ai: true });
+    const empty = await edit(page);
+    await empty.ai("no").click();
+    await empty.text.fill("");
+    await empty.save.click();
+    await expect(empty.dialog.getByRole("status")).toContainText(t("knowledge.since.nothingElse"));
+    await expect(empty.text).toBeFocused();
+    expect((await stored()).ai).toBe(false);
   } finally {
     await context.close();
     await page.request.delete(`${SOURCES}/${id}`);

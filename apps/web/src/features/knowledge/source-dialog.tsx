@@ -26,7 +26,7 @@ import { ApiRequestError, isOutcomeUnknown } from "../../lib/api";
 import { cn } from "../../lib/utils";
 import { FieldError, fieldClass } from "../edit/fields";
 import { NOTHING_SEEN } from "./as-seen";
-import { AnsweredNote, useSeenForm } from "./changed-since";
+import { AnsweredNote, NoIsSaid, useSeenForm } from "./changed-since";
 import { AnsweredSince, saysOtherAnswers, useKnowledgeWrites } from "./knowledge-data";
 import { languageName } from "./language-name";
 import { Field, givenAnswers, KnowledgeQuestions } from "./questions";
@@ -87,18 +87,30 @@ export function SourceDialog(props: {
   const submit = () => {
     setTried((times) => times + 1);
     const given = givenAnswers(facts.kind, answers);
-    if (facts.name.trim() === "" || given === undefined) return;
+    const no = form.no();
+    if (facts.name.trim() === "" || given === undefined) {
+      if (stored === undefined || no === undefined) return;
+      form.forget();
+      // Back to the field that is still empty: it was locked for a moment.
+      const onSettled = () => setTried((times) => times + 1);
+      save.mutate({ whole: undefined, id: stored, no }, { onSettled });
+      return;
+    }
     form.forget();
     const seen = form.seen();
+    const whole = {
+      ref: props.currentRef,
+      element: props.element,
+      // Only without a stored source it is named: whatever else is missing, a second one would be wrong.
+      source: stored === undefined ? undefined : { id: stored, seen: seen ?? NOTHING_SEEN },
+      facts: { ...facts, name: facts.name.trim() },
+      answers: given,
+      touched,
+      no,
+    };
     save.mutate(
       {
-        ref: props.currentRef,
-        element: props.element,
-        // Only without a stored source it is named: whatever else is missing, a second one would be wrong.
-        source: stored === undefined ? undefined : { id: stored, seen: seen ?? NOTHING_SEEN },
-        facts: { ...facts, name: facts.name.trim() },
-        answers: given,
-        touched,
+        whole,
         onStep: ({ id: named, seen: now }) => {
           setStored(named);
           form.saw(now);
@@ -331,6 +343,13 @@ export function SourceDialog(props: {
               )}
             </DialogNote>
           </DialogAnswer>
+        )}
+        {form.isNoSaid && !busy && (
+          <NoIsSaid
+            // Of the steps after it some may be saved: the note above says what is not.
+            isUnsure={save.variables?.whole !== undefined}
+            rest={t("knowledge.since.nothingElse")}
+          />
         )}
         <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
           <Button onClick={props.onClose} disabled={busy}>

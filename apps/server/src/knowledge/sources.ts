@@ -11,6 +11,7 @@ import {
   KNOWLEDGE_LOST_OF_FILES,
   KNOWLEDGE_SOURCES_MAX,
   type KnowledgeAction,
+  type KnowledgeAiRequest,
   type KnowledgeChangesQuery,
   type KnowledgeChangesResponse,
   type KnowledgeFileAnswers,
@@ -224,15 +225,17 @@ export class KnowledgeSourceService {
     }));
   }
 
+  /** A „Nein“ somebody has clicked is never refused. A „Ja“, and a „Nein“ that was only preselected, are held against what the window saw. */
   setAi(
     principal: Principal,
     transport: Transport,
     id: string,
     ai: boolean,
-    seen?: boolean | null,
+    { seen, preselected }: Omit<KnowledgeAiRequest, "ai"> = {},
   ): Promise<KnowledgeSource> {
+    const against = ai || preselected === true ? { ai: seen } : {};
     return this.change(principal, transport, id, ai ? "ai-yes" : "ai-no", (tx) =>
-      this.answerOnAi(tx, principal, id, ai, seen),
+      this.answerOnAi(tx, principal, id, ai, against),
     );
   }
 
@@ -276,11 +279,10 @@ export class KnowledgeSourceService {
     principal: Principal,
     id: string,
     ai: boolean,
-    seen?: boolean | null,
+    against: Partial<KnowledgeSeenAnswers> = {},
   ) {
     return {
-      // A „Nein“ by itself is never refused.
-      aiAt: await this.answeredAt(tx, id, ai ? { ai: seen } : {}, { ai }),
+      aiAt: await this.answeredAt(tx, id, against, { ai }),
       ai,
       aiBy: principal.userId,
       aiByName: await nameOf(tx, principal.userId),
