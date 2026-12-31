@@ -42,14 +42,20 @@
   failure of that read keeps the login (the session query is invalidated instead).
 - **`returnTo`** is always passed through the contract's `safeReturnTo` (app-relative, no `//`,
   backslashes or control characters, never `/login`; else `/`), the one the server uses.
+- **A page somebody was signed in on never shows the form** (`isUsedPage`, `loadSignIn` in `lib/auth.ts`, #1063). A request carries the session of now, so whatever goes on in a page
+  after its person has left (a loop of requests, files kept outside React, an answer that is still to come and opens a page) would go on for the next one. A company login leaves the page anyway; for the local form
+  `/login` is loaded really before the form shows, after a sign-out and after a session that ended, whoever signs in then. So nothing else in the app has to think of it. The two guards mark the page as used; the load waits
+  for the drafts that are being written, at most a second. A page the browser brings back out of its memory („Zurück“) loads itself anew. The pages that hold an ended session (`held-session.ts`) never open `/login`
+  themselves and stay as they are. What this does not see: somebody else who signs in in a second tab of the same browser, until the page reads the session again. jsdom does not navigate: tests look at
+  `browserNavigation.replace` and render the next page themselves (`loadedPage`); `e2e/demo-case/two-people.spec.ts` has two people on one page of a real browser.
 - **Sign-out** (avatar menu, no-access page): a page with unsaved work (the editor's and the
   process editor's `SignOutGuard`, the interview answer's) asks first, before the session ends; staying changes nothing. Then
   `POST /api/v1/auth/logout`; after success the guard is released (no draft write or second
   question) and **both** local and OIDC sign-out await replacement of the guarded route with
   `/login?signedOut=true`. Only then are this user's editor drafts removed, cached
   user answers dropped and the session query reset. An OIDC `200 { endSessionUrl }` then leaves
-  for the IdP's end-session page, which returns to the same signed-out URL; a local `204` stays
-  there. Clearing/refetching before unmount could send a `401` through a guarded shell and start a
+  for the IdP's end-session page, which returns to the same signed-out URL; after a local `204` that
+  URL is loaded anew. Clearing/refetching before unmount could send a `401` through a guarded shell and start a
   new sign-in that cancelled the end-session navigation. The signed-out page never auto-signs
   in, including while the IdP is slow/unreachable. `sign-in.test.tsx` pins route/cache ordering
   at the actual assign callback for both shells; `e2e/oidc-sign-out.spec.ts` delays the real IdP

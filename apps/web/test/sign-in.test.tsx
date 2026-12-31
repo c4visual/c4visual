@@ -1,13 +1,23 @@
 import { type AuthMethods, safeReturnTo } from "@c4visual/api-contract";
 import { createMemoryHistory } from "@tanstack/react-router";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import { StrictMode } from "react";
-import { afterEach, beforeEach, describe, expect, type MockInstance, test, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  type MockInstance,
+  onTestFinished,
+  test,
+  vi,
+} from "vitest";
 import { App } from "../src/app";
 import { type SignInSearch, signInPlan } from "../src/components/auth/sign-in-page";
 import { createI18n } from "../src/i18n";
 import { ApiRequestError } from "../src/lib/api";
 import { browserNavigation, oidcLoginUrl } from "../src/lib/auth";
+import { guardDrafts, memoryDraftAdapter } from "../src/lib/drafts";
 import { createQueryClient } from "../src/lib/query-client";
 import { createAppRouter } from "../src/router";
 import {
@@ -22,6 +32,7 @@ import {
   OIDC_ONLY,
   renderApp,
 } from "./helpers";
+import { macrotask, queriesSettled } from "./settle";
 
 type Rendered = Awaited<ReturnType<typeof renderApp>>;
 
@@ -42,6 +53,31 @@ async function signInLocally(app: Rendered, username = "admin", password = "secr
   await app.user.type(screen.getByLabelText("Passwort"), password);
   await app.user.click(screen.getByRole("button", { name: "Anmelden" }));
 }
+
+/** The app as `main.tsx` starts it. */
+async function renderStarted(url: string) {
+  const queryClient = createQueryClient();
+  const history = createMemoryHistory({ initialEntries: [url] });
+  const router = createAppRouter({ queryClient, history });
+  const { unmount } = render(
+    <StrictMode>
+      <App router={router} queryClient={queryClient} i18n={createI18n("de")} />
+    </StrictMode>,
+  );
+  await screen.findByRole("heading", { level: 1 });
+  return { router, unmount };
+}
+
+/** The page the browser has loaded anew: another one, without anything of the one before. */
+async function loadedPage(before: Rendered, options: Parameters<typeof renderApp>[0] = {}) {
+  const [url] = replace.mock.calls.at(-1) ?? [];
+  before.unmount();
+  return renderApp({ ...options, session: null, url });
+}
+
+const NO_STORAGE = () => {
+  throw new Error("no IndexedDB");
+};
 
 async function openAccountMenu(app: Rendered) {
   const trigger = await screen.findByRole("button", { name: /^\S+ – Angemeldet als / });
@@ -472,15 +508,21 @@ describe("sign out", () => {
 
     expect(await screen.findByRole("heading", { level: 1, name: "Anmelden" })).toBeTruthy();
     expect(currentPath(app.router)).toBe("/login");
-    expect(screen.getByRole("status").textContent).toBe("Sie sind abgemeldet.");
-    expect(screen.getByLabelText("Benutzername")).toBeTruthy();
+    expect(screen.getByText("Sie sind abgemeldet.")).toBeTruthy();
     expect(apiCalls(app.fetchMock)).toContain("POST /api/v1/auth/logout");
     // Nothing of the user stays in the cache.
     expect(app.queryClient.getQueryData(["refs"])).toBeUndefined();
     await waitFor(() => expect(app.queryClient.getQueryData(["session"])).toBeUndefined());
 
-    // Signing in again works from here.
-    await signInLocally(app);
+    // What this page still does is nobody's any more: there is no form on it, and it is loaded anew once.
+    await waitFor(() => expect(replace.mock.calls).toEqual([["/login?signedOut=true"]]));
+    await queriesSettled(app.queryClient);
+    expect(screen.queryByLabelText("Benutzername")).toBeNull();
+
+    // Signing in again works from there.
+    const next = await loadedPage(app);
+    expect(screen.getByText("Sie sind abgemeldet.")).toBeTruthy();
+    await signInLocally(next);
     expect(
       await screen.findByRole("heading", { level: 1, name: "Unternehmenslandschaft" }),
     ).toBeTruthy();
@@ -529,7 +571,23 @@ describe("sign out", () => {
 
     expect(await screen.findByRole("link", { name: "Mit Microsoft anmelden" })).toBeTruthy();
     expect(screen.getByRole("status").textContent).toBe("Sie sind abgemeldet.");
-    expect(replace).not.toHaveBeenCalled();
+    // The page itself, and not the provider's.
+    await waitFor(() => expect(replace.mock.calls).toEqual([["/login?signedOut=true"]]));
+  });
+
+  test("a page the browser brings back out of its memory is loaded anew", async () => {
+    const reload = vi.spyOn(browserNavigation, "reload").mockImplementation(() => {});
+    const shown = (persisted: boolean) =>
+      window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted }));
+    const app = await renderApp();
+    const menu = await openAccountMenu(app);
+    await app.user.click(within(menu).getByRole("menuitem", { name: "Abmelden" }));
+    await waitFor(() => expect(replace).toHaveBeenCalled());
+    shown(false);
+    expect(reload).not.toHaveBeenCalled();
+    shown(true);
+    // Pages that earlier tests have left hear it as well.
+    expect(reload).toHaveBeenCalled();
   });
 
   test("a failed sign-out is shown in the menu", async () => {
@@ -639,29 +697,104 @@ describe("a session that ends while the page is open", () => {
 
     expect(await screen.findByRole("heading", { level: 1, name: "Anmelden" })).toBeTruthy();
     expect(search(app).returnTo).toBe("/r/main/masterdata/data-ownership");
+    await waitFor(() => expect(replace.mock.calls).toEqual([[app.router.state.location.href]]));
+    // Somebody else may sign in, and a request of this page would go out in their name.
+    expect(screen.queryByLabelText("Benutzername")).toBeNull();
 
-    await signInLocally(app);
+    const next = await loadedPage(app);
+    await signInLocally(next);
 
     expect(
       await screen.findByRole("heading", { level: 1, name: "Datenhoheitsmatrix" }),
     ).toBeTruthy();
-    expect(app.queryClient.getQueryData(["session"])).toEqual(ADMIN_SESSION);
+    expect(next.queryClient.getQueryData(["session"])).toEqual(ADMIN_SESSION);
+    expect(replace).toHaveBeenCalledTimes(1);
   });
+
+  test.each([
+    ["once the drafts of the page are written", true],
+    ["after a second, when the browser does not say that they are", false],
+  ])("the sign-in is loaded %s", async (_, answers) => {
+    const written = Promise.withResolvers<undefined>();
+    const drafts = { ...guardDrafts(memoryDraftAdapter), list: () => written.promise };
+    const app = await renderApp({ drafts });
+    vi.useFakeTimers({ toFake: ["setTimeout"], shouldAdvanceTime: true });
+    onTestFinished(() => void vi.useRealTimers());
+    app.endSession();
+    await app.queryClient.invalidateQueries({ queryKey: ["refs"] });
+    await screen.findByRole("heading", { level: 1, name: "Anmelden" });
+    await queriesSettled(app.queryClient);
+    expect(replace).not.toHaveBeenCalled();
+    if (answers) written.resolve(undefined);
+    else await vi.advanceTimersByTimeAsync(1000);
+    await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe("a page nobody was signed in on never loads the sign-in anew, whatever it finds (#1063)", () => {
+  const never = () => new Promise<Response>(() => {});
+  const url = "/login?method=local&returnTo=%2Fr%2Fmain%2Fcapabilities";
+  test.each<readonly [string, Parameters<typeof renderApp>[0], string]>([
+    ["somebody is signed in already", { session: ADMIN_SESSION }, "Benutzername"],
+    ["nobody is signed in", { session: null }, "Benutzername"],
+    ["the server fails", { session: 500 }, "Benutzername"],
+    ["the company login is there, too", { session: null, methods: OIDC_AND_LOCAL }, "Benutzername"],
+    ["the login methods cannot be read", { session: null, methods: 503 }, "Neu laden"],
+    [
+      "the browser keeps nothing",
+      { session: null, drafts: guardDrafts(NO_STORAGE) },
+      "Benutzername",
+    ],
+  ])("%s", async (_, options, there) => {
+    // Loading anew ends at the same address on another page: each of them has to stand still.
+    for (let page = 0; page < 2; page++) {
+      const app = await renderApp({ ...options, url });
+      await queriesSettled(app.queryClient);
+      expect(screen.queryByLabelText(there) ?? screen.queryByText(there)).toBeTruthy();
+      for (let turn = 0; turn < 10; turn++) await macrotask();
+      app.unmount();
+    }
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  test("a server that never answers", async () => {
+    mockApi({ session: null });
+    vi.stubGlobal("fetch", never);
+    const app = await renderStarted(url);
+    for (let turn = 0; turn < 10; turn++) await macrotask();
+    expect(screen.getByText("Anmeldung wird vorbereitet …")).toBeTruthy();
+    expect(replace).not.toHaveBeenCalled();
+    app.unmount();
+  });
+});
+
+test("the admin's own way in stays through the load, also beside a company login", async () => {
+  const app = await renderApp({ methods: OIDC_AND_LOCAL, routes: () => undefined });
+  const href = "/login?method=local&returnTo=%2Fr%2Fmain%2Fcapabilities";
+  await act(() => app.router.navigate({ href }));
+  await waitFor(() => expect(replace).toHaveBeenCalled());
+  const next = await loadedPage(app, { methods: OIDC_AND_LOCAL });
+  await signInLocally(next);
+  await screen.findByRole("heading", { level: 1, name: "Fähigkeitenlandkarte" });
+  expect(replace).toHaveBeenCalledTimes(1);
+});
+
+test("a storage of the browser that never answers holds up no sign-out", async () => {
+  const drafts = { ...guardDrafts(NO_STORAGE), forget: () => new Promise<boolean>(() => {}) };
+  const app = await renderApp({ drafts });
+  const menu = await openAccountMenu(app);
+  vi.useFakeTimers({ toFake: ["setTimeout"], shouldAdvanceTime: true });
+  onTestFinished(() => void vi.useRealTimers());
+  await app.user.click(within(menu).getByRole("menuitem", { name: "Abmelden" }));
+  await screen.findByRole("heading", { level: 1, name: "Anmelden" });
+  await vi.advanceTimersByTimeAsync(1000);
+  await waitFor(() => expect(replace.mock.calls).toEqual([["/login?signedOut=true"]]));
 });
 
 describe("as main.tsx starts the app (StrictMode, no preloaded route)", () => {
   async function start(fixture: Parameters<typeof mockApi>[0], url: string) {
     mockApi(fixture);
-    const queryClient = createQueryClient();
-    const history = createMemoryHistory({ initialEntries: [url] });
-    const router = createAppRouter({ queryClient, history });
-    render(
-      <StrictMode>
-        <App router={router} queryClient={queryClient} i18n={createI18n("de")} />
-      </StrictMode>,
-    );
-    await screen.findByRole("heading", { level: 1 });
-    return router;
+    return (await renderStarted(url)).router;
   }
 
   test("the session check survives the double mount", async () => {

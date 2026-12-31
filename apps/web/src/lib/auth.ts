@@ -18,6 +18,7 @@ import {
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { redirect, useRouter } from "@tanstack/react-router";
 import { ApiRequestError, authMethodsQuery, callApi, sessionQuery } from "./api";
+import type { Drafts } from "./drafts";
 import { type SignOutGuard, useDrafts, useSignOutGuardSlot } from "./drafts-context";
 
 /** Where the browser goes to sign in with OIDC and come back to `returnTo`. */
@@ -32,7 +33,7 @@ export function oidcLoginUrl(oidc: NonNullable<AuthMethods["oidc"]>, returnTo: s
 
 /**
  * Leaving the SPA: the automatic OIDC redirect, the IdP's end-session page and the editor's
- * reload into another language. An object, so tests can replace its methods (jsdom does not
+ * reload into another language, and the sign-in page on a page somebody has used. An object, so tests can replace its methods (jsdom does not
  * navigate).
  */
 export const browserNavigation = {
@@ -49,6 +50,32 @@ export const browserNavigation = {
 };
 
 export { authMethodsQuery };
+
+const used = new WeakSet<QueryClient>();
+
+/**
+ * Whether somebody was signed in on this page. The form of the sign-in page never shows on such a page (#1063): whatever goes on in it, a loop of requests, a kept file, an answer that is still to
+ * come, would go on for the next person, and a request carries the session of now. So the sign-in page is loaded anew first ({@link loadSignIn}), and only a page nobody has used takes a sign-in.
+ */
+export const isUsedPage = (queryClient: QueryClient): boolean => used.has(queryClient);
+
+/** Leaves this page for good. The browser may bring it back out of its memory („Zurück“) with all that went on in it: then it loads itself anew. */
+function leaveForGood(leave: () => void): void {
+  window.addEventListener("pageshow", ({ persisted }) => {
+    if (persisted) browserNavigation.reload();
+  });
+  leave();
+}
+
+/** Waits for the drafts in this browser, a second at most: a storage that never answers must keep nobody from signing out or in. */
+const settled = (drafts: Promise<unknown>) =>
+  Promise.race([drafts, new Promise((resolve) => setTimeout(resolve, 1000))]);
+
+/** Loads the sign-in page anew at `href`, once the page before it has put its drafts away: a read waits for the writes before it. */
+export async function loadSignIn(drafts: Drafts, href: string): Promise<void> {
+  await settled(drafts.list(""));
+  leaveForGood(() => browserNavigation.replace(href));
+}
 
 export function useAuthMethods() {
   return useQuery(authMethodsQuery);
@@ -80,6 +107,7 @@ export async function requireSession(
 ): Promise<SessionAccess> {
   try {
     const session = await queryClient.ensureQueryData(sessionQuery);
+    used.add(queryClient);
     return session.role === null ? "forbidden" : "granted";
   } catch (error) {
     if (isUnauthenticated(error)) {
@@ -89,7 +117,10 @@ export async function requireSession(
         replace: true,
       });
     }
-    if (isForbidden(error)) return "forbidden";
+    if (isForbidden(error)) {
+      used.add(queryClient);
+      return "forbidden";
+    }
     throw error;
   }
 }
@@ -134,6 +165,7 @@ export function adoptSession(queryClient: QueryClient, session: Session): void {
 export async function requireIdentity(queryClient: QueryClient, href: string): Promise<void> {
   try {
     await queryClient.ensureQueryData(sessionQuery);
+    used.add(queryClient);
   } catch (error) {
     if (isUnauthenticated(error))
       throw redirect({
@@ -243,7 +275,7 @@ type SignOutResult =
  * session (OIDC) or shows the sign-in page, and forgets the user: the user's editor drafts in this
  * browser are removed, cached answers are dropped and the session query is reset.
  * That happens after leaving the page, so its queries do not refetch without a session. The IdP's
- * page is another site: the drafts go before the browser leaves.
+ * page is another site: the drafts go before the browser leaves. Without one the sign-in page is loaded anew ({@link isUsedPage}).
  */
 export function useLogout() {
   const queryClient = useQueryClient();
@@ -274,10 +306,12 @@ export function useLogout() {
         replace: true,
         ignoreBlocker: true,
       });
-      if (user !== undefined) await drafts.forget(user);
+      if (user !== undefined) await settled(drafts.forget(user));
       dropUserQueries(queryClient);
-      await queryClient.resetQueries({ queryKey: sessionQuery.queryKey });
-      if (answer !== undefined) browserNavigation.assign(answer.endSessionUrl);
+      const reset = queryClient.resetQueries({ queryKey: sessionQuery.queryKey });
+      if (answer === undefined) return loadSignIn(drafts, router.state.location.href);
+      await reset;
+      leaveForGood(() => browserNavigation.assign(answer.endSessionUrl));
     },
   });
 }

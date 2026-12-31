@@ -8,6 +8,7 @@ import {
   TooManyAttemptsDetails,
 } from "@c4visual/api-contract";
 import type { ResourceKey } from "@c4visual/i18n";
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
@@ -17,12 +18,15 @@ import { newPasswordProblems, serverPasswordProblem } from "../../features/accou
 import { ApiRequestError, isOutcomeUnknown } from "../../lib/api";
 import {
   browserNavigation,
+  isUsedPage,
+  loadSignIn,
   oidcLoginUrl,
   SessionNotKeptError,
   useAuthMethods,
   useLocalLogin,
   useLoginWithNewPassword,
 } from "../../lib/auth";
+import { useDrafts } from "../../lib/drafts-context";
 import { StatusPanel } from "../shell/status-page";
 import { Button } from "../ui/button";
 
@@ -99,7 +103,8 @@ function Progress({ children }: { readonly children: ReactNode }) {
 
 /**
  * Sign-in without the shell: starts the server's OIDC flow or shows the local admin form, and
- * returns to the page the user wanted (`returnTo`).
+ * returns to the page the user wanted (`returnTo`). A page somebody was signed in on is loaded anew before it shows a form (`isUsedPage`); after a sign-out `useLogout` does that itself, once
+ * the user's drafts are gone.
  */
 export function SignInPage({ search }: { readonly search: SignInSearch }) {
   const { t } = useTranslation();
@@ -113,8 +118,16 @@ export function SignInPage({ search }: { readonly search: SignInSearch }) {
     if (redirect !== undefined) browserNavigation.replace(redirect);
   }, [redirect]);
 
+  const router = useRouter();
+  const drafts = useDrafts();
+  const isUsed = isUsedPage(useQueryClient());
+  const loads = isUsed && plan !== undefined && redirect === undefined && search.signedOut !== true;
+  useEffect(() => {
+    if (loads) void loadSignIn(drafts, router.state.location.href);
+  }, [loads, drafts, router]);
+
   let content: ReactNode;
-  if (methods.isPending) {
+  if (methods.isPending || loads) {
     content = <Progress>{t("shell.signIn.loading")}</Progress>;
   } else if (methods.isError || plan === undefined) {
     content = (
@@ -137,7 +150,9 @@ export function SignInPage({ search }: { readonly search: SignInSearch }) {
             </a>
           </Button>
         )}
+        {plan.local && isUsed && <Progress>{t("shell.signIn.loading")}</Progress>}
         {plan.local &&
+          !isUsed &&
           (plan.oidc === null ? (
             <LocalLoginForm returnTo={returnTo} primary />
           ) : (
