@@ -482,9 +482,13 @@ describe("a site that a person has read again by „Seiten aus dem Internet lese
   const named = (address: string | null) => (address === null ? null : { name: null, address });
   const basis = { basis: "consent", text: "Mail vom 1. März" };
   /** What the server asks for, and what the page is told: both by the same rule, or the person is stuck. */
-  const use = async (w: Awaited<ReturnType<typeof world>>, isAsked: boolean) => {
+  const use = async (
+    w: Awaited<ReturnType<typeof world>>,
+    isAsked: boolean,
+    why = isAsked ? ["licence"] : [],
+  ) => {
     const { held } = await w.about();
-    expect(held?.for ?? []).toEqual(isAsked ? ["licence"] : []);
+    expect(held?.for ?? []).toEqual(why);
     const { id: state, changedAt, live } = await w.state();
     const send = (more: object) =>
       w.call(w.expert, "POST", `${w.id}/state/use`, { state, changedAt, live, ...more });
@@ -579,14 +583,17 @@ describe("a site that a person has read again by „Seiten aus dem Internet lese
 
   test("nothing else holds it: a person has asked for it and looks at it", async () => {
     const w = await world(BY);
-    await w.readAll(await w.start(), ["", "a"]);
+    // Fewer than half of the pages, of an original that is said to exist no more: an update would wait for both.
+    await w.readAll(await w.start(), [""]);
+    await w.call(w.expert, "PUT", w.id, { ...w.FACTS, name: "Wiki", ended: true });
     await use(w, false);
-    // Of an update the other reasons stay beside the licence.
+  });
+
+  test("of an update the other reasons stay beside the licence", async () => {
+    const w = await world(BY);
     await w.click();
     await w.readAll(await w.take("wiki"), [""], { licence: NC });
-    expect((await w.about()).held).toMatchObject({ isUpdate: true, for: ["licence"] });
-    await w.call(w.expert, "PUT", w.id, { ...w.FACTS, name: "Wiki", ended: true });
-    expect((await w.about()).held).toMatchObject({ for: ["licence"] });
+    expect((await use(w, true, ["fewer-pages", "licence"])).held).toMatchObject({ isUpdate: true });
   });
 
   test("an update whose end nobody has looked at yet is told the same as the server asks", async () => {
