@@ -38,7 +38,8 @@ export type TranslateDemoFunction = (
   translation: DemoTranslation,
 ) => Promise<TranslatedDemo>;
 
-const hasLetter = /\p{L}/u;
+/** Words, or a number written the German way ("≤ 1,5 %"): what another language writes otherwise. */
+const needsText = /\p{L}|\d,\d|\d %/u;
 
 /**
  * The steps of the German layer with the texts of `translation`: the same files, ids and links. What has no translation stays German and is named.
@@ -47,7 +48,7 @@ export const translateDemo: TranslateDemoFunction = async (steps, translation) =
   const missing = new Map<string, MissingText>();
   const used = new Set<string>();
   const exchange = (text: string, file: string, piece = pieceOf(file)): string => {
-    if (!hasLetter.test(text)) return text;
+    if (!needsText.test(text)) return text;
     // One word may need another one in one file only: "Wareneingang" is a record, and a role in the warehouse.
     const id = translation.texts.has(`${text} @${file}`) ? `${text} @${file}` : text;
     used.add(id);
