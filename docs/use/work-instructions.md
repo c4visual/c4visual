@@ -7,6 +7,8 @@ it, and a scenario carries the new text until the go-live.
 
 ![The page Instructions with the documents of the demo company by process, a field to search and the choice of department and role](../img/instructions-en.png "Instructions of the demo company, by process.")
 
+The picture shows the German demo company; it exists in English, too.
+
 ## Decide what belongs here
 
 | Text | Where it belongs |
@@ -143,8 +145,8 @@ The list holds up nothing. Whether you go live with an open row is for the proje
    project.
 
 ::: tip Try it with the demo company
-In the scenario `scenario/soll-2027`, purchasing gets a new ERP. **Affected documents** there lists the instruction *Bestellung
-anlegen* and its test case as **Not revised**. Nobody has revised them yet, so you can, by hand or
+In the scenario `scenario/soll-2027`, purchasing gets a new ERP. **Affected documents** there lists the instruction *Create a purchase
+order* (*Bestellung anlegen* in the German demo company) and its test case as **Not revised**. Nobody has revised them yet, so you can, by hand or
 [with the AI](ai-drafts.md#an-example-purchasing-gets-a-new-erp). The instruction for the approval by signature
 is not in the list: its step stays as it is.
 :::

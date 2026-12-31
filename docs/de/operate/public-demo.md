@@ -68,7 +68,8 @@ einen Host mit Docker, einen DNS-Namen und einen Reverse Proxy mit TLS.
 
 2. **Laden Sie das Beispielunternehmen.** Öffnen Sie `<C4V_PUBLIC_URL>/login?method=local`, melden
    Sie sich als lokaler Administrator an und wählen Sie „Beispielunternehmen laden“ in der leeren
-   Landschaft. Die Adresse ohne `/login` zeigt Besuchern ab diesem Moment die Demo.
+   Landschaft. Wählen Sie dort, ob es deutsch oder englisch ist: Eine öffentliche Demo enthält eine Sprache, und Besucher können sie
+   nicht umschalten ([so verlinken Sie eine zweite Demo in der anderen Sprache](#die-demo-in-der-anderen-sprache)). Die Adresse ohne `/login` zeigt Besuchern ab diesem Moment die Demo.
 
 3. **Schließen Sie die Tür des Administrators.** Leeren Sie `C4V_PUBLIC_DEMO_ADMIN_LOGIN` in der
    `.env` und führen Sie `docker compose up -d` aus. Der Server prüft das Repository erneut und
@@ -175,7 +176,7 @@ docker compose up -d        # with C4V_PUBLIC_DEMO_ADMIN_LOGIN=true, then steps 
 ```
 
 Auch zurück geht es nur mit einem Neubeginn: Eine Demo, die mit 0.6.4 oder später geladen wurde, startet mit 0.6.3 nicht mehr, weil das
-Beispielunternehmen seither vier Freigaben mitbringt.
+Beispielunternehmen seither vier Freigaben mitbringt. Eine auf Englisch geladene Demo startet nicht mit 0.6.6 oder früher: Diese Versionen kennen nur das deutsche.
 
 Ein Neustart beendet die Sitzungen der Besucher; ihre offenen Seiten holen sich von selbst neue.
 

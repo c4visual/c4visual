@@ -1,0 +1,8 @@
+﻿ID;Name;Category;Vendor;Owner;Level;Sites;External;URL;Tags;Description;Property: lifecycle
+erp;ERP;erp;Example ERP AG;it;4;;;https://erp.muster.example;business-critical;;active
+crm;CRM;crm;Example CRM SE;vertrieb;4;;;;;;
+plm;PLM;plm;;konstruktion;4;;;;;;
+;Warehouse Management (WMS);wms;Example WMS AG;logistik;;;;;;;
+caq;CAQ System;qms;Example CAQ GmbH;produktion;;;;;;"Inspection planning, inspection orders and complaints";active
+pmv;Measuring Equipment Management;qms;Example CAQ GmbH;produktion;;;;;;Calibration and monitoring of the measuring equipment;active
+etikettendruck;Label Printing;other;Example Label GmbH;versand;;;;;;Shipping labels for packages;

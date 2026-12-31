@@ -6,7 +6,8 @@ Every view is drawn from the same model. Nobody draws them by hand: when IT or a
 changes the model, every view shows the new state the next time you open it.
 
 The pictures show the demo company Muster Antriebstechnik in **Management** mode and the light
-theme; one that shows another mode says so. They are taken from the app automatically, so they show
+theme; one that shows another mode says so. They show the German demo company, which exists in English, too:
+what is called Materialstamm there is the Material master in the English one. They are taken from the app automatically, so they show
 the current version.
 
 ## Find your way around

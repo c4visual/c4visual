@@ -140,6 +140,50 @@ describe("loading", () => {
     expect((await workspace.readFiles("main")).get("c4visual.json")).toBe(COMPANY["c4visual.json"]);
   });
 
+  test("an install that holds the German one keeps it after an upgrade, and gets the English one only beside it, when an admin loads it", async () => {
+    // As before there was a choice: the German demo company on `main`, of an image without English.
+    const { repoPath, workspace } = await empty().copy();
+    const old = await startServer({
+      config: { repoPath, demoDir: layers.german },
+      deps: { workspace },
+    });
+    const url = "/api/v1/admin/demo";
+    expect((await post(old.app, await login(old.app), url)).statusCode).toBe(201);
+    const rows = async () => [
+      ...(await old.db.select().from(documentConfirmations)),
+      ...(await old.db.select().from(knowledgeSources)),
+      ...(await old.db.select({ hash: pictures.hash }).from(pictures)),
+    ];
+    const before = { refs: await workspace.listAllRefs(), rows: await rows() };
+
+    const { app } = await startServer({
+      config: { repoPath, demoDir: layers.both },
+      database: old,
+      deps: { workspace },
+    });
+    await app.ready();
+    const cookie = await login(app);
+    expect((await app.inject({ method: "GET", url, headers: { cookie } })).json()).toEqual({
+      languages: ["de", "en"],
+    });
+    // Not over it, whatever is asked for.
+    for (const language of [undefined, "de", "en"]) {
+      const refused = await post(app, cookie, url, language);
+      expect([refused.statusCode, refused.json().details]).toEqual([409, { reason: "not-empty" }]);
+    }
+    expect({ refs: await workspace.listAllRefs(), rows: await rows() }).toEqual(before);
+
+    expect((await post(app, cookie, "/api/v1/admin/demo-refs", "en")).statusCode).toBe(201);
+    const refs = await workspace.listAllRefs();
+    expect(refs.filter(({ ref }) => !ref.startsWith("refs/demo/"))).toEqual(before.refs);
+    const beside = await workspace.readFiles("refs/demo/main");
+    expect(beside.get("departments/laden/laden.c4v")).toContain('department laden "Shop"');
+    // The one beside stays as well, in the language it has.
+    const again = await post(app, cookie, "/api/v1/admin/demo-refs", "de");
+    expect([again.statusCode, again.json().details]).toEqual([409, { reason: "demo-present" }]);
+    expect(await workspace.listAllRefs()).toEqual(refs);
+  });
+
   test.each([
     ["a layer of somebody's own without translations", "german", ["de"]],
     ["a piece is not translated yet", "open", ["de"]],

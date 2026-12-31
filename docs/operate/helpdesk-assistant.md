@@ -83,7 +83,7 @@ Ask it something you know the answer to. In the [demo company](demo.md) this wor
 
 > *I cannot save an order in the ERP. It says EK-2140.*
 
-A good answer names the guide *ERP: bekannte Fehlermeldungen* first and says whether it is approved, tells the person to leave the mask open and to have the head of purchasing release the supplier for this plant, and gives the address of the guide.
+A good answer names the guide *ERP: known error messages* (*ERP: bekannte Fehlermeldungen* in the German demo company) first and says whether it is approved, tells the person to leave the mask open and to have the head of purchasing release the supplier for this plant, and gives the address of the guide.
 A page of the vendor may follow, named as not approved.
 
 Then try the opposite: a question nobody has written about. The assistant should say that it found nothing, and give the address where that can be reported.

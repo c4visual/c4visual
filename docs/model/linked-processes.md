@@ -7,7 +7,8 @@ inspected, and Quality describes that inspection itself. Instead of describing i
 names the process that describes it. This is a **linked process**: it runs *inside* the step, and
 then the first process continues.
 
-The examples come from the demo company Muster Antriebstechnik.
+The examples come from the demo company Muster Antriebstechnik, with the names of the German one. In the English one, the step
+Ware prüfen lassen is called Have the goods inspected, and the process Wareneingangsprüfung is Incoming goods inspection.
 
 ## The goods receipt as an example
 

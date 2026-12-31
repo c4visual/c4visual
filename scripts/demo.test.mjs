@@ -630,9 +630,13 @@ test("the tour and the command lists name pnpm demo", () => {
     // passwords: no test identity provider.
     for (const ref of ["snapshot/ist-2026-q3", "scenario/soll-2027"]) expect(guide).toContain(ref);
     const text = guide.replace(/\s+/g, " ");
-    for (const { title } of readDemoProposals().proposals) expect(text, page).toContain(title);
+    // Each tour goes with the demo company in its own language (#1027).
+    const seeded = page.startsWith("docs/de/")
+      ? readDemoProposals()
+      : readDemoProposals(ENGLISH_PROPOSALS_FILE);
+    for (const { title } of seeded.proposals) expect(text, page).toContain(title);
     // The interview: the process it drafted.
-    for (const { steps } of readDemoProposals().interview.turns) {
+    for (const { steps } of seeded.interview.turns) {
       for (const step of steps) {
         if (step.tool) expect(text, page).toContain(step.tool.input.description.name);
       }
