@@ -305,7 +305,7 @@ export function UsageEdit(props: UsageEditProps) {
         state.status === "invalid" &&
         placed.hidden &&
         tooMany === undefined && <ProblemNote text={t("edit.errors.badRequest")} />}
-      <SinceNote newest={newest} since={since} />
+      <SinceNote newest={newest} since={since} isInPage />
       <SectionEditFooter
         modes={props.modes}
         edit={edit}

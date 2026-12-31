@@ -16,12 +16,21 @@ export const NOTHING_SINCE: Since = { replaced: [], deleted: [] };
 export const useSincePause = (newest: Newest, { replaced, deleted }: Since): boolean =>
   usePause(replaced.length + deleted.length > 0 && newest.refusal);
 
-export function SinceNote(props: { readonly newest: Newest; readonly since: Since }) {
+export function SinceNote(props: {
+  readonly newest: Newest;
+  readonly since: Since;
+  /** In a form on a page (`ChangedNote`). */
+  readonly isInPage?: boolean;
+}) {
   const { t } = useTranslation();
   const { replaced, deleted } = props.since;
   if (replaced.length + deleted.length === 0) return null;
   return (
-    <ChangedNote title={t("edit.since.title")} refusal={props.newest.refusal}>
+    <ChangedNote
+      title={t("edit.since.title")}
+      refusal={props.newest.refusal}
+      isInPage={props.isInPage === true}
+    >
       {replaced.length > 0 && <Changes all={replaced}>{t("edit.since.replaces")}</Changes>}
       {deleted.length > 0 && <Changes all={deleted}>{t("edit.since.deleted")}</Changes>}
     </ChangedNote>

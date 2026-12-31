@@ -187,7 +187,7 @@ export function StepLinkEdit(props: StepLinkEditProps) {
           }
         />
       </div>
-      <SinceNote newest={newest} since={since} />
+      <SinceNote newest={newest} since={since} isInPage />
       {text !== undefined && text.introducedErrors > 0 && problem === undefined && (
         <ErrorNote
           text={t("edit.errors.compileErrors")}
