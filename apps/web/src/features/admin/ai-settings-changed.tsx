@@ -27,20 +27,20 @@ export function AiSettingsChanged(props: {
         ? t(`admin.aiSettings.uses.${name}.label`)
         : t(`admin.aiSettings.fields.${name}`);
   return (
-    <ChangedNote title={t("admin.aiSettings.since.title")} refusal={props.now}>
+    <ChangedNote inline title={t("admin.aiSettings.since.title")} refusal={props.now}>
       <Changes
         all={props.changed.map((name) => ({
           ...{ what: nameOf(name), before: said(before[name]), now: said(now[name]) },
         }))}
       >
-        {props.changed.includes(DAYS) &&
-          `${t(
-            `admin.aiSettings.since.${now[DAYS] < before[DAYS] ? "deletedSooner" : "keptLonger"}`,
-            {
-              count: now[DAYS],
-              before: number.format(before[DAYS]),
-            },
-          )} `}
+        {props.changed.includes(DAYS) && (
+          <span className="mb-1.5 block">
+            {t(
+              `admin.aiSettings.since.${now[DAYS] < before[DAYS] ? "deletedSooner" : "keptLonger"}`,
+              { count: now[DAYS], before: number.format(before[DAYS]) },
+            )}
+          </span>
+        )}
         {t("knowledge.since.saveAgain")}
       </Changes>
     </ChangedNote>

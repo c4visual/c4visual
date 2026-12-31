@@ -29,7 +29,7 @@ describe("the interview's project briefing (ADR-0017, 2026-11-16)", () => {
     ] as const)
       expect(ROUTES[name], name).toMatchObject({ role: "admin", tokenScope: "none" });
     expect(ROUTES.interviewBriefingVersion.errors).toEqual(["not_found"]);
-    expect(ROUTES.restoreInterviewBriefing.errors).toEqual(["not_found"]);
+    expect(ROUTES.restoreInterviewBriefing.errors).toEqual(["not_found", "conflict"]);
   });
 
   test("counts UTF-8 bytes as Node's Buffer.byteLength does", () => {

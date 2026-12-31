@@ -163,7 +163,7 @@ function HelpForm(props: {
           />
         </div>
         {since !== undefined && changed && (
-          <ChangedNote title={t("admin.aiSettings.since.title")} refusal={since}>
+          <ChangedNote inline title={t("admin.aiSettings.since.title")} refusal={since}>
             <Changes
               all={changedValues(since.before, since.now).map((name) => ({
                 what: t(`admin.readerReports.${name}`),

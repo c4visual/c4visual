@@ -557,7 +557,7 @@ function ColoursChanged(props: {
   const said = (colour: PaletteColour | undefined) =>
     t(colour === undefined ? "admin.colours.useStandard" : `admin.colours.palette.${colour}`);
   return (
-    <ChangedNote title={t("admin.colours.notSaved")} refusal={props.all}>
+    <ChangedNote inline title={t("admin.colours.notSaved")} refusal={props.all}>
       <Changes
         all={props.all.slice(0, MOST_NAMED).map(({ name, before, now }) => {
           const [key, value] = colourOfName(name);

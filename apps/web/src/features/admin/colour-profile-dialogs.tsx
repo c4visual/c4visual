@@ -150,7 +150,7 @@ function NameForm(props: Parameters<typeof ProfileNameDialog>[0]) {
           </p>
         )}
         {since !== undefined && (
-          <ChangedNote title={t("admin.colours.dialog.notRenamed")} refusal={since}>
+          <ChangedNote inline title={t("admin.colours.dialog.notRenamed")} refusal={since}>
             <Changes all={[{ what: t("admin.colours.dialog.name"), ...since }]}>
               {t("admin.colours.dialog.renameAgain")}
             </Changes>
