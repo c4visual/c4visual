@@ -108,7 +108,6 @@ import {
   deleteFile,
   deleteFolder,
   discardChanges,
-  editFile,
   editorTexts,
   filePaths,
   folderFiles,
@@ -120,6 +119,7 @@ import {
   pruneRenamedKeys,
   recordRenamedKeys,
   type StoreChanges,
+  typedInto,
   unsavedPaths,
   unsentChange,
   type WorkingCopyStore,
@@ -1299,8 +1299,8 @@ function EditorWorkspace(props: {
           onSelect={open}
           onClose={onClose}
           onTabsFocusLost={focusFiles}
-          onEdit={(path, text) =>
-            setStore((current) => current && editFile(current, path, text), "typed")
+          onEdit={(path, text, origin) =>
+            setStore((current) => current && typedInto(current, path, text, origin), "typed")
           }
           languageServer={props.workingCopy.languageServer}
           onOpenFile={open}
@@ -1429,7 +1429,7 @@ function EditorPanel(props: {
   readonly onClose: (path: string) => void;
   /** Delete closed the last tab: the file list takes the focus. */
   readonly onTabsFocusLost: () => void;
-  readonly onEdit: (path: string, text: string) => void;
+  readonly onEdit: (path: string, text: string, origin?: object) => void;
   readonly languageServer: WorkingCopy["languageServer"];
   readonly onOpenFile: (path: string, at: CursorPosition) => void;
   readonly onRenamed: (renamedKeys: RenamedKeys) => void;

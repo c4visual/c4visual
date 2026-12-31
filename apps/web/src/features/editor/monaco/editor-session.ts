@@ -26,7 +26,8 @@ export interface EditorSessionOptions {
   readonly theme: Theme;
   readonly tokens: TokenReader;
   /** A file's text changed in the editor (typing, undo, paste). */
-  readonly onChange: (path: string, text: string) => void;
+  /** `origin`: the one `syncFiles` last had for the file, of the text the change was made in. */
+  readonly onChange: (path: string, text: string, origin: object | undefined) => void;
   readonly onCursor: (position: CursorPosition) => void;
 }
 
@@ -236,7 +237,7 @@ export function createEditorSession(
     models.set(path, model);
     listeners.set(
       path,
-      model.onDidChangeContent(() => options.onChange(path, model.getValue())),
+      model.onDidChangeContent(() => options.onChange(path, model.getValue(), taken.get(path))),
     );
   };
 

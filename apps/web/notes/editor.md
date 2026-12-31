@@ -285,7 +285,8 @@ the DSL path), as the designs' breadcrumb does.
 - **What is typed is never handed back** (#1074): each key goes to the working copy (`onEdit`), which React shows a moment later, on a slow computer many keys later. A text
   that comes back is then older than what stands in the editor. So every change of the working copy that nobody typed (loading, discard, a move, an update to a
   newer commit) marks its texts with an object of its own (`WorkingCopyStore.origins`, set by `setStore` through `withOrigins`), and `EditorSession.syncFiles` replaces a
-  text only for a new mark. `onEdit` alone passes `"typed"`. Comparing texts is not enough: a discard may lead to one that was typed before.
+  text only for a new mark. `onEdit` alone passes `"typed"`. It also names the mark of the text that was typed into: when a newer text has come in that very moment, the letters
+  went into the old one, and `typedInto` leaves them out instead of taking the newer text back. Undo brings them back. Comparing texts is not enough: a discard may lead to one that was typed before.
 - **Highlighting** (`monaco/c4v-highlighting.ts`): the generated Monarch grammar, post-processed:
   only declaration keywords get `keyword` (attribute keywords get `attribute`, text colour); the
   keywords that start a declaration and a statement (`system`, `role`, `site`, …) are a

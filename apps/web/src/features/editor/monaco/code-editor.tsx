@@ -85,7 +85,8 @@ export interface CodeEditorProps {
   readonly describedBy?: string;
   /** The UI language; Monaco's own texts take the language of the first load (`onReady`). */
   readonly locale: Locale;
-  readonly onChange: (path: string, text: string) => void;
+  /** `origin`: of the text it was typed into (`TextOrigins`). */
+  readonly onChange: (path: string, text: string, origin?: object) => void;
   readonly onCursor: (position: CursorPosition) => void;
   /** Monaco is shown; `locale` is the language of its own texts for the rest of the page. */
   readonly onReady: (info: { readonly locale: Locale }) => void;
@@ -231,8 +232,8 @@ export function CodeEditor(props: CodeEditorProps) {
         readOnlyMessage: current.readOnlyMessage,
         theme: themeRef.current,
         tokens: computedTokens(),
-        onChange: (path, text) => {
-          latest.current.onChange(path, text);
+        onChange: (path, text, origin) => {
+          latest.current.onChange(path, text, origin);
           tracking.refresh();
         },
         onCursor: (position) => {

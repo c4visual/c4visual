@@ -298,6 +298,21 @@ export function keepingTexts(
   };
 }
 
+/**
+ * {@link editFile} for what somebody typed. `origin`: the one of the text the editor showed then (`undefined`: not known). When another text has come from elsewhere
+ * since, the letters went into the old one: the store stays as it is, or they would take the newer text back without a word. The editor shows that one a moment
+ * later, as one edit, so undo brings the letters back.
+ */
+export function typedInto(
+  store: WorkingCopyStore,
+  path: string,
+  text: string,
+  origin: object | undefined,
+): WorkingCopyStore {
+  const isOutdated = origin !== undefined && store.origins?.get(path) !== origin;
+  return isOutdated ? store : editFile(store, path, text);
+}
+
 /** The store with `text` as the content of the existing file `path`; the same store otherwise. */
 export function editFile(store: WorkingCopyStore, path: string, text: string): WorkingCopyStore {
   const current = textAt(store, path);

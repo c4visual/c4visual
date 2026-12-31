@@ -790,6 +790,7 @@ describe("editor session", () => {
   function start() {
     const fake = fakeMonaco();
     const changes: [string, string][] = [];
+    const origins: (object | undefined)[] = [];
     const cursors: string[] = [];
     const element = document.createElement("div");
     const session = createEditorSession(fake.monaco, element, {
@@ -798,10 +799,13 @@ describe("editor session", () => {
       readOnlyMessage: "Read-only",
       theme: "light",
       tokens: tokens("light"),
-      onChange: (path, text) => changes.push([path, text]),
+      onChange: (path, text, origin) => {
+        changes.push([path, text]);
+        origins.push(origin);
+      },
       onCursor: ({ line, column }) => cursors.push(`${line}:${column}`),
     });
-    return { ...fake, session, changes, cursors, element };
+    return { ...fake, session, changes, origins, cursors, element };
   }
 
   test("starts with the theme from the tokens and the design's options", () => {
@@ -903,6 +907,17 @@ describe("editor session", () => {
       expect(model.value).toBe("ax");
       back("a", new Map([[path, {}]]));
       expect(model.value).toBe("a");
+    });
+
+    test("it says of each change which text it was made in, also of the one it takes itself", () => {
+      const { session, models, origins } = start();
+      const [loading, newer] = [{ is: "load" }, { is: "newer" }];
+      session.syncFiles(FILES, new Map([[path, loading]]));
+      const model = models.get(`c4visual:/${path}`) as FakeModel;
+      model.value = "a";
+      for (const listener of model.listeners) listener();
+      session.syncFiles(new Map([...FILES, [path, "theirs"]]), new Map([[path, newer]]));
+      expect(origins).toEqual([loading, newer]);
     });
 
     test("another file's text from elsewhere is taken while this one is typed in", () => {

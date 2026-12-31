@@ -66,6 +66,7 @@ import {
   pruneRenamedKeys,
   recordedMoves,
   recordRenamedKeys,
+  typedInto,
   unsavedPaths,
   type WorkingCopyStore,
   withChanges,
@@ -794,6 +795,25 @@ describe("where the texts come from (#1074)", () => {
       ["catalog/b.c4v", loading],
       ["catalog/c.c4v", move],
     ]);
+  });
+
+  test("what is typed on a text that has just been replaced does not take the newer one back", () => {
+    const [loading, newer] = [{ is: "load" }, { is: "newer commit" }];
+    const loaded = withOrigins(undefined, load(), loading) as WorkingCopyStore;
+    // A colleague's text comes in; the editor still shows the one before, and somebody types into that.
+    const updated = withOrigins(
+      loaded,
+      editFile(loaded, "catalog/a.c4v", "a, theirs"),
+      newer,
+    ) as WorkingCopyStore;
+    expect(typedInto(updated, "catalog/a.c4v", "ax", loading)).toBe(updated);
+    // Once the editor has it, typing goes on.
+    const typed = typedInto(updated, "catalog/a.c4v", "a, theirsx", newer);
+    expect(typed.files.get("catalog/a.c4v")).toBe("a, theirsx");
+    // Another file is not concerned.
+    expect(typedInto(updated, "catalog/b.c4v", "bx", loading).files.get("catalog/b.c4v")).toBe(
+      "bx",
+    );
   });
 
   test("another ref's texts are all from elsewhere, also equal ones; a store that stays the same stays the same", () => {
