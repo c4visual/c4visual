@@ -8,6 +8,8 @@
   channels (see [Not a write channel](#not-a-write-channel)); every channel still refuses a demo
   ref. Touches [ADR-0024](0024-api-tokens-and-git-access.md) (never cloned or pushed) and
   [ADR-0031](0031-push-mirror.md) (never mirrored) without changing their decisions.
+- **Updated:** 2026-12-31: the demo company comes in German or English (see
+  [Update 2026-12-31](#update-2026-12-31-the-demo-company-in-german-or-english-1027)).
 
 ## Context
 
@@ -32,7 +34,9 @@ company's refs to its git host, must never carry it.
 - **Loaded once, by an admin.** `POST /api/v1/admin/demo-refs` (admin, token scope `commit`,
   REST only) writes the layer's commits as the calling admin without moving any ref, then
   creates every demo ref in one create-only `git update-ref --stdin` transaction: all of them or
-  none. The commits carry the trailer `C4visual-Origin: upload`, as the same commits carry on an
+  none. The admin chooses German or English, and the demo keeps that language
+  ([Update 2026-12-31](#update-2026-12-31-the-demo-company-in-german-or-english-1027)).
+  The commits carry the trailer `C4visual-Origin: upload`, as the same commits carry on an
   empty install; each created ref is audited as a ref creation with the origin `ref` (old
   `null`, no paths), since it writes no company content. Before that it stores the pictures of the
   demo's documents (update below). A second load is refused (409
@@ -61,8 +65,8 @@ company's refs to its git host, must never carry it.
   ADR-0021's channels and takes none of those steps, for these reasons: its content is the
   image's fixed demo layer, never a user's change, and it lands only below `refs/demo/`, never on
   a company ref. The admin route (role admin, token scope `commit`, REST) stands in for
-  `authorizeChange`, as no path or department scope applies to a layer nobody chose. There is no
-  gate, because the layer is the one the empty-install load gates on its write paths and
+  `authorizeChange`, as no path or department scope applies to a layer that comes with
+  the image; the admin chooses only its language. There is no gate, because the layer is the one the empty-install load gates on its write paths and
   `packages/engine/test/demo-layer.ts` compiles in CI, so it never adds errors to anything. The
   one create-only `update-ref --stdin` transaction is its compare-and-swap: it creates all demo
   refs or none and never moves an existing ref. The origin trailer (`upload`) and the audit
@@ -99,6 +103,10 @@ the one thing the demo writes outside `refs/demo/*`:
 - When a later step of the load fails, they stay as unused pictures until an admin tidies up.
 
 A demo loaded by an earlier version has no documents and stays as it is.
+
+## Update 2026-12-31: the demo company in German or English (#1027)
+
+Since 0.6.7 the demo company comes in German or English: the admin who loads it chooses, and the read-only demo keeps that language.
 
 ## Alternatives considered
 
