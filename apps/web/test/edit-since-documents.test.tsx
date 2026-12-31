@@ -22,6 +22,9 @@ const FILES = new Map([
   }
   process lagern "Ware lagern" { step a "A" { manual } }
   process liefern "Ware liefern" { bpmn "liefern.bpmn" }
+  local system liste "Lagerliste" { category spreadsheet }
+  role lagerist "Lagerist" { uses liste }
+  role leitung "Lagerleitung" {}
   document scan "Ware scannen" {
     kind work_instruction
     file "anleitungen/scan.md"
@@ -44,10 +47,10 @@ afterAll(() => {
 });
 
 type World = Awaited<ReturnType<typeof twoPeople>>;
-async function open(world: World, page: string) {
+async function open(world: World, page: string, audience: "keyuser" | "expert" = "keyuser") {
   const app = await renderApp({
     ...{ url: `/r/main/${page}`, session: session({ role: "expert" }) },
-    ...{ preferences: { audience: "keyuser" as const }, workspace: world.workspace },
+    ...{ preferences: { audience }, workspace: world.workspace },
     ...{ refs: world.refs, routes: world.routes },
   });
   return app.user;
@@ -242,7 +245,7 @@ describe("deleting a process", () => {
       'process liefern "Ware liefern" { triggers lagern',
     );
     const user = await opened(world, "lagern");
-    await shown(() => screen.queryByText("Inzwischen nennen ihn auch: Ware liefern."));
+    await shown(() => screen.queryByText("Inzwischen hinzugekommene Verweise: Ware liefern."));
     expect(document.querySelector('[data-references="own"]')?.textContent).toContain(
       "Ware liefern",
     );
@@ -252,5 +255,100 @@ describe("deleting a process", () => {
       { op: "removeProcess", process: "process:lagern", removeReferences: true },
     ]);
     expect(world.text()).not.toContain("lagern");
+  });
+});
+
+describe("mapping a local element onto one of the catalog", () => {
+  const opened = async (world: World) => {
+    const user = await open(world, "review/local", "expert");
+    const row = await screen.findByRole("article", { name: "Lagerliste" });
+    await user.click(within(row).getByRole("button", { name: "Vorhandenem Element zuordnen" }));
+    return { user, dialog: within(await screen.findByRole("dialog")) };
+  };
+  const choose = async (user: User, dialog: Awaited<ReturnType<typeof opened>>["dialog"]) => {
+    await user.selectOptions(dialog.getByLabelText("Ziel"), "element:dms");
+    await previewSettled();
+  };
+  const map = async (user: User, dialog: Awaited<ReturnType<typeof opened>>["dialog"]) =>
+    user.click(
+      await shown(() =>
+        dialog
+          .queryAllByRole<HTMLButtonElement>("button", { name: "Zuordnen" })
+          .find((one) => !one.disabled),
+      ),
+    );
+  const LISTE = 'system liste "Lagerliste" { category spreadsheet }';
+
+  test("nobody has changed it: no note", async () => {
+    const world = await twoPeople(FILES);
+    const { user, dialog } = await opened(world);
+    await world.colleague('process lagern "Ware lagern"', 'process lagern "Ware einlagern"');
+    await choose(user, dialog);
+    expect(note()).toBe("");
+    await map(user, dialog);
+    await holds(() => world.sent.length === 1);
+    expect(world.text()).toContain("uses dms");
+  });
+
+  test("a colleague has described it, given it a module, and lets another role use it", async () => {
+    const world = await twoPeople(FILES);
+    const { user, dialog } = await opened(world);
+    await world.colleague(
+      LISTE,
+      'system liste "Lagerliste" { category spreadsheet description "Mit Sperrbestand" module sperre "Sperrbestand" }',
+    );
+    await world.colleague(
+      'role leitung "Lagerleitung" {}',
+      'role leitung "Lagerleitung" { uses liste }',
+    );
+    await choose(user, dialog);
+    await shown(noteBox);
+    for (const said of [
+      "Mit Sperrbestand",
+      "Inzwischen hinzugekommene Verweise: Lagerleitung.",
+      "Mit der lokalen Deklaration entfällt auch das.",
+    ])
+      expect(note()).toContain(said);
+    expect(note()).toMatch(/Neu · 1.*Sperrbestand/);
+    expect(document.querySelector('[data-reference^="role:lager.leitung"]')).not.toBeNull();
+    await map(user, dialog);
+    await holds(() => world.sent.length === 1);
+    expect(world.text()).not.toContain("liste");
+    expect(world.text().match(/uses dms/g)).toHaveLength(2);
+  });
+
+  test("the catalog element is another one by now: the plan is made on the newest, and nothing is said", async () => {
+    const world = await twoPeople(FILES);
+    const { user, dialog } = await opened(world);
+    await world.colleague('system dms "DMS" {}', 'system dms "Dokumente" { category dms }');
+    await choose(user, dialog);
+    expect(note()).toBe("");
+    await map(user, dialog);
+    await holds(() => world.sent.length === 1);
+    expect(world.text()).toContain('system dms "Dokumente" { category dms }');
+  });
+
+  test.each([
+    ["the catalog element", 'system dms "DMS" {}\n', ""],
+    ["the local one", `  local ${LISTE}\n  role lagerist "Lagerist" { uses liste }\n`, ""],
+  ])("%s is gone: refused, as before", async (_, from, to) => {
+    const world = await twoPeople(FILES);
+    const { user, dialog } = await opened(world);
+    await world.colleague(from, to);
+    await choose(user, dialog);
+    await shown(() => dialog.queryByText(/gibt es auf main nicht mehr/));
+    expect(dialog.getByRole<HTMLButtonElement>("button", { name: "Zuordnen" }).disabled).toBe(true);
+    expect(world.sent).toEqual([]);
+  });
+
+  test("described after the preview: refused, then said", async () => {
+    const world = await twoPeople(FILES);
+    const { user, dialog } = await opened(world);
+    await choose(user, dialog);
+    await world.colleague(LISTE, LISTE.replace(" }", ' description "Mit Sperrbestand" }'));
+    await map(user, dialog);
+    await shown(noteBox);
+    expect(note()).toContain("Mit Sperrbestand");
+    expect(world.sent).toEqual([]);
   });
 });

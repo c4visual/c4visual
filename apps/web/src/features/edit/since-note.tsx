@@ -9,6 +9,8 @@ export interface Since {
   readonly replaced: readonly Change[];
   /** What has changed of the elements the form deletes (`deleted-since.tsx`). */
   readonly element?: ReactNode;
+  /** The elements are not deleted but mapped onto another one, which takes some of their fields over. */
+  readonly isMapped?: boolean;
 }
 
 export const NOTHING_SINCE: Since = { replaced: [] };
@@ -39,7 +41,9 @@ export function SinceNote(props: {
       {element !== undefined && (
         <>
           {element}
-          <p className="m-0">{t("edit.since.deleted")}</p>
+          <p className="m-0">
+            {t(props.since.isMapped === true ? "edit.since.mapped" : "edit.since.deleted")}
+          </p>
         </>
       )}
     </ChangedNote>

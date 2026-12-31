@@ -3262,7 +3262,8 @@
     "since": {
       "deleted": "Deleting takes this away as well.",
       "diagram": "The diagram has been changed meanwhile.",
-      "references": "These name it as well by now: {{names}}.",
+      "mapped": "This goes with the local declaration. Only fields that fit the target move there.",
+      "references": "References added meanwhile: {{names}}.",
       "replaces": "Your change replaces it.",
       "text": "The text has been changed meanwhile.",
       "title": "Somebody has changed something here meanwhile"

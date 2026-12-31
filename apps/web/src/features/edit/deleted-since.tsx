@@ -25,21 +25,34 @@ export interface ElementsSince {
   readonly isText: boolean;
 }
 
-/** What has changed of `elements` since the form was opened: every field the model has. `undefined`: nothing. */
+/** The element or a part of it: a module of a system, a group or a field of an object. */
+const isPartOf = (key: ElementKey, whole: ElementKey): boolean =>
+  key === whole ||
+  key.startsWith(`${whole}.`) ||
+  // A field has a namespace of its own: `field:lager.liste.nr` of `data:lager.liste`.
+  (whole.startsWith("data:") && key.startsWith(`field:${whole.slice("data:".length)}.`));
+
+/** What has changed of `elements` and their parts since the form was opened: every field the model has. `undefined`: nothing. */
 export function elementsSince(
   { opened, now }: Pick<Newest, "opened" | "now">,
   elements: readonly ElementKey[],
 ): ElementsSince | undefined {
   if (elements.length === 0 || opened.commit === now.commit) return undefined;
   const all = diff(opened.model, now.model);
-  const mine = all.changed.filter(({ key }) => elements.includes(key));
-  if (mine.length === 0) return undefined;
+  const isMine = ({ key }: { readonly key: ElementKey }) =>
+    elements.some((element) => isPartOf(key, element));
+  const [mine, added, removed] = [
+    all.changed.filter(isMine),
+    all.added.filter(isMine),
+    all.removed.filter(isMine),
+  ];
+  if (mine.length + added.length + removed.length === 0) return undefined;
   // The model knows a text by its id, which says nothing to anybody.
   const changed = mine
     .map((one) => ({ ...one, fields: one.fields.filter(({ path }) => path[0] !== "content") }))
     .filter(({ fields }) => fields.length > 0);
   return {
-    changes: { ...all, added: [], removed: [], propertyScales: [], workspaceSettings: [], changed },
+    changes: { ...all, added, removed, propertyScales: [], workspaceSettings: [], changed },
     isText: mine.some(({ fields }) => fields.some(({ path }) => path[0] === "content")),
   };
 }
@@ -105,7 +118,9 @@ export function useDeletedSince(
     ...(isDrawn && isRead && before.data !== there.data ? [t("edit.since.diagram")] : []),
     ...(isOther && also.length > 0 ? [t("edit.since.references", { names: also.join(", ") })] : []),
   ];
-  const hasFields = since !== undefined && since.changes.changed.length > 0;
+  const hasFields =
+    since !== undefined &&
+    since.changes.changed.length + since.changes.added.length + since.changes.removed.length > 0;
   return {
     note:
       !hasFields && lines.length === 0 ? undefined : (

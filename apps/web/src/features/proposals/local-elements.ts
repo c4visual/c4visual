@@ -102,6 +102,23 @@ function referencedStrings(element: ModelElement): Set<string> {
   return new Set(elementReferences(element).map((reference) => reference.key));
 }
 
+/**
+ * Every element but `key` and its own parts whose fields refer to it or one of its parts, sorted by key. `strings`: what each element refers to, for a
+ * caller that asks for many keys.
+ */
+export function referencesTo(
+  model: CompanyModel,
+  key: ElementKey,
+  strings?: ReadonlyMap<string, ReadonlySet<string>>,
+): ModelElement[] {
+  return allElements(model).filter((other) => {
+    if (within(ownerOf(other), key)) return false;
+    for (const value of strings?.get(other.key) ?? referencedStrings(other))
+      if (within(value, key)) return true;
+    return false;
+  });
+}
+
 /** The declaring department: the LOC-001 param, else the element's provenance. */
 function departmentOf(diagnostic: Diagnostic, element: LocalElement): OrgKey | undefined {
   const param = diagnostic.params.department;
@@ -155,11 +172,7 @@ export function localReviewQueue(
   const items = new Map<string, LocalReviewItem>();
   for (const { element } of locals) {
     const key = element.key;
-    const references = elements.filter((other) => {
-      if (within(ownerOf(other), key)) return false;
-      for (const value of strings.get(other.key) ?? []) if (within(value, key)) return true;
-      return false;
-    });
+    const references = referencesTo(model, key, strings);
     const similar = diagnostics.find(
       (diagnostic) => diagnostic.code === SIMILAR_CODE && diagnostic.target === key,
     )?.params.catalogElement;
