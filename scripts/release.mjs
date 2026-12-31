@@ -83,6 +83,9 @@ export const DEMO_COMPANY_PATHS = ["examples/demo-company", "examples/demo-compa
 /** Their READMEs, which no install loads (`readDemoLayer` in apps/server): no public demo notices them. */
 const DEMO_READMES = DEMO_COMPANY_PATHS.map((path) => `:(exclude)${path}/README.md`);
 
+/** The texts of the demo company in other languages, each in a folder whose `todo.json` names what is not translated yet (#1027). */
+const DEMO_TRANSLATIONS = "examples/demo-company-layer/translations";
+
 /**
  * The CHANGELOG lint (#383): every release section above `[UPGRADE_NOTES_SINCE]`, and the
  * Unreleased section once it has entries, starts with valid upgrade notes. With
@@ -148,8 +151,16 @@ export function demoCompanyChangedSinceLastTag(cwd = ROOT) {
     execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
   const tag = lastReleaseTag(git, cwd);
   if (tag === undefined) return null;
-  const paths = [...DEMO_COMPANY_PATHS, ...DEMO_READMES];
-  return git("diff", "--name-only", tag, "HEAD", "--", ...paths).trim() !== "";
+  const changed = (...paths) =>
+    git("diff", "--name-only", tag, "HEAD", "--", ...paths).trim() !== "";
+  if (changed(...DEMO_COMPANY_PATHS, ...DEMO_READMES, `:(exclude)${DEMO_TRANSLATIONS}`))
+    return true;
+  // The texts of another language matter only where that release could load them: before it nobody holds them.
+  const offered = git("ls-tree", "--name-only", tag, `${DEMO_TRANSLATIONS}/`)
+    .split("\n")
+    .filter((folder) => folder !== "")
+    .filter((folder) => JSON.parse(git("show", `${tag}:${folder}/todo.json`)).length === 0);
+  return offered.length > 0 && changed(...offered);
 }
 
 /** The version of `cwd`'s root package.json while it has no `v*` tag (a release commit), else `null`. */

@@ -117,7 +117,7 @@ src/
   ai/           the interview assistant, the value stream reports and the drafts (below)
   areas/        areas.ts: readAreasOff, what the session and the lists of work leave out (ADR-0055); nothing is refused because of it
   branding/     logo.ts: logoTypeOf (an SVG or PNG logo by its content)
-  demo/         the demo company: demo-layer (readDemoLayer: the manifest, the example,
+  demo/         the demo company: demo-texts (the lists of its texts in another language, #1027), demo-exchange (worker-only: translateDemo), demo-layer (readDemoLayer: the manifest, the example,
                 parsePatch/applyPatch), demo-pictures (the pictures its documents name), load-demo (loadDemo, createDemoLoader),
                 public-demo-content (ADR-0037: publicDemoContent, requirePublicDemoContent)
   web/          spa.ts: the built web app (assets, app shell for deep links);

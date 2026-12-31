@@ -27,6 +27,9 @@ purpose ([README](skill-cases/README.md)). Not in the image, never loaded where 
   another source.
 - Content (names, descriptions) is German, like a real customer workspace (`tutorial/`
   excepted). Comments that explain DSL features are English.
+- **The demo company exists in English, too** (#1027), and German is its source: the lists in `demo-company-layer/translations/en/` hold the other texts, and the server exchanges them when it reads
+  the layer. Whoever changes a German text of `demo-company/` or `demo.json` changes its entry as well: `node scripts/demo-texts.mjs` names what is missing or left over
+  ([how](demo-company-layer/README.md#the-other-language)). A change of the German files makes every public demo start over with empty volumes, also one of a comment.
 - The workspace must always compile with exactly the diagnostics listed under "Expected diagnostics"
   in its README. Changing the example or the rules means updating that list in the same change.
 - Aim to use every construct of [docs/reference/language-specification.md](../docs/reference/language-specification.md) at least once. When

@@ -17,6 +17,7 @@ src/
   process-draft.ts     planProcessDraft, planProcessDiagram, validateProcessDraftResult and types
   process-diagram-description.ts internal derivation of existing DSL-only linear intent
   layout-findings.ts   layoutFindings, isOutsideLayout (internal): C4V-FILE-006, C4V-PR-008
+  exchange-texts.ts    exchangeTexts: a workspace with other words
   operation-summary.ts summarizeOperation: OperationSummary of an operation
   plan-hash.ts         planHashOf (public), sha256Hex (internal)
   index.ts

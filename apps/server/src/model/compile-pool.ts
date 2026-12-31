@@ -19,6 +19,7 @@ import type {
   ProcessKey,
 } from "@c4visual/model";
 import type { FileSet } from "@c4visual/workspace";
+import type { TranslateDemoFunction } from "../demo/demo-exchange.ts";
 import type { CompareDiagramPair, CompareDiagramsFunction } from "./compare-diagrams.ts";
 import type { DiagramBranchesFunction, DiagramNodesFunction } from "./diagram-nodes.ts";
 import type { ApplyOperationsFunction, CompileFunction } from "./model-service.ts";
@@ -70,6 +71,11 @@ export type WorkerRequest =
   | { readonly kind: "compareDiagrams"; readonly pairs: readonly CompareDiagramPair[] }
   | { readonly kind: "diagramNodes"; readonly xml: string }
   | { readonly kind: "diagramBranches"; readonly xml: string }
+  | {
+      readonly kind: "translateDemo";
+      readonly steps: Parameters<TranslateDemoFunction>[0];
+      readonly translation: Parameters<TranslateDemoFunction>[1];
+    }
   | { readonly kind: "compile"; readonly files: FileSet; readonly documents?: DocumentList }
   | {
       readonly kind: "apply";
@@ -180,6 +186,7 @@ export function serveCompiles(
   compareDiagrams?: CompareDiagramsFunction,
   diagramNodes?: DiagramNodesFunction,
   diagramBranches?: DiagramBranchesFunction,
+  translateDemo?: TranslateDemoFunction,
 ): void {
   const port = parentPort;
   if (port === null) throw new Error("serveCompiles() runs in a worker thread");
@@ -195,6 +202,10 @@ export function serveCompiles(
     if (request.kind === "diagramBranches") {
       if (diagramBranches === undefined) throw new Error("this worker does not read diagrams");
       return diagramBranches(request.xml);
+    }
+    if (request.kind === "translateDemo") {
+      if (translateDemo === undefined) throw new Error("this worker does not translate the demo");
+      return translateDemo(request.steps, request.translation);
     }
     if (request.kind === "compile") return compile(request.files, request.documents);
     if (request.kind === "interviewApply" || request.kind === "interviewReplay") {
@@ -484,6 +495,9 @@ export class CompilePool {
   /** The branches of one BPMN file, in the same way. */
   readonly diagramBranches: DiagramBranchesFunction = (xml) =>
     this.run({ kind: "diagramBranches", xml }) as ReturnType<DiagramBranchesFunction>;
+  /** The demo company with other texts (#1027), in the same way. */
+  readonly translateDemo: TranslateDemoFunction = (steps, translation) =>
+    this.run({ kind: "translateDemo", steps, translation }) as ReturnType<TranslateDemoFunction>;
   readonly applyOperations: ApplyOperationsFunction = (files, operations, options = {}) =>
     this.run({
       kind: "apply",
