@@ -61,7 +61,9 @@ export function changedFigures(
       left.delete(same);
     }
   }
-  const changed = old.filter((one) => (one.isRule || one.units.length > 0) && open.has(one));
+  const changed = old.filter(
+    (one) => (one.isRule || one.figures.length > 0 || one.units.length > 0) && open.has(one),
+  );
   if (changed.length > MOST) return undefined;
   // What the new text leaves open is no rule that took the place of another one.
   const places = placesOf(now, (one) => left.has(one) && !one.isOpen);
@@ -72,17 +74,25 @@ export function changedFigures(
     now.length,
   );
   const found = changed.flatMap((one): ChangedFigure[] => {
-    if (!one.isRule) {
-      // The head of a table holds no number; what counts is only the unit of a column.
+    if (one.units.length > 0) {
+      // Of the head of a table only the unit of a column counts; its rows speak for themselves.
       const head = headOf(one);
       if (head?.row === undefined || one.row === undefined) return [];
       const isSame = hasSameUnits(
         { row: one.row, units: one.units },
         { row: head.row, units: head.units },
       );
-      return isSame ? [] : [{ kind: "number", before: one.text, after: head.text }];
+      if (!isSame) return [{ kind: "number", before: one.text, after: head.text }];
     }
     const partner = partnerOf(one);
+    if (!one.isRule) {
+      // „Einmal täglich“ alone is no rule yet, but „zweimal täglich“ in its place is another one.
+      const isOther = partner?.figures.some(
+        (figure) => kindOfFigure(figure) === "time" && !one.figures.includes(figure),
+      );
+      if (one.figures.length === 0 || partner === undefined || !isOther) return [];
+      return [{ kind: "number", before: one.text, after: partner.text }];
+    }
     if (partner === undefined) return [{ kind: "missing", before: one.text }];
     const kind = hasAll(partner.figures, one.figures) ? "wording" : "number";
     // Moved beside an empty cell a value reads as before: then its column is named.
@@ -317,7 +327,7 @@ function sentencesOf(lines: readonly Parts[], isGerman: boolean): Sentence[] {
         const unit = headUnitOf(head);
         return unit === undefined ? [] : [{ column, unit }];
       });
-      isRule = said.figures.length > 0 || (isRule && HANGS_ON.test(text));
+      isRule = said.figures.some((one) => !ONCE.test(one)) || (isRule && HANGS_ON.test(text));
       return {
         ...{ ...said, text: text.replaceAll(CELL, "–"), isRule, isOpen, isHeading, units },
         isHead: cells?.isHead ?? false,
@@ -702,6 +712,8 @@ const placesOf = (all: readonly Sentence[], isFree: (one: Sentence) => boolean):
     ];
   });
 
+/** „einmal“, "once". */
+const ONCE = /^(?:[<>]=?)?1 time$/;
 /** `eur` of `>=5000 eur`; empty without a unit. */
 const kindOfFigure = (figure: string) => figure.split(" ")[1] ?? "";
 

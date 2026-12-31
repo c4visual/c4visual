@@ -164,6 +164,7 @@ describe("amounts in words", () => {
     ["Dreimal rühren.", "Viermal rühren."],
     ["Grease it twice a day.", "Grease it once a day."],
     ["Grease it once a day.", "Grease it twice a day."],
+    ["Grease it at least once a day.", "Grease it at most once a day."],
   ])("another one: „%s“ → „%s“", (before, after) => {
     expect(isShown(before, after)).toBe(true);
   });
@@ -190,6 +191,15 @@ describe("amounts in words", () => {
   test("one that is there no more, or one of many, is a change", () => {
     expect(isShown("1 Schraube lösen.", "Die Schraube lösen.")).toBe(true);
     expect(isShown("1 Schraube lösen.", "Schrauben lösen.")).toBe(true);
+  });
+
+  test("„einmal täglich“ alone is no rule: it is said only when it became another number", () => {
+    const before = "Die Pumpe höchstens einmal pro Woche schmieren.";
+    expect(found(before, "Die Pumpe und das Lager höchstens einmal pro Woche schmieren.")).toEqual(
+      [],
+    );
+    expect(found(before, "Etwas anderes.")).toEqual([]);
+    expect(found(before, before.replace("einmal", "dreimal"))).toHaveLength(1);
   });
 
   test.each([

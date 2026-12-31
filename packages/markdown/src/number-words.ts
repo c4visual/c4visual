@@ -49,6 +49,8 @@ export const WORDS: ReadonlyMap<string, string> = new Map(
   ].map(([word, value]) => [word, String(value)]),
 );
 
+/** Most sentences have none of these. */
+const SOME = /mal|half|halb|viertel|quarter|once|twice|thrice/;
 /** „noch einmal“ counts nothing, „einmal täglich“ and "once a day" do. */
 const ONCE =
   /(?<!\p{L}|noch )(?:einmal|once)(?= (?:(?:pro|je|täglich|wöchentlich|monatlich|jährlich|stündlich|am tag|in der woche|im (?:monat|quartal|jahr)|per|daily|weekly|monthly|yearly)|(?:an?|every|each) (?:minute|hour|shift|day|week|month|quarter|year))(?!\p{L}))/gu;
@@ -58,6 +60,7 @@ const ONCE =
  * and a quarter count only with their unit: „halb voll“ is no amount.
  */
 export function withDigits(text: string): string {
+  if (!SOME.test(text)) return text;
   const withUnit = (value: string) => (all: string, unit: string) =>
     unitNamed(unit) === undefined ? all : `${value} ${unit}`;
   const andHalf = (all: string, word: string) => {
