@@ -9,6 +9,10 @@ department.
 In the demo company Muster Antriebstechnik, Controlling owns most KPIs and the monthly management
 report Monatsbericht Geschäftsführung; Vertrieb, Einkauf and Service own the others.
 
+The pictures and examples on this page come from the demo company in German. In the English one
+Nettoumsatz is called Net sales, the Monatsbericht Geschäftsführung Monthly management report, and Vertrieb Sales; IDs and tables
+are the same.
+
 ## Find a KPI
 
 The page has the tabs **KPIs** and **Reports** in every mode. Once IT has described the database

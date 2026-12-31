@@ -75,7 +75,8 @@ Set another port for both commands, for example `C4V_HTTP_PORT=3100` (PowerShell
 1. Open <http://127.0.0.1:3000>. If the page does not load yet, the server is still starting:
    `docker compose -f compose.quickstart.yaml ps` shows `healthy` after a few seconds.
 2. Sign in as `admin` with the password from the log.
-3. The landscape is empty. Press **Load the demo company** under its text and confirm.
+3. The landscape is empty. Press **Load the demo company** under its text, choose **English** or **German** and confirm. The names,
+   processes and instructions are then in this language, and it cannot be changed later. This page names things as the English one does.
 
 A few seconds later the landscape shows Muster Antriebstechnik, a fictional maker of gearboxes,
 geared motors and servo drives with about 600 employees: 20 departments along lead-to-cash, 79
@@ -96,7 +97,7 @@ one ready login per role:
 
 Open a private window, or another browser, and sign in with a user name and its password from
 `docker compose -f compose.quickstart.yaml logs quickstart`. As `vertrieb`, **My area** shows
-Vertrieb, and a change Julia proposes there waits for `expert` or `admin` under **Review**. As
+Sales, and a change Julia proposes there waits for `expert` or `admin` under **Review**. As
 `management`, Dr. Klaus Richter reads every view but proposes nothing.
 
 - The logins come with the demo company: loading it creates them as its last step, ready to use.
@@ -119,7 +120,7 @@ Vertrieb, and a change Julia proposes there waits for `expert` or `admin` under 
   changes** on the landscape: what the scenario adds, changes and removes.
 - *A process.* **Processes**, then Order-to-Cash: the BPMN diagram with the systems and data of each
   step, across six departments.
-- *An instruction.* **Instructions**, then Bestellung anlegen: the text with its picture, who took it over and the step it
+- *An instruction.* **Instructions**, then Create a purchase order: the text with its picture, who took it over and the step it
   belongs to. **Print** adds a QR code; on your company's server it opens the version valid that day.
 - *What others wrote.* <kbd>Ctrl K</kbd>, then ERP: under **Knowledge** its page has the company's own guide and below it, marked **From the vendor**, the
   wiki of an invented vendor.

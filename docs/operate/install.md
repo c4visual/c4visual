@@ -252,7 +252,7 @@ Registry; [building it from source](#build-the-image-from-source) instead is pos
        `catalog/organization.c4v` with `company <id> "<Name>" { }`, then save.
    - **The demo company, for a test install:** „Beispielunternehmen laden“ under the text of the
      empty landscape loads Muster Antriebstechnik onto `main`, with the snapshot
-     `snapshot/ist-2026-q3` and the scenario `scenario/soll-2027`. Only admins see the button,
+     `snapshot/ist-2026-q3` and the scenario `scenario/soll-2027`, in English or in German ([which one](demo.md#english-or-german)). Only admins see the button,
      and only while the repository has no branch or tag; it is refused while a
      [push mirror](git-and-mirror.md#push-mirror) is configured, since the mirror would publish
      the demo to your git host. The demo commits stay in the history for good: there is no
