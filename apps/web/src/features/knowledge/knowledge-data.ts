@@ -511,6 +511,8 @@ export function useKnowledgeWrites() {
       readonly state: KnowledgeStateResponse;
       /** Asked again when the site names another licence. */
       readonly basis?: Pick<KnowledgeAnswers, "basis" | "text"> | undefined;
+      /** The one of the source that stood there then. */
+      readonly seenBasis?: KnowledgeSeenAnswers["basis"] | undefined;
     }) =>
       callApi(ROUTES.useKnowledgeState, {
         params: { id: input.source },
@@ -521,6 +523,7 @@ export function useKnowledgeWrites() {
           // Those the question was asked with: the server uses nothing when others would hold by now.
           ...(input.state.answers === null ? {} : { answers: input.state.answers }),
           ...(input.basis === undefined ? {} : { basis: input.basis }),
+          ...(input.seenBasis === undefined ? {} : { seenBasis: input.seenBasis }),
         },
       }),
     onSettled: onWaitingSettled,

@@ -2,7 +2,7 @@
 import type { KnowledgeSource, KnowledgeUpdates } from "@c4visual/api-contract";
 import { type CompileResult, compile } from "@c4visual/engine";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
-import { beforeAll, expect, test } from "vitest";
+import { beforeAll, describe, expect, test } from "vitest";
 import { type ApiRequest, apiErrorResponse, json, REFS, renderApp, session } from "./helpers";
 import { queriesSettled } from "./settle";
 
@@ -54,6 +54,8 @@ function server(options: {
   readonly later?: Partial<KnowledgeUpdates>;
   /** The state its details are about; without it the one on the card. */
   readonly state?: () => object;
+  /** The basis of the source by now; the use is refused as the server refuses it (#1018). */
+  readonly basis?: () => { readonly basis: string; readonly text: string } | null;
 }) {
   let updates = { ...UPDATES, ...options.updates };
   const asked: { method: string; url: string; body: unknown }[] = [];
@@ -64,8 +66,15 @@ function server(options: {
   };
   const routes = ({ method, url, body }: ApiRequest): Response | undefined => {
     if (!url.startsWith("/api/v1/knowledge/sources")) return undefined;
-    if (method === "GET" && url.includes("?"))
-      return json(200, { sources: [source(options.prepared === true)], container });
+    const now = options.basis?.();
+    if (method === "GET" && url.includes("?")) {
+      const one = source(options.prepared === true);
+      if (now !== undefined && one.details?.maintenance)
+        Object.assign(one.details.maintenance, {
+          basis: now && { ...now, by: "Max Muster", at: AT },
+        });
+      return json(200, { sources: [one], container });
+    }
     const path = url.replace(`/api/v1/knowledge/sources/${ID}`, "");
     if (method !== "GET") asked.push({ method, url: path, body });
     if (path === "/site")
@@ -76,7 +85,15 @@ function server(options: {
         ...{ pages: 103, report, dictionary: null, live: LIVE, answers: null },
         ...options.state?.(),
       });
-    if (path === "/state/use") return json(200, source(false));
+    if (path === "/state/use") {
+      const { basis, seenBasis } = body as { basis?: object; seenBasis?: object | null };
+      const isOther = [basis, seenBasis].every(
+        (one) => JSON.stringify(one) !== JSON.stringify(now),
+      );
+      return now !== undefined && isOther
+        ? apiErrorResponse(409, "knowledge_answers_changed")
+        : json(200, source(false));
+    }
     if (path === "/updates/start" && options.refused !== undefined)
       return apiErrorResponse(409, options.refused);
     if (path === "/updates" && method === "PUT")
@@ -316,4 +333,101 @@ test("an answer from while the pages were still read is not the last word on the
 test("a server before 0.6.7 does not say which state its reasons are about, and the state is used as before", async () => {
   const { region } = await open(server({ prepared: true, updates: { held: null } }));
   await within(region).findByRole("button", { name: "Neuen Stand verwenden" });
+});
+
+describe("somebody else gives a basis while one is being typed for another licence (#1018)", () => {
+  const SEEN = { basis: "licence", text: "CC BY" };
+  const THEIRS = { basis: "contract", text: "Vertrag <12>" };
+  const CHANGED =
+    "Inzwischen geändert: Grundlage der Kopie, vorher Lizenz (CC BY), jetzt Vertrag (Vertrag <12>).";
+  const REPLACES = "Was Sie hier als Grundlage angeben, ersetzt die jetzige.";
+  async function typing() {
+    let now: typeof SEEN | null = SEEN;
+    /** What holds for the next request only. */
+    let once: typeof SEEN | undefined;
+    const api = server({
+      ...{ prepared: true, updates: { open: STATE, held: LICENCE_HOLD } },
+      basis: () => {
+        const holds = once ?? now;
+        once = undefined;
+        return holds;
+      },
+    });
+    const { user, region, queryClient } = await open(api);
+    await user.click(await within(region).findByRole("button", { name: "Neuen Stand verwenden" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    const type = async (basis: string, text: string) => {
+      await user.selectOptions(dialog.getByRole("combobox"), basis);
+      await user.click(dialog.getByRole("textbox"));
+      await user.paste(text);
+    };
+    const use = dialog.getByRole<HTMLButtonElement>("button", { name: "Neuen Stand verwenden" });
+    const lines = () =>
+      [...(dialog.queryByRole("alert")?.querySelectorAll("p") ?? [])].map((p) => p.textContent);
+    const give = (basis: typeof now) => {
+      now = basis;
+    };
+    const giveOnce = (basis: typeof SEEN) => {
+      once = basis;
+    };
+    return { api, user, queryClient, dialog, type, use, lines, give, giveOnce };
+  }
+
+  test("it is refused, says from what to what, keeps what was typed, and a second click confirms nothing", async () => {
+    const { api, user, dialog, type, use, lines, give } = await typing();
+    // Typed again as it was: an answer, and not one that nobody has touched.
+    await type("licence", "CC BY");
+    give(THEIRS);
+    await user.dblClick(use);
+    await waitFor(() => expect(lines()).toEqual(["Noch nicht verwendet", CHANGED, REPLACES]));
+    expect(document.activeElement?.contains(dialog.getByRole("alert"))).toBe(true);
+    await user.click(use);
+    expect(use.disabled).toBe(true);
+    // The second half may leave before the first is answered: also with what was seen then, so it confirms nothing either.
+    const sawTheirs = () =>
+      api.asked.filter(({ body }) => JSON.stringify(body).includes(THEIRS.text));
+    expect(api.asked[0]?.body).toMatchObject({ basis: SEEN, seenBasis: SEEN });
+    expect(sawTheirs()).toEqual([]);
+    expect(dialog.getByRole<HTMLSelectElement>("combobox").value).toBe("licence");
+    expect(dialog.getByRole<HTMLTextAreaElement>("textbox").value).toBe("CC BY");
+    await waitFor(() => expect(use.disabled).toBe(false), { timeout: 2000 });
+    await user.click(use);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(sawTheirs()).toMatchObject([{ body: { basis: SEEN, seenBasis: THEIRS } }]);
+  });
+
+  test("a list that is loaded again meanwhile says it at once, and leaves the focus with whoever types", async () => {
+    const { api, user, queryClient, dialog, type, use, lines, give } = await typing();
+    await type("consent", "Mail vom 1. März");
+    give(null);
+    await queryClient.invalidateQueries();
+    await waitFor(() =>
+      expect(lines()[1]).toBe(
+        "Inzwischen geändert: Grundlage der Kopie, vorher Lizenz (CC BY), jetzt Noch nicht beantwortet.",
+      ),
+    );
+    expect(document.activeElement).toBe(dialog.getByRole("textbox"));
+    expect(use.disabled).toBe(true);
+    await waitFor(() => expect(use.disabled).toBe(false), { timeout: 2000 });
+    await user.click(use);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(api.asked[0]?.body).toMatchObject({ seenBasis: null });
+  });
+
+  test("what was seen holds again by the time the page looks: it says that, and is asked once more", async () => {
+    const { api, user, type, use, lines, giveOnce } = await typing();
+    await type("consent", "Mail vom 1. März");
+    giveOnce(THEIRS);
+    await user.click(use);
+    await waitFor(() =>
+      expect(lines()).toEqual([
+        "Noch nicht verwendet",
+        `Jemand hatte inzwischen etwas geändert. Jetzt gilt wieder, was Sie gesehen haben. ${REPLACES}`,
+      ]),
+    );
+    await waitFor(() => expect(use.disabled).toBe(false), { timeout: 2000 });
+    await user.click(use);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(api.asked[1]?.body).toMatchObject({ seenBasis: SEEN });
+  });
 });

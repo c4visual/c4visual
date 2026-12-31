@@ -942,6 +942,8 @@ export class KnowledgeEntrance {
         );
       // Nobody was asked, so the person looked at something else: of files the source would say this one, and the confirmation another (#1000).
       if (!asksForBasis && seen.basis !== undefined) throw changed();
+      if (seen.basis !== undefined)
+        requireSeen(answersNow(source), { basis: seen.seenBasis }, seen.basis);
       const answered = {
         ...answersOf(state, source),
         ...(seen.basis === undefined
