@@ -5,6 +5,7 @@ import {
   ASK_PAUSES_MS,
   callApi,
   isClientError,
+  isOutcomeUnknown,
   MOST_RUNNING,
 } from "../src/lib/api";
 import { createQueryClient } from "../src/lib/query-client";
@@ -172,6 +173,84 @@ describe("a save whose answer gets lost (#939)", () => {
     await vi.runAllTimersAsync();
     expect(await result).toBe("came in");
     expect(sent).toBe(2);
+  });
+
+  test("a save that rightly answers without a body is not asked for; with another success it is (#1004)", async () => {
+    const refuse = async (first: () => Response) => {
+      const answers = [first, () => json(200, { state: "ended", status: 204 })];
+      const methods: string[] = [];
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (_url: string, init: RequestInit) => {
+          methods.push(init.method as string);
+          return answers[Math.min(methods.length, 2) - 1]?.();
+        }),
+      );
+      const result = callApi(ROUTES.refuseKnowledgeState, {
+        params: { id: "00000000-0000-4000-8000-000000000001" },
+        body: { state: "00000000-0000-4000-8000-000000000002" },
+      });
+      await vi.runAllTimersAsync();
+      expect(await result).toBeUndefined();
+      return methods;
+    };
+    expect(await refuse(() => new Response(null, { status: 204 }))).toEqual(["POST"]);
+    expect(await refuse(() => json(200, { hello: "proxy" }))).toEqual(["POST", "GET"]);
+  });
+
+  /** Successes that a proxy may give, or a server that was updated while the page was open. */
+  const UNUSABLE = [
+    ["JSON of another form", () => json(200, {})],
+    ["an empty success", () => new Response(null, { status: 204 })],
+    ["an empty list", () => json(200, [])],
+    ["null", () => json(200, null)],
+    ["another success status and form", () => json(201, { ok: true })],
+  ] as const;
+
+  test.each(UNUSABLE)(
+    "%s in place of the answer: the page asks how it ended (#1004)",
+    async (_, odd) => {
+      const { result, requests } = await save(odd, ended(200, COMMITTED));
+      expect(result).toEqual(COMMITTED);
+      expect(requests.map((one) => one.method)).toEqual(["POST", "GET"]);
+      // The save's own refusal is told as such.
+      const refused = await save(odd, ended(409, { code: "ref_changed", message: "moved" }));
+      expect(refused.result).toMatchObject({ code: "ref_changed", status: 409 });
+    },
+  );
+
+  test.each(UNUSABLE)(
+    "%s also in place of how it ended: nobody knows, and it was sent once (#1004)",
+    async (_, odd) => {
+      // The proxy answers every question, or the server keeps an answer of the other form.
+      const proxy = await save(odd);
+      const answer = odd();
+      const body = answer.status === 204 ? undefined : await answer.json();
+      const server = await save(odd, ended(answer.status === 204 ? 200 : answer.status, body));
+      for (const { result, requests } of [proxy, server]) {
+        expect(result).toMatchObject({ code: "outcome_unknown" });
+        expect(isOutcomeUnknown(result)).toBe(true);
+        expect(requests.filter((one) => one.method === "POST")).toHaveLength(1);
+      }
+    },
+  );
+
+  test("the question itself answered by a proxy is asked again (#1004)", async () => {
+    const { result, requests } = await save(torn, () => json(200, {}), ended(200, COMMITTED));
+    expect(result).toEqual(COMMITTED);
+    expect(requests.map((one) => one.method)).toEqual(["POST", "GET", "GET"]);
+  });
+
+  test("a refusal without the words of the server says nothing better either", async () => {
+    const { result } = await save(torn, ended(500, { oops: true }));
+    expect(result).toMatchObject({ code: "outcome_unknown" });
+  });
+
+  test("a read that brings something else stays what it was, and is not asked for", async () => {
+    const fetchMock = stubFetch(json(200, {}));
+    const error = await failure(callApi(ROUTES.refs));
+    expect(error).toMatchObject({ code: "invalid_response", status: 200, answerLost: false });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   test("a refusal that got lost is the save's own refusal", async () => {
