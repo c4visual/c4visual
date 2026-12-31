@@ -1,4 +1,17 @@
 import { ownNumbers } from "./heading-numbers";
+import { WORDS, withDigits } from "./number-words";
+import {
+  type Cell,
+  type HeadUnit,
+  hasSameUnits,
+  headUnitOf,
+  isMoved,
+  type Row,
+  rowOf,
+  shownRow,
+  type Table,
+  tableOf,
+} from "./table-rows";
 import type { Block, Inline } from "./tree";
 import { markCases, unitNamed } from "./units";
 
@@ -28,7 +41,8 @@ export function changedFigures(
   before: readonly Block[],
   after: readonly Block[],
 ): ChangedFigure[] | undefined {
-  const [oldLines, newLines] = [linesOf(before), linesOf(after)];
+  const tables = new Map<string, Table>();
+  const [oldLines, newLines] = [linesOf(before, tables), linesOf(after, tables)];
   const isGerman = readsGerman([...oldLines, ...newLines]);
   const [oldParts, newParts] = [partsOfAll(oldLines), partsOfAll(newLines)];
   if (oldParts === undefined || newParts === undefined) return undefined;
@@ -36,7 +50,7 @@ export function changedFigures(
   // Each sentence of the new text stands for one of the old: of two copies one may be gone.
   const left = new Set(now);
   const open = new Set(old);
-  for (const key of ["exact", "loose"] as const) {
+  for (const key of ["exact", "loose", "ones"] as const) {
     const takeFrom = new Map<string, ReturnType<typeof copiesOf>>();
     for (const [words, all] of Map.groupBy(left, (one) => one[key]))
       takeFrom.set(words, copiesOf(all));
@@ -47,16 +61,34 @@ export function changedFigures(
       left.delete(same);
     }
   }
-  const changed = old.filter((one) => one.isRule && open.has(one));
+  const changed = old.filter((one) => (one.isRule || one.units.length > 0) && open.has(one));
   if (changed.length > MOST) return undefined;
   // What the new text leaves open is no rule that took the place of another one.
   const places = placesOf(now, (one) => left.has(one) && !one.isOpen);
   const partnerOf = partners(places, now.length);
-  const found = changed.map((one): ChangedFigure => {
+  const heads = placesOf(now, (one) => left.has(one) && one.isHead);
+  const headOf = partners(
+    heads.filter((one) => !one.isPair),
+    now.length,
+  );
+  const found = changed.flatMap((one): ChangedFigure[] => {
+    if (!one.isRule) {
+      // The head of a table holds no number; what counts is only the unit of a column.
+      const head = headOf(one);
+      if (head?.row === undefined || one.row === undefined) return [];
+      const isSame = hasSameUnits(
+        { row: one.row, units: one.units },
+        { row: head.row, units: head.units },
+      );
+      return isSame ? [] : [{ kind: "number", before: one.text, after: head.text }];
+    }
     const partner = partnerOf(one);
-    if (partner === undefined) return { kind: "missing", before: one.text };
+    if (partner === undefined) return [{ kind: "missing", before: one.text }];
     const kind = hasAll(partner.figures, one.figures) ? "wording" : "number";
-    return { kind, before: one.text, after: partner.text };
+    // Moved beside an empty cell a value reads as before: then its column is named.
+    return one.text === partner.text && one.row !== undefined && partner.row !== undefined
+      ? [{ kind, before: shownRow(one.row), after: shownRow(partner.row) }]
+      : [{ kind, before: one.text, after: partner.text }];
   });
   return KINDS.flatMap((kind) => found.filter((one) => one.kind === kind));
 }
@@ -65,22 +97,29 @@ export function changedFigures(
 const MOST_WAYS = 50;
 
 /**
- * Takes for a sentence the first one of `all`, which have its words, whose places did not change sides. Those of one way stand in a row of their own: a long text of one sentence is
- * looked through once and not once for each copy (#1012).
+ * Takes for a sentence the first one of `all`, which have its words, whose places did not change sides and whose cells stand in their columns. Those of one way stand in a row of their
+ * own: a long text of one sentence is looked through once and not once for each copy (#1012).
  */
 function copiesOf(all: readonly Sentence[]) {
-  const rows = Map.groupBy(all.entries(), ([, one]) => wayName(one.way));
-  const queues = [...rows.values()].slice(0, MOST_WAYS).map((row) => ({ row, next: 0 }));
+  const queues = new Map(
+    [...Map.groupBy(all.entries(), ([, one]) => wayName(one))].map(([name, row]) => [
+      name,
+      { row, next: 0 },
+    ]),
+  );
+  const some = [...queues.values()].slice(0, MOST_WAYS);
   const without = new Set<string>();
-  return ({ way }: Sentence): Sentence | undefined => {
-    const name = wayName(way);
+  return (one: Sentence): Sentence | undefined => {
+    const name = wayName(one);
     if (without.has(name)) return undefined;
-    let first: (typeof queues)[number] | undefined;
-    for (const queue of queues) {
+    const own = queues.get(name);
+    let first: typeof own;
+    for (const queue of own === undefined ? some : [own, ...some]) {
       const head = queue.row[queue.next];
-      if (head === undefined || isOtherWay(way, head[1].way)) continue;
+      if (head === undefined) continue;
       const best = first?.row[first.next];
-      if (best === undefined || head[0] < best[0]) first = queue;
+      if (best !== undefined && head[0] >= best[0]) continue;
+      if (!isOtherWay(one.way, head[1].way) && !isMoved(one.row, head[1].row)) first = queue;
     }
     // Nothing is put back, so the next one of this way finds none either.
     if (first === undefined) without.add(name);
@@ -102,17 +141,31 @@ interface Sentence {
   readonly exact: string;
   /** The same but for articles, endings and the order of the words in each of its parts. */
   readonly loose: string;
+  /** As `loose`, but with „eine“ as the number one: „Eine Schraube“ is „1 Schraube“, „die Schraube“ is not. */
+  readonly ones: string;
   readonly way: Way | undefined;
+  /** Of a row of a table: which cell stands in which column. */
+  readonly row: Row | undefined;
+  /** Of the head of a table: the unit of each column that has one. */
+  readonly units: readonly HeadUnit[];
   /** It holds a number, or hangs on the sentence before it that does. */
   readonly isRule: boolean;
   /** It leaves something open: „Offen: …“. */
   readonly isOpen: boolean;
   readonly isHeading: boolean;
+  /** Of the head of a table. */
+  readonly isHead: boolean;
 }
 
 interface Line {
   readonly text: string;
   readonly isHeading: boolean;
+  /** Of a row: its table, and the columns of the cells that are not empty. */
+  readonly cells?: {
+    readonly table: Table;
+    readonly columns: readonly number[];
+    readonly isHead: boolean;
+  };
 }
 
 /** The text of a line; a new line inside a text is only where the file wraps. */
@@ -129,8 +182,8 @@ const plain = (nodes: readonly Inline[]): string =>
 const CELL = "\uE000";
 
 /** The lines of a text, the headings without their own numbers. */
-function linesOf(blocks: readonly Block[]): Line[] {
-  const lines = allLinesOf(blocks);
+function linesOf(blocks: readonly Block[], tables: Map<string, Table>): Line[] {
+  const lines = allLinesOf(blocks, tables);
   const numbers = ownNumbers(lines.flatMap(({ text, isHeading }) => (isHeading ? [text] : [])));
   let at = 0;
   return lines.map((line) =>
@@ -139,7 +192,7 @@ function linesOf(blocks: readonly Block[]): Line[] {
 }
 
 /** A row of a table is one line, since a cell alone says nothing. */
-function allLinesOf(blocks: readonly Block[]): Line[] {
+function allLinesOf(blocks: readonly Block[], tables: Map<string, Table>): Line[] {
   const lines = (all: readonly string[]) => all.map((text) => ({ text, isHeading: false }));
   return blocks.flatMap((block): Line[] => {
     switch (block.kind) {
@@ -148,18 +201,20 @@ function allLinesOf(blocks: readonly Block[]): Line[] {
       case "paragraph":
         return lines(plain(block.children).split("\n"));
       case "list":
-        return block.items.flatMap((item) => allLinesOf(item.blocks));
+        return block.items.flatMap((item) => allLinesOf(item.blocks, tables));
       case "quote":
-        return allLinesOf(block.blocks);
-      case "table":
-        return lines(
-          [block.head, ...block.rows].map((row) =>
-            row
-              .map((cell) => plain(cell).replace(/\s+/g, " ").trim())
-              .filter((cell) => cell !== "")
-              .join(` ${CELL} `),
-          ),
+        return allLinesOf(block.blocks, tables);
+      case "table": {
+        const [head = [], ...rows] = [block.head, ...block.rows].map((row) =>
+          row.map((cell) => plain(cell).replace(/\s+/g, " ").trim()),
         );
+        const table = tableOf(head, tables);
+        return [head, ...rows].map((row, at) => {
+          const columns = [...row.keys()].filter((column) => row[column] !== "");
+          const text = columns.map((column) => row[column]).join(` ${CELL} `);
+          return { text, isHeading: false, cells: { table, columns, isHead: at === 0 } };
+        });
+      }
       case "code":
         return lines(block.text.split("\n"));
       default:
@@ -221,29 +276,62 @@ function partsOfAll(lines: readonly Line[]): Parts[] | undefined {
   return all;
 }
 
+/** The parts of a sentence, each with its words in one order. */
+const partsSorted = (clauses: readonly (readonly string[])[], hasOnes = false) =>
+  clauses
+    .map((clause) => {
+      const content = clause
+        .filter((word) => !SMALL.has(word) || (hasOnes && ONE.has(word)))
+        .map((word) => (hasOnes && ONE.has(word) ? "1" : stemOf(word)));
+      // „5.000 … Leitung, 50.000 … Geschäftsführung“: with two amounts of one kind their order says which belongs to what.
+      return hasTwoOfAKind(content) ? content.join(" ") : content.sort().join(" ");
+    })
+    // Which part stands first does not matter, but what stands in which part does: „A schließen und B öffnen“.
+    .sort()
+    .join(" | ");
+
 function sentencesOf(lines: readonly Parts[], isGerman: boolean): Sentence[] {
-  const all = lines.flatMap(({ text: line, isHeading, parts: own }) => {
+  const all = lines.flatMap(({ text: line, isHeading, parts: own, cells }) => {
     const isOpen = OPEN.test(line);
     let isRule = false;
+    // The cells of the row before this sentence: one can end in the middle of a row.
+    let before = 0;
     return own.map((text, at) => {
       const begin = isHeading && at === 0 ? text.replace(HEADING_MINUS, "-") : text;
-      const said = read(begin, isGerman);
+      const pieces = (cells === undefined ? [begin] : begin.split(CELL)).map((piece, index) => ({
+        text: piece.trim(),
+        // What stands before a dash says whether it is a minus.
+        ...read(index === 0 ? piece : CELL + piece, isGerman),
+      }));
+      const said = {
+        clauses: pieces.flatMap((piece) => piece.clauses),
+        figures: pieces.flatMap((piece) => piece.figures),
+      };
+      const inRow = pieces.flatMap((piece, index): Cell[] => {
+        const column = cells?.columns[before + index];
+        if (column === undefined || piece.text === "") return [];
+        return [{ column, text: piece.text, key: partsSorted(piece.clauses) }];
+      });
+      before += pieces.length - 1;
+      const units = (cells?.isHead ? inRow : []).flatMap(({ column, text: head }): HeadUnit[] => {
+        const unit = headUnitOf(head);
+        return unit === undefined ? [] : [{ column, unit }];
+      });
       isRule = said.figures.length > 0 || (isRule && HANGS_ON.test(text));
-      return { ...said, text: text.replaceAll(CELL, "–"), isRule, isOpen, isHeading };
+      return {
+        ...{ ...said, text: text.replaceAll(CELL, "–"), isRule, isOpen, isHeading, units },
+        isHead: cells?.isHead ?? false,
+        row: cells === undefined ? undefined : rowOf(cells.table, inRow),
+      };
     });
   });
   return all.map(({ clauses, ...one }, at) => {
     const words = clauses.flat();
-    const parts = clauses.map((clause) => {
-      const content = clause.filter((word) => !SMALL.has(word)).map(stemOf);
-      // „5.000 … Leitung, 50.000 … Geschäftsführung“: with two amounts of one kind their order says which belongs to what.
-      return hasTwoOfAKind(content) ? content.join(" ") : content.sort().join(" ");
-    });
+    const loose = partsSorted(clauses);
     return {
-      ...{ ...one, at: at / all.length, exact: words.join(" ") },
+      ...{ ...one, at: at / all.length, exact: words.join(" "), loose },
       words: words.filter((word) => !SMALL.has(word)).map(stemOf),
-      // Which part stands first does not matter, but what stands in which part does: „A schließen und B öffnen“.
-      loose: parts.sort().join(" | "),
+      ones: words.some((word) => ONE.has(word)) ? partsSorted(clauses, true) : loose,
       way: wayOf(clauses),
     };
   });
@@ -285,10 +373,13 @@ function wayOf(clauses: readonly (readonly string[])[]): Way | undefined {
   return way.source[0].size === 0 || way.target[0].size === 0 ? undefined : way;
 }
 
-const wayName = (way: Way | undefined) =>
-  way === undefined
-    ? ""
-    : [...way.source, ...way.target].map((places) => [...places].sort().join(",")).join("|");
+const wayName = ({ way, row }: Sentence) =>
+  [
+    ...(way === undefined ? [] : [...way.source, ...way.target]).map((places) =>
+      [...places].sort().join(","),
+    ),
+    ...(row === undefined ? [] : [row.name]),
+  ].join("|");
 
 /**
  * With the same words, whether two places changed sides: „aus Tank Rot in Tank Blau“ and „aus Tank Blau in Tank Rot“. One must have gone from „aus“ to „in“ and another one back: a
@@ -336,29 +427,6 @@ const MONEY = new Set(["eur", "usd", "chf", "gbp"]);
 const ONE_OF = new Set("sec minute hour day workday week month year person signature".split(" "));
 const ONE = new Set("ein eine einen einem einer eines one".split(" "));
 
-const WORDS = new Map(
-  [
-    "zwei drei vier fünf sechs sieben acht neun zehn elf zwölf",
-    "two three four five six seven eight nine ten eleven twelve",
-  ]
-    .flatMap((all) => all.split(" ").map((word, at) => [word, String(at + 2)] as const))
-    .concat([
-      ["fünfzehn", "15"],
-      ["fifteen", "15"],
-      ["zwanzig", "20"],
-      ["twenty", "20"],
-      ["dreißig", "30"],
-      ["thirty", "30"],
-      ["vierzig", "40"],
-      ["forty", "40"],
-      ["fünfzig", "50"],
-      ["fifty", "50"],
-      ["sechzig", "60"],
-      ["sixty", "60"],
-      ["hundert", "100"],
-      ["tausend", "1000"],
-    ]),
-);
 /** A number behind one of these names a place, and changes with every new line above it. */
 const PLACES = new Set(
   "schritt schritte schritten punkt punkte punkten abschnitt kapitel kap seite seiten abbildung abb bild tabelle zeile spalte position pos nr nummer version iso din en iec step steps section chapter page pages figure fig table line row column item number no".split(
@@ -437,18 +505,22 @@ interface Said {
 }
 
 function read(text: string, isGerman: boolean): Said {
-  const tokens = markCases(
-    text
-      .replace(
-        CODE,
-        (code) =>
-          ` ${code.replace(/\d/g, (digit) => String.fromCodePoint(0x2460 + Number(digit)))} `,
-      )
-      .replaceAll("²", "2")
-      .replaceAll("³", "3"),
+  const tokens = withDigits(
+    markCases(
+      text
+        .replace(
+          CODE,
+          (code) =>
+            ` ${code.replace(/\d/g, (digit) => String.fromCodePoint(0x2460 + Number(digit)))} `,
+        )
+        .replaceAll("²", "2")
+        .replaceAll("³", "3"),
+    )
+      .toLowerCase()
+      .replace(/[\u00a0\u2009\u202f]/g, " "),
   )
-    .toLowerCase()
-    .replace(/[\u00a0\u2009\u202f]/g, " ")
+    .replace(/(?<=\d\s?)(?:grad|degrees?) ([cf])(?:elsius|ahrenheit)(?!\p{L})/gu, "°$1")
+    .replace(/(?<!\p{L}|\d\s?)minus (?=\d)/gu, "-")
     .replace(MINUS, "-")
     .replace(/[−‑]/g, "-")
     .replaceAll(CELL, ",")
@@ -599,7 +671,7 @@ const stemOf = (word: string) =>
 
 type Counts = ReadonlyMap<string, number>;
 
-interface Place extends Pick<Sentence, "text" | "at" | "figures" | "words"> {
+interface Place extends Pick<Sentence, "text" | "at" | "figures" | "words" | "row" | "units"> {
   /** Two sentences that stand beside each other: one may have become two. */
   readonly isPair: boolean;
 }
@@ -617,7 +689,13 @@ const placesOf = (all: readonly Sentence[], isFree: (one: Sentence) => boolean):
     return [
       single,
       {
-        ...{ text: `${one.text} ${next.text}`, at: one.at, isPair: true },
+        ...{
+          text: `${one.text} ${next.text}`,
+          at: one.at,
+          isPair: true,
+          row: undefined,
+          units: [],
+        },
         figures: [...one.figures, ...next.figures],
         words: [...one.words, ...next.words],
       },
