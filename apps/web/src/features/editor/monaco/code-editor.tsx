@@ -22,6 +22,7 @@ import {
   type DeclarationTracker,
 } from "../language-client/declaration-tracker";
 import { createLanguageClient, type LanguageClient } from "../language-client/lsp-client";
+import type { TextOrigins } from "../working-copy-store";
 import { describeEditorInputs } from "./editor-description";
 import {
   type CompareText,
@@ -39,6 +40,8 @@ import { computedTokens } from "./theme";
 export interface CodeEditorProps {
   /** Every file of the working copy with its current text; the editor keeps a model per file. */
   readonly files: ReadonlyMap<string, string>;
+  /** Where the texts come from that nobody typed here: only these replace what stands in the editor. */
+  readonly origins: TextOrigins | undefined;
   /** The file shown; one of `files`. `undefined` while the open file has no text to show. */
   readonly path: string | undefined;
   /** Where to put the cursor when `path`, `line` or `column` change (1-based). */
@@ -259,8 +262,8 @@ export function CodeEditor(props: CodeEditorProps) {
   }, [session]);
 
   useEffect(() => {
-    session?.session.syncFiles(props.files);
-  }, [session, props.files]);
+    session?.session.syncFiles(props.files, props.origins);
+  }, [session, props.files, props.origins]);
 
   // After `syncFiles`: the models of the files exist when the language client opens them.
   const { languageServer } = props;

@@ -79,6 +79,31 @@ export interface WorkingCopyStore {
    * there are none.
    */
   readonly newFiles?: Readonly<Record<string, string>>;
+  /** Where the texts come from that nobody typed into the editor ({@link withOrigins}). */
+  readonly origins?: TextOrigins;
+}
+
+/**
+ * By path: what last put the file's text there other than typing, such as loading, a discard, a move or an update to a newer commit. Each has an object of
+ * its own, so two that lead to the same text are two. The editor takes a text only from a new one (`EditorSession.syncFiles`): any other text that comes back to
+ * it is its own, perhaps older than what stands in it by now (#1074).
+ */
+export type TextOrigins = ReadonlyMap<string, object>;
+
+/** `after`, with `origin` for each text that is not the one of `before`: for every change but the editor's own. */
+export function withOrigins(
+  before: WorkingCopyStore | undefined,
+  after: WorkingCopyStore | undefined,
+  origin: object,
+): WorkingCopyStore | undefined {
+  if (after === undefined || after === before) return after;
+  const same = before?.ref === after.ref ? before : undefined;
+  const origins = new Map<string, object>();
+  for (const [path, text] of editorTexts(after)) {
+    const kept = same && textAt(same, path) === text ? same.origins?.get(path) : undefined;
+    origins.set(path, kept ?? origin);
+  }
+  return { ...after, origins };
 }
 
 /** Why a path cannot be created or be the target of a move. */

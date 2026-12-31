@@ -124,6 +124,7 @@ import {
   unsentChange,
   type WorkingCopyStore,
   withChanges,
+  withOrigins,
 } from "./working-copy-store";
 
 // Monaco and everything that imports it load when the editor first shows (bundle guard).
@@ -546,8 +547,10 @@ function firstLoadError(query: { readonly data?: unknown; readonly error: unknow
 
 const NO_PATHS: ReadonlySet<string> = new Set();
 
+/** `typed`: the change is what somebody typed into the editor, which has it already (`withOrigins`). */
 type SetStore = (
   update: (current: WorkingCopyStore | undefined) => WorkingCopyStore | undefined,
+  typed?: "typed",
 ) => void;
 
 /**
@@ -582,9 +585,11 @@ function useWorkingCopyStore(
   const left = useRef(new Map<string, Set<string | null>>());
   // A commit forgotten on a refused save changes no state of its own: the page renders again.
   const [forgotten, forget] = useReducer((count: number) => count + 1, 0);
-  const setStore = useCallback<SetStore>((update) => {
+  const setStore = useCallback<SetStore>((update, typed) => {
+    const origin = {};
     setStoreState((current) => {
-      const next = update(current);
+      const changed = update(current);
+      const next = typed === undefined ? withOrigins(current, changed, origin) : changed;
       if (current?.ref === next?.ref && current !== undefined && next?.base !== current.base) {
         const commits = left.current.get(current.ref) ?? new Set();
         left.current.set(current.ref, commits.add(current.base));
@@ -1294,7 +1299,9 @@ function EditorWorkspace(props: {
           onSelect={open}
           onClose={onClose}
           onTabsFocusLost={focusFiles}
-          onEdit={(path, text) => setStore((current) => current && editFile(current, path, text))}
+          onEdit={(path, text) =>
+            setStore((current) => current && editFile(current, path, text), "typed")
+          }
           languageServer={props.workingCopy.languageServer}
           onOpenFile={open}
           onRenamed={(renamedKeys) => {
@@ -1605,6 +1612,7 @@ function EditorPanel(props: {
                 >
                   <CodeEditor
                     files={texts}
+                    origins={store.origins}
                     // A document without its text has nothing to show: it opens once the text is there.
                     path={documentText.kind === "ready" ? path : undefined}
                     line={target.path === path ? search.line : undefined}

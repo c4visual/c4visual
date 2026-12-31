@@ -831,7 +831,7 @@ describe("editor session", () => {
 
   test("one LF model per file at c4visual:/<path>; edits from outside are one undoable edit", () => {
     const { session, models, changes } = start();
-    session.syncFiles(FILES);
+    session.syncFiles(FILES, undefined);
 
     expect([...models.values()].map((model) => [model.uri, model.language, model.eol])).toEqual([
       ["c4visual:/c4visual.json", "plaintext", 0],
@@ -851,23 +851,79 @@ describe("editor session", () => {
     typed.value = '{ "a": 1 }\n';
     for (const listener of typed.listeners) listener();
     expect(changes).toEqual([["c4visual.json", '{ "a": 1 }\n']]);
-    session.syncFiles(new Map([...FILES, ["c4visual.json", '{ "a": 1 }\n']]));
+    session.syncFiles(new Map([...FILES, ["c4visual.json", '{ "a": 1 }\n']]), undefined);
     expect(typed.edits).toBe(0);
 
     // Discard: the loaded text comes back as one edit, and the page hears of it.
-    session.syncFiles(FILES);
+    session.syncFiles(FILES, new Map([["c4visual.json", {}]]));
     expect(typed.edits).toBe(1);
     expect(typed.value).toBe("{}\n");
     expect(changes.at(-1)).toEqual(["c4visual.json", "{}\n"]);
 
     // A file that is gone loses its model.
-    session.syncFiles(new Map([["c4visual.json", "{}\n"]]));
+    session.syncFiles(new Map([["c4visual.json", "{}\n"]]), undefined);
     expect([...models.keys()]).toEqual(["c4visual:/c4visual.json"]);
+  });
+
+  describe("the page is behind what is typed (#1074)", () => {
+    const path = "catalog/systems.c4v";
+    const typing = () => {
+      const { session, models, changes } = start();
+      session.syncFiles(FILES, undefined);
+      const model = models.get(`c4visual:/${path}`) as FakeModel;
+      const type = (value: string) => {
+        model.value = value;
+        for (const listener of model.listeners) listener();
+      };
+      const back = (text: string, origins?: ReadonlyMap<string, object>) =>
+        session.syncFiles(new Map([...FILES, [path, text]]), origins);
+      return { model, changes, type, back };
+    };
+
+    test("an older text that comes back leaves the newer one alone, also one that somebody has passed through before", () => {
+      const { model, changes, type, back } = typing();
+      for (const text of ["a", "ab", "a", "ac", "acd"]) type(text);
+      // Some come late, and React leaves some out.
+      for (const text of ["a", "ab", "a", "acd"]) {
+        back(text);
+        expect([model.value, model.edits]).toEqual(["acd", 0]);
+      }
+      expect(changes.map(([, text]) => text)).toEqual(["a", "ab", "a", "ac", "acd"]);
+    });
+
+    test("a text from elsewhere wins, also while the page is behind and when it was typed before", () => {
+      const { model, changes, type, back } = typing();
+      for (const text of ["a", "ab"]) type(text);
+      const discard = new Map([[path, {}]]);
+      back("a", discard);
+      expect([model.value, model.edits, changes.at(-1)]).toEqual(["a", 1, [path, "a"]]);
+      // It holds once: what is typed after it stays, though the page still names it.
+      type("ax");
+      back("a", discard);
+      expect(model.value).toBe("ax");
+      back("a", new Map([[path, {}]]));
+      expect(model.value).toBe("a");
+    });
+
+    test("another file's text from elsewhere is taken while this one is typed in", () => {
+      const { session, models } = start();
+      session.syncFiles(FILES, undefined);
+      const typed = models.get(`c4visual:/${path}`) as FakeModel;
+      typed.value = "ab";
+      for (const listener of typed.listeners) listener();
+      const files = new Map([
+        ["c4visual.json", "{ }\n"],
+        [path, "a"],
+      ]);
+      session.syncFiles(files, new Map([["c4visual.json", {}]]));
+      expect(typed.value).toBe("ab");
+      expect(models.get("c4visual:/c4visual.json")).toMatchObject({ value: "{ }\n", edits: 1 });
+    });
   });
 
   test("open shows a file, reveals the position and keeps the view state per file", () => {
     const { session, editor, calls, cursors } = start();
-    session.syncFiles(FILES);
+    session.syncFiles(FILES, undefined);
 
     session.open("catalog/systems.c4v", { line: 1, column: 8 });
     expect(editor.model?.uri).toBe("c4visual:/catalog/systems.c4v");
@@ -884,7 +940,7 @@ describe("editor session", () => {
 
   test("a file whose text is gone for a moment gets its new model; nothing shown takes no file", () => {
     const { session, editor, models, cursors } = start();
-    session.syncFiles(FILES);
+    session.syncFiles(FILES, undefined);
     session.open("catalog/systems.c4v", { line: 1, column: 8 });
 
     session.showNothing();
@@ -894,9 +950,9 @@ describe("editor session", () => {
     expect(cursors.at(-1)).toBe("1:8");
 
     // Discarded and loaded again (a document): the old model is gone, so the new one is attached.
-    session.syncFiles(new Map([["c4visual.json", "{}\n"]]));
+    session.syncFiles(new Map([["c4visual.json", "{}\n"]]), undefined);
     session.showNothing();
-    session.syncFiles(FILES);
+    session.syncFiles(FILES, undefined);
     session.open("catalog/systems.c4v");
     expect(editor.model).toBe(models.get("c4visual:/catalog/systems.c4v"));
     expect(editor.model?.disposed).not.toBe(true);
@@ -904,7 +960,7 @@ describe("editor session", () => {
 
   test("open with an end selects the range from the position, as the problems panel does", () => {
     const { session, editor, calls, cursors } = start();
-    session.syncFiles(FILES);
+    session.syncFiles(FILES, undefined);
     const range = { startLineNumber: 1, startColumn: 8, endLineNumber: 1, endColumn: 11 };
 
     session.open("catalog/systems.c4v", { line: 1, column: 8, end: { line: 1, column: 11 } });
@@ -925,7 +981,7 @@ describe("editor session", () => {
 
   test("open focuses the shown editor after the reveal only when asked to", () => {
     const { session, calls, cursors } = start();
-    session.syncFiles(FILES);
+    session.syncFiles(FILES, undefined);
     const range = { startLineNumber: 1, startColumn: 8, endLineNumber: 1, endColumn: 11 };
 
     // A reload or a pasted link: the range is selected, the focus stays where it is.
@@ -979,7 +1035,7 @@ describe("editor session", () => {
     const hosts = () => [...element.children].map((child) => (child as HTMLElement).hidden);
     const range = { startLineNumber: 1, startColumn: 8, endLineNumber: 1, endColumn: 11 };
     const click = { line: 1, column: 8, end: { line: 1, column: 11 }, focus: true };
-    session.syncFiles(FILES);
+    session.syncFiles(FILES, undefined);
     session.open("c4visual.json");
     session.compare(undefined);
 
@@ -1054,7 +1110,7 @@ describe("editor session", () => {
 
   test("open without an end, or with one not after the position, only moves the cursor", () => {
     const { session, editor, calls, cursors } = start();
-    session.syncFiles(FILES);
+    session.syncFiles(FILES, undefined);
 
     session.open("catalog/systems.c4v", { line: 1, column: 8 });
     expect(editor.selection).toBeUndefined();
@@ -1075,7 +1131,7 @@ describe("editor session", () => {
     const { session, models, diff, element, changes, cursors } = start();
     const SYSTEMS = "catalog/systems.c4v";
     const hosts = () => [...element.children].map((child) => (child as HTMLElement).hidden);
-    session.syncFiles(FILES);
+    session.syncFiles(FILES, undefined);
     session.open(SYSTEMS);
     expect(hosts()).toEqual([false, true]);
     expect(diff.created).toBe(0);
@@ -1124,7 +1180,7 @@ describe("editor session", () => {
 
     // A compared file that goes away leaves the diff editor first.
     session.compare({ text: "x\n", ariaLabel: "Fassung aus main" });
-    session.syncFiles(new Map([["c4visual.json", "{}\n"]]));
+    session.syncFiles(new Map([["c4visual.json", "{}\n"]]), undefined);
     expect(diff.model).toBeNull();
     expect(hosts()).toEqual([false, true]);
     session.dispose();
@@ -1135,7 +1191,7 @@ describe("editor session", () => {
   // it back for every editor on the page.
   test("the first comparison after a theme switch starts in the theme shown, not the first one", () => {
     const { session, diff, calls } = start();
-    session.syncFiles(FILES);
+    session.syncFiles(FILES, undefined);
     session.open("catalog/systems.c4v");
     session.applyTheme("dark", tokens("dark"));
     expect(calls.slice(-2)).toEqual(["define c4visual-dark vs-dark", "theme c4visual-dark"]);
@@ -1147,7 +1203,7 @@ describe("editor session", () => {
 
     // Without a switch it is the theme the session started with.
     const first = start();
-    first.session.syncFiles(FILES);
+    first.session.syncFiles(FILES, undefined);
     first.session.open("catalog/systems.c4v");
     first.session.compare({ text: "x\n", ariaLabel: "Fassung aus main" });
     expect(first.diff.options).toMatchObject({ theme: "c4visual-light" });
@@ -1159,7 +1215,7 @@ describe("editor session", () => {
       previous: "editor.action.marker.prevInFiles",
     });
     const { session, calls, focus } = start();
-    session.syncFiles(FILES);
+    session.syncFiles(FILES, undefined);
     session.open("catalog/systems.c4v");
 
     session.goToProblem("next");
@@ -1179,7 +1235,7 @@ describe("editor session", () => {
 
   test("updates read-only and the label, defines the theme again and disposes everything", () => {
     const { session, models, calls } = start();
-    session.syncFiles(FILES);
+    session.syncFiles(FILES, undefined);
 
     session.update({ ariaLabel: "Quelltext", readOnly: true, readOnlyMessage: "Nur lesen" });
     expect(calls.at(-1)).toBe(
