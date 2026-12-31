@@ -13,7 +13,7 @@ pictures, pages and tables into the database, without the knowledge container. T
 
 Four of the instructions are approved, so that you see both: **Approved by Purchasing (demo company)**, in the German one Einkauf (Beispielunternehmen). No person stands behind these approvals. Only a demo company
 loaded with 0.6.4 or later has them, and never the read-only demo beside real data. The guide *ERP: known error messages* belongs to IT and to no
-department. It stands there as approved by whoever loaded the demo company, because what an admin brings in counts as IT's word; nobody has read it for you.
+department. In a demo company you can write to, it reads as approved by whoever loaded it, because what an admin brings in counts as IT's word; nobody has read it for you.
 
 ## English or German
 

@@ -29,21 +29,21 @@ const TOURS = {
 
 /** "Roles", step 4 of the key user: the people, or one system more. */
 const ROLE = "role:vertrieb.vertriebsleitung";
-const ROLES = {
-  people: { op: "updateRole", role: ROLE, count: 4 },
-  system: { op: "addUsage", by: ROLE, target: "element:plm" },
-} as const satisfies Record<string, EditOperation>;
+const PEOPLE: EditOperation = { op: "updateRole", role: ROLE, count: 4 };
+const SYSTEM: EditOperation = { op: "addUsage", by: ROLE, target: "element:plm" };
 
 /** What the tour says of the steps above. Whoever changes one of them carries the step out here first. */
 const SENTENCES = {
   de: [
     "die Zahl der **Personen** der Vertriebsleitung ändern oder **System hinzufügen**",
+    "(#5). Er ist **veraltet**, weil #1 und das Übernehmen `main` geändert haben, aber der Bereich sagt **Ohne Konflikte**.",
     "Übernehmen Sie #2 von Markus Becker und den Rollen-Vorschlag (#6). Die Preisliste Ersatzteile (#4) sagt danach **Konflikt in 1 Datei**",
     "die Beschreibung des CRM in `catalog/systems.c4v`",
     "bietet **Aus main aktualisieren**. Am Beispielunternehmen läuft es sofort, ohne Konflikt.",
   ],
   en: [
     "change the Head of Sales' number of **People** or **Add system**",
+    "**No conflicts**.",
     "merge #2 by Markus Becker and the roles proposal (#6). The spare parts price list (#4) then says **Conflict in 1 file**",
     "the CRM's description in `catalog/systems.c4v`",
     "offers **Update from main**. On the demo company it runs at once, without a conflict.",
@@ -81,7 +81,7 @@ describe.each(["de", "en"] as const)("the tour in %s", (language) => {
     const asked: Record<string, readonly EditOperation[]> = {
       first: seeded[0]?.operations ?? [],
       second: seeded[1]?.operations ?? [],
-      ...{ people: [ROLES.people], system: [ROLES.system] },
+      ...{ roles: [PEOPLE, SYSTEM], people: [PEOPLE], system: [SYSTEM] },
       flow: [
         {
           ...{ op: "addLocalInterface", department: "org:vertrieb", name: "ERP → ERP" },
@@ -155,12 +155,14 @@ describe.each(["de", "en"] as const)("the tour in %s", (language) => {
     expect(conflictsOf(await mergeOf(main, commits.flow))).toEqual([]);
   });
 
-  test("then #2 and the roles proposal, whichever of the two changes it has", async () => {
+  test("then #2 and the roles proposal, here with both of the changes it may have", async () => {
     expect(await merges("second")).toEqual([]);
-    expect(conflictsOf(await mergeOf(main, commits.system))).toEqual([]);
-    expect(await merges("people")).toEqual([]);
+    expect(await merges("roles")).toEqual([]);
     // The tour says so of the key user's tool, which names the same role.
     expect(conflictsOf(await mergeOf(main, commits.tool))).toEqual([VERTRIEB]);
+    const { people = "", system = "" } = commits;
+    expect(conflictsOf(await mergeOf(people, commits.tool))).toEqual([VERTRIEB]);
+    expect(conflictsOf(await mergeOf(system, commits.tool))).toEqual([VERTRIEB]);
   });
 
   test("the scenario is updated from main without a conflict, also after a change in the editor", async () => {
@@ -169,7 +171,17 @@ describe.each(["de", "en"] as const)("the tour in %s", (language) => {
     const next = text.replace(/(system crm "CRM" \{\n {2}description ")/, "$1Tour: ");
     expect(next).not.toBe(text);
     await commit({ [path]: next }, "editor");
-    expect(conflictsOf(await mergeOf(commits.scenario ?? "", main))).toEqual([]);
+    const { scenario = "" } = commits;
+    const merge = await mergeOf(scenario, main);
+    expect(conflictsOf(merge)).toEqual([]);
+    // Nor does the update bring an error, which would refuse it as well.
+    const moved = await workspace.commitMerge({
+      ...{ ref: "scenario/soll-2027", expectedParent: scenario, mergeParent: main, merge },
+      ...{ author: AUTHOR, message: "update" },
+    });
+    if (moved.status !== "committed") throw new Error(moved.status);
+    const { diagnostics } = await compile(await workspace.readFiles(moved.commit));
+    expect(diagnostics.filter(({ severity }) => severity === "error")).toEqual([]);
   });
 
   test("the tour speaks of these steps, and names no other role or system for them", async () => {

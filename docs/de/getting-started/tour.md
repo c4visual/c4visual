@@ -209,7 +209,7 @@ Die Vorschläge dieses Teils bekommen in der Reihenfolge des Sendens die Nummern
 
 Wahlweise: Melden Sie sich als `einkauf` an. Markus Becker sieht den Einkauf in **Mein Bereich** mit
 seiner Schatten-IT (der Lieferantenbewertung in Excel) und, unter **Meine Vorschläge**, #2 und den
-Vorschlag aus seinem Interview, #3. Öffnen Sie #3: Er ist **In Prüfung** und trägt den Chip **aus
+Vorschlag aus seinem Interview, #3. Öffnen Sie #3: Er ist **in Prüfung** und trägt den Chip **aus
 dem Interview**, und der Bereich **Aus dem Interview** zeigt, was er dem Assistenten erzählt hat
 ([Das Abteilungsinterview](../use/interview.md#nach-dem-senden)).
 

@@ -11,8 +11,11 @@
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/examples/**",
         "$TURBO_ROOT$/docs/reference/language-specification.md",
+        "$TURBO_ROOT$/docs/getting-started/tour.md",
+        "$TURBO_ROOT$/docs/de/getting-started/tour.md",
         "$TURBO_ROOT$/scripts/demo-seed.mjs",
-        "$TURBO_ROOT$/scripts/demo-proposals.json"
+        "$TURBO_ROOT$/scripts/demo-proposals.json",
+        "$TURBO_ROOT$/scripts/demo-proposals-en.json"
       ]
     }
   }

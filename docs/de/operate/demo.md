@@ -14,7 +14,7 @@ Bilder, Seiten und Tabellen in die Datenbank, ohne den Wissens-Container. Die sc
 
 Vier der Anweisungen sind freigegeben, damit Sie beides sehen: **Freigegeben von Einkauf (Beispielunternehmen)**. Hinter diesen Freigaben steht kein Mensch. Es gibt sie nur in einem
 Beispielunternehmen, das mit 0.6.4 oder später geladen wurde, und nie in der schreibgeschützten Demo neben echten Daten. Die Systemanleitung *ERP: bekannte Fehlermeldungen*
-gehört der IT und keiner Abteilung. Sie steht als freigegeben von der Person da, die das Beispielunternehmen geladen hat, denn was ein Admin einbringt, gilt als Wort der IT; gelesen hat sie niemand für Sie.
+gehört der IT und keiner Abteilung. In einem Beispielunternehmen, in das Sie schreiben können, steht sie als freigegeben von der Person da, die es geladen hat, denn was ein Admin einbringt, gilt als Wort der IT; gelesen hat sie niemand für Sie.
 
 ## Deutsch oder Englisch
 
