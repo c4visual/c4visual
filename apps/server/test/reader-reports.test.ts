@@ -225,6 +225,43 @@ describe("what every reader sees", () => {
   });
 });
 
+describe("the help says what was seen, text and link as one statement (#1047)", () => {
+  const url = "/api/v1/admin/reader-report-help";
+  const NONE = { text: null, link: null };
+  const IT = { text: "Hotline 4711", link: "https://intranet.example/it" };
+  const put = async (s: Awaited<ReturnType<typeof world>>, body: object) => {
+    const { status, body: answer } = await s.call(s.admin, "PUT", url, body);
+    return status === 200 ? answer : { status, code: answer.code };
+  };
+  const REFUSED = { status: 409, code: "changed_meanwhile" };
+
+  test("two who say it for the first time: the second one is told, and against what holds it is written", async () => {
+    const s = await world();
+    expect(await put(s, { ...IT, seen: NONE })).toEqual(IT);
+    // Once more after an answer that got lost.
+    expect(await put(s, { ...IT, seen: NONE })).toEqual(IT);
+    const HR = { text: "Personalabteilung", link: null };
+    expect(await put(s, { ...HR, seen: NONE })).toEqual(REFUSED);
+    expect((await s.open(s.viewer)).help).toEqual(IT);
+    expect(await put(s, { ...HR, seen: IT })).toEqual(HR);
+  });
+
+  test("another text and another link are no two changes that go together", async () => {
+    const s = await world();
+    await put(s, { ...IT, seen: NONE });
+    await put(s, { ...IT, text: "Hotline 4712", seen: IT });
+    expect(await put(s, { ...IT, link: "https://hr.example", seen: IT })).toEqual(REFUSED);
+    // Nothing changed takes nothing back.
+    expect(await put(s, { ...IT, seen: IT })).toEqual({ ...IT, text: "Hotline 4712" });
+  });
+
+  test("a page from before does not say what it saw, and is never refused", async () => {
+    const s = await world();
+    await put(s, { ...IT, seen: NONE });
+    expect(await put(s, NONE)).toEqual(NONE);
+  });
+});
+
 describe("who reads a report", () => {
   test("the department that owns the element, the Experts for the rest and for a department without a KeyUser", async () => {
     const s = await world();

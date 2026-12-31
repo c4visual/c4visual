@@ -9,7 +9,9 @@ profile (migration `0037_colour_profiles`): `name` (unique without case, index o
 `ProfileColours` refuses any other colour), `is_default` (a partial unique index allows one;
 none means „Standard“), timestamps. „Standard“ has no row: `standard` as `:id` is `conflict`, as
 is a name „Standard“ or one another profile has (create: `on conflict do nothing`; update: a
-check, then the unique index as the last word, `23505` → `conflict`). The default switch clears
+check, then the unique index as the last word, `23505` → `conflict`). An update says in `seen` what the admin saw, and under the lock on the row only what they changed is written, the name and each value's colour for itself
+(`write/seen.ts`, #1047): a new name takes back no colour. `changed_meanwhile` when both changed the same, or when both together are more than a profile may have; without `seen` (a page of
+0.6.6) all of it is replaced. Such a request may be twice as large, so the largest profile still fits. It takes the table (`row exclusive`) before the row, as the switch of the default does, or the two could wait for each other. The default switch clears
 and sets in one transaction that first takes `lock table colour_profiles in share row exclusive
 mode`, so two admins' switches run one after the other instead of one ending in the unique
 index's 500 (`test/postgres.test.ts`, real PostgreSQL); deleting the default leaves none, so „Standard“ applies. Every

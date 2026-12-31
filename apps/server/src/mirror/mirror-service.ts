@@ -12,8 +12,8 @@ import type { RecordAudit } from "../write/audit.ts";
 
 /**
  * The push mirror's state (ADR-0031), the contract's: `off` (not configured), `running`
- * (a push runs, or the startup push has not ended yet), `ok` (the last push succeeded), `failing`
- * (it failed).
+ * (a push runs, or the startup push has not ended yet), `ok` (the last push succeeded, or there
+ * was nothing to push yet: then `lastSuccessAt` is `null`), `failing` (it failed).
  */
 export type { MirrorState };
 
@@ -341,8 +341,11 @@ export class MirrorService {
     const recovered = this.failures > 0;
     this.failures = 0;
     this.lastError = null;
-    this.lastSuccessAt = this.now();
-    this.refs = result.status === "pushed" ? result.refs : [];
+    // A repository without `main` has nothing to push: the other server was not reached (#1076).
+    if (result.status === "pushed") {
+      this.lastSuccessAt = this.now();
+      this.refs = result.refs;
+    }
     if (recovered) this.log.info({ refs: this.refs.length }, "mirror push recovered");
     else this.log.debug({ refs: this.refs.length }, "mirror push done");
   }

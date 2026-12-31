@@ -31,6 +31,7 @@ import {
 import { ApiProblem } from "../errors.ts";
 import type { PictureService } from "../pictures/service.ts";
 import type { RecordAudit } from "../write/audit.ts";
+import { valuesToStore } from "../write/seen.ts";
 import { compareEdition } from "./addresses.ts";
 import { bringBack, deletePlaces, notAside, setAside } from "./aside.ts";
 import {
@@ -332,7 +333,7 @@ export class KnowledgeFiles {
     request: ChangeKnowledgeFileRequest,
   ): Promise<void> {
     if (await this.correctInUse(principal, transport, source, file, request)) return;
-    const { title, version, edition, leftOut } = request;
+    const { was, leftOut } = request;
     const { state } = await this.own(this.db, principal, source, file);
     await this.change(state.id, async (tx, locked) => {
       if (await this.isBeingFilled(state.id, tx))
@@ -340,6 +341,8 @@ export class KnowledgeFiles {
       await this.tidyLeftBehind(tx, locked);
       const row = (await filesOf(tx, state.id)).find(({ id }) => id === file);
       if (row === undefined) throw notFound();
+      // Another window of the same person, or a correction of the file in use that came along (#1047).
+      const { title, version, edition } = valuesToStore(wordsOf(row), was, wordsOf(request));
       await tx
         .update(knowledgeStateFiles)
         .set({ title, version, edition })
@@ -953,6 +956,10 @@ const ofFile = (tx: Database, state: string, name: string) =>
     );
 
 type FileWords = Pick<FileRow, "title" | "version" | "edition">;
+
+const wordsOf = ({ title, version, edition }: FileWords): FileWords => ({
+  ...{ title, version, edition },
+});
 
 const isSameWords = (one: FileWords, other: FileWords) =>
   one.title === other.title && one.version === other.version && one.edition === other.edition;

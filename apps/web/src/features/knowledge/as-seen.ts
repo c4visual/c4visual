@@ -3,6 +3,7 @@
  * said since, and here the form takes over what they said, but for what the person has changed themselves. Pure.
  */
 import {
+  isSameValue as isSame,
   KNOWLEDGE_OUTDATED_MONTHS,
   type KnowledgeSeenAnswers,
   type KnowledgeSource,
@@ -64,9 +65,6 @@ export interface SeenForm {
   /** What the person has clicked or typed, **also when it is the same as before**: it is theirs, and nothing somebody else has said takes its place (#1040). */
   readonly touched: ReadonlySet<SeenField>;
 }
-
-const plain = (value: unknown) => (typeof value === "string" ? value.trim() || null : value);
-export const isSame = (a: unknown, b: unknown) => (plain(a) ?? null) === (plain(b) ?? null);
 
 export const isSameBasis = (
   a: { readonly basis?: string; readonly text?: string } | null,

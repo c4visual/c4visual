@@ -9,6 +9,7 @@ export {
   AI_EFFORTS,
   AI_PROVIDER_FAILURES,
   AI_REPORT_TOKEN_DEFAULTS,
+  AI_SWITCHES,
   AI_USE_SWITCHES,
   AiAvailability,
   AiConnectionCheckRequest,
@@ -23,6 +24,7 @@ export {
   AiRecommendedModel,
   AiSettings,
   AiSettingsResponse,
+  type AiSwitch,
   type AiUseSwitch,
   INTERVIEW_NOTICE_VERSION,
   InterviewBudgetState,
@@ -67,6 +69,7 @@ export {
   AUDIT_RETENTION_DEFAULT_DAYS,
   AUDIT_TRANSPORTS,
   AuditAiCheck,
+  AuditAiSwitches,
   AuditApiToken,
   AuditAreaSwitch,
   AuditBriefing,
@@ -184,6 +187,10 @@ export {
   ColourProfileName,
   ColourProfileParams,
   ColourProfilesResponse,
+  colourName,
+  colourOfName,
+  coloursByName,
+  flatColours,
   PALETTE_COLOURS,
   PaletteColour,
   ProfileColours,
@@ -191,6 +198,7 @@ export {
   SaveColourProfileRequest,
   SetDefaultColourProfileRequest,
   STANDARD_COLOUR_PROFILE,
+  UpdateColourProfileRequest,
 } from "./colour-profiles";
 export {
   COMMIT_ORIGINS,
@@ -447,6 +455,7 @@ export {
   InterviewBriefingVersionParams,
   InterviewBriefingVersionSummary,
   InterviewDepartmentNote,
+  ReplaceInterviewBriefingQuery,
   UpdateInterviewBriefingRequest,
   utf8Bytes,
 } from "./interview-briefing";
@@ -1032,6 +1041,7 @@ export {
   ReaderReportText,
   ReportableRef,
   reportPlace,
+  SetReaderReportHelpRequest,
   SetReaderReportStateRequest,
   takesReports,
 } from "./reader-reports";
@@ -1128,6 +1138,7 @@ export {
   TOKEN_SCOPES,
   TokenScope,
 } from "./scopes";
+export { changedValues, isSameValue, type MergedValues, mergeSeen } from "./seen";
 export {
   isOidcLoginError,
   LOGIN_PAGE_PARAMS,

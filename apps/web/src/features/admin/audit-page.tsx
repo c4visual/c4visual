@@ -1,4 +1,5 @@
 import {
+  type AiSwitch,
   AUDIT_KINDS,
   type AuditEntry,
   AuditKind,
@@ -571,6 +572,20 @@ function whatValues(
     case "pendingRevoked":
     case "invitationMailedAddress":
       return { department: departmentOf(what.department) };
+    case "aiSwitched":
+    case "aiSwitchedUnseen": {
+      const said = (names: readonly AiSwitch[], to: "switchedOn" | "switchedOff") =>
+        names.map((name) =>
+          t(`admin.audit.${to}`, {
+            name: t(
+              name === "enabled" ? "admin.aiSettings.title" : `admin.aiSettings.uses.${name}.label`,
+            ),
+          }),
+        );
+      return {
+        switches: [...said(what.on, "switchedOn"), ...said(what.off, "switchedOff")].join(", "),
+      };
+    }
     case "aiConnectionChecked":
       // The outcome in the words of the AI settings page's chip.
       return { outcome: t(`admin.aiSettings.check.outcome.${what.outcome}.chip`) };

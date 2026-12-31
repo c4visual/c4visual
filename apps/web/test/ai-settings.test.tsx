@@ -1,6 +1,12 @@
-import type { AiSettingsResponse, UpdateAiSettingsRequest } from "@c4visual/api-contract";
-import { screen, waitFor, within } from "@testing-library/react";
+import {
+  type AiSettings,
+  type AiSettingsResponse,
+  mergeSeen,
+  type UpdateAiSettingsRequest,
+} from "@c4visual/api-contract";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, onTestFinished, test, vi } from "vitest";
+import { flatSettings } from "../src/features/admin/ai-settings";
 import { aiSettingsQuery } from "../src/features/admin/ai-settings-query";
 import { sessionQuery } from "../src/lib/api";
 import { compiledExample, EXAMPLE_COMMIT, EXAMPLE_FILES } from "./example";
@@ -52,6 +58,19 @@ function settings(options: { enabled?: boolean; key?: boolean } = {}): AiSetting
     },
   };
 }
+/** What the server stores of a request; `undefined`: somebody else has changed the same. */
+function savedOf(
+  now: AiSettings,
+  { seen, ...said }: UpdateAiSettingsRequest,
+): AiSettings | undefined {
+  if (seen === undefined) return said;
+  const { stored, clashes } = mergeSeen(flatSettings(now), flatSettings(seen), flatSettings(said));
+  if (clashes.length > 0) return undefined;
+  const days = Object.keys(now.retention);
+  const pick = (isDay: boolean) =>
+    Object.fromEntries(Object.entries(stored).filter(([name]) => days.includes(name) === isDay));
+  return { ...pick(false), retention: pick(true) } as AiSettings;
+}
 function server(initial = settings(), options: { failSave?: boolean } = {}) {
   let current = initial;
   const requests: ApiRequest[] = [];
@@ -64,7 +83,8 @@ function server(initial = settings(), options: { failSave?: boolean } = {}) {
     if (request.method === "GET") return json(200, current);
     if (request.method === "PUT") {
       if (options.failSave) return apiErrorResponse(500, "internal_error");
-      const body = request.body as UpdateAiSettingsRequest;
+      const body = savedOf(current.settings, request.body as UpdateAiSettingsRequest);
+      if (body === undefined) return apiErrorResponse(409, "changed_meanwhile");
       current = {
         ...current,
         settings: body,
@@ -166,6 +186,7 @@ test("saving preserves loaded effort/output and all untouched retention values, 
     ...initial.settings,
     enabled: true,
     model: "claude-updated-model",
+    seen: initial.settings,
   });
   expect(queryClient.getQueryData(sessionQuery.queryKey)).toMatchObject({ aiAvailable: true });
 });
@@ -674,7 +695,14 @@ test("the value stream reviews' limits are edited and saved, and their month's u
 
 describe("a newer recommended model (#549)", () => {
   const RECOMMENDED = { model: "claude-new-model", providerRetentionDays: 30 };
-  async function open(outcome: string, options: { key?: boolean; loses?: "check" | "save" } = {}) {
+  async function open(
+    outcome: string,
+    options: {
+      key?: boolean;
+      /** `save`: it does not come in; `answer`: it does. */
+      loses?: "check" | "save" | "answer";
+    } = {},
+  ) {
     const initial = settings({ enabled: true, key: options.key ?? true });
     const api = server({ ...initial, recommendedModel: RECOMMENDED });
     const checks: unknown[] = [];
@@ -695,9 +723,10 @@ describe("a newer recommended model (#549)", () => {
         // The server recommends nothing any more once the model is the recommended one.
         if (request.method === "PUT") api.replace({ ...initial });
         const answer = api.routes(request);
-        return options.loses === "save" && request.method === "PUT"
-          ? new Response("<h1>504</h1>", { status: 504 })
-          : answer;
+        if (request.method !== "PUT" || !["save", "answer"].includes(options.loses ?? ""))
+          return answer;
+        if (options.loses === "save") api.replace({ ...initial, recommendedModel: RECOMMENDED });
+        return new Response("<h1>504</h1>", { status: 504 });
       },
     });
     await screen.findByRole("heading", { name: "Neueres Modell empfohlen" });
@@ -719,7 +748,10 @@ describe("a newer recommended model (#549)", () => {
     expect(document.activeElement).toBe(done);
     expect(checks).toEqual([{ model: "claude-new-model", effort: "high" }]);
     expect(puts().map((put) => put.body)).toEqual([
-      { ...settings({ enabled: true, key: true }).settings, model: "claude-new-model" },
+      {
+        ...{ ...settings({ enabled: true, key: true }).settings, model: "claude-new-model" },
+        seen: settings({ enabled: true, key: true }).settings,
+      },
     ]);
     expect(screen.queryByRole("heading", { name: "Neueres Modell empfohlen" })).toBeNull();
     expect((screen.getByRole("textbox", { name: "Modell" }) as HTMLInputElement).value).toBe(
@@ -758,6 +790,76 @@ describe("a newer recommended model (#549)", () => {
     expect(checks).toHaveLength(2);
   });
 
+  test("a save that came in although its answer got lost: the page asks again and says that it is switched (#1047)", async () => {
+    const { user, puts } = await open("ok", { loses: "answer" });
+    await user.click(button());
+    await screen.findByText("Auf claude-new-model umgestellt.");
+    expect(puts()).toHaveLength(1);
+  });
+
+  test("the model somebody has typed before does not clash with their own click", async () => {
+    const api = server({
+      ...{ ...settings({ enabled: true, key: false }), recommendedModel: RECOMMENDED },
+    });
+    const { user } = await renderApp({
+      url: URL,
+      session: api.auth,
+      // The server recommends nothing any more once the model is the recommended one.
+      routes: async (request) => {
+        const answer = await api.routes(request)?.json();
+        if (answer === undefined) return undefined;
+        const isChosen = answer.settings?.model === RECOMMENDED.model;
+        return json(200, isChosen ? { ...answer, recommendedModel: undefined } : answer);
+      },
+    });
+    const model = await screen.findByRole("textbox", { name: "Modell" });
+    await user.clear(model);
+    await user.type(model, "claude-typed");
+    await user.click(button());
+    await screen.findByText("Auf claude-new-model umgestellt.");
+    await user.click(screen.getByRole("button", { name: "Einstellungen speichern" }));
+    await screen.findByText("Einstellungen gespeichert.");
+    expect(screen.queryByText(/Inzwischen geändert/)).toBeNull();
+  });
+
+  test("after a refused click the model is nobody's own: a third admin who chooses it later is not replaced without a word", async () => {
+    const initial = settings({ enabled: true, key: false });
+    const api = server({ ...initial, recommendedModel: RECOMMENDED });
+    const { user, queryClient } = await renderApp({
+      ...{ url: URL, session: api.auth, routes: api.routes },
+    });
+    const choose = (model: string) =>
+      api.replace({ ...initial, settings: { ...initial.settings, model } });
+    const field = await screen.findByRole("textbox", { name: "Modell" });
+    await user.clear(field);
+    await user.type(field, "claude-typed");
+    choose("claude-theirs");
+    await user.click(screen.getByRole("button", { name: /umstellen/ }));
+    await screen.findByText(/^Nicht umgestellt: Jemand anderes/);
+    choose(RECOMMENDED.model);
+    await queryClient.refetchQueries({ queryKey: aiSettingsQuery.queryKey, exact: true });
+    await screen.findByText(/inzwischen claude-new-model eingestellt/);
+    await user.click(screen.getByRole("button", { name: "Einstellungen speichern" }));
+    await screen.findByText(/Inzwischen geändert: Modell/);
+    const answer = await api.routes({ method: "GET", url: API } as ApiRequest);
+    expect((await answer?.json())?.settings.model).toBe(RECOMMENDED.model);
+  });
+
+  test("a model another admin has chosen meanwhile stays, and the page says so", async () => {
+    const initial = settings({ enabled: true, key: false });
+    const api = server({ ...initial, recommendedModel: RECOMMENDED });
+    const { user } = await renderApp({ url: URL, session: api.auth, routes: api.routes });
+    const change = await screen.findByRole("button", { name: /umstellen/ });
+    api.replace({ ...initial, settings: { ...initial.settings, model: "claude-theirs" } });
+    await user.click(change);
+    await screen.findByText(
+      "Nicht umgestellt: Jemand anderes hat inzwischen claude-theirs eingestellt.",
+    );
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Modell" }).value).toBe(
+      "claude-theirs",
+    );
+  });
+
   test("without a key there is nothing to check: the model is saved for later", async () => {
     const { user, checks, puts } = await open("no_key", { key: false });
     await user.click(button());
@@ -772,4 +874,570 @@ describe("a newer recommended model (#549)", () => {
     await screen.findByRole("textbox", { name: "Modell" });
     expect(screen.queryByRole("heading", { name: "Neueres Modell empfohlen" })).toBeNull();
   });
+});
+
+describe("two admins at the settings: only what somebody changed is written (#1047)", () => {
+  const SAVE = "Einstellungen speichern";
+  const MONTH = "Monatsgrenze · Tokens";
+  const DAYS = "Gespräch nach Abschluss des Vorschlags · Tage";
+  /** The page as A has it open, and `other`: what B saves meanwhile, of which A hears nothing. */
+  async function open(on: Partial<AiSettings> = {}) {
+    const loaded = settings({ enabled: true, key: true });
+    const initial = { ...loaded, settings: { ...loaded.settings, ...on } };
+    const api = server(initial);
+    const rendered = await renderApp({
+      ...{ url: URL, session: api.auth, routes: api.routes, workspace: "ref_not_found" },
+    });
+    await screen.findByRole("textbox", { name: "Modell" });
+    const { user } = rendered;
+    return {
+      ...{ ...rendered, api, before: initial.settings },
+      other: (change: Partial<AiSettings>) =>
+        api.replace({ ...initial, settings: { ...initial.settings, ...change } }),
+      type: async (name: string, value: string) => {
+        // A field that is wrong says so in its label.
+        const field = screen.getByRole("spinbutton", { name: new RegExp(`^${name}`) });
+        await user.clear(field);
+        await user.type(field, value);
+      },
+      /** After a refusal the button waits a moment. */
+      save: async () => {
+        const button = screen.getByRole<HTMLButtonElement>("button", { name: SAVE });
+        await waitFor(() => expect(button.disabled).toBe(false), { timeout: 3000 });
+        await user.click(button);
+      },
+      off: async (name: string) => {
+        await user.click(screen.getByRole("checkbox", { name }));
+        await user.click(screen.getByRole("button", { name: SAVE }));
+      },
+      confirm: async () => {
+        const dialog = await screen.findByRole("dialog", { name: "KI-Assistent deaktivieren?" });
+        await user.click(within(dialog).getByRole("button", { name: "Deaktivieren" }));
+      },
+      stored: async () => (await api.routes({ method: "GET", url: API } as ApiRequest))?.json(),
+      puts: () =>
+        api.requests.flatMap(({ method, body }) =>
+          method === "PUT" ? [body as UpdateAiSettingsRequest] : [],
+        ),
+    };
+  }
+
+  test("what B has switched off stays off when A saves a limit, and A sees it", async () => {
+    const { other, type, save, stored } = await open();
+    other({ enabled: false });
+    await type(MONTH, "900000");
+    await save();
+    await screen.findByText("Einstellungen gespeichert.");
+    expect((await stored()).settings).toMatchObject({ enabled: false, monthlyTokenLimit: 900000 });
+    expect(screen.getByText("Ausgeschaltet")).toBeTruthy();
+    expect(
+      screen.getByRole<HTMLInputElement>("checkbox", { name: "KI-Assistent aktivieren" }).checked,
+    ).toBe(false);
+  });
+
+  test.each([
+    ["KI-Assistent aktivieren", "enabled"],
+    ["Dokumente mit KI entwerfen", "documentDraftsEnabled"],
+    ["Prozesse aus Anleitungen entwerfen", "processDraftsEnabled"],
+  ] as const)("„%s“ goes off although another field is wrong", async (label, name) => {
+    const w = await open({ documentDraftsEnabled: true, processDraftsEnabled: true });
+    const field = screen.getByRole<HTMLInputElement>("spinbutton", { name: MONTH });
+    await w.type(MONTH, "0");
+    await w.off(label);
+    if (name === "enabled") await w.confirm();
+    await screen.findByText("Das Ausschalten ist gespeichert, das Übrige noch nicht.");
+    expect(w.puts()).toEqual([{ ...w.before, [name]: false, seen: { ...w.before, [name]: true } }]);
+    expect(field.value).toBe("0");
+    expect(field.getAttribute("aria-invalid")).toBe("true");
+    await waitFor(() => expect(document.activeElement).toBe(field));
+    // Put right, only the rest is sent.
+    await w.type(MONTH, "900000");
+    await w.save();
+    await screen.findByText("Einstellungen gespeichert.");
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: SAVE }));
+    expect(w.puts()).toHaveLength(2);
+    expect((await w.stored()).settings).toMatchObject({ [name]: false, monthlyTokenLimit: 900000 });
+  });
+
+  test("off holds although the rest is refused; the box says from what to what, and saving again replaces it", async () => {
+    const w = await open();
+    w.other({ monthlyTokenLimit: 5_000_000, model: "claude-other" });
+    await w.type(MONTH, "900000");
+    await w.off("KI-Assistent aktivieren");
+    await w.confirm();
+    const note = await screen.findByRole("alert");
+    expect(note.textContent).toContain("Noch nicht alles gespeichert");
+    expect(note.textContent).toContain(
+      "Inzwischen geändert: Monatsgrenze · Tokens, vorher 765.432, jetzt 5.000.000.",
+    );
+    expect(note.textContent).toContain("Ihre eigenen Änderungen stehen noch hier.");
+    expect(document.activeElement?.contains(note)).toBe(true);
+    screen.getByText("Das Ausschalten ist gespeichert, das Übrige noch nicht.");
+    expect((await w.stored()).settings).toMatchObject({
+      ...{ enabled: false, monthlyTokenLimit: 5_000_000 },
+    });
+    // What A has not touched shows what B has saved, and A's own number still stands there.
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Modell" }).value).toBe(
+      "claude-other",
+    );
+    expect(screen.getByRole<HTMLInputElement>("spinbutton", { name: MONTH }).value).toBe("900000");
+    await w.save();
+    await screen.findByText("Einstellungen gespeichert.");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect((await w.stored()).settings).toMatchObject({
+      ...{ enabled: false, monthlyTokenLimit: 900000, model: "claude-other" },
+    });
+  });
+
+  test("what holds now cannot be loaded after the refusal: the page says that, and what was switched off is off", async () => {
+    let cannotLoad = false;
+    const initial = settings({ enabled: true, key: true });
+    const api = server(initial);
+    const { user } = await renderApp({
+      ...{ url: URL, session: api.auth, workspace: "ref_not_found" },
+      routes: (request) =>
+        cannotLoad && request.url === API && request.method === "GET"
+          ? apiErrorResponse(500, "internal_error")
+          : api.routes(request),
+    });
+    const month = await screen.findByRole("spinbutton", { name: MONTH });
+    await user.clear(month);
+    await user.type(month, "900000");
+    api.replace({ ...initial, settings: { ...initial.settings, monthlyTokenLimit: 5_000_000 } });
+    cannotLoad = true;
+    await user.click(screen.getByRole("checkbox", { name: "KI-Assistent aktivieren" }));
+    await user.click(screen.getByRole("button", { name: SAVE }));
+    await user.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Deaktivieren" }),
+    );
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Jemand anderes hat inzwischen etwas geändert. Was jetzt gilt, konnte nicht geladen werden. Bitte versuchen Sie es noch einmal.",
+    );
+    screen.getByText("Das Ausschalten ist gespeichert, das Übrige noch nicht.");
+  });
+
+  const SWITCH = "KI-Assistent aktivieren";
+  const isOn = () => screen.getByRole<HTMLInputElement>("checkbox", { name: SWITCH }).checked;
+  const click = (w: Awaited<ReturnType<typeof open>>) =>
+    w.user.click(screen.getByRole("checkbox", { name: SWITCH }));
+  /** The page has heard of what is stored, and shows it. */
+  const load = async (w: Awaited<ReturnType<typeof open>>, shows: string) => {
+    await w.queryClient.refetchQueries({ queryKey: aiSettingsQuery.queryKey, exact: true });
+    await screen.findByText(shows);
+  };
+
+  test("off is written whatever has happened since: another admin off, loaded, and on again", async () => {
+    const w = await open();
+    await click(w);
+    w.other({ enabled: false });
+    await load(w, "Ausgeschaltet");
+    w.other({ enabled: true });
+    await w.save();
+    await screen.findByText("Einstellungen gespeichert.");
+    expect((await w.stored()).settings.enabled).toBe(false);
+    expect(isOn()).toBe(false);
+  });
+
+  test("a switch clicked to and fro is no change: what another admin has switched off stays off, and nobody is asked", async () => {
+    const w = await open();
+    await click(w);
+    await click(w);
+    await w.type(MONTH, "900000");
+    w.other({ enabled: false });
+    await w.save();
+    await screen.findByText("Einstellungen gespeichert.");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(isOn()).toBe(false);
+    expect((await w.stored()).settings).toMatchObject({
+      enabled: false,
+      monthlyTokenLimit: 900000,
+    });
+  });
+
+  /** The page of A with the AI off, whose first save comes in while its answer does not. */
+  const openLosing = async (
+    how: "network" | "500",
+    on: Partial<AiSettings> = {},
+    /** The page cannot ask what holds now either. */
+    cannotAsk = false,
+  ) => {
+    const loaded = settings({ enabled: false, key: true });
+    const api = server({ ...loaded, settings: { ...loaded.settings, ...on } });
+    let loses = true;
+    let isCut = false;
+    const { user } = await renderApp({
+      ...{ url: URL, session: api.auth, workspace: "ref_not_found" },
+      routes: async (request) => {
+        if (isCut && request.url === API && request.method === "GET")
+          return apiErrorResponse(503, "internal_error");
+        const answer = await api.routes(request);
+        if (!loses || request.url !== API || request.method !== "PUT") return answer;
+        loses = false;
+        isCut = cannotAsk;
+        if (how === "500") return apiErrorResponse(500, "internal_error");
+        throw new TypeError("Failed to fetch");
+      },
+    });
+    await screen.findByRole("checkbox", { name: SWITCH });
+    const puts = () => api.requests.filter(({ method }) => method === "PUT");
+    const now = async (): Promise<AiSettings> => {
+      const answer = await api.routes({ method: "GET", url: API } as ApiRequest);
+      if (answer === undefined) throw new Error("No answer");
+      return ((await answer.json()) as AiSettingsResponse).settings;
+    };
+    const save = () => user.click(screen.getByRole("button", { name: SAVE }));
+    return {
+      user,
+      heal: () => {
+        isCut = false;
+      },
+      puts,
+      now,
+      save,
+      click: (name: string) => user.click(screen.getByRole("checkbox", { name })),
+    };
+  };
+
+  test.each(["network", "500"] as const)(
+    "a yes whose answer got lost (%s), then no: it is off, and the last word counts",
+    async (how) => {
+      const w = await openLosing(how);
+      await w.click(SWITCH);
+      await w.save();
+      // The page has asked what is stored: it came in.
+      await screen.findByText("Einstellungen gespeichert.");
+      await screen.findByText("Eingeschaltet");
+      await w.click(SWITCH);
+      await w.save();
+      await w.user.click(
+        within(await screen.findByRole("dialog")).getByRole("button", { name: "Deaktivieren" }),
+      );
+      await screen.findByText("Einstellungen gespeichert.");
+      expect((await w.now()).enabled).toBe(false);
+      expect(isOn()).toBe(false);
+    },
+  );
+
+  test("a number whose answer got lost, then another one: it is no clash with oneself", async () => {
+    const w = await openLosing("network");
+    const month = screen.getByRole("spinbutton", { name: MONTH });
+    await w.user.clear(month);
+    await w.user.type(month, "900000");
+    await w.save();
+    await screen.findByText("Einstellungen gespeichert.");
+    await waitFor(async () => expect((await w.now()).monthlyTokenLimit).toBe(900000));
+    await screen.findAllByText("900.000");
+    await w.user.clear(month);
+    // Back to what it was before the save that got lost: that is the last word.
+    await w.user.type(month, "765432");
+    await w.save();
+    await screen.findByText("Einstellungen gespeichert.");
+    expect(screen.queryByText(/Inzwischen geändert/)).toBeNull();
+    expect((await w.now()).monthlyTokenLimit).toBe(765432);
+  });
+
+  test("taking back one's own no does not take back the no of somebody else that came in between: the box names it", async () => {
+    const DRAFTS = "Dokumente mit KI entwerfen";
+    const w = await open({ documentDraftsEnabled: true });
+    const drafts = () => screen.getByRole<HTMLInputElement>("checkbox", { name: DRAFTS });
+    await w.user.click(drafts());
+    w.other({ documentDraftsEnabled: false, model: "claude-theirs" });
+    await w.queryClient.refetchQueries({ queryKey: aiSettingsQuery.queryKey, exact: true });
+    await waitFor(() =>
+      expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Modell" }).value).toBe(
+        "claude-theirs",
+      ),
+    );
+    await w.user.click(drafts());
+    await w.save();
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Inzwischen geändert: Dokumente mit KI entwerfen, vorher Eingeschaltet, jetzt Ausgeschaltet.",
+    );
+    expect((await w.stored()).settings.documentDraftsEnabled).toBe(false);
+    // Whoever saves again now means it.
+    await w.save();
+    await screen.findByText("Einstellungen gespeichert.");
+    expect((await w.stored()).settings.documentDraftsEnabled).toBe(true);
+  });
+
+  test("a no whose answer got lost, then yes, and the page could not ask: the last word counts", async () => {
+    const DRAFTS = "Dokumente mit KI entwerfen";
+    const w = await openLosing("network", { enabled: true, documentDraftsEnabled: true }, true);
+    await w.click(DRAFTS);
+    await w.save();
+    await screen.findByText(/^Ob das angekommen ist/);
+    expect((await w.now()).documentDraftsEnabled).toBe(false);
+    await w.click(DRAFTS);
+    w.heal();
+    await w.save();
+    await screen.findByText("Einstellungen gespeichert.");
+    expect((await w.now()).documentDraftsEnabled).toBe(true);
+  });
+
+  test("a yes whose answer got lost, then no, while the page cannot ask anything: an off waits for nothing", async () => {
+    const w = await openLosing("network", {}, true);
+    await w.click(SWITCH);
+    await w.save();
+    await screen.findByText(/^Ob das angekommen ist/);
+    expect((await w.now()).enabled).toBe(true);
+    await w.click(SWITCH);
+    await w.save();
+    await screen.findByText("Einstellungen gespeichert.");
+    expect((await w.now()).enabled).toBe(false);
+  });
+
+  test("a no that did not come in, of which the page has heard by a later load: taken back, another admin's no after it stays", async () => {
+    const DRAFTS = "Dokumente mit KI entwerfen";
+    const loaded = settings({ enabled: true, key: true });
+    const api = server({
+      ...{ ...loaded, settings: { ...loaded.settings, documentDraftsEnabled: true } },
+    });
+    let left = 2;
+    const { user, queryClient } = await renderApp({
+      ...{ url: URL, session: api.auth, workspace: "ref_not_found" },
+      routes: (request) => {
+        if (request.url !== API || (left === 2 && request.method === "GET") || left === 0)
+          return api.routes(request);
+        // The save fails, and so does the question after it.
+        left -= 1;
+        return apiErrorResponse(500, "internal_error");
+      },
+    });
+    const drafts = () => screen.getByRole<HTMLInputElement>("checkbox", { name: DRAFTS });
+    await user.click(await screen.findByRole("checkbox", { name: DRAFTS }));
+    await user.click(screen.getByRole("button", { name: SAVE }));
+    await screen.findByText("Die Einstellungen konnten nicht gespeichert werden.");
+    await queryClient.refetchQueries({ queryKey: aiSettingsQuery.queryKey, exact: true });
+    await queriesSettled(queryClient);
+    await user.click(drafts());
+    api.replace(loaded);
+    const month = screen.getByRole("spinbutton", { name: MONTH });
+    await user.clear(month);
+    await user.type(month, "900000");
+    await user.click(screen.getByRole("button", { name: SAVE }));
+    await screen.findByText("Einstellungen gespeichert.");
+    expect(drafts().checked).toBe(false);
+  });
+
+  test("a no that did not come in, taken back: another admin's no after it stays (#1047)", async () => {
+    const DRAFTS = "Dokumente mit KI entwerfen";
+    const loaded = settings({ enabled: true, key: true });
+    const stored = { ...loaded, settings: { ...loaded.settings, documentDraftsEnabled: true } };
+    const api = server(stored);
+    let fails = true;
+    const { user } = await renderApp({
+      ...{ url: URL, session: api.auth, workspace: "ref_not_found" },
+      routes: (request) => {
+        if (!fails || request.url !== API || request.method !== "PUT") return api.routes(request);
+        fails = false;
+        return apiErrorResponse(500, "internal_error");
+      },
+    });
+    const drafts = () => screen.getByRole<HTMLInputElement>("checkbox", { name: DRAFTS });
+    await user.click(await screen.findByRole("checkbox", { name: DRAFTS }));
+    await user.click(screen.getByRole("button", { name: SAVE }));
+    await screen.findByText("Die Einstellungen konnten nicht gespeichert werden.");
+    await user.click(drafts());
+    api.replace(loaded);
+    const month = screen.getByRole("spinbutton", { name: MONTH });
+    await user.clear(month);
+    await user.type(month, "900000");
+    await user.click(screen.getByRole("button", { name: SAVE }));
+    await screen.findByText("Einstellungen gespeichert.");
+    expect(drafts().checked).toBe(false);
+    const answer = await api.routes({ method: "GET", url: API } as ApiRequest);
+    expect(await answer?.json()).toMatchObject({
+      settings: { documentDraftsEnabled: false, monthlyTokenLimit: 900000 },
+    });
+  });
+
+  test("a number whose answer got lost, typed back, and the page could not ask: that is the last word", async () => {
+    const w = await openLosing("network", {}, true);
+    const month = screen.getByRole("spinbutton", { name: MONTH });
+    await w.user.clear(month);
+    await w.user.type(month, "900000");
+    await w.save();
+    await screen.findByText(/^Ob das angekommen ist/);
+    await w.user.clear(month);
+    await w.user.type(month, "765432");
+    // As long as the page cannot ask it sends nothing, and says so.
+    await w.save();
+    await screen.findAllByRole("alert");
+    expect(w.puts()).toHaveLength(1);
+    w.heal();
+    await w.save();
+    await screen.findByText("Einstellungen gespeichert.");
+    expect(screen.queryByText(/Inzwischen geändert/)).toBeNull();
+    expect((await w.now()).monthlyTokenLimit).toBe(765432);
+  });
+
+  test("a number whose answer got lost, then another one, and the page could not ask: nobody else is named", async () => {
+    const w = await openLosing("network", {}, true);
+    const month = screen.getByRole("spinbutton", { name: MONTH });
+    await w.user.clear(month);
+    await w.user.type(month, "900000");
+    await w.save();
+    await screen.findByText(/^Ob das angekommen ist/);
+    await w.user.type(month, "0");
+    // The answer to the refusal is there again.
+    w.heal();
+    await w.save();
+    await screen.findByText("Einstellungen gespeichert.");
+    expect(screen.queryByText(/Inzwischen geändert/)).toBeNull();
+    expect((await w.now()).monthlyTokenLimit).toBe(9000000);
+  });
+
+  test.each([
+    [SWITCH, "enabled"],
+    ["Dokumente mit KI entwerfen", "documentDraftsEnabled"],
+    ["Prozesse aus Anleitungen entwerfen", "processDraftsEnabled"],
+  ] as const)(
+    "„%s“ clicked on and off to be sure goes off, although the page has not heard that somebody switched it on",
+    async (label, name) => {
+      const w = await open({ enabled: name !== "enabled" });
+      w.other({ enabled: true, [name]: true });
+      const box = () => screen.getByRole("checkbox", { name: label });
+      await w.user.click(box());
+      await w.user.click(box());
+      await w.save();
+      await screen.findByText("Einstellungen gespeichert.");
+      expect((await w.stored()).settings[name]).toBe(false);
+    },
+  );
+
+  test("the second half of a double click replaces nothing the note has just named, nor does Enter", async () => {
+    const w = await open();
+    w.other({ retention: { ...w.before.retention, closedProposalTranscriptDays: 30 } });
+    await w.type(DAYS, "60");
+    const button = screen.getByRole<HTMLButtonElement>("button", { name: SAVE });
+    await w.user.click(button);
+    await screen.findByText(/Inzwischen geändert/);
+    expect(button.disabled).toBe(true);
+    await w.user.click(button);
+    // Nor when the save itself was made with Enter: the note has the keyboard.
+    expect(document.activeElement?.textContent).toContain("Inzwischen geändert");
+    await w.user.type(screen.getByRole("spinbutton", { name: DAYS }), "{Enter}");
+    expect(w.puts()).toHaveLength(1);
+    expect((await w.stored()).settings.retention.closedProposalTranscriptDays).toBe(30);
+    await waitFor(() => expect(button.disabled).toBe(false), { timeout: 3000 });
+    screen.getByText(/Inzwischen geändert/);
+    await w.user.click(button);
+    await screen.findByText("Einstellungen gespeichert.");
+    expect((await w.stored()).settings.retention.closedProposalTranscriptDays).toBe(60);
+  });
+
+  test("saved with Enter and refused: the note takes the keyboard out of the field", async () => {
+    const w = await open();
+    w.other({ monthlyTokenLimit: 5_000_000 });
+    await w.type(MONTH, "900000{Enter}");
+    const note = await screen.findByText(/Inzwischen geändert/);
+    await waitFor(() => expect(document.activeElement?.contains(note)).toBe(true));
+  });
+
+  test("an older answer that arrives after the save does not bring back what was stored before", async () => {
+    const api = server(settings({ enabled: true, key: true }));
+    let gets = 0;
+    let arrive = () => {};
+    const arrived = new Promise<void>((resolve) => {
+      arrive = resolve;
+    });
+    const { user, router, queryClient } = await renderApp({
+      ...{ url: URL, session: api.auth, workspace: "ref_not_found" },
+      routes: async (request) => {
+        const answer = api.routes(request);
+        if (request.url !== API || request.method !== "GET") return answer;
+        gets += 1;
+        if (gets === 2) await arrived;
+        return answer;
+      },
+    });
+    await screen.findByRole("checkbox", { name: SWITCH });
+    await act(() => router.navigate({ to: "/admin/colours" }));
+    await act(() => router.navigate({ to: "/admin/ai-settings" }));
+    await user.click(await screen.findByRole("checkbox", { name: SWITCH }));
+    await waitFor(() => expect(gets).toBe(2));
+    await user.click(screen.getByRole("button", { name: SAVE }));
+    await user.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Deaktivieren" }),
+    );
+    await screen.findByText("Ausgeschaltet");
+    arrive();
+    await queriesSettled(queryClient);
+    expect(screen.queryByText("Eingeschaltet")).toBeNull();
+    expect(isOn()).toBe(false);
+  });
+
+  test("clicked on and off again after another admin has switched on: it goes off, also with a wrong field", async () => {
+    const w = await open({ enabled: false });
+    await click(w);
+    w.other({ enabled: true });
+    await load(w, "Eingeschaltet");
+    await click(w);
+    await w.type(MONTH, "0");
+    await w.save();
+    await w.confirm();
+    await screen.findByText("Das Ausschalten ist gespeichert, das Übrige noch nicht.");
+    expect((await w.stored()).settings.enabled).toBe(false);
+  });
+
+  test("a number typed back while another one is saved: the box does not say that nothing is", async () => {
+    const w = await open();
+    await w.type(MONTH, "900000");
+    w.other({ monthlyTokenLimit: 5_000_000 });
+    await w.type(MONTH, "765432");
+    await w.type(DAYS, "60");
+    await w.save();
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Noch nicht alles gespeichert",
+    );
+    expect((await w.stored()).settings.retention.closedProposalTranscriptDays).toBe(60);
+  });
+
+  test("a number typed back to what it was does not give way without a word", async () => {
+    const w = await open();
+    await w.type(MONTH, "900000");
+    w.other({ monthlyTokenLimit: 5_000_000 });
+    await w.type(MONTH, "765432");
+    await w.save();
+    expect((await screen.findByRole("alert")).textContent).toContain("jetzt 5.000.000");
+    expect(screen.queryByText("Einstellungen gespeichert.")).toBeNull();
+    await w.save();
+    await screen.findByText("Einstellungen gespeichert.");
+    expect((await w.stored()).settings.monthlyTokenLimit).toBe(765432);
+  });
+
+  test("a reload meanwhile does not hide that both have changed the same", async () => {
+    const w = await open();
+    await w.type(MONTH, "900000");
+    w.other({ monthlyTokenLimit: 5_000_000 });
+    await w.queryClient.refetchQueries({ queryKey: aiSettingsQuery.queryKey, exact: true });
+    await w.save();
+    expect((await screen.findByRole("alert")).textContent).toContain("vorher 765.432");
+    expect((await w.stored()).settings.monthlyTokenLimit).toBe(5_000_000);
+  });
+
+  test.each([
+    [
+      30,
+      "Gespräche werden jetzt schon 30 Tage nach dem Abschluss ihres Vorschlags gelöscht, nicht erst nach 97. Was gelöscht ist, kommt nicht zurück.",
+    ],
+    [
+      1,
+      "Gespräche werden jetzt schon 1 Tag nach dem Abschluss ihres Vorschlags gelöscht, nicht erst nach 97.",
+    ],
+    [
+      365,
+      "Gespräche bleiben jetzt 365 Tage nach dem Abschluss ihres Vorschlags gespeichert, nicht nur 97.",
+    ],
+  ])(
+    "of the days after which conversations are deleted it says what follows: %i",
+    async (days, text) => {
+      const w = await open();
+      w.other({ retention: { ...w.before.retention, closedProposalTranscriptDays: days } });
+      await w.type(DAYS, "60");
+      await w.save();
+      expect((await screen.findByRole("alert")).textContent).toContain(text);
+      expect((await w.stored()).settings.retention.closedProposalTranscriptDays).toBe(days);
+    },
+  );
 });

@@ -2,6 +2,7 @@ import {
   AUDIT_MAX_PATHS,
   AUDIT_PAGE_DEFAULT,
   AuditAiCheck,
+  AuditAiSwitches,
   AuditAreaSwitch,
   AuditBriefing,
   AuditColourProfile,
@@ -157,6 +158,7 @@ function rowOf(event: AuditEvent): NewAuditRow {
         },
       };
     case "ai-settings-change":
+      return { ...acting, details: event.switches === undefined ? {} : { ...event.switches } };
     case "mirror-sync":
     case "mail-test":
     case "reader-report-help":
@@ -592,6 +594,7 @@ function entryOf(row: JoinedRow): AuditEntry {
     comment: isCommentDelete ? commentOf(details) : null,
     ...(isProposalEdit ? { edit: editOf(details.fields) } : {}),
     ...(event.type === "ai-connection-check" ? { aiCheck: aiCheckOf(details) } : {}),
+    ...(event.type === "ai-settings-change" ? aiSwitchesOf(details) : {}),
     ...(event.type === "value-stream-report"
       ? { valueStreamReport: valueStreamReportOf(details) }
       : {}),
@@ -737,6 +740,12 @@ function reviewStatusOf(details: Record<string, unknown>): AuditEntry["reviewSta
 function aiCheckOf(details: Record<string, unknown>): AuditEntry["aiCheck"] {
   const check = AuditAiCheck.safeParse({ outcome: details.outcome });
   return check.success ? check.data : null;
+}
+
+/** The switches of an `ai-settings-change` event; one of a version before says nothing of them. */
+function aiSwitchesOf(details: Record<string, unknown>): Pick<AuditEntry, "aiSwitches"> {
+  const switches = AuditAiSwitches.safeParse(details);
+  return switches.success ? { aiSwitches: switches.data } : {};
 }
 
 /** The report of a `value-stream-report` event (ADR-0045): never its text. */

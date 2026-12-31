@@ -24,7 +24,7 @@
   sweep, `MIRROR_SWEEP_INTERVAL_MS`), `notifyRefUpdate`, `trigger`, `syncNow()` ("Jetzt spiegeln":
   cancels a backoff wait, waits for a running push, then pushes; resolves with the status
   after that push, at once when off), `status()` (`MirrorStatus`: `state` (the contract's
-  `MirrorState`, `off` / `running` / `ok` / `failing`), `configured { url, token }`, `url`,
+  `MirrorState`, `off` / `running` / `ok` / `failing`; `ok` without a `lastSuccessAt` is an empty repository, nothing pushed yet, #1076), `configured { url, token }`, `url`,
   `lastAttemptAt`, `lastSuccessAt`, `lastError { message, since }`, `refs` of the last success;
   never the token), `idle()` (tests), `stop()` (`onClose`: ends timers, aborts a running push).
   Single-flight: one push at a time, triggers during it coalesce into one follow-up. Backoff after a

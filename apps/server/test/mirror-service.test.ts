@@ -52,6 +52,7 @@ function scriptedPush() {
       return pending.length;
     },
     succeed: () => answer({ status: "pushed", refs: REFS }),
+    findNothing: () => answer({ status: "empty" }),
     fail: (message = "fatal: unable to access 'https://git.example.com': 503") =>
       answer({ status: "failed", reason: "exit", exitCode: 128, message }),
   };
@@ -142,6 +143,37 @@ describe("MirrorService", () => {
     await vi.advanceTimersByTimeAsync(600_000);
     expect(script.requests).toHaveLength(2);
     await script.succeed();
+    await mirror.stop();
+  });
+
+  test("an empty repository is no success and no error: nothing has reached the other server (#1076)", async () => {
+    const { mirror, script, lines } = service();
+    mirror.start();
+    await flush();
+    await script.findNothing();
+    const nothing = { state: "ok", lastAttemptAt: now(), lastSuccessAt: null, lastError: null };
+    expect(mirror.status()).toMatchObject({ ...nothing, refs: [] });
+    expect(lines.filter(({ level }) => level === "warn")).toEqual([]);
+    // The first push of the first commit is the first success.
+    mirror.notifyRefUpdate("main");
+    await flush();
+    clock = 5000;
+    await script.succeed();
+    expect(mirror.status()).toMatchObject({ state: "ok", lastSuccessAt: now(), refs: REFS });
+    await mirror.stop();
+  });
+
+  test("a mirror that has worked keeps its last success, also when there is nothing to push (#1076)", async () => {
+    const { mirror, script } = service();
+    mirror.start();
+    await flush();
+    await script.succeed();
+    const lastSuccessAt = now();
+    clock = 600_000;
+    await vi.advanceTimersByTimeAsync(600_000);
+    await script.findNothing();
+    expect(mirror.status()).toMatchObject({ state: "ok", lastSuccessAt, refs: REFS });
+    expect(mirror.status().lastAttemptAt).toEqual(now());
     await mirror.stop();
   });
 

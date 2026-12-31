@@ -1,13 +1,16 @@
-import { type ColourProfile, ColourProfileName } from "@c4visual/api-contract";
+import { type ColourProfile, ColourProfileName, isSameValue } from "@c4visual/api-contract";
 import { type FormEvent, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ChangedNote, Changes, usePause } from "../../components/changed-note";
 import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { orUnknown } from "../../lib/api";
+import { ChangedMeanwhile, whySaveFailed } from "../../lib/changed-meanwhile";
 import { Label } from "../views/ui/panel";
 import {
   copyName,
+  type LostProfile,
   profileProblem,
   useCreateColourProfile,
   useDeleteColourProfile,
@@ -78,20 +81,49 @@ function NameForm(props: Parameters<typeof ProfileNameDialog>[0]) {
         : "",
   );
   const [submitted, setSubmitted] = useState(false);
+  /** Name and colours as they were seen: a new name takes back no colour, and no other name without a word (#1047). */
+  const [seen, setSeen] = useState(() => ({ name: sourceName, colours: profile?.colours ?? {} }));
+  const [since, setSince] = useState<{ readonly before: string; readonly now: string }>();
+  /** The save before, when nobody knows yet whether it came in. */
+  const [lost, setLost] = useState<LostProfile>();
+  const isPaused = usePause(since);
   const write = mode === "rename" ? update : create;
   const valid = ColourProfileName.safeParse(name).success;
-  const problem = write.isError ? profileProblem(write.error) : undefined;
+  const problem =
+    write.isError && !(write.error instanceof ChangedMeanwhile)
+      ? profileProblem(write.error)
+      : undefined;
   const invalid = (submitted && !valid) || problem === "taken";
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setSubmitted(true);
+    if (isPaused) return;
     if (!valid) return input.current?.focus();
     const done = (saved: ColourProfile) => props.onDone(saved, mode);
     if (mode === "rename" && profile !== undefined) {
+      const show = (before: string, { name: now, colours }: ColourProfile) => {
+        setSince({ before, now });
+        setSeen({ name: now, colours });
+      };
+      const said = { name, colours: seen.colours };
       update.mutate(
-        { id: profile.id, body: { name, colours: profile.colours } },
-        { onSuccess: done },
+        {
+          ...{ id: profile.id, said, seen, lost, onLost: setLost },
+          onKnown: (known) => {
+            setLost(undefined);
+            setSeen(known);
+          },
+        },
+        {
+          // Typed as it was before, so the server kept the name another admin has given it.
+          onSuccess: (saved) =>
+            isSameValue(saved.name, name) ? done(saved) : show(seen.name, saved),
+          onError: (error) => {
+            if (error instanceof ChangedMeanwhile)
+              show((error.seen as { name: string }).name, error.now as ColourProfile);
+          },
+        },
       );
     } else {
       create.mutate(
@@ -133,6 +165,13 @@ function NameForm(props: Parameters<typeof ProfileNameDialog>[0]) {
             )}
           </p>
         )}
+        {since !== undefined && (
+          <ChangedNote isInPage title={t("admin.colours.dialog.notRenamed")} refusal={since}>
+            <Changes all={[{ what: t("admin.colours.dialog.name"), ...since }]}>
+              {t("admin.colours.dialog.renameAgain")}
+            </Changes>
+          </ChangedNote>
+        )}
         {problem !== undefined && problem !== "taken" && (
           <DialogNote role="alert">
             {t(
@@ -140,7 +179,7 @@ function NameForm(props: Parameters<typeof ProfileNameDialog>[0]) {
                 ? "admin.colours.gone"
                 : problem === "unknown"
                   ? "shell.unknown.list"
-                  : "admin.errors.failed",
+                  : whySaveFailed(write.error, "admin.errors.failed"),
             )}
           </DialogNote>
         )}
@@ -149,7 +188,7 @@ function NameForm(props: Parameters<typeof ProfileNameDialog>[0]) {
         <Button type="button" onClick={props.onClose}>
           {t("admin.colours.dialog.cancel")}
         </Button>
-        <Button type="submit" variant="primary" disabled={write.isPending}>
+        <Button type="submit" variant="primary" disabled={write.isPending || isPaused}>
           {t(CONFIRMS[mode])}
         </Button>
       </div>

@@ -2,6 +2,8 @@
 import {
   type ChangeKnowledgeFileRequest,
   type KnowledgeChange,
+  type KnowledgeFile,
+  type KnowledgeFilesResponse,
   type KnowledgeMaintenance,
   type KnowledgeOpenState,
   type KnowledgeSeenAnswers,
@@ -22,6 +24,7 @@ import {
 } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ApiRequestError, callApi, isOutcomeUnknown, useSession } from "../../lib/api";
+import { type LostSave, saveSeen } from "../../lib/changed-meanwhile";
 import { showsEditEntries } from "../../preferences/audience";
 import { useAudience } from "../../preferences/audience-provider";
 import { refreshWaiting } from "../waiting/queries";
@@ -484,7 +487,25 @@ export function useOneState(
   };
 }
 
-type ChangeFile = ChangeKnowledgeFileRequest & { readonly file: string; readonly name: string };
+export type FileWords = Pick<KnowledgeFile, "title" | "version" | "edition">;
+
+export const wordsOfFile = ({ title, version, edition }: FileWords): FileWords => ({
+  ...{ title, version, edition },
+});
+
+/** A file by its id, prepared or in use. */
+export const fileIn = ({ open, inUse }: KnowledgeFilesResponse, file: string) =>
+  [...(open?.files ?? []), ...inUse].find(({ id }) => id === file);
+
+type ChangeFile = ChangeKnowledgeFileRequest & {
+  readonly file: string;
+  readonly name: string;
+  readonly was: FileWords;
+  /** The save before, when nobody knows yet whether it came in; with `onLost` of a dialog that stays open. */
+  readonly lost?: LostSave<Partial<FileWords>> | undefined;
+  readonly onLost?: (lost: LostSave<Partial<FileWords>>) => void;
+  readonly onKnown?: (seen: FileWords) => void;
+};
 
 export function useKnowledgeFileWrites(source: string) {
   const client = useQueryClient();
@@ -505,8 +526,28 @@ export function useKnowledgeFileWrites(source: string) {
     onSettled,
   });
   const change = useMutation({
-    mutationFn: ({ file, name: _name, ...body }: ChangeFile) =>
-      callApi(ROUTES.changeKnowledgeFile, { params: { id: source, file }, body }),
+    mutationFn: ({ file, name: _name, lost, onLost, onKnown, ...body }: ChangeFile) => {
+      const put = (was: FileWords) =>
+        callApi(ROUTES.changeKnowledgeFile, {
+          ...{ params: { id: source, file }, body: { ...body, was } },
+        });
+      if (onLost === undefined) return put(body.was);
+      return saveSeen<Partial<FileWords>, KnowledgeFilesResponse>({
+        ...{ seen: body.was, said: wordsOfFile(body), lost, onLost },
+        put: (against) => put(against as FileWords),
+        onKnown: (known) => onKnown?.(known as FileWords),
+        load: async () => {
+          const answer = await callApi(ROUTES.knowledgeFiles, { params });
+          // Of one that has gone nobody can say what is stored.
+          if (fileIn(answer, file) === undefined) throw new Error("The file is gone");
+          return answer;
+        },
+        valuesOf: (answer) => {
+          const now = fileIn(answer, file);
+          return now ? wordsOfFile(now) : {};
+        },
+      });
+    },
     // Here and not beside `mutate`: that one is dropped when the person goes to another page, and the queue goes on sending.
     onSuccess: (_answer, { name, leftOut }) => {
       if (leftOut) queues.get(source)?.leaveOut(name);

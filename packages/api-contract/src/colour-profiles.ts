@@ -98,12 +98,44 @@ export type ColourProfilesResponse = z.infer<typeof ColourProfilesResponse>;
 /** `:id` of the profile routes: `standard` is refused by the handlers (`conflict`). */
 export const ColourProfileParams = z.strictObject({ id: ColourProfileId });
 
-/** Creates a profile, or replaces a saved one's name and colours as a whole. */
+/** Creates a profile. */
 export const SaveColourProfileRequest = z.strictObject({
   name: ColourProfileName,
   colours: ProfileColours,
 });
 export type SaveColourProfileRequest = z.infer<typeof SaveColourProfileRequest>;
+
+/**
+ * Name and colours of a saved profile. With `seen`, both as the admin saw them, only what they changed is written, the name and each value's colour for itself (#1047, `mergeSeen`): a new
+ * name takes back no colour. Without it both are replaced as a whole.
+ */
+export const UpdateColourProfileRequest = SaveColourProfileRequest.extend({
+  seen: SaveColourProfileRequest.optional(),
+});
+export type UpdateColourProfileRequest = z.infer<typeof UpdateColourProfileRequest>;
+
+/** Each value's colour by one name for property and value; {@link coloursByName} reads it back. */
+export const flatColours = (colours: ProfileColours): Record<string, PaletteColour> =>
+  Object.fromEntries(
+    Object.entries(colours).flatMap(([property, values]) =>
+      Object.entries(values).map(([value, colour]) => [colourName(property, value), colour]),
+    ),
+  );
+
+export const colourName = (property: string, value: string) => JSON.stringify([property, value]);
+export const colourOfName = (name: string) => JSON.parse(name) as [property: string, value: string];
+
+/** The colours {@link flatColours} made flat; a property without one is left out. */
+export function coloursByName(flat: Readonly<Record<string, PaletteColour>>): ProfileColours {
+  const properties = new Map<string, [string, PaletteColour][]>();
+  for (const [name, colour] of Object.entries(flat)) {
+    const [property, value] = colourOfName(name);
+    properties.set(property, [...(properties.get(property) ?? []), [value, colour]]);
+  }
+  return Object.fromEntries(
+    [...properties].map(([property, values]) => [property, Object.fromEntries(values)]),
+  );
+}
 
 /** "Als Unternehmensstandard festlegen": the profile everyone sees until they pick another. */
 export const SetDefaultColourProfileRequest = z.strictObject({ profile: ColourProfileId });

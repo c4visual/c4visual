@@ -99,7 +99,7 @@ Quelle entschieden; die Antwort ist Nein, bis jemand Ja sagt.
 
 Das Protokoll hält fest, wer wen für welche Abteilung eingeladen hat, Einladungen über die
 E-Mail-Adresse, die auf eine erste Anmeldung warten (angelegt, widerrufen, bei der Anmeldung
-zugeordnet; nie die Adresse), Abbrüche, entzogenen Zugriff auf Vorschläge, Änderungen an den KI-Einstellungen (wer und wann, nicht die Werte), jede
+zugeordnet; nie die Adresse), Abbrüche, entzogenen Zugriff auf Vorschläge, Änderungen an den KI-Einstellungen (wer und wann, und welcher Schalter ein- oder ausgeschaltet wurde, sonst kein Wert), jede
 gespeicherte, wiederhergestellte oder zurückgesetzte Version des Projektbriefings (wer, wann und
 die Version, nicht der Text) und jede Verbindungsprüfung (wer, wann und ihre Antwort). Es hält
 keinen Gesprächsinhalt fest und nie den Schlüssel.
@@ -896,6 +896,9 @@ Wertstrom-Bewertung kann starten, und die Wochenpläne pausieren; die schon erst
 bleiben lesbar. Um nur die Interviews zu Anleitungen zu beenden, entfernen Sie stattdessen den Haken bei
 „Prozesse aus Anleitungen entwerfen“; um nur Entwürfe von Dokumenten und Testfällen zu beenden, den bei „Dokumente mit KI entwerfen“. Ein Entwurf eines
 Dokuments, den es schon gibt, bleibt bei seiner Person: Sie kann ihn weiter sehen und verwerfen, bis er spätestens nach 24 Stunden gelöscht wird.
+
+Was Sie ausschalten, wird zuerst und für sich gespeichert, auch wenn ein anderes Feld falsch ist. Hat jemand anderes die Seite offen und speichert dort eine andere Einstellung, bleibt es ausgeschaltet. Eine Ausnahme ist eine Seite,
+die vor dem Update auf 0.6.7 geöffnet und seitdem nicht neu geladen wurde: Sie schickt noch alle Einstellungen, wie sie damals waren. Das Audit-Log nennt jeden Schalter, der umgelegt wurde.
 
 Den Schlüssel zu entfernen und neu zu starten stoppt neue Aufrufe ebenfalls; die Seite zeigt den
 Schlüssel dann als „Nicht konfiguriert“.

@@ -70,6 +70,7 @@ export const API_ERROR_CODES = [
   "knowledge_no_container",
   "knowledge_busy",
   "knowledge_page_gone",
+  "changed_meanwhile",
 ] as const;
 
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
@@ -334,6 +335,11 @@ export const API_ERROR_STATUS = {
   /** Another file is on its way or being read; there is one place in the whole install. The page waits and asks again. */
   knowledge_busy: 409,
   knowledge_page_gone: 410,
+  /**
+   * Somebody else has changed the same since the person saw it (`seen` of the request), and to something else than they say: nothing was written (#1047). Never for a request without
+   * `seen`, so a page of an earlier version does not meet it.
+   */
+  changed_meanwhile: 409,
 } as const satisfies { readonly [C in ApiErrorCode]: number };
 
 export const ApiErrorCode = z.enum(API_ERROR_CODES);

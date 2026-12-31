@@ -156,6 +156,37 @@ describe("the project briefing routes", () => {
     expect((await call("POST", versionUrl(99, true))).statusCode).toBe(404);
   });
 
+  test("restoring and resetting replace the version their question named, and no other (#1047)", async () => {
+    const { server, call } = await admin();
+    const save = (briefing: string) => call("PUT", URL, { briefing, departmentNotes: [] });
+    const restore = (version: number, replaces?: number) =>
+      call(
+        "POST",
+        `${versionUrl(version, true)}${replaces === undefined ? "" : `?replaces=${replaces}`}`,
+      );
+    await save("Erste");
+    await save("Zweite");
+    // Another admin saves while the question is open.
+    await save("Dritte");
+    for (const answer of [await restore(1, 2), await call("DELETE", `${URL}?replaces=2`)]) {
+      expect(answer.statusCode, answer.body).toBe(409);
+      expect(answer.json()).toMatchObject({
+        ...{ code: "conflict", details: { reason: "briefing_changed" } },
+      });
+    }
+    expect(await server.db.select().from(interviewBriefingVersions)).toHaveLength(3);
+    expect((await restore(1, 3)).json().current).toMatchObject({ version: 4, briefing: "Erste" });
+    // Once more after an answer that got lost: it stands there already.
+    expect((await restore(1, 3)).json().current).toMatchObject({ version: 4 });
+    expect((await call("DELETE", `${URL}?replaces=4`)).json().current).toMatchObject({
+      version: 5,
+    });
+    expect((await call("DELETE", `${URL}?replaces=4`)).statusCode).toBe(200);
+    // A page from before names none, and is not refused.
+    expect((await restore(1)).statusCode).toBe(200);
+    expect((await call("DELETE", `${URL}?replaces=x`)).statusCode).toBe(400);
+  });
+
   test("audits each new version without its text, kind ai-settings", async () => {
     const { server, session, call } = await admin();
     await call("PUT", URL, { briefing: BRIEFING, departmentNotes: NOTES });

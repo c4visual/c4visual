@@ -8,10 +8,11 @@ export interface HeldRequest {
   readonly release: () => void;
 }
 
-/** From now on every `GET url` waits until `release()`; earlier requests are not affected. */
+/** From now on every `GET url` (or another `method`) waits until `release()`; earlier requests are not affected. */
 export function holdRequest(
   fetchMock: ReturnType<typeof mockApi>["fetchMock"],
   url: string,
+  method = "GET",
 ): HeldRequest {
   let release!: () => void;
   const released = new Promise<void>((resolve) => {
@@ -24,7 +25,7 @@ export function holdRequest(
   const answer = fetchMock.getMockImplementation();
   if (answer === undefined) throw new Error("fetch is not mocked");
   fetchMock.mockImplementation(async (input, init) => {
-    if (String(input) === url && (init?.method ?? "GET") === "GET") {
+    if (String(input) === url && (init?.method ?? "GET") === method) {
       asked();
       await released;
     }

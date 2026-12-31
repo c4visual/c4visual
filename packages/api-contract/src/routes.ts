@@ -28,6 +28,7 @@ import {
   ColourProfilesResponse,
   SaveColourProfileRequest,
   SetDefaultColourProfileRequest,
+  UpdateColourProfileRequest,
 } from "./colour-profiles";
 import { CommitChangesRequest, CommitChangesResponse, CommitTargetParams } from "./commits";
 import { CompareQuery, CompareResponse } from "./compare";
@@ -104,6 +105,7 @@ import {
   InterviewBriefingResponse,
   InterviewBriefingVersion,
   InterviewBriefingVersionParams,
+  ReplaceInterviewBriefingQuery,
   UpdateInterviewBriefingRequest,
 } from "./interview-briefing";
 import {
@@ -294,6 +296,7 @@ import {
   ReaderReportsParams,
   ReaderReportsQuery,
   ReaderReportsResponse,
+  SetReaderReportHelpRequest,
   SetReaderReportStateRequest,
 } from "./reader-reports";
 import { RefInfo, RefParams, RefsResponse } from "./refs";
@@ -1416,7 +1419,7 @@ export const ROUTES = {
     status: 200,
     request: { body: UpdateAiSettingsRequest },
     response: AiSettingsResponse,
-    errors: [],
+    errors: ["changed_meanwhile"],
   },
   /**
    * "Verbindung prüfen": one token-count request to the provider with the configured key,
@@ -1474,26 +1477,27 @@ export const ROUTES = {
     response: InterviewBriefingResponse,
     errors: ["conflict"],
   },
-  /** Saves a copy of a kept version as the new current one (`restoredFrom`). */
+  /** Saves a copy of a kept version as the new current one (`restoredFrom`); `conflict`: another one than `replaces` is current. */
   restoreInterviewBriefing: {
     method: "POST",
     path: "/api/v1/admin/ai/briefing/versions/:version/restore",
     role: "admin",
     tokenScope: "none",
     status: 200,
-    request: { params: InterviewBriefingVersionParams },
+    request: { params: InterviewBriefingVersionParams, query: ReplaceInterviewBriefingQuery },
     response: InterviewBriefingResponse,
-    errors: ["not_found"],
+    errors: ["not_found", "conflict"],
   },
-  /** Empties the briefing and every note as a new version; the history stays. */
+  /** Empties the briefing and every note as a new version; the history stays. `conflict`: another version than `replaces` is current. */
   resetInterviewBriefing: {
     method: "DELETE",
     path: "/api/v1/admin/ai/briefing",
     role: "admin",
     tokenScope: "none",
     status: 200,
+    request: { query: ReplaceInterviewBriefingQuery },
     response: InterviewBriefingResponse,
-    errors: [],
+    errors: ["conflict"],
   },
   /**
    * The push mirror's status (ADR-0031): whether it is configured, the target URL, the
@@ -2828,9 +2832,9 @@ export const ROUTES = {
     errors: ["conflict"],
   },
   /**
-   * Replaces a saved profile's name and colours as a whole (rename, a colour, „Zurücksetzen“ and
+   * Writes what somebody changed of a saved profile's name and colours against what they saw (rename, a colour, „Zurücksetzen“ and
    * „Alles auf Standard zurücksetzen“). An unknown profile is `not_found`; `standard` and a name
-   * taken are `conflict`.
+   * taken are `conflict`; `changed_meanwhile`: somebody else has changed the same (#1047).
    */
   updateColourProfile: {
     method: "PUT",
@@ -2838,9 +2842,9 @@ export const ROUTES = {
     role: "admin",
     tokenScope: "none",
     status: 200,
-    request: { params: ColourProfileParams, body: SaveColourProfileRequest },
+    request: { params: ColourProfileParams, body: UpdateColourProfileRequest },
     response: ColourProfile,
-    errors: ["not_found", "conflict"],
+    errors: ["not_found", "conflict", "changed_meanwhile"],
   },
   /**
    * Deletes a saved profile; when it was the company default, „Standard“ is the default again.
@@ -3317,7 +3321,8 @@ export const ROUTES = {
   },
   /**
    * Corrects title, version and day of the edition of a file, or leaves it out. `conflict`: a file is being read. One in use is corrected for everybody at
-   * once, by whoever maintains sources; `conflict` then: it does not say `was` any more, or should be left out.
+   * once, by whoever maintains sources; `conflict` then: it does not say `was` any more, or should be left out. Of a prepared one only what differs from `was` is written, and
+   * `changed_meanwhile` says that the same was changed in another window or together with the file in use (#1047).
    */
   changeKnowledgeFile: {
     method: "PUT",
@@ -3327,7 +3332,7 @@ export const ROUTES = {
     status: 200,
     request: { params: KnowledgeFileParams, body: ChangeKnowledgeFileRequest },
     response: KnowledgeFilesResponse,
-    errors: ["not_found", "conflict", "knowledge_texts_full"],
+    errors: ["not_found", "conflict", "changed_meanwhile", "knowledge_texts_full"],
   },
   /**
    * The bytes of one file (`application/octet-stream`), whatever it is for: it passes through the server into the knowledge container and is
@@ -4103,16 +4108,16 @@ export const ROUTES = {
     response: NoContent,
     errors: ["not_found"],
   },
-  /** „Wo gibt es Hilfe?“, shown in the dialog to everyone. */
+  /** „Wo gibt es Hilfe?“, shown in the dialog to everyone. `changed_meanwhile`: somebody else has changed it since it was seen (`seen`, #1047). */
   setReaderReportHelp: {
     method: "PUT",
     path: "/api/v1/admin/reader-report-help",
     role: "admin",
     tokenScope: "none",
     status: 200,
-    request: { body: ReaderReportHelp },
+    request: { body: SetReaderReportHelpRequest },
     response: ReaderReportHelp,
-    errors: [],
+    errors: ["changed_meanwhile"],
   },
   /** The same for the page of Administration, which has no version. */
   readerReportHelp: {

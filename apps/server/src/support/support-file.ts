@@ -220,7 +220,16 @@ export class SupportFile {
           row(
             "mirror",
             // It tries again and again: that it does so right now is no news, that it has failed since is.
-            [word(lastError === null ? MIRROR[state] : "failing")],
+            // An empty repository: nothing has reached the other server yet, so it is not known whether it can.
+            [
+              word(
+                lastError !== null
+                  ? "failing"
+                  : state === "ok" && lastSuccessAt === null
+                    ? "nothing to push yet"
+                    : MIRROR[state],
+              ),
+            ],
             at("since", lastError?.since ?? null),
             at("last success", lastSuccessAt),
           ),

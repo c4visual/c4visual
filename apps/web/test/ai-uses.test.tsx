@@ -4,8 +4,9 @@ import userEvent from "@testing-library/user-event";
 import { I18nextProvider } from "react-i18next";
 import { expect, test } from "vitest";
 import {
-  rebaseSettingsDraft,
-  settingsDraft,
+  rebasedForm,
+  type SettingsDraft,
+  settingsForm,
   settingsRequest,
 } from "../src/features/admin/ai-settings";
 import { AiUseSwitches } from "../src/features/admin/ai-uses";
@@ -97,27 +98,34 @@ test("the switches and the drafts' limits are saved with the other settings", ()
     draftTokenLimit: 300_000,
     draftMonthlyTokenLimit: 10_000_000,
   };
-  const draft = settingsDraft(base);
-  expect(settingsRequest(base, draft).settings).toEqual(base);
-  const changed = { ...draft, documentDraftsEnabled: true, draftTokenLimit: "400000" };
+  /** The form after somebody has clicked or typed these. */
+  const formWith = (settings: typeof base, change: Partial<SettingsDraft>) => {
+    const form = settingsForm(settings);
+    const touched = new Set(Object.keys(change) as (keyof SettingsDraft)[]);
+    return { ...form, draft: { ...form.draft, ...change }, touched };
+  };
+  expect(settingsRequest(base, formWith(base, {})).settings).toEqual({ ...base, seen: base });
+  const changed = formWith(base, { documentDraftsEnabled: true, draftTokenLimit: "400000" });
   expect(settingsRequest(base, changed).settings).toEqual({
     ...base,
     documentDraftsEnabled: true,
     draftTokenLimit: 400_000,
+    seen: base,
   });
-  expect(settingsRequest(base, { ...draft, draftTokenLimit: "15999" }).errors).toEqual({
+  expect(settingsRequest(base, formWith(base, { draftTokenLimit: "15999" })).errors).toEqual({
     draftTokenLimit: "output",
   });
   // A low value that is stored already holds up no save: its field may not even be shown.
   const low = { ...base, draftTokenLimit: 500 };
-  expect(settingsRequest(low, { ...settingsDraft(low), enabled: false }).settings).toEqual({
+  expect(settingsRequest(low, formWith(low, { enabled: false })).settings).toEqual({
     ...low,
     enabled: false,
+    seen: low,
   });
-  // Another admin's save meanwhile: the untouched switch follows, the edited one stays.
-  const other = { ...base, processDraftsEnabled: false };
-  expect(rebaseSettingsDraft(changed, base, other)).toMatchObject({
-    documentDraftsEnabled: true,
-    processDraftsEnabled: false,
+  // Another admin's save meanwhile: the untouched switch follows, the edited one stays, and with it what was seen of it.
+  const other = { ...base, processDraftsEnabled: false, draftTokenLimit: 350_000 };
+  expect(rebasedForm(changed, other)).toMatchObject({
+    draft: { documentDraftsEnabled: true, processDraftsEnabled: false, draftTokenLimit: "400000" },
+    seen: { processDraftsEnabled: false, draftTokenLimit: 300_000 },
   });
 });

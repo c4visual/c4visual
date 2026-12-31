@@ -7,6 +7,8 @@ import {
   COLOUR_PROFILE_MAX_VALUES,
   ColourProfileParams,
   ColourProfilesResponse,
+  coloursByName,
+  flatColours,
   PALETTE_COLOURS,
   ROUTES,
   SaveColourProfileRequest,
@@ -158,4 +160,11 @@ describe("colour profiles contract (ADR-0039)", () => {
         .success,
     ).toBe(false);
   });
+});
+
+test("the colours by one name for property and value come back as they were (#1047)", () => {
+  const colours = { hosting: { saas: "red" }, 'a","b': { "[]": "blue", "": "grey" } } as const;
+  expect(coloursByName(flatColours(colours))).toEqual(colours);
+  expect(Object.keys(flatColours(colours))).toHaveLength(3);
+  expect(coloursByName(flatColours({ hosting: {} }))).toEqual({});
 });

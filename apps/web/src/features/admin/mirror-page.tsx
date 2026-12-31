@@ -32,6 +32,10 @@ const STATE_LABELS = {
   failing: "admin.mirror.state.failing",
 } as const satisfies Record<MirrorState, string>;
 
+/** The repository is empty: nothing was pushed yet, so whether the target can be reached is not known (#1076). */
+const hasNothingYet = ({ state, lastSuccessAt }: MirrorStatusResponse) =>
+  state === "ok" && lastSuccessAt === null;
+
 /**
  * `/admin/mirror` (docs/design/README.md, "Administration · Spiegelung"; ADR-0031): whether
  * the repository is mirrored to the company's git host, the target, the state, the last attempt,
@@ -121,7 +125,9 @@ function MirrorStatusPanels({ status }: { readonly status: MirrorStatusResponse 
       <Panel title={t("admin.mirror.panel")} bodyClassName="flex flex-col gap-4 p-[18px] text-sm">
         <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Fact label={t("admin.mirror.fields.state")}>
-            <Chip>{t(STATE_LABELS[status.state])}</Chip>
+            <Chip>
+              {t(hasNothingYet(status) ? "admin.mirror.state.nothing" : STATE_LABELS[status.state])}
+            </Chip>
           </Fact>
           <Fact label={t("admin.mirror.fields.url")}>
             {status.url === null ? (
@@ -223,7 +229,9 @@ function RefsPanel({ status }: { readonly status: MirrorStatusResponse }) {
       hint={t("admin.mirror.refs.count", { count: status.refs.length })}
     >
       {status.refs.length === 0 ? (
-        <PanelMessage>{t("admin.mirror.refs.empty")}</PanelMessage>
+        <PanelMessage>
+          {t(hasNothingYet(status) ? "admin.mirror.refs.nothing" : "admin.mirror.refs.empty")}
+        </PanelMessage>
       ) : (
         <div className="relative overflow-x-auto overflow-y-hidden">
           <table className="w-full border-collapse text-[13px]">

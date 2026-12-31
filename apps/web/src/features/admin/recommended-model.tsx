@@ -6,8 +6,8 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
-import { orUnknown } from "../../lib/api";
 import { isForbidden } from "../../lib/auth";
+import { ChangedMeanwhile, mayHaveComeIn, whySaveFailed } from "../../lib/changed-meanwhile";
 import { Panel } from "../views/ui/panel";
 import { useCheckAiConnection, useUpdateAiSettings } from "./ai-settings-query";
 
@@ -19,9 +19,12 @@ import { useCheckAiConnection, useUpdateAiSettings } from "./ai-settings-query";
 export function RecommendedModel({
   data,
   onForbidden,
+  onSwitching,
 }: {
   readonly data: AiSettingsResponse;
   readonly onForbidden: () => void;
+  /** Before it is saved: the form knows then whose choice it is. */
+  readonly onSwitching: (model: string | undefined) => void;
 }) {
   const { t } = useTranslation();
   const check = useCheckAiConnection();
@@ -41,6 +44,17 @@ export function RecommendedModel({
   useEffect(() => {
     if (finished) done.current?.focus();
   }, [finished]);
+  // Another admin has chosen one meanwhile: nothing was written over it.
+  const chosen =
+    failed === "update" && update.error instanceof ChangedMeanwhile
+      ? data.settings.model
+      : undefined;
+  if (recommended === undefined && chosen !== undefined)
+    return (
+      <p role="alert" className="text-sm">
+        {t("admin.aiSettings.recommended.chosen", { model: chosen })}
+      </p>
+    );
   if (recommended === undefined)
     return !finished ? null : (
       <p ref={done} role="status" tabIndex={-1} className="text-sm text-text-2">
@@ -70,9 +84,16 @@ export function RecommendedModel({
         accepted.current = { model, effort, at: performance.now() };
       }
       step = "update";
-      await update.mutateAsync({ ...data.settings, model });
+      onSwitching(model);
+      await update.mutateAsync({
+        rest: () => ({ body: { ...data.settings, model, seen: data.settings } }),
+      });
       setSwitched(model);
     } catch (error) {
+      // It was not stored, and whoever chooses it later is somebody else. When nobody knows, it may be their own.
+      if (!mayHaveComeIn(error)) onSwitching(undefined);
+      // The page asks again, and says that it was switched once that is what is stored.
+      else if (step === "update") setSwitched(model);
       if (isForbidden(error)) onForbidden();
       else setFailed(step);
     }
@@ -112,7 +133,14 @@ export function RecommendedModel({
       {failed !== undefined && (
         <p role="alert" className="text-error-text">
           {/* The check before it saves nothing. */}
-          {t(orUnknown(failed === "update" ? update.error : null, "admin.aiSettings.saveError"))}
+          {chosen !== undefined
+            ? t("admin.aiSettings.recommended.chosen", { model: chosen })
+            : t(
+                whySaveFailed(
+                  failed === "update" ? update.error : null,
+                  "admin.aiSettings.saveError",
+                ),
+              )}
         </p>
       )}
     </Panel>

@@ -158,3 +158,13 @@ export const InterviewBriefingVersionParams = z.strictObject({
 });
 
 export type InterviewBriefingVersionParams = z.infer<typeof InterviewBriefingVersionParams>;
+
+/**
+ * Query of `restoreInterviewBriefing` and `resetInterviewBriefing`: the version the question named as the one that is replaced. When another one is current by then, nothing is
+ * written (`conflict`, as for `updateInterviewBriefing`, #1047). Left out by a page of an earlier version.
+ */
+export const ReplaceInterviewBriefingQuery = z.strictObject({
+  replaces: InterviewBriefingVersionParams.shape.version.optional(),
+});
+
+export type ReplaceInterviewBriefingQuery = z.infer<typeof ReplaceInterviewBriefingQuery>;

@@ -450,6 +450,15 @@ describe("the parts of the server", () => {
     );
   });
 
+  test("a mirror with nothing to push yet says so, and only one that has pushed is ok (#1076)", async () => {
+    const at = async (lastSuccessAt: Date | null) => {
+      const status = () => ({ state: "ok", lastError: null, lastSuccessAt }) as never;
+      return (await (await file({ mirror: { status } })).make()).text;
+    };
+    expect(await at(null)).toMatch(/mirror +nothing to push yet\n/);
+    expect(await at(new Date(AT))).toMatch(/mirror +ok, last success 2027-01-12 14:32\n/);
+  });
+
   test("two admins at once share the checks, the next one gets new ones", async () => {
     const list = vi.fn(async () => ({ jobs: [], selfTest: null }));
     const made = await file({ jobs: { list } });

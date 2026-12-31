@@ -26,7 +26,8 @@ export type MirrorRequiredVariable = z.infer<typeof MirrorRequiredVariable>;
 
 /**
  * `off`: not configured; `running`: a push runs (or the startup push has not ended yet); `ok`:
- * the last push succeeded; `failing`: it failed (the mirror retries by itself).
+ * the last push succeeded, or, while `lastSuccessAt` is `null`, the repository is empty and nothing
+ * was pushed yet; `failing`: it failed (the mirror retries by itself).
  */
 export const MIRROR_STATES = ["off", "ok", "running", "failing"] as const;
 

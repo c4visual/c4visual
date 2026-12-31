@@ -73,8 +73,9 @@ for (const locale of ["de", "en"] as const) {
       await page.emulateMedia({ colorScheme });
       await page.route("**/api/v1/admin/ai", async (route) => {
         if (route.request().method() === "PUT") {
-          const body = route.request().postDataJSON() as UpdateAiSettingsRequest;
-          writes.push(body);
+          const request = route.request().postDataJSON() as UpdateAiSettingsRequest;
+          writes.push(request);
+          const { seen: _, ...body } = request;
           dto = {
             ...dto,
             settings: body,
@@ -194,7 +195,7 @@ for (const locale of ["de", "en"] as const) {
       await dialog.getByRole("button", { name: text("admin.aiSettings.disable") }).click();
       await expect(page.getByText(text("admin.aiSettings.saved"), { exact: true })).toBeVisible();
       releaseIdentity();
-      expect(writes).toEqual([{ ...original, enabled: false }]);
+      expect(writes).toEqual([{ ...original, enabled: false, seen: original }]);
       await expect(save).toBeFocused();
       expect(
         await page.locator("body").evaluate((body) => body.scrollWidth <= window.innerWidth),

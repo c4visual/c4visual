@@ -1,6 +1,7 @@
 import {
   type ColourProfile,
   type ColourProfileId,
+  colourOfName,
   PALETTE_COLOURS,
   type PaletteColour,
   type ProfileColours,
@@ -14,16 +15,18 @@ import {
   type ViewPropertyFacet,
 } from "@c4visual/views";
 import { standardColours } from "@c4visual/views/export";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useBlocker } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ChangedNote, Changes, usePause } from "../../components/changed-note";
 import { LeaveDialog } from "../../components/leave-dialog";
 import { useLastRef } from "../../components/shell/last-ref";
 import { Button } from "../../components/ui/button";
 import { orUnknown } from "../../lib/api";
 import { useAreas } from "../../lib/areas";
 import { isForbidden } from "../../lib/auth";
+import { ChangedMeanwhile, knownSince, whySaveFailed } from "../../lib/changed-meanwhile";
 import { DEFAULT_REF } from "../../lib/refs";
 import { cn } from "../../lib/utils";
 import { colourProfilesQuery, useColourProfile } from "../../preferences/colour-profile";
@@ -37,12 +40,22 @@ import {
   ProfileNameDialog,
 } from "./colour-profile-dialogs";
 import {
+  type ColourChanges,
+  type ColourClash,
   type ColourProperty,
+  changedTo,
+  changesFrom,
+  changesSince,
   colourProperties,
+  flatProfile,
+  type LostProfile,
+  NO_CHANGES,
+  profileOf,
   profileProblem,
   sameColours,
   useSetDefaultColourProfile,
   useUpdateColourProfile,
+  withChanges,
   withColour,
   withoutProperty,
 } from "./colours";
@@ -59,7 +72,11 @@ type DialogState =
 /** The chosen profile's colours as changed, not saved yet. */
 interface Draft {
   readonly id: ColourProfileId;
-  readonly colours: ProfileColours;
+  readonly changes: ColourChanges;
+  /** The save before, when nobody knows yet whether it came in. */
+  readonly lost?: LostProfile | undefined;
+  /** When the list had been loaded then: anything loaded later settles it. */
+  readonly lostAt?: number | undefined;
 }
 
 /**
@@ -80,6 +97,7 @@ interface Draft {
  */
 export function ColoursPage() {
   const { t } = useTranslation();
+  const client = useQueryClient();
   const admin = useIsAdmin();
   const query = useQuery({ ...colourProfilesQuery, enabled: admin });
   const compiled = useCompiled(useLastRef());
@@ -101,8 +119,24 @@ export function ColoursPage() {
   const current = profiles.find((profile) => profile.id === selected);
   const standardName = t("admin.colours.standard");
   const saved: ProfileColours = current?.colours ?? {};
-  const colours = current !== undefined && draft?.id === current.id ? draft.colours : saved;
-  const changed = current !== undefined && !sameColours(colours, saved);
+  const changes = current !== undefined && draft?.id === current.id ? draft.changes : NO_CHANGES;
+  /** The draft of this very profile: a save that ends late finds another one open. */
+  const setOwn = (id: string, next: (was: Draft) => Partial<Draft>) =>
+    setDraft((was) => (was?.id === id ? { ...was, ...next(was) } : was));
+  if (
+    current !== undefined &&
+    draft?.id === current.id &&
+    draft.lost !== undefined &&
+    draft.lostAt !== query.dataUpdatedAt
+  ) {
+    const seen = { name: current.name, colours: withChanges(saved, changes, "seen") };
+    const known = knownSince(flatProfile(seen), draft.lost, flatProfile(current));
+    setDraft({ id: draft.id, changes: changesFrom(changes, profileOf(known).colours) });
+  }
+  const colours = withChanges(saved, changes, "to");
+  const lost = draft?.id === current?.id ? draft?.lost : undefined;
+  // As long as nobody knows what came in, the last word is still to be saved, also when it is the old one.
+  const changed = current !== undefined && (!sameColours(colours, saved) || lost !== undefined);
   const nameOf = (id: ColourProfileId) =>
     id === STANDARD_COLOUR_PROFILE
       ? standardName
@@ -230,13 +264,29 @@ export function ColoursPage() {
             key={current?.id ?? STANDARD_COLOUR_PROFILE}
             profile={current}
             colours={colours}
+            changes={changes}
             changed={changed}
             standardName={standardName}
             model={compiled.data?.model}
             onDraft={(next) => {
-              if (current !== undefined) setDraft({ id: current.id, colours: next });
+              if (current === undefined) return;
+              const { id } = current;
+              setDraft((was) => ({ ...(was?.id === id ? was : { id }), changes: next }));
             }}
-            onSaved={(name) => setStatus(t("admin.colours.saved", { name }))}
+            lost={lost}
+            onLost={(id, next) =>
+              setOwn(id, () => ({
+                lost: next,
+                lostAt: client.getQueryState(colourProfilesQuery.queryKey)?.dataUpdatedAt,
+              }))
+            }
+            onKnown={(id, seen) =>
+              setOwn(id, (was) => ({ lost: undefined, changes: changesFrom(was.changes, seen) }))
+            }
+            onSaved={({ name }) => {
+              setDraft(undefined);
+              setStatus(t("admin.colours.saved", { name }));
+            }}
             onDiscard={() => guarded(() => undefined, true)}
             onDuplicate={() =>
               setDialog(
@@ -374,13 +424,17 @@ const ONLY_ON_THE_MAP: ReadonlySet<string> = new Set([
 function ProfileEditor(props: {
   /** `undefined`: „Standard“. */
   readonly profile: ColourProfile | undefined;
-  /** The draft: the saved colours until something changes. */
+  /** The saved colours with what was changed here. */
   readonly colours: ProfileColours;
+  readonly changes: ColourChanges;
+  readonly lost: LostProfile | undefined;
+  readonly onLost: (id: string, lost: LostProfile) => void;
+  readonly onKnown: (id: string, seen: ProfileColours) => void;
   readonly changed: boolean;
   readonly standardName: string;
   readonly model: Parameters<typeof colourProperties>[0];
-  readonly onDraft: (colours: ProfileColours) => void;
-  readonly onSaved: (name: string) => void;
+  readonly onDraft: (changes: ColourChanges) => void;
+  readonly onSaved: (stored: ColourProfile) => void;
   readonly onDiscard: () => void;
   readonly onDuplicate: () => void;
 }) {
@@ -392,17 +446,49 @@ function ProfileEditor(props: {
   const readOnly = profile === undefined;
   const properties = colourProperties(props.model, draft);
   const shown = properties.filter(({ key }) => hasMap || !ONLY_ON_THE_MAP.has(key));
-  const problem = update.isError ? profileProblem(update.error) : undefined;
+  /** What another admin has changed since, after a save that was refused for it (#1047). */
+  const [since, setSince] = useState<readonly ColourClash[]>();
+  const isPaused = usePause(since);
+  // Back at what is stored there is nothing left to say, and the note must not come up again under the hand of whoever chooses on.
+  if (since !== undefined && !changed) setSince(undefined);
+  const problem =
+    update.isError && !(update.error instanceof ChangedMeanwhile)
+      ? profileProblem(update.error)
+      : undefined;
   const edit = (next: ProfileColours) => {
     update.reset();
-    props.onDraft(next);
+    props.onDraft(changedTo(profile?.colours ?? {}, props.changes, next, props.lost));
   };
 
   const save = () => {
-    if (profile === undefined) return;
+    if (profile === undefined || isPaused) return;
+    const { changes } = props;
+    const { name, colours } = profile;
+    const said = { name, colours: draft };
+    const seen = { name, colours: withChanges(colours, changes, "seen") };
     update.mutate(
-      { id: profile.id, body: { name: profile.name, colours: draft } },
-      { onSuccess: (stored) => props.onSaved(stored.name) },
+      {
+        ...{ id: profile.id, said, seen, lost: props.lost },
+        onLost: (next) => props.onLost(profile.id, next),
+        onKnown: (known) => props.onKnown(profile.id, known.colours),
+      },
+      {
+        onSuccess: (stored) => {
+          setSince(undefined);
+          props.onSaved(stored);
+        },
+        onError: (error) => {
+          if (!(error instanceof ChangedMeanwhile)) return;
+          const next = changesSince(
+            (error.now as ColourProfile).colours,
+            changes,
+            profileOf(error.seen as ReturnType<typeof flatProfile>).colours,
+          );
+          setSince(next.clashes);
+          // From here on they have seen it: saving again replaces it knowingly.
+          props.onDraft(next.changes);
+        },
+      },
     );
   };
 
@@ -413,7 +499,10 @@ function ProfileEditor(props: {
         hint={changed ? t("admin.colours.unsaved") : undefined}
         actions={
           readOnly ? undefined : (
-            <Button disabled={Object.keys(draft).length === 0} onClick={() => edit({})}>
+            <Button
+              disabled={update.isPending || Object.keys(draft).length === 0}
+              onClick={() => edit({})}
+            >
               {t("admin.colours.resetAll")}
             </Button>
           )
@@ -444,11 +533,16 @@ function ProfileEditor(props: {
                 : standardColours(property.key, property.values)
             }
             readOnly={readOnly}
+            // What is clicked while the save runs would be neither in it nor known as one's own afterwards.
+            isBusy={update.isPending}
             onChange={(value, colour) => edit(withColour(draft, property.key, value, colour))}
             onReset={() => edit(withoutProperty(draft, property.key))}
           />
         ))}
       </Panel>
+      {since !== undefined && (
+        <ColoursChanged all={since} properties={properties} hasMore={since.length > MOST_NAMED} />
+      )}
       {!readOnly && (
         // The process editor's save bar, beside the panel: the panel's `overflow-hidden`
         // would keep it from sticking to the bottom of the window while there is a draft.
@@ -478,7 +572,7 @@ function ProfileEditor(props: {
                   ? "admin.colours.gone"
                   : problem === "taken"
                     ? "admin.colours.nameTaken"
-                    : orUnknown(update.error, "admin.errors.failed"),
+                    : whySaveFailed(update.error, "admin.errors.failed"),
               )}
             </p>
           )}
@@ -486,13 +580,68 @@ function ProfileEditor(props: {
           <Button disabled={!changed || update.isPending} onClick={props.onDiscard}>
             {t("admin.colours.discard")}
           </Button>
-          <Button variant="primary" disabled={!changed || update.isPending} onClick={save}>
+          <Button
+            variant="primary"
+            disabled={!changed || update.isPending || isPaused}
+            onClick={save}
+          >
             {t("admin.colours.save")}
           </Button>
         </section>
       )}
     </>
   );
+}
+
+const MOST_NAMED = 10;
+
+/** Which colours another admin has changed since, of those that were changed here. */
+function ColoursChanged(props: {
+  readonly all: readonly ColourClash[];
+  readonly properties: readonly ColourProperty[];
+  readonly hasMore: boolean;
+}) {
+  const { t } = useTranslation();
+  const nameOf = usePropertyName();
+  const labelOf = useValueLabel();
+  const said = (colour: PaletteColour | undefined) =>
+    t(colour === undefined ? "admin.colours.useStandard" : `admin.colours.palette.${colour}`);
+  return (
+    <ChangedNote isInPage title={t("admin.colours.notSaved")} refusal={props.all}>
+      <Changes
+        all={props.all.slice(0, MOST_NAMED).map(({ name, before, now }) => {
+          const [key, value] = colourOfName(name);
+          const facet = props.properties
+            .find((property) => property.key === key)
+            ?.values.find((one) => one.value === value);
+          const label = facet === undefined ? value : labelOf(facet.label);
+          return { what: `${nameOf(key)}, ${label}`, before: said(before), now: said(now) };
+        })}
+      >
+        {props.hasMore &&
+          `${t("admin.colours.moreChanged", { count: props.all.length - MOST_NAMED })} `}
+        {t("knowledge.since.saveAgain")}
+      </Changes>
+    </ChangedNote>
+  );
+}
+
+function usePropertyName() {
+  const { t } = useTranslation();
+  const pt = usePlainT();
+  return (key: string) =>
+    key === DATA_MODEL_COLOR_PROPERTY
+      ? t("admin.colours.dataModel")
+      : key === PROCESS_MAP_DEPARTMENT_PROPERTY
+        ? t("admin.colours.processDepartment")
+        : key === "review_status"
+          ? t("admin.colours.reviewStatus")
+          : enumLabel(pt, "wellKnownProperty", key);
+}
+
+function useValueLabel() {
+  const pt = usePlainT();
+  return (text: ViewLabel) => ("text" in text ? text.text : pt(text.key, text.params));
 }
 
 /** One property: its name, „Zurücksetzen“, and a row per value. */
@@ -504,31 +653,26 @@ function PropertySection(props: {
    */
   readonly defaults: Readonly<Record<string, string>>;
   readonly readOnly: boolean;
+  readonly isBusy: boolean;
   readonly onChange: (value: string, colour: PaletteColour | undefined) => void;
   readonly onReset: () => void;
 }) {
   const { t } = useTranslation();
-  const pt = usePlainT();
+  const nameOf = usePropertyName();
+  const label = useValueLabel();
   const headingId = useId();
   const { property } = props;
-  const label = (text: ViewLabel) => ("text" in text ? text.text : pt(text.key, text.params));
   return (
     <section aria-labelledby={headingId} data-colour-property={property.key}>
       <div className="mb-2 flex flex-wrap items-baseline gap-3">
         <h3 id={headingId} className="font-semibold text-sm">
-          {property.key === DATA_MODEL_COLOR_PROPERTY
-            ? t("admin.colours.dataModel")
-            : property.key === PROCESS_MAP_DEPARTMENT_PROPERTY
-              ? t("admin.colours.processDepartment")
-              : property.key === "review_status"
-                ? t("admin.colours.reviewStatus")
-                : enumLabel(pt, "wellKnownProperty", property.key)}
+          {nameOf(property.key)}
         </h3>
         {!props.readOnly && (
           <button
             type="button"
             className={TEXT_BUTTON}
-            disabled={Object.keys(props.colours).length === 0}
+            disabled={props.isBusy || Object.keys(props.colours).length === 0}
             onClick={props.onReset}
           >
             {t("admin.colours.reset")}
@@ -547,6 +691,7 @@ function PropertySection(props: {
               colour={colourOf(props.colours, facet.value)}
               fallback={colourOf(props.defaults, facet.value)}
               readOnly={props.readOnly}
+              isBusy={props.isBusy}
               onChange={(colour) => props.onChange(facet.value ?? "", colour)}
             />
           ))}
@@ -586,6 +731,7 @@ function ValueRow(props: {
   /** Standard's default colour of the value. */
   readonly fallback: PaletteColour | undefined;
   readonly readOnly: boolean;
+  readonly isBusy: boolean;
   readonly onChange: (colour: PaletteColour | undefined) => void;
 }) {
   const { t } = useTranslation();
@@ -613,7 +759,7 @@ function ValueRow(props: {
           name={group}
           value={value ?? "standard"}
           checked={colour === value}
-          disabled={props.readOnly}
+          disabled={props.readOnly || props.isBusy}
           onChange={() => props.onChange(value)}
           aria-label={label}
           className="peer sr-only"

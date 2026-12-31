@@ -92,7 +92,7 @@ answer is no until somebody says yes.
 
 The audit log records who invited whom for which department, invitations by email address that
 wait for a first sign-in (created, revoked, bound at the sign-in; never the address), cancellations,
-revoked proposal access, changes to the AI settings (who and when, not the values), every saved, restored or reset
+revoked proposal access, changes to the AI settings (who and when, and which switch was turned on or off, no other value), every saved, restored or reset
 version of the project briefing (who, when and the version, not the text) and every connection
 check (who, when and its answer). It records no conversation content and never the key.
 
@@ -822,6 +822,9 @@ resume by itself; the person sends their answer again. No new value stream revie
 weekly schedules pause; the reports already made stay readable. To stop only the interviews about
 instructions, clear „Draft processes from instructions“ instead; to stop only drafts of documents and test cases, „Draft documents with AI“. A draft of a document that
 is there already stays with its person, who can still see and discard it until it is deleted after 24 hours at the latest.
+
+What you switch off is saved first and by itself, also when another field is wrong. When somebody else has the page open and saves another setting, it stays off. An exception is a page that was opened before the update to 0.6.7
+and not loaded again since: it still sends all settings as they were then. The audit log names every switch that was turned.
 
 Removing the key and restarting stops new calls as well; the page then shows the key as „Not
 configured“.
