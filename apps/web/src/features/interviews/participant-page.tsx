@@ -29,7 +29,13 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "../../components/ui/dialog";
-import { ApiRequestError, callApi, sessionQuery, useSession } from "../../lib/api";
+import {
+  ApiRequestError,
+  callApi,
+  isOutcomeUnknown,
+  sessionQuery,
+  useSession,
+} from "../../lib/api";
 import { isForbidden } from "../../lib/auth";
 import { Chip, Panel, PanelMessage } from "../views/ui/panel";
 import { AnswerComposer, LiveAnswer } from "./answer-composer";
@@ -70,6 +76,7 @@ function writerReplaced(error: unknown): boolean {
 
 /** Lifecycle refusals never imply duplicate creation or rollback of an earlier accepted step. */
 function participantActionProblem(error: unknown) {
+  if (isOutcomeUnknown(error)) return "interview.participant.actionUnknown" as const;
   if (error instanceof ApiRequestError) {
     if (error.code === "forbidden") return "interview.participant.accessLost" as const;
     if (error.code === "service_unavailable")

@@ -91,6 +91,8 @@ Eine fertige Aktualisierung wird von selbst verwendet. Sie wartet auf einen Expe
 - wenn vielleicht eine Seite dabei ist, die schon einmal endgültig entfernt wurde, zum Beispiel weil das Wiki umgezogen ist,
 - wenn inzwischen angegeben ist, dass es das Original nicht mehr gibt.
 
+Auch wenn Sie die Website über **Seiten aus dem Internet lesen** noch einmal lesen und sie jetzt eine andere Lizenz nennt oder keine mehr, wird vor dem Verwenden nach der Grundlage der Kopie gefragt.
+
 Ist eine Aktualisierung fällig und der Wissens-Container aus, der Host nicht mehr erlaubt, eine andere Website an der Reihe oder ein vorbereiteter Stand offen, dann wartet sie und läuft danach einmal. Was auf einen Experten wartet, steht bei „Prüfung“ unter **Zu erledigen**, auch eine Website,
 die nicht zu Ende gelesen wurde. Dieser Eintrag bleibt, bis jemand handelt oder eine Aktualisierung gelingt.
 

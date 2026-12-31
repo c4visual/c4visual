@@ -353,6 +353,35 @@ describe("asking for a draft", () => {
     expect(fake.sent.at(-1)?.body).toMatchObject({ files: [FILE, ID] });
   });
 
+  test.each([
+    ["arrived: the draft that runs is shown", true, false, undefined],
+    ["did not arrive: once more is right", false, false, /Versuchen Sie es noch einmal/],
+    // It may run, and be done before the next click: that would throw it away and pay for another one.
+    ["and the draft cannot be read either: look first", true, true, /Laden Sie die Seite neu/],
+  ])("the answer to the start got lost, and it %s (#1020)", async (_, arrives, breaks, says) => {
+    let isBroken = false;
+    const lost = () => new Response("<h1>504</h1>", { status: 504 });
+    const fake = server({
+      draft: draftOf({ files: [WORD] }),
+      answer: ({ url }) => {
+        if (isBroken && url.endsWith(ID)) return lost();
+        if (!url.endsWith("/start")) return undefined;
+        if (arrives) fake.set({ state: "running" });
+        isBroken = breaks;
+        return lost();
+      },
+    });
+    const { user } = await open(`${NEW}&draft=${ID}`, fake.routes);
+    await user.click(await screen.findByRole("checkbox", { name: CONFIRM }));
+    await user.click(await button("Entwurf erstellen"));
+    if (says === undefined) {
+      expect(await screen.findByText("Entwurf wird erstellt …")).toBeTruthy();
+      return;
+    }
+    expect((await screen.findByRole("alert")).textContent).toMatch(says);
+    expect((await button("Entwurf erstellen")).disabled).toBe(true);
+  });
+
   test("another file that is loaded meanwhile takes the tick back", async () => {
     const pdf = { ...WORD, id: ID, name: "schulung.pdf", type: "pdf" as const, pictures: [] };
     const fake = server({ draft: draftOf({ files: [WORD] }) });

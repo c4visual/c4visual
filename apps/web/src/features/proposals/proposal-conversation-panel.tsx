@@ -568,7 +568,7 @@ function DeleteConfirm(props: {
           {t("proposals.review.conversation.cancel")}
         </button>
       </span>
-      {remove.isError && <WriteError error={remove.error} />}
+      {remove.isError && <WriteError error={remove.error} then="page" />}
     </div>
   );
 }
@@ -615,7 +615,7 @@ function EditBox(props: {
         onChange={(event) => setText(event.currentTarget.value)}
         className={TEXTAREA}
       />
-      {save.isError && <WriteError error={save.error} />}
+      {save.isError && <WriteError error={save.error} then="again" />}
       <div className="flex justify-end gap-2">
         <Button onClick={props.onDone}>{t("proposals.review.conversation.cancel")}</Button>
         <Button type="submit" disabled={!isCommentText(text) || save.isPending}>
@@ -781,11 +781,14 @@ function CommentBox(props: {
   );
 }
 
-function WriteError(props: { readonly error: unknown }) {
+function WriteError(props: {
+  readonly error: unknown;
+  readonly then?: Parameters<typeof commentErrorKey>[1];
+}) {
   const { t } = useTranslation();
   return (
     <p role="alert" className="text-[13px] text-error-text leading-[19px]">
-      {t(commentErrorKey(props.error))}
+      {t(commentErrorKey(props.error, props.then))}
     </p>
   );
 }

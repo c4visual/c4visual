@@ -33,6 +33,8 @@ export function useProblemText(): (error: unknown) => string {
             scope: t(`scope.${problem.scope}`),
             allowed: scopeList(t, problem.allowed),
           });
+        case "unknown":
+          return t("shell.unknown.again");
         default:
           return t("account.errors.failed");
       }

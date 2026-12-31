@@ -4,6 +4,7 @@ import { type ReactNode, useId, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { useLocale } from "../../i18n/use-locale";
+import { orUnknown } from "../../lib/api";
 import { isForbidden } from "../../lib/auth";
 import { relativeTime } from "../../lib/relative-time";
 import { cn } from "../../lib/utils";
@@ -81,7 +82,7 @@ export function AllTokensPage(props: {
       (error: unknown) =>
         isGone(error)
           ? settled(t("admin.allTokens.alreadyRemoved", named(token)), true)
-          : settled(t("admin.errors.failed"), false),
+          : settled(t(orUnknown(error, "admin.errors.failed")), false),
     );
   };
 

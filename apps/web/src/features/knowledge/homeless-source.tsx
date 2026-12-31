@@ -7,7 +7,7 @@ import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useContentLocale } from "../../i18n/use-locale";
-import { ApiRequestError } from "../../lib/api";
+import { ApiRequestError, orUnknown } from "../../lib/api";
 import { FieldError, fieldClass, LABEL } from "../edit/fields";
 import { Confirm } from "./confirm";
 import { useKnowledgeRights, useKnowledgeWrites } from "./knowledge-data";
@@ -58,7 +58,7 @@ export function HomelessSourceActions(props: {
           title={t("knowledge.deleteTitle", { name: entry.name })}
           text={t("knowledge.deleteText")}
           action={t("knowledge.delete")}
-          error={remove.isError}
+          error={remove.isError && t(orUnknown(remove.error, "knowledge.error.delete", "list"))}
           busy={remove.isPending}
           onConfirm={() => remove.mutate(entry.source, { onSuccess: () => setAsking(undefined) })}
           onClose={() => setAsking(undefined)}
@@ -145,7 +145,11 @@ function MoveDialog(props: {
           </div>
           {move.isError && (
             <DialogNote role="alert">
-              {t(isFull ? "knowledge.error.full" : "knowledge.error.move")}
+              {t(
+                isFull
+                  ? "knowledge.error.full"
+                  : orUnknown(move.error, "knowledge.error.move", "list"),
+              )}
             </DialogNote>
           )}
         </div>
