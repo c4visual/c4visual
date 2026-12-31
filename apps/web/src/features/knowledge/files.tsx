@@ -25,7 +25,7 @@ import {
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
-import { ApiRequestError } from "../../lib/api";
+import { ApiRequestError, orUnknown } from "../../lib/api";
 import { cn } from "../../lib/utils";
 import { formatDate } from "../account/api-tokens";
 import { LINK_LOOK } from "../documents/document-look";
@@ -277,7 +277,7 @@ export function FilesDialog(props: {
               {t(
                 open.error instanceof ApiRequestError && open.error.code === "knowledge_state_open"
                   ? "knowledge.files.error.open"
-                  : "knowledge.files.error.other",
+                  : orUnknown(open.error, "knowledge.files.error.other", "page"),
               )}
             </DialogNote>
           </DialogAnswer>
@@ -684,7 +684,7 @@ function FileRow(props: {
       </div>
       {change.isError && !editing && (
         <DialogNote role="alert" className="mt-1">
-          {t("knowledge.files.error.change")}
+          {t(orUnknown(change.error, "knowledge.files.error.change"))}
         </DialogNote>
       )}
       {editing && <CorrectDialog source={source} file={file} onClose={() => setEditing(false)} />}
@@ -838,9 +838,10 @@ function CorrectDialog(props: {
                   {t(
                     code === "knowledge_texts_full"
                       ? "knowledge.files.error.full"
-                      : isInUse
-                        ? "knowledge.files.error.other"
-                        : "knowledge.files.error.change",
+                      : orUnknown(
+                          change.error,
+                          isInUse ? "knowledge.files.error.other" : "knowledge.files.error.change",
+                        ),
                   )}
                 </DialogNote>
               )

@@ -19,7 +19,7 @@ import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useContentLocale } from "../../i18n/use-locale";
-import { ApiRequestError } from "../../lib/api";
+import { ApiRequestError, isOutcomeUnknown } from "../../lib/api";
 import { refDisplayName, shortCommit } from "../../lib/refs";
 import { cn } from "../../lib/utils";
 import { useAudience } from "../../preferences/audience-provider";
@@ -311,6 +311,9 @@ function problemOf(error: unknown) {
     case "element_not_found":
       return "readerReports.problem.outdated";
     default:
-      return "readerReports.problem.failed";
+      // Nobody can look whether it is there, and one that comes twice does no harm.
+      return isOutcomeUnknown(error)
+        ? "readerReports.problem.unknown"
+        : "readerReports.problem.failed";
   }
 }

@@ -21,7 +21,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ApiRequestError, callApi, useSession } from "../../lib/api";
+import { ApiRequestError, callApi, isOutcomeUnknown, useSession } from "../../lib/api";
 import { showsEditEntries } from "../../preferences/audience";
 import { useAudience } from "../../preferences/audience-provider";
 import { refreshWaiting } from "../waiting/queries";
@@ -234,15 +234,18 @@ export async function saveSource(
 /** The file broke off on its way, and so did every new try. */
 export class FileLost extends Error {}
 
+/** Nobody knows whether the file arrived, and one is being read: maybe this one. */
+export class FileUnsure extends Error {}
+
 const TRIES = 3;
 const BROKEN_MS = 2000;
 
-/** Sends the bytes to their place. A connection that broke says nothing, and the file is as lost as when the server says so. */
+/** Sends the bytes to their place. A connection that broke says nothing, nor does a proxy in between, and the file is as lost as when the server says so. */
 async function isLost(place: string, file: Blob, pauseMs: number): Promise<boolean> {
   try {
     return (await callApi(ROUTES.sendKnowledgeFile, { params: { place }, file })).lost;
   } catch (error) {
-    if (!(error instanceof ApiRequestError && error.code === "network_error")) throw error;
+    if (!isOutcomeUnknown(error)) throw error;
     // The server needs a moment to see it, too, and to let go of the place.
     await new Promise((resolve) => setTimeout(resolve, pauseMs));
     return true;
@@ -268,6 +271,9 @@ export async function sendDictionary(
     const { place } = await callApi(ROUTES.placeDictionaryFile, {
       params: { id: source },
       body: { ...answers, bytes: file.size, ...(seen === undefined ? {} : { seen }) },
+    }).catch((error: unknown) => {
+      const isBusy = error instanceof ApiRequestError && error.code === "knowledge_busy";
+      throw tried > 0 && isBusy ? new FileUnsure() : error;
     });
     if (!(await isLost(place, file, pauseMs))) return;
   }

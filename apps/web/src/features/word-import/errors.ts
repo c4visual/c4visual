@@ -7,7 +7,7 @@ import {
   WordImportFullDetails,
 } from "@c4visual/api-contract";
 import type { ParseKeys } from "i18next";
-import { ApiRequestError } from "../../lib/api";
+import { ApiRequestError, isOutcomeUnknown } from "../../lib/api";
 
 /** Why a file was not read or its proposal was not made, as the table says it. */
 export interface WordImportProblem {
@@ -67,7 +67,8 @@ export function readProblem(error: unknown): WordImportProblem {
     case "word_import_not_found":
       return { key: "wordImport.errors.word_import_not_found" };
     default:
-      return general(error);
+      // A proxy that answers in the server's place says as little as a connection that broke.
+      return isOutcomeUnknown(error) ? { key: "wordImport.save.network" } : general(error);
   }
 }
 

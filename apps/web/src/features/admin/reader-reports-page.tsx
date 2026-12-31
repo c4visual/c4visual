@@ -4,7 +4,7 @@ import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
-import { callApi } from "../../lib/api";
+import { callApi, orUnknown } from "../../lib/api";
 import { isForbidden } from "../../lib/auth";
 import { FieldError, fieldClass, LABEL } from "../edit/fields";
 import { reloadOpenReports } from "../reader-reports/reports-data";
@@ -121,7 +121,9 @@ function HelpForm(props: {
             text={invalid ? t("admin.readerReports.linkInvalid") : undefined}
           />
         </div>
-        {save.isError && <DialogNote role="alert">{t("admin.errors.failed")}</DialogNote>}
+        {save.isError && (
+          <DialogNote role="alert">{t(orUnknown(save.error, "admin.errors.failed"))}</DialogNote>
+        )}
       </div>
       <div className="flex flex-wrap items-center justify-end gap-3 border-border border-t px-[18px] py-3">
         {save.isSuccess && !changed && (

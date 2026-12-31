@@ -11,7 +11,7 @@ import {
 } from "@c4visual/api-contract";
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
-import { ApiRequestError, callApi } from "../../lib/api";
+import { ApiRequestError, callApi, isOutcomeUnknown } from "../../lib/api";
 import { AUDIT_QUERY_KEY, isGone, roleAssignmentsQuery } from "./queries";
 
 /** How the page names an account's person: the name, else the user name. */
@@ -61,6 +61,8 @@ export type CreateAccountProblem =
   | { readonly kind: "department" }
   | { readonly kind: "taken" }
   | { readonly kind: "disabled" }
+  /** The answer got lost: the account may be there, and nobody has seen its one-time password. */
+  | { readonly kind: "unknown" }
   | { readonly kind: "failed" };
 
 const BadRequestDetails = z.object({
@@ -73,6 +75,7 @@ const FIELDS = ["username", "displayName", "email", "department"] as const;
 /** The problem of a failed `createLocalAccount` call. */
 export function createAccountProblem(error: unknown): CreateAccountProblem {
   if (!(error instanceof ApiRequestError)) return { kind: "failed" };
+  if (isOutcomeUnknown(error)) return { kind: "unknown" };
   switch (error.code) {
     case "conflict":
       return { kind: "taken" };
@@ -91,12 +94,13 @@ export function createAccountProblem(error: unknown): CreateAccountProblem {
   }
 }
 
-/** How a failed row action reads: the account is gone, was used meanwhile, the setting, or else. */
-export type AccountActionProblem = "gone" | "signedIn" | "disabled" | "failed";
+/** How a failed row action reads: the account is gone, was used meanwhile, the setting, a lost answer, or else. */
+export type AccountActionProblem = "gone" | "signedIn" | "disabled" | "unknown" | "failed";
 
 export function accountActionProblem(error: unknown): AccountActionProblem {
   if (isGone(error)) return "gone";
   if (!(error instanceof ApiRequestError)) return "failed";
+  if (isOutcomeUnknown(error)) return "unknown";
   if (error.code === "conflict") return "signedIn";
   return error.code === "local_accounts_disabled" ? "disabled" : "failed";
 }
@@ -133,7 +137,8 @@ export function useCreateLocalAccount() {
   return useMutation({
     gcTime: 0,
     mutationFn: (body: CreateLocalAccountRequest) => callApi(ROUTES.createLocalAccount, { body }),
-    onSuccess: refresh,
+    // Also after an error: it may be there although its answer got lost.
+    onSettled: refresh,
   });
 }
 

@@ -23,7 +23,7 @@ import { DialogNote } from "../../components/dialog-parts";
 import { PageHeader } from "../../components/shell/page-header";
 import { Button } from "../../components/ui/button";
 import { useLocale } from "../../i18n/use-locale";
-import { ApiRequestError } from "../../lib/api";
+import { ApiRequestError, orUnknown } from "../../lib/api";
 import { refDisplayKind } from "../../lib/refs";
 import { cn } from "../../lib/utils";
 import { formatDate } from "../account/api-tokens";
@@ -874,7 +874,10 @@ function RemovePage(props: {
             props.kind === "files" ? "knowledge.page.removeTextFile" : "knowledge.page.removeText",
           )}
           action={t("knowledge.page.remove")}
-          error={removePage.isError && t("knowledge.page.removeError")}
+          error={
+            removePage.isError &&
+            t(orUnknown(removePage.error, "knowledge.page.removeError", "page"))
+          }
           busy={removePage.isPending}
           onConfirm={remove}
           onClose={() => setAsking(false)}

@@ -13,6 +13,7 @@ import { type ReactNode, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 import { useLocale } from "../../i18n/use-locale";
+import { orUnknown } from "../../lib/api";
 import { isForbidden } from "../../lib/auth";
 import { formatDateTime } from "../account/api-tokens";
 import { Chip, Kpi, Panel, PanelMessage, Segmented } from "../views/ui/panel";
@@ -134,7 +135,7 @@ export function PicturesPage(props: {
     >
       {allow.isError && !forbidden && (
         <p role="alert" className="text-error-text text-sm">
-          {t("admin.errors.failed")}
+          {t(orUnknown(allow.error, "admin.errors.failed"))}
         </p>
       )}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">

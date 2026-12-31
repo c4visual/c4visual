@@ -3,7 +3,7 @@ import type { DictionaryReport, KnowledgeSource } from "@c4visual/api-contract";
 import { type CompileResult, compile } from "@c4visual/engine";
 import { screen, waitFor, within } from "@testing-library/react";
 import { beforeAll, expect, onTestFinished, test, vi } from "vitest";
-import { FileLost, sendDictionary } from "../src/features/knowledge/knowledge-data";
+import { FileLost, FileUnsure, sendDictionary } from "../src/features/knowledge/knowledge-data";
 import { type ApiRequest, apiErrorResponse, json, REFS, renderApp, session } from "./helpers";
 import { queriesSettled } from "./settle";
 
@@ -314,6 +314,23 @@ test("a connection that breaks counts as lost, and after three times it ends", a
   const sending = sendDictionary({ source: ID, file: new File(["a"], "a.csv"), answers, seen }, 1);
   await expect(sending).rejects.toBeInstanceOf(FileLost);
   expect(places).toBe(3);
+});
+
+test("the page of a proxy counts as lost, too, and a file that is read meanwhile may be this one (#1020)", async () => {
+  let places = 0;
+  vi.stubGlobal("fetch", async (url: string) => {
+    if (!url.endsWith("/dictionary")) return new Response("<h1>504</h1>", { status: 504 });
+    places++;
+    return places === 1 ? json(201, { place: PLACE }) : apiErrorResponse(409, "knowledge_busy");
+  });
+  onTestFinished(() => void vi.unstubAllGlobals());
+  const answers = { basis: "own-database", text: "Auszug vom Juli", ai: false } as const;
+  const send = () =>
+    sendDictionary({ source: ID, file: new File(["a"], "a.csv"), answers, seen: undefined }, 1);
+  await expect(send()).rejects.toBeInstanceOf(FileUnsure);
+  expect(places).toBe(2);
+  // Somebody else's file, before anything was sent.
+  await expect(send()).rejects.toMatchObject({ code: "knowledge_busy" });
 });
 
 test("without a file nothing is sent", async () => {

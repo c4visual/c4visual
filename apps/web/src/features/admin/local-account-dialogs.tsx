@@ -122,9 +122,11 @@ function AccountForm(props: {
   const note =
     server?.kind === "disabled"
       ? t("admin.localAccounts.off.disabled")
-      : server?.kind === "failed"
-        ? t("admin.errors.failed")
-        : undefined;
+      : server?.kind === "unknown"
+        ? t("admin.localAccounts.create.unknown")
+        : server?.kind === "failed"
+          ? t("admin.errors.failed")
+          : undefined;
 
   // An edit answers a refused request: the server's verdict no longer applies.
   const edited = () => {
@@ -497,7 +499,11 @@ export function LocalAccountActionDialog(props: {
                       ? t("admin.localAccounts.confirm.delete.signedIn", { person })
                       : problem === "disabled"
                         ? t("admin.localAccounts.off.disabled")
-                        : t("admin.errors.failed")}
+                        : problem !== "unknown"
+                          ? t("admin.errors.failed")
+                          : request.action === "reset"
+                            ? t("admin.localAccounts.confirm.reset.unknown")
+                            : t("shell.unknown.again")}
                   </DialogNote>
                 </div>
               )}
