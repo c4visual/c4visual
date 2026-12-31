@@ -17,6 +17,8 @@ const KINDS = ["missing", "number", "wording"] as const;
 
 /** More changed sentences than this and a page would stand still while somebody writes; no instruction for people has so many. */
 const MOST = 4000;
+/** Nor has one so many sentences: the longest document that may be saved, 1 MB, has about 10,000 of the usual length. */
+const MOST_SENTENCES = 20_000;
 
 /**
  * The sentences of `before` with a number that do not stand in `after` any more as they were: first those whose number is gone, each kind in the order of the text. `undefined`: the
@@ -28,24 +30,19 @@ export function changedFigures(
 ): ChangedFigure[] | undefined {
   const [oldLines, newLines] = [linesOf(before), linesOf(after)];
   const isGerman = readsGerman([...oldLines, ...newLines]);
-  const [old, now] = [sentencesOf(oldLines, isGerman), sentencesOf(newLines, isGerman)];
+  const [oldParts, newParts] = [partsOfAll(oldLines), partsOfAll(newLines)];
+  if (oldParts === undefined || newParts === undefined) return undefined;
+  const [old, now] = [sentencesOf(oldParts, isGerman), sentencesOf(newParts, isGerman)];
   // Each sentence of the new text stands for one of the old: of two copies one may be gone.
   const left = new Set(now);
   const open = new Set(old);
   for (const key of ["exact", "loose"] as const) {
-    const there = Map.groupBy(left, (one) => one[key]);
-    const without = new Set<string>();
+    const takeFrom = new Map<string, ReturnType<typeof copiesOf>>();
+    for (const [words, all] of Map.groupBy(left, (one) => one[key]))
+      takeFrom.set(words, copiesOf(all));
     for (const one of [...open]) {
-      const all = there.get(one[key]) ?? [];
-      // A copy of a sentence that found none finds none either: a long text of one sentence is looked through once.
-      const copy = `${one.exact}\n${one[key]}`;
-      if (without.has(copy)) continue;
-      const at = all.findIndex((other) => !isOtherWay(one.way, other.way));
-      const [same] = at < 0 ? [] : all.splice(at, 1);
-      if (same === undefined) {
-        without.add(copy);
-        continue;
-      }
+      const same = takeFrom.get(one[key])?.(one);
+      if (same === undefined) continue;
       open.delete(one);
       left.delete(same);
     }
@@ -62,6 +59,33 @@ export function changedFigures(
     return { kind, before: one.text, after: partner.text };
   });
   return KINDS.flatMap((kind) => found.filter((one) => one.kind === kind));
+}
+
+/** So many ways from place to place are looked at among sentences with the same words; more than these and one counts as changed. */
+const MOST_WAYS = 50;
+
+/**
+ * Takes for a sentence the first one of `all`, which have its words, whose places did not change sides. Those of one way stand in a row of their own: a long text of one sentence is
+ * looked through once and not once for each copy (#1012).
+ */
+function copiesOf(all: readonly Sentence[]) {
+  const rows = Map.groupBy(all.entries(), ([, one]) => wayName(one.way));
+  const queues = [...rows.values()].slice(0, MOST_WAYS).map((row) => ({ row, next: 0 }));
+  const without = new Set<string>();
+  return ({ way }: Sentence): Sentence | undefined => {
+    const name = wayName(way);
+    if (without.has(name)) return undefined;
+    let first: (typeof queues)[number] | undefined;
+    for (const queue of queues) {
+      const head = queue.row[queue.next];
+      if (head === undefined || isOtherWay(way, head[1].way)) continue;
+      const best = first?.row[first.next];
+      if (best === undefined || head[0] < best[0]) first = queue;
+    }
+    // Nothing is put back, so the next one of this way finds none either.
+    if (first === undefined) without.add(name);
+    return first?.row[first.next++]?.[1];
+  };
 }
 
 // ---------------------------------------------------------------------------------------------------------- sentences
@@ -180,11 +204,28 @@ const HANGS_ON =
   /^(?:darunter|darüber|unterhalb|oberhalb|sonst|andernfalls|ansonsten|below (?:that|this|it)|above (?:that|this|it)|otherwise)(?![\p{L}])/iu;
 const OPEN = /^\s*(?:offen|open)\s*:/i;
 
-function sentencesOf(lines: readonly Line[], isGerman: boolean): Sentence[] {
-  const all = lines.flatMap(({ text: line, isHeading }) => {
+interface Parts extends Line {
+  readonly parts: readonly string[];
+}
+
+/** Each line with its sentences; `undefined` when they are too many. */
+function partsOfAll(lines: readonly Line[]): Parts[] | undefined {
+  let count = 0;
+  const all: Parts[] = [];
+  for (const line of lines) {
+    const parts = partsOf(line.text);
+    count += parts.length;
+    if (count > MOST_SENTENCES) return undefined;
+    all.push({ ...line, parts });
+  }
+  return all;
+}
+
+function sentencesOf(lines: readonly Parts[], isGerman: boolean): Sentence[] {
+  const all = lines.flatMap(({ text: line, isHeading, parts: own }) => {
     const isOpen = OPEN.test(line);
     let isRule = false;
-    return partsOf(line).map((text, at) => {
+    return own.map((text, at) => {
       const begin = isHeading && at === 0 ? text.replace(HEADING_MINUS, "-") : text;
       const said = read(begin, isGerman);
       isRule = said.figures.length > 0 || (isRule && HANGS_ON.test(text));
@@ -243,6 +284,11 @@ function wayOf(clauses: readonly (readonly string[])[]): Way | undefined {
   const way = { source: behind(FROM), target: behind(TO) };
   return way.source[0].size === 0 || way.target[0].size === 0 ? undefined : way;
 }
+
+const wayName = (way: Way | undefined) =>
+  way === undefined
+    ? ""
+    : [...way.source, ...way.target].map((places) => [...places].sort().join(",")).join("|");
 
 /**
  * With the same words, whether two places changed sides: „aus Tank Rot in Tank Blau“ and „aus Tank Blau in Tank Rot“. One must have gone from „aus“ to „in“ and another one back: a
@@ -352,18 +398,27 @@ const MINUS = new RegExp(
  * as the sign of a list.
  */
 const HEADING_MINUS = /^\s*[–—-]\s+(?=\d+(?:[.,]\d+)?\s?(?:°\s?[cf]|℃|℉|grad)(?!\p{L}))/iu;
+/**
+ * „5-10“, and the letters of „5kg“. Both look for the sign behind the number first and for the number only there: a search that begins at the number reads „1.1.1.1“ once from each of its
+ * digits, which took seconds for a long one (#1012).
+ */
+const RANGE = /(?=\s?-)(?<=(?<![\p{L}\d-])\d[\d.,:]*)\s?-\s?(?=\d[\d.,:]*(?![\p{L}\d-]))/gu;
+const UNIT_AT_NUMBER = /(?=\p{L})(?<=(?<![\p{L}\d-])[-+]?\d[\d.,]*)(?!x)\p{L}+\d?(?![\p{L}\d-])/gu;
 /** ½, also behind a whole number: 1½, 1 ½. */
 const FRACTION = /(?:(\d)\s?)?([¼-¾⅐-⅞])/g;
 /** A sign that begins or ends a word and is none of it; the sign of a number and of a unit is. */
 const isPartOfWord = (sign: string | undefined) =>
   sign !== undefined && /[\p{L}\d%‰′″°€$£¥≥≤<>≠±⌀]/u.test(sign);
 
-/** „½“ as the language writes 0.5. */
-function decimalsOf(fraction: string, isGerman: boolean): string {
-  const [above, below] = fraction.normalize("NFKC").split("\u2044").map(Number) as [number, number];
-  // Four places tell a third from 0.33, and never look like thousands.
-  return (above / below).toFixed(4).replace(/^0\./, isGerman ? "," : ".");
-}
+/** „½“ as 0.5. Four places tell a third from 0.33, and never look like thousands. */
+const FRACTIONS = new Map(
+  Array.from("¼½¾⅐⅑⅒⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞", (sign) => {
+    const [above, below] = sign.normalize("NFKC").split("\u2044").map(Number) as [number, number];
+    return [sign, (above / below).toFixed(4).slice(2)];
+  }),
+);
+const decimalsOf = (fraction: string, isGerman: boolean) =>
+  `${isGerman ? "," : "."}${FRACTIONS.get(fraction)}`;
 
 function bare(token: string): string {
   let [start, end] = [0, token.length];
@@ -399,7 +454,7 @@ function read(text: string, isGerman: boolean): Said {
     .replaceAll(CELL, ",")
     .replace(NO_DIGIT_IN_FRONT, "0$&")
     // 50 000 and 50 000,50, as some write it.
-    .replace(/(?<![\d.,])(\d{1,3}) (?=\d{3}(?: \d{3})*(?:[.,]\d+)?(?![.,]?\d))/g, "$1\u0001")
+    .replace(/(?<![\d.,])(\d{1,3}) (?=\d{3}(?:[.,]\d+)?(?![.,]?\d))/g, "$1\u0001")
     .replaceAll("\u0001", "")
     .replace(FRACTION, (_, whole, one) => `${whole ?? "0"}${decimalsOf(one, isGerman)}`)
     .replace(/(?<!\d\s?)[~≈]\s?(?=[-+]?\d)/g, " ca ")
@@ -409,9 +464,9 @@ function read(text: string, isGerman: boolean): Said {
     .replace(/(\d)\s?([€$£¥%‰′″°])(?![cf](?!\p{L}))/gu, "$1 $2 ")
     .replace(/(>=|<=|[€$£¥≥≤<>≠±])\s?(?=[-+]?\d)/g, " $1 ")
     .replace(/(\d)\s?[–—]\s?(?=\d)/g, "$1 bis ")
-    .replace(/(?<![\p{L}\d-])(\d[\d.,:]*)\s?-\s?(?=\d[\d.,:]*(?![\p{L}\d-]))/gu, "$1 bis ")
+    .replace(RANGE, " bis ")
     // „5kg“ and „5 kg“ are one; „5x“ and „100x200“ stay what they are.
-    .replace(/(?<![\p{L}\d-])([-+]?\d[\d.,]*)(?!x)(\p{L}+\d?)(?![\p{L}\d-])/gu, "$1 $2")
+    .replace(UNIT_AT_NUMBER, " $&")
     .replace(/[,;:](?=\s|$)|\s[–—-]\s/g, " , ")
     .split(/[\s"“”„»«‚‘()[\]{}…]+/)
     .map((token) => (token === "," ? token : bare(token)))
@@ -532,7 +587,7 @@ function amountOf(token: string, isGerman: boolean): string {
   if (!DECIMAL.test(token) || (marks === thousands && /\D\d{3}$/.test(token))) return `~${token}`;
   const at = token.lastIndexOf(marks.at(-1) as string);
   const whole = token.slice(0, at).replace(/[^-+\d]/g, "");
-  const rest = token.slice(at + 1).replace(/0+$/, "");
+  const rest = token.slice(at + 1).replace(/(?<!0)0+$/, "");
   return rest === "" ? whole : `${whole}.${rest}`;
 }
 
@@ -541,6 +596,8 @@ const stemOf = (word: string) =>
   word.length > 4 && /^\p{L}+$/u.test(word) ? word.replace(/(?:e[nmrs]|et|st|[enst])$/u, "") : word;
 
 // ----------------------------------------------------------------------------------------------------------- partners
+
+type Counts = ReadonlyMap<string, number>;
 
 interface Place extends Pick<Sentence, "text" | "at" | "figures" | "words"> {
   /** Two sentences that stand beside each other: one may have become two. */
@@ -603,9 +660,21 @@ function partners(places: readonly Place[], sentences: number) {
       (_, at) => from + at,
     );
   };
+  // Counted once for each place: a very long sentence can be near to thousands of others (#1012).
+  const counts = new Map<Place, { words: Counts; figures: Counts; kinds: ReadonlySet<string> }>();
+  const countsOf = (place: Place) => {
+    const { words, figures } = place;
+    const known = counts.get(place) ?? {
+      ...{ words: counted(words), figures: counted(figures) },
+      kinds: new Set(figures.map(kindOfFigure)),
+    };
+    counts.set(place, known);
+    return known;
+  };
   return (one: Sentence): Place | undefined => {
+    const own = { words: counted(one.words), figures: counted(one.figures) };
     const hits = new Map<number, number>();
-    for (const word of new Set(one.words)) {
+    for (const word of own.words.keys()) {
       const all = index.get(word) ?? [];
       if (all.length <= RARE) for (const at of all) hits.set(at, (hits.get(at) ?? 0) + 1);
     }
@@ -613,20 +682,22 @@ function partners(places: readonly Place[], sentences: number) {
       .sort(([a, x], [b, y]) => y - x || a - b)
       .slice(0, BY_WORDS)
       .map(([at]) => at);
-    const kinds = new Set(one.figures.map(kindOfFigure));
+    const kinds = [...new Set(one.figures.map(kindOfFigure))];
     let best: Place | undefined;
     let most = 0;
     for (const at of [...new Set([...byWords, ...near(one)])].sort((a, b) => a - b)) {
       const place = places[at] as Place;
+      const there = countsOf(place);
       const alike =
-        (2 * commonOf(one.words, place.words)) / (one.words.length + place.words.length);
-      const hasNumbers = one.figures.length > 0 && hasAll(place.figures, one.figures);
+        (2 * commonOf(own.words, there.words)) / (one.words.length + place.words.length);
+      const hasNumbers =
+        one.figures.length > 0 && commonOf(own.figures, there.figures) === one.figures.length;
       if (alike < (hasNumbers ? ALIKE_WITH_NUMBERS : ALIKE)) continue;
       // Of two that are equally alike the one that is nearer to where it stood.
       const far = Math.abs(place.at - one.at) * Math.min(0.1, 10 / Math.max(1, sentences));
       const numbers = hasNumbers
         ? NUMBERS_COUNT
-        : place.figures.some((figure) => kinds.has(kindOfFigure(figure)))
+        : kinds.some((kind) => there.kinds.has(kind))
           ? OTHER_NUMBER_COUNTS
           : 0;
       const score = alike + numbers - (place.isPair ? 0.05 : 0) - far;
@@ -636,24 +707,19 @@ function partners(places: readonly Place[], sentences: number) {
   };
 }
 
-const counted = (all: readonly string[]) => {
+const counted = (all: readonly string[]): Counts => {
   const counts = new Map<string, number>();
   for (const one of all) counts.set(one, (counts.get(one) ?? 0) + 1);
   return counts;
 };
 
-function commonOf(a: readonly string[], b: readonly string[]): number {
-  const counts = counted(b);
+/** How many of the words of one text the other one has as well, each as often as it is there. */
+function commonOf(a: Counts, b: Counts): number {
   let common = 0;
-  for (const one of a) {
-    const left = counts.get(one) ?? 0;
-    if (left === 0) continue;
-    counts.set(one, left - 1);
-    common++;
-  }
+  for (const [one, count] of a) common += Math.min(count, b.get(one) ?? 0);
   return common;
 }
 
 /** Whether `all` holds each of `some`, as often as it is there. */
 const hasAll = (all: readonly string[], some: readonly string[]) =>
-  commonOf(some, all) === some.length;
+  commonOf(counted(some), counted(all)) === some.length;
