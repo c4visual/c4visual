@@ -195,7 +195,7 @@ export class KnowledgeFiles {
   async open(
     principal: Principal,
     source: string,
-    { files, stay, ...answers }: OpenKnowledgeFilesRequest,
+    { files, stay, seen, ...answers }: OpenKnowledgeFilesRequest,
     /** Saved together with the state, or not at all. */
     also?: (tx: Database) => Promise<void>,
   ): Promise<void> {
@@ -209,7 +209,7 @@ export class KnowledgeFiles {
     await this.deps.entrance.open(
       source,
       { kind: "person", userId: principal.userId },
-      { uploaded: true, answers },
+      { uploaded: true, answers, seen },
       async (tx, state) => {
         const { base } = await stateOf(tx, state);
         const inUse = base === null ? [] : await filesInUse(tx, base);

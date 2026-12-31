@@ -82,6 +82,7 @@ sentence is no longer true.
 | [0053](0053-knowledge-base-about-the-systems.md) | C4visual's own knowledge base about the systems: documentation from outside as pages through one entrance, a data dictionary per system, two questions before the first content, never approved; app data, never in git; an optional second container reads, one search inside the install | Accepted |
 | [0054](0054-eigen-inside-onnx-runtime.md) | MPL-2.0 for Eigen as a part of the unmodified ONNX Runtime library, in the image of the knowledge container only | Accepted |
 | [0055](0055-areas-switched-off.md) | Areas that a company does not use can be switched off | Accepted |
+| [0056](0056-support-file.md) | An admin puts together a support file made of closed lists: numbers, times and our own words, never a text from elsewhere; sent nowhere, kept in memory only | Accepted |
 
 ## Template
 

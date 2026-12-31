@@ -20,8 +20,9 @@ import { ApiRequestError } from "../../lib/api";
 import { cn } from "../../lib/utils";
 import { formatDate } from "../account/api-tokens";
 import { FieldError, fieldClass } from "../edit/fields";
-import { FileLost, FileUnsure, useDictionaryUpload } from "./knowledge-data";
-import { answersOf, Field, givenAnswers, KnowledgeQuestions } from "./questions";
+import { AnsweredNote, useSeenForm } from "./changed-since";
+import { AnsweredSince, FileLost, FileUnsure, useDictionaryUpload } from "./knowledge-data";
+import { Field, givenAnswers, KnowledgeQuestions } from "./questions";
 
 const FILES = ".csv,.gz,.tsv,.txt,.xlsx,.xls,.ods";
 /** Databases and schemas a line names. */
@@ -38,7 +39,8 @@ export function DictionaryUploadDialog(props: {
   const { source } = props;
   const upload = useDictionaryUpload();
   const [file, setFile] = useState<File>();
-  const [answers, setAnswers] = useState(() => answersOf(source));
+  const form = useSeenForm(source);
+  const { answers } = form;
   const [tries, setTries] = useState(0);
   const tried = tries > 0;
   const body = useFirstMissing(tries);
@@ -48,7 +50,13 @@ export function DictionaryUploadDialog(props: {
     setTries((times) => times + 1);
     const given = givenAnswers("dictionary", answers);
     if (file === undefined || given === undefined) return;
-    upload.mutate({ source: source.id, file, answers: given }, { onSuccess: props.onClose });
+    form.forget();
+    const { basis, ai } = form.seen() ?? {};
+    const seen = basis === undefined || ai === undefined ? undefined : { basis, ai };
+    upload.mutate(
+      { source: source.id, file, answers: given, seen },
+      { onSuccess: props.onClose, onError: form.refused },
+    );
   };
   return (
     <Dialog open onOpenChange={(open) => !open && !busy && props.onClose()}>
@@ -86,11 +94,21 @@ export function DictionaryUploadDialog(props: {
             answers={answers}
             tried={tried}
             busy={busy}
-            onChange={setAnswers}
+            onChange={form.setAnswers}
           />
           {busy && <DialogNote role="status">{t("knowledge.dictionary.sending")}</DialogNote>}
         </div>
-        {upload.isError && (
+        {form.since !== undefined && (
+          <AnsweredNote
+            since={form.since}
+            title={t("knowledge.since.notRead")}
+            of={["ai", "basis"]}
+            model={undefined}
+          >
+            {t("knowledge.since.uploadAgain")}
+          </AnsweredNote>
+        )}
+        {upload.isError && !(upload.error instanceof AnsweredSince) && (
           <DialogAnswer>
             <DialogNote role="alert">
               <UploadProblem error={upload.error} />
@@ -101,7 +119,7 @@ export function DictionaryUploadDialog(props: {
           <Button onClick={props.onClose} disabled={busy}>
             {t("knowledge.cancel")}
           </Button>
-          <Button variant="primary" onClick={submit} disabled={busy}>
+          <Button variant="primary" onClick={submit} disabled={busy || form.isPaused}>
             {t("knowledge.dictionary.send")}
           </Button>
         </div>

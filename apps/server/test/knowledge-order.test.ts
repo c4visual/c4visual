@@ -43,8 +43,8 @@ test("nothing else writes one of these times", () => {
       "knowledge/entrance.ts basisAt createdAt",
       "knowledge/entrance.ts basisAt timeOfAnswer(this.now(), state",
       "knowledge/entrance.ts createdAt timeOfOpening(now, source)",
-      "knowledge/sources.ts aiAt await this.answeredAt(tx, id",
-      "knowledge/sources.ts basisAt await this.answeredAt(tx, id",
+      "knowledge/sources.ts aiAt await this.answeredAt(tx, id, { ai: seen }, { ai",
+      "knowledge/sources.ts basisAt await this.answeredAt(tx, id, { basis: seen }, { basis, text",
     ].sort(),
   );
 });

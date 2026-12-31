@@ -9,6 +9,7 @@ import {
   HASH_PASSWORD_MODE,
   IMPORT_WORKER_MODE,
   PAGE_WORKER_MODE,
+  SUPPORT_MODE,
   VECTOR_WORKER_MODE,
 } from "../vite.config.ts";
 
@@ -33,6 +34,7 @@ export default async function setup(project: TestProject): Promise<() => Promise
     COMPILE_WORKER_MODE,
     IMPORT_WORKER_MODE,
     PAGE_WORKER_MODE,
+    SUPPORT_MODE,
     VECTOR_WORKER_MODE,
   ]) {
     await build({

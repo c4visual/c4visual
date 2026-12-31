@@ -3,7 +3,7 @@ import type { MediaWikiChoice, MediaWikiLooked } from "@c4visual/api-contract";
 import { useTranslation } from "react-i18next";
 import { DialogNote, DialogSection } from "../../components/dialog-parts";
 import { useLocale } from "../../i18n/use-locale";
-import { languageName } from "./source-dialog";
+import { languageName } from "./language-name";
 
 export type ByInterface = Extract<MediaWikiLooked, { way: "interface" }>;
 

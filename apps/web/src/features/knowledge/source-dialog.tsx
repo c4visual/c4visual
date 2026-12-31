@@ -3,7 +3,6 @@
  * comes in, and the "no" on AI has to be an answer somebody gave.
  */
 import {
-  KNOWLEDGE_OUTDATED_MONTHS,
   KNOWLEDGE_PUBLISHERS,
   KNOWLEDGE_SOURCE_KINDS,
   type KnowledgeSource,
@@ -26,23 +25,12 @@ import { useContentLocale, useLocale } from "../../i18n/use-locale";
 import { ApiRequestError, isOutcomeUnknown } from "../../lib/api";
 import { cn } from "../../lib/utils";
 import { FieldError, fieldClass } from "../edit/fields";
-import { factsOf, useKnowledgeWrites } from "./knowledge-data";
-import { answersOf, Field, givenAnswers, KnowledgeQuestions } from "./questions";
+import { AnsweredNote, useSeenForm } from "./changed-since";
+import { AnsweredSince, useKnowledgeWrites } from "./knowledge-data";
+import { languageName } from "./language-name";
+import { Field, givenAnswers, KnowledgeQuestions } from "./questions";
 
 const LANGUAGES = ["de", "en"] as const;
-
-const NEW: KnowledgeSourceFacts = {
-  name: "",
-  kind: "files",
-  publisher: "vendor",
-  version: null,
-  language: null,
-  licence: null,
-  rightsHolder: null,
-  responsible: null,
-  ended: false,
-  outdatedMonths: KNOWLEDGE_OUTDATED_MONTHS,
-};
 
 /** The button on the card of a new source that brings its content in. */
 const BRINGS_IN = {
@@ -70,14 +58,13 @@ export function SourceDialog(props: {
   const content = useContentLocale();
   const id = useId();
   const { save } = useKnowledgeWrites();
-  const [stored, setStored] = useState(props.source);
-  const [facts, setFacts] = useState(
-    () => (props.source === undefined ? undefined : factsOf(props.source)) ?? NEW,
-  );
-  const [answers, setAnswers] = useState(() => answersOf(props.source));
+  /** Set once it is named: trying again does not name it a second time. */
+  const [stored, setStored] = useState(props.source?.id);
+  const form = useSeenForm(props.source);
+  const { facts, answers } = form;
   const [tried, setTried] = useState(0);
   const body = useFirstMissing(tried);
-  const set = (next: Partial<KnowledgeSourceFacts>) => setFacts((was) => ({ ...was, ...next }));
+  const set = form.setFacts;
   // A dictionary stays one, and no other source becomes one: what came in is stored in another way.
   const kinds = KNOWLEDGE_SOURCE_KINDS.filter((kind) =>
     props.source === undefined
@@ -100,16 +87,21 @@ export function SourceDialog(props: {
     setTried((times) => times + 1);
     const given = givenAnswers(facts.kind, answers);
     if (facts.name.trim() === "" || given === undefined) return;
+    form.forget();
+    const seen = form.seen();
     save.mutate(
       {
         ref: props.currentRef,
         element: props.element,
-        source: stored,
+        source: stored === undefined || seen === undefined ? undefined : { id: stored, seen },
         facts: { ...facts, name: facts.name.trim() },
         answers: given,
-        onStep: setStored,
+        onStep: ({ id: named, seen: now }) => {
+          setStored(named);
+          form.saw(now);
+        },
       },
-      { onSuccess: props.onClose },
+      { onSuccess: props.onClose, onError: form.refused },
     );
   };
 
@@ -309,10 +301,20 @@ export function SourceDialog(props: {
             answers={answers}
             tried={tried > 0}
             busy={busy}
-            onChange={setAnswers}
+            onChange={form.setAnswers}
           />
         </div>
-        {save.isError && (
+        {form.since !== undefined && (
+          <AnsweredNote
+            since={form.since}
+            title={t("knowledge.since.notSaved")}
+            of={undefined}
+            model={props.model}
+          >
+            {t("knowledge.since.saveAgain")}
+          </AnsweredNote>
+        )}
+        {save.isError && !(save.error instanceof AnsweredSince) && (
           <DialogAnswer>
             <DialogNote role="alert">
               {t(
@@ -329,17 +331,11 @@ export function SourceDialog(props: {
           <Button onClick={props.onClose} disabled={busy}>
             {t("knowledge.cancel")}
           </Button>
-          <Button variant="primary" onClick={submit} disabled={busy}>
+          <Button variant="primary" onClick={submit} disabled={busy || form.isPaused}>
             {t("knowledge.save")}
           </Button>
         </div>
       </DialogContent>
     </Dialog>
-  );
-}
-
-export function languageName(language: string, locale: string): string {
-  return (
-    new Intl.DisplayNames(locale, { type: "language", fallback: "code" }).of(language) ?? language
   );
 }

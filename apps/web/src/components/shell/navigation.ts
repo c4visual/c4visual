@@ -15,6 +15,7 @@ import {
   LayersIcon,
   LayoutGridIcon,
   LibraryIcon,
+  LifeBuoyIcon,
   ListChecksIcon,
   type LucideIcon,
   MailIcon,
@@ -524,6 +525,14 @@ export const ADMIN_PAGES = [
     title: "admin.tabs.knowledge",
     hint: "shell.palette.knowledgeHint",
     icon: LibraryIcon,
+  },
+  {
+    id: "support-file",
+    to: "/admin/support-file",
+    tab: "admin.tabs.supportFile",
+    title: "admin.tabs.supportFile",
+    hint: "shell.palette.supportFileHint",
+    icon: LifeBuoyIcon,
   },
 ] as const satisfies readonly {
   readonly id: string;

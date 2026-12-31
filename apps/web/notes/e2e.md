@@ -599,6 +599,7 @@ spec in `writes/` is named here or is one of its exceptions, which save nothing 
 | 36 | Files as a knowledge source | `writes/knowledge-files.spec.ts`: an Expert brings files in, looks at them and uses the new state; a new edition replaces a manual, and a page keeps its address. `writes/knowledge-replacement.spec.ts`: a file that was read is replaced before the state is used, and a damaged one replaces nothing; the question in one window is about what another window has made of the state |
 | 38 | Areas of the app | `writes/areas.spec.ts`: "an admin switches areas off and on again", "with every area off the others stand, and on again all is back" |
 | 37 | A process save that takes a document's place away | `apps/web/test/process-save-documents.test.tsx` (the question before the save), `edit-documents.test.ts` (what is saved): no E2E |
+| 39 | A knowledge source corrected in two windows | `writes/knowledge-two-windows.spec.ts`: two people, each with a window of their own; the older one takes back no "no" on AI, and when both have changed the basis it is refused once, also for a double click (#1015) |
 
 ### Proposal operation summaries
 

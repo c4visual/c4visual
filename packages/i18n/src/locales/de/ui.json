@@ -1397,6 +1397,32 @@
       "subtitle": "Welche Gruppe aus Ihrem Identity Provider welche Rolle bekommt. Änderungen gelten ab der nächsten Anfrage; maßgeblich sind die Gruppen der letzten Anmeldung.",
       "title": "Rollen-Zuordnung"
     },
+    "supportFile": {
+      "again": "Neu zusammenstellen",
+      "content": {
+        "empty": "Noch ist nichts zusammengestellt. Sie sehen den ganzen Inhalt, bevor Sie ihn herunterladen.",
+        "hint": "genau das, was heruntergeladen wird",
+        "title": "Inhalt der Datei"
+      },
+      "download": "Herunterladen",
+      "error": "Die Datei ließ sich nicht zusammenstellen. Bitte versuchen Sie es noch einmal.",
+      "guide": "Anleitung",
+      "made": "Die Datei ist zusammengestellt.",
+      "make": "Datei zusammenstellen",
+      "making": "Wird zusammengestellt …",
+      "notIn": {
+        "architecture": "Elemente, Szenarien, Dateien, Dokumente und ihre Texte",
+        "errors": "Der Wortlaut von Fehlern, die nicht von C4visual selbst stammen",
+        "names": "Namen, E-Mail-Adressen, Benutzer und Adressen von Servern",
+        "secrets": "Passwörter, Schlüssel und die Werte der Einstellungen",
+        "title": "Was nicht darin steht"
+      },
+      "note": "<b>Die Datei wird nirgendwohin gesendet.</b> Lesen Sie sie, laden Sie sie herunter und geben Sie sie weiter, wenn Sie möchten.",
+      "restart": "Die Warnungen und Fehler reichen bis zum letzten Start des Servers zurück. Startet er nicht, hilft ein <guide>Befehl auf dem Server</guide>.",
+      "saysToo": "Die Datei sagt aber, welche Funktionen Sie nutzen, wie groß Festplatte und Speicher sind, wie viele E-Mails und Lesevorgänge für Wissensquellen warten und wann etwas fehlgeschlagen ist.",
+      "subtitle": "Was jemand braucht, der Ihnen bei einem Fehler hilft: Versionen, Zustände und die letzten Warnungen und Fehler",
+      "title": "Support-Datei"
+    },
     "tabs": {
       "aiSettings": "KI-Assistent",
       "apiTokens": "API-Tokens",
@@ -1413,6 +1439,7 @@
       "readerReports": "Hinweise",
       "roleAssignments": "Direkte Rollen",
       "roleMappings": "Rollen-Zuordnung",
+      "supportFile": "Support-Datei",
       "workInstructions": "Arbeitsanweisungen"
     },
     "unassign": {
@@ -7572,6 +7599,13 @@
       "title": "Wissen",
       "today": "Die Wissensquellen sind die von heute, nicht die von der Zeit dieser Version."
     },
+    "since": {
+      "back": "Jemand hatte inzwischen etwas geändert. Jetzt gilt wieder, was Sie gesehen haben.",
+      "notRead": "Noch nichts eingelesen",
+      "notSaved": "Noch nicht alles gespeichert",
+      "saveAgain": "Ihre eigenen Änderungen stehen noch hier. Wenn sie gelten sollen, speichern Sie noch einmal.",
+      "uploadAgain": "Prüfen Sie die Antworten hier, bevor Sie noch einmal auf „Einlesen“ klicken."
+    },
     "site": {
       "address": "Adresse, unter der gelesen wird",
       "addressHelp": "Gelesen wird diese Seite und alles, was in ihrem Ordner liegt, bei einem MediaWiki alle Artikel. Vom Admin erlaubt: {{hosts}}.",
@@ -10033,6 +10067,7 @@
       "roleMappings": "Rollen-Zuordnung",
       "roleMappingsHint": "IdP-Gruppen Rollen und Abteilungen zuordnen",
       "search": "Suche",
+      "supportFileHint": "Versionen, Zustände und die letzten Fehler für jemanden, der hilft",
       "title": "Befehlspalette",
       "viewHints": {
         "architecture": "Katalog: alle Elemente mit Details",
@@ -10856,6 +10891,7 @@
     },
     "unread": {
       "here": "Von dieser Version lässt sich gerade nicht alles lesen. Es kann mehr zu tun sein, als hier steht. Es wird in einigen Minuten wieder versucht. Bleibt es dabei, findet ein Admin den Grund im Protokoll des Servers.",
+      "support": "Was der Server dazu gemeldet hat, steht auch in der <file>Support-Datei</file>.",
       "there": "Von {{refs}} lässt sich gerade nicht alles lesen. Dort kann mehr warten, als hier steht. Es wird in einigen Minuten wieder versucht."
     },
     "update": {

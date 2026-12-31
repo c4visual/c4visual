@@ -37,7 +37,7 @@ function memory(answers: readonly (string | null)[] = []) {
   /** A waiting mail to `to` whose rows failed as often as `attempts` says; none: held elsewhere. */
   const waiting = (to: string, ...attempts: number[]): WaitingMail<{ attempts: number }> => ({
     name: "mail",
-    failedMessage: "mail failed",
+    failedMessage: "mail delivery failed",
     claim: async (now, until) => {
       marks.push(`${to} claimed for ${(until.getTime() - now.getTime()) / MINUTE} min`);
       return attempts.map((count) => ({ attempts: count }));
@@ -70,7 +70,7 @@ test.each([
     retryInMs: minutes * MINUTE,
     error: "421 try again later",
   };
-  expect(logs).toEqual([{ level: "warn", object, message: "mail failed" }]);
+  expect(logs).toEqual([{ level: "warn", object, message: "mail delivery failed" }]);
 });
 
 test("a round goes on past rows held elsewhere and ends at the first failed mail", async () => {
