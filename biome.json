@@ -13,7 +13,8 @@
       "!**/dist",
       "!**/*.md",
       "!pnpm-workspace.yaml",
-      "!examples/demo-company-layer/knowledge"
+      "!examples/demo-company-layer/knowledge",
+      "!examples/demo-company-layer/translations/en/knowledge"
     ]
   },
   "formatter": {
