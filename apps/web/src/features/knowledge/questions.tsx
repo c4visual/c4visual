@@ -11,6 +11,7 @@ import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
 import { DialogNote, DialogSection } from "../../components/dialog-parts";
 import { choiceClass, FieldError, fieldClass, LABEL } from "../edit/fields";
+import type { SeenField } from "./as-seen";
 import type { KnowledgeAnswers } from "./knowledge-data";
 
 /** What stands in the form, also when nothing is chosen yet. */
@@ -43,7 +44,8 @@ interface QuestionProps {
   /** Whether somebody has tried to go on: only then a missing answer is marked. */
   readonly tried: boolean;
   readonly busy: boolean;
-  readonly onChange: (answers: TypedAnswers) => void;
+  /** `what` the person has answered, also when it is the same as before. */
+  readonly onChange: (answers: TypedAnswers, what: SeenField & ("ai" | "basis")) => void;
 }
 
 export function BasisQuestion(props: QuestionProps) {
@@ -67,7 +69,10 @@ export function BasisQuestion(props: QuestionProps) {
           aria-invalid={missing(basis) !== undefined}
           aria-describedby={missing(basis) === undefined ? undefined : `${id}-basis-error`}
           onChange={(event) =>
-            onChange({ ...answers, basis: event.currentTarget.value as TypedAnswers["basis"] })
+            onChange(
+              { ...answers, basis: event.currentTarget.value as TypedAnswers["basis"] },
+              "basis",
+            )
           }
           className={fieldClass(missing(basis), "min-h-10 px-2")}
         >
@@ -97,7 +102,7 @@ export function BasisQuestion(props: QuestionProps) {
           disabled={busy}
           aria-invalid={missing(text) !== undefined}
           aria-describedby={`${id}-text-help${missing(text) === undefined ? "" : ` ${id}-text-error`}`}
-          onChange={(event) => onChange({ ...answers, text: event.currentTarget.value })}
+          onChange={(event) => onChange({ ...answers, text: event.currentTarget.value }, "basis")}
           className={fieldClass(missing(text), "px-2.5 py-2")}
         />
         <FieldError id={`${id}-text-error`} text={missing(text)} />
@@ -131,7 +136,9 @@ export function KnowledgeQuestions(props: QuestionProps) {
                 className="sr-only"
                 checked={ai === answer}
                 disabled={busy}
-                onChange={() => onChange({ ...answers, ai: answer })}
+                onChange={() => onChange({ ...answers, ai: answer }, "ai")}
+                // The one that is chosen already changes nothing, but whoever clicks it has answered.
+                onClick={() => ai === answer && onChange(answers, "ai")}
               />
               {t(answer ? "knowledge.ai.yes" : "knowledge.ai.no")}
             </label>

@@ -47,6 +47,7 @@ import {
   knowledgeFilesQuery,
   knowledgeSourcesQuery,
   knowledgeStateQuery,
+  saysOtherAnswers,
   useFileQueue,
   useKnowledgeRights,
   useKnowledgeWrites,
@@ -192,6 +193,8 @@ function SourceCard(props: {
   const [asking, setAsking] = useState<Asking>();
   /** Somebody else decided while the question was open. */
   const [isDecided, setIsDecided] = useState(false);
+  /** Nobody knows whether an answer of this person came in: when the state is gone then, it may have been them. */
+  const [isUnsure, setIsUnsure] = useState(false);
   const [bringing, setBringing] = useState(false);
   const { remove, use, refuse } = useKnowledgeWrites();
   const queue = useFileQueue(source.id);
@@ -205,11 +208,16 @@ function SourceCard(props: {
     details?.maintenance?.open != null &&
     asking.of === seenAs(details.maintenance.open);
   const isDeciding = use.isPending || refuse.isPending;
-  const failed = (use.isError && !isAskedAgain) || refuse.isError;
-  /** The list is loaded again by now, so the question is about something else: say so here, where it stays. */
+  /** An open question says itself what became of it. */
+  const failed = asking === undefined && (use.isError || refuse.isError);
+  const problem = [use.error, refuse.error].find(
+    (error) => error !== null && !isDeciding && !saysOtherAnswers(error),
+  );
+  /** The list is loaded again by now, so the question may be about something else: say so here, where it stays. */
   const decided = {
     onSettled: (_: unknown, error: Error | null) => {
-      if (!saysOtherAnswers(error)) setAsking(undefined);
+      if (isOutcomeUnknown(error)) setIsUnsure(true);
+      if (error === null || isGone(error)) setAsking(undefined);
     },
     onSuccess: queue.end,
   };
@@ -218,6 +226,7 @@ function SourceCard(props: {
     refuse.reset();
     remove.reset();
     setIsDecided(false);
+    setIsUnsure(false);
     setAsking(open === undefined ? { what } : { what, state: open.id, of: seenAs(open) });
   };
   if (details === null) return null;
@@ -389,11 +398,7 @@ function SourceCard(props: {
       )}
       {(failed || (isDecided && maintenance?.open === null)) && (
         <DialogNote role="alert" className="mt-3">
-          {t(
-            [use.error, refuse.error].some(isOutcomeUnknown)
-              ? "shell.unknown.page"
-              : "knowledge.error.changed",
-          )}
+          {t(isUnsure ? "shell.unknown.page" : "knowledge.error.changed")}
         </DialogNote>
       )}
       {maintenance?.open === null && queue.state.unsent.length > 0 && (
@@ -411,8 +416,10 @@ function SourceCard(props: {
           onAsk={ask}
           onClose={() => {
             setAsking(undefined);
-            if (hasOtherAnswers) use.reset();
+            use.reset();
+            refuse.reset();
           }}
+          problem={problem ? t(orUnknown(problem, "knowledge.files.error.other")) : undefined}
           isAskedAgain={isAskedAgain}
           onUse={(state, basis, seenBasis) =>
             use.mutate({ source: source.id, state, basis, seenBasis }, decided)
@@ -487,8 +494,10 @@ interface Asking {
 /** A prepared state as somebody looked at it: another time of change is another one. */
 const seenAs = ({ id, changedAt }: KnowledgeOpenState) => `${id} ${changedAt}`;
 
-const saysOtherAnswers = (error: Error | null) =>
-  error instanceof ApiRequestError && error.code === "knowledge_answers_changed";
+/** Whether what a question was about is not there any more. After anything else it stays open with what was typed (#1040). */
+const isGone = (error: Error | null) =>
+  error instanceof ApiRequestError &&
+  (error.code === "knowledge_state_changed" || error.code === "not_found");
 
 type UsedBasis = Parameters<ReturnType<typeof useKnowledgeWrites>["use"]["mutate"]>[0]["basis"];
 
@@ -509,6 +518,8 @@ function PreparedState(props: {
   readonly onRefuse: (state: string) => void;
   /** The answers have changed since the person confirmed the use, so nothing was used. */
   readonly isAskedAgain: boolean;
+  /** Why it did not work otherwise. */
+  readonly problem: string | undefined;
   readonly busy: boolean;
 }) {
   const { t } = useTranslation();
@@ -537,6 +548,10 @@ function PreparedState(props: {
   /** The answers as they stood when the question was opened: a list that is loaded again may bring others below the hand of whoever reads them. */
   const [askedWith, setAskedWith] = useState<KnowledgeStateResponse["answers"]>(null);
   const holding = state?.answers ?? null;
+  const hasChanged =
+    askedWith !== null &&
+    holding !== null &&
+    (props.isAskedAgain || changedAnswers(askedWith, holding).length > 0);
   const done = open.status !== "filling";
   const isSite = !done && source.details?.kind === "wiki";
   const site = useQuery({ ...siteQuery(source.id), enabled: isSite });
@@ -757,6 +772,7 @@ function PreparedState(props: {
           source={source}
           busy={busy}
           isAskedAgain={props.isAskedAgain}
+          problem={props.problem}
           onUse={(basis, seen) => props.onUse(state, basis, seen)}
           onClose={props.onClose}
         >
@@ -770,12 +786,12 @@ function PreparedState(props: {
             .filter((text) => text !== undefined)
             .join(" ")}
           action={t("knowledge.state.use")}
-          asksAnew
+          asksAnew={hasChanged}
           error={
-            askedWith !== null &&
-            holding !== null &&
-            (props.isAskedAgain || changedAnswers(askedWith, holding).length > 0) && (
+            hasChanged && askedWith !== null && holding !== null ? (
               <ChangedAnswers before={askedWith} now={holding} />
+            ) : (
+              props.problem
             )
           }
           busy={busy}
@@ -796,6 +812,7 @@ function PreparedState(props: {
         <Confirm
           title={t("knowledge.state.refuse")}
           text={t("knowledge.state.refuseText")}
+          error={props.problem}
           action={t("knowledge.state.refuse")}
           busy={busy}
           onConfirm={() => props.onRefuse(open.id)}
