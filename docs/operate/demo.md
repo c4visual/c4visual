@@ -21,6 +21,9 @@ tour. People sign in on C4visual's own sign-in page with [local accounts](sign-i
 login is configured). The prepared interview ran against an SDK replacement, not a paid AI call;
 afterwards the AI assistant is off again.
 
+The demo company comes in German. `pnpm demo up --language en` sets it up in English, with its proposals and its interview; the
+first `up` decides, and another language needs a reset.
+
 Requirements: Docker with Compose v2, Node 24 or later, pnpm through `corepack enable`, and a
 checkout of this source version. From the repository run:
 

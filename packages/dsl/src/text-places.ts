@@ -90,7 +90,8 @@ function inOne(text: string): string {
 const indentAt = (source: string, offset: number) =>
   /^\s*/.exec(source.slice(source.lastIndexOf("\n", offset - 1) + 1, offset))?.[0] ?? "";
 
-const WIDTH = 90;
+/** Pages show these lines as they are, beside other columns: about as long as people write them in the demo company. */
+const WIDTH = 68;
 
 /** A text block with lines of a readable length, one level deeper than its statement, as people write one here. */
 function textBlock(text: string, indent: string): string {
