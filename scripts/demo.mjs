@@ -9,6 +9,7 @@
 // its submitted proposal, each signed in with their account as at the browser.
 //
 //   pnpm demo up [--no-build]   build the image, start the stack, load the demo once, print the logins
+//     --language en             the demo company, its proposals and its interview in English; asked at the first up only
 //   pnpm demo down [--reset]    stop it; the data stays (--reset removes the volumes and the secrets)
 //   pnpm demo status            whether it runs, and where; when it runs, what it holds
 //
@@ -52,17 +53,26 @@ export const SETUP_ADMIN = "setup";
 /** Where the demo keeps its secrets and env file between `up` and `down`, one per machine. */
 export const STATE_DIR = path.join(homedir(), ".c4visual-demo");
 
-const USAGE = "usage: pnpm demo up [--no-build] | down [--reset] | status";
+const USAGE = "usage: pnpm demo up [--no-build] [--language de|en] | down [--reset] | status";
 
-/** `up [--no-build]`, `down [--reset]` or `status`. */
+/** `up [--no-build] [--language de|en]`, `down [--reset]` or `status`. */
 export function parseArgs(argv) {
   const [command, ...rest] = argv;
+  let language;
+  const at = command === "up" ? rest.indexOf("--language") : -1;
+  if (at !== -1) {
+    language = rest[at + 1];
+    if (language !== "de" && language !== "en")
+      throw new Error(`--language takes de or en (${USAGE})`);
+    rest.splice(at, 2);
+  }
   const flags = { up: ["--no-build"], down: ["--reset"], status: [] }[command];
   if (flags === undefined) throw new Error(USAGE);
   for (const arg of rest) {
     if (!flags.includes(arg)) throw new Error(`unknown argument ${arg} (${USAGE})`);
   }
-  return { command, build: !rest.includes("--no-build"), reset: rest.includes("--reset") };
+  const options = { command, build: !rest.includes("--no-build"), reset: rest.includes("--reset") };
+  return language === undefined ? options : { ...options, language };
 }
 
 /** The demo is for a person at a browser: CI (which sets `CI`) never starts it. */
@@ -134,7 +144,7 @@ export function demoStack(secrets, dir = STATE_DIR, runner = run) {
  * The lines `up` and `status` print: the URL, each demo user's username and password (`accounts`,
  * by username), the setup admin's, and how to stop.
  */
-export function loginLines({ baseUrl, accounts, adminPassword }) {
+export function loginLines({ baseUrl, accounts, adminPassword, language = "de" }) {
   const width = Math.max(...DEMO_USERS.map((user) => user.username.length));
   return [
     `C4visual demo: ${baseUrl}`,
@@ -142,7 +152,7 @@ export function loginLines({ baseUrl, accounts, adminPassword }) {
     "Sign in with username and password:",
     ...DEMO_USERS.map(
       (user) =>
-        `  ${user.username.padEnd(width)}  ${accounts[user.username]}  ${user.name} (${user.title}, role ${user.role})`,
+        `  ${user.username.padEnd(width)}  ${accounts[user.username]}  ${user.name} (${user.title[language]}, role ${user.role})`,
     ),
     "",
     `Setup admin (break-glass, not part of the tour): username ${SETUP_ADMIN}, password ${adminPassword}`,
@@ -185,7 +195,22 @@ async function containers() {
   );
 }
 
-async function up({ build }) {
+/**
+ * The language of the demo that `secrets` belong to: the one of its first `up`, German for a demo from before there was a choice. The company loads only once, so another one needs a new start.
+ *
+ * @throws Error when `asked` is another one
+ */
+export function demoLanguage(secrets, asked) {
+  if (secrets === undefined) return asked ?? "de";
+  const kept = secrets.language ?? "de";
+  if (asked !== undefined && asked !== kept)
+    throw new Error(
+      `${DEMO.project} was set up in "${kept}": pnpm demo down --reset removes it with its data, then pnpm demo up --language ${asked}`,
+    );
+  return kept;
+}
+
+async function up({ build, language: asked }) {
   let secrets = readSecrets();
   if (secrets?.accounts === undefined) {
     if ((await volumes()).length > 0) {
@@ -195,8 +220,9 @@ async function up({ build }) {
           : EARLIER_DEMO,
       );
     }
-    secrets = newSecrets();
+    secrets = { ...newSecrets(), language: demoLanguage(undefined, asked) };
   }
+  const language = demoLanguage(secrets, asked);
   const { stack, mock } = demoStack(secrets);
   writeSecrets(STATE_DIR, secrets);
   try {
@@ -216,12 +242,14 @@ async function up({ build }) {
       admin: stack.admin,
       passwords: secrets.accounts,
       mock,
+      language,
     });
     console.log(contentLines(content).join("\n"));
     const logins = loginLines({
       baseUrl: stack.baseUrl,
       accounts: secrets.accounts,
       adminPassword: secrets.adminPassword,
+      language,
     });
     console.log(`\n${logins.join("\n")}`);
   } catch (error) {
@@ -293,6 +321,7 @@ export function statusLines({ services, kept, secrets, holdings, baseUrl }) {
         baseUrl,
         accounts: secrets.accounts,
         adminPassword: secrets.adminPassword,
+        language: demoLanguage(secrets),
       }),
     ];
   }

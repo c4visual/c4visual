@@ -1,0 +1,222 @@
+<!doctype html>
+<!-- The pictures of the demo company's documents, drawn: no real software, company or person.
+     The English ones: `node scripts/demo-pictures.mjs --language en` takes each figure as <id>.png and corrects its address in the English texts. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pictures of the demo company</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; background: #fff; color: #1d2733; font: 15px/1.4 Inter, "Segoe UI", Arial, sans-serif; }
+  figure { width: 860px; margin: 0 0 32px; padding: 14px; background: #e9edf1; }
+  .window { background: #fff; border: 1px solid #9aa7b4; border-radius: 6px; overflow: hidden; }
+  .title { display: flex; justify-content: space-between; padding: 8px 14px; background: #2f4a63; color: #fff; font-weight: 600; }
+  .bar { display: flex; gap: 8px; padding: 8px 14px; background: #f3f5f7; border-bottom: 1px solid #cfd6dd; }
+  .button { padding: 4px 12px; border: 1px solid #9aa7b4; border-radius: 4px; background: #fff; }
+  .main { background: #2f6f9f; border-color: #2f6f9f; color: #fff; }
+  .body { padding: 14px; }
+  .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 24px; }
+  .field { display: grid; grid-template-columns: 152px 1fr; align-items: center; }
+  .field b { font-weight: 500; color: #4b5a68; }
+  .box { min-height: 29px; padding: 3px 8px; border: 1px solid #b6c0ca; border-radius: 3px; background: #fff; }
+  .must { background: #fff6d8; border-color: #c79a1b; }
+  .off { background: #eef1f4; color: #5f6c78; }
+  .wrong { border: 2px solid #b3261e; background: #fdecea; }
+  .star { color: #a33; }
+  table { width: 100%; margin-top: 14px; border-collapse: collapse; }
+  th, td { padding: 6px 8px; border: 1px solid #cfd6dd; text-align: left; }
+  th { background: #f3f5f7; font-weight: 600; color: #4b5a68; }
+  .right { text-align: right; }
+  .tabs { display: flex; gap: 4px; margin-bottom: 14px; border-bottom: 2px solid #2f6f9f; }
+  .tabs span { padding: 5px 12px; background: #eef1f4; border-radius: 4px 4px 0 0; }
+  .tabs .on { background: #2f6f9f; color: #fff; }
+  .note { margin-top: 12px; padding: 8px 12px; border-left: 4px solid #2e7d4f; background: #e9f5ee; }
+  .bad { border-color: #b3261e; background: #fdecea; }
+  .warn { border-color: #c79a1b; background: #fff6d8; }
+  i.n { display: inline-block; width: 23px; height: 23px; margin-right: 5px; border-radius: 50%; background: #c2410c; color: #fff; font: 600 14px/23px Inter, "Segoe UI", Arial, sans-serif; text-align: center; vertical-align: middle; }
+  .pair { display: flex; justify-content: center; gap: 36px; }
+  .scanner { width: 340px; padding: 16px 14px 20px; border-radius: 26px; background: #26313c; }
+  .scanner .screen { min-height: 366px; padding: 12px; border-radius: 6px; background: #fff; }
+  .scanner h4 { margin: -12px -12px 12px; padding: 8px 12px; border-radius: 6px 6px 0 0; background: #35624a; color: #fff; font-size: 15px; }
+  .scanner .field { grid-template-columns: 1fr; margin-bottom: 9px; }
+  .scanner .button { display: block; margin-top: 12px; padding: 8px; text-align: center; }
+  .paper { padding: 26px 34px 30px; background: #fff; border: 1px solid #b6c0ca; }
+  .paper h3 { margin: 0 0 14px; font-size: 21px; }
+  .sign { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; margin-top: 24px; }
+  .sign div { padding: 10px 12px 8px; border: 1px solid #6d7a86; }
+  .sign .line { height: 48px; margin: 0 0 4px; padding: 0; border: 0; border-bottom: 1px solid #1d2733; }
+  .title span:last-child { font-weight: 400; opacity: .85; }
+</style>
+</head>
+<body>
+
+<figure id="erp-bestellung">
+  <div class="window">
+    <div class="title"><span>ERP · Purchasing · Create purchase order</span><span>Main plant</span></div>
+    <div class="bar"><span class="button main"><i class="n">4</i>Save</span><span class="button">Check</span><span class="button">Cancel</span></div>
+    <div class="body">
+      <div class="fields">
+        <div class="field"><b><i class="n">1</i>Supplier</b><span class="box must">70125 · Musterlager GmbH</span></div>
+        <div class="field"><b>PO date</b><span class="box off">Sep 14, 2026</span></div>
+        <div class="field"><b><i class="n">2</i>Receiving plant</b><span class="box must">Main plant</span></div>
+        <div class="field"><b>PO number</b><span class="box off">to be assigned</span></div>
+      </div>
+      <table>
+        <tr><th>Line</th><th><i class="n">3</i>Item</th><th>Description</th><th class="right">Quantity</th><th>Unit</th><th class="right">Unit price</th><th>Delivery date</th></tr>
+        <tr><td>10</td><td>LA-6208</td><td>Deep groove ball bearing 6208</td><td class="right">200</td><td>pieces</td><td class="right">EUR 4.85</td><td>Oct 5, 2026</td></tr>
+        <tr><td>20</td><td>LA-6310</td><td>Deep groove ball bearing 6310</td><td class="right">80</td><td>pieces</td><td class="right">EUR 11.40</td><td>Oct 5, 2026</td></tr>
+        <tr><td>30</td><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td></tr>
+      </table>
+      <p class="right" style="margin:12px 0 0">Net value: <b>EUR 1,882.00</b></p>
+    </div>
+  </div>
+</figure>
+
+<figure id="freigabeblatt">
+  <div class="paper">
+    <h3>Approval of a purchase order</h3>
+    <div class="fields">
+      <div class="field"><b>PO number</b><span class="box">4500012871</span></div>
+      <div class="field"><b>Supplier</b><span class="box">Musterguss AG</span></div>
+      <div class="field"><b><i class="n">1</i>Net value</b><span class="box">EUR 62,400.00</span></div>
+      <div class="field"><b>Delivery date</b><span class="box">Nov 16, 2026</span></div>
+      <div class="field"><b>Requirement</b><span class="box">Housing, series 90</span></div>
+      <div class="field"><b><i class="n">2</i>Attachments</b><span class="box">Comparison of quotations, 3 pages</span></div>
+    </div>
+    <div class="sign">
+      <div><p class="line"></p><i class="n">3</i>Head of Purchasing<br>from EUR 5,000</div>
+      <div><p class="line"></p><i class="n">4</i>Executive Management<br>as well, from EUR 50,000</div>
+    </div>
+  </div>
+</figure>
+
+<figure id="erp-neuteil">
+  <div class="window">
+    <div class="title"><span>ERP · Change item · GE-90-114 Housing, series 90</span><span>New part, still blocked</span></div>
+    <div class="body">
+      <div class="tabs"><span>Basic data</span><span class="on">Planning</span><span>Routing</span><span>Purchasing</span><span>Foreign trade</span><span>Sales</span></div>
+      <div class="fields">
+        <div class="field"><b>Procurement type <span class="star">*</span></b><span class="box must">Purchased part</span></div>
+        <div class="field"><b>Planner group <span class="star">*</span></b><span class="box must">D03 Castings</span></div>
+        <div class="field"><b>Planning type <span class="star">*</span></b><span class="box must">Requirements-driven (MRP)</span></div>
+        <div class="field"><b>Lot size <span class="star">*</span></b><span class="box must">40 pieces</span></div>
+        <div class="field"><b>Lead time <span class="star">*</span></b><span class="box must">45 working days</span></div>
+        <div class="field"><b>Storage location <span class="star">*</span></b><span class="box must">Central warehouse</span></div>
+        <div class="field"><b>Safety stock</b><span class="box">10 pieces</span></div>
+        <div class="field"><b>Remark</b><span class="box">&nbsp;</span></div>
+      </div>
+      <div class="note warn"><span class="star">*</span> Mandatory field: without this data the item cannot be released for use.</div>
+    </div>
+  </div>
+</figure>
+
+<figure id="lvs-wareneingang">
+  <div class="pair">
+    <div class="scanner"><div class="screen">
+      <h4>WMS · Goods receipt</h4>
+      <div class="field"><b><i class="n">1</i>Scan the delivery note</b><span class="box must">LS-88214</span></div>
+      <div class="field"><b>Purchase order</b><span class="box off">4500012866</span></div>
+      <div class="field"><b>Supplier</b><span class="box off">Musterlager GmbH</span></div>
+      <div class="field"><b>Open lines</b><span class="box off">2</span></div>
+      <span class="button main">Next</span>
+    </div></div>
+    <div class="scanner"><div class="screen">
+      <h4>WMS · Line 10</h4>
+      <div class="field"><b>Item</b><span class="box off">LA-6208 Deep groove ball bearing</span></div>
+      <div class="field"><b>Ordered</b><span class="box off">200 pieces</span></div>
+      <div class="field"><b><i class="n">2</i>Counted</b><span class="box must">200 pieces</span></div>
+      <div class="field"><b>Condition</b><span class="box">good</span></div>
+      <span class="button main"><i class="n">3</i>Post and print label</span>
+    </div></div>
+  </div>
+</figure>
+
+<figure id="erp-kundenauftrag">
+  <div class="window">
+    <div class="title"><span>ERP · Sales · Create sales order</span><span>with reference to quotation 20034417</span></div>
+    <div class="bar"><span class="button main"><i class="n">4</i>Save</span><span class="button">Show credit limit</span><span class="button">Cancel</span></div>
+    <div class="body">
+      <div class="fields">
+        <div class="field"><b><i class="n">1</i>Order type</b><span class="box must">Series order with call-off schedule</span></div>
+        <div class="field"><b>Sold-to customer</b><span class="box off">10482 · Example Conveyor Technology AG</span></div>
+        <div class="field"><b><i class="n">2</i>Customer's PO</b><span class="box must">B-2026-0917</span></div>
+        <div class="field"><b>Plant</b><span class="box must">Assembly plant</span></div>
+        <div class="field"><b><i class="n">3</i>Requested date</b><span class="box must">Dec 18, 2026</span></div>
+        <div class="field"><b>Delivery terms</b><span class="box">ex works</span></div>
+      </div>
+      <table>
+        <tr><th>Line</th><th>Type code</th><th>Description</th><th class="right">Quantity</th><th class="right">Net value</th></tr>
+        <tr><td>10</td><td>GM90-I25-B3-K1</td><td>Geared motor, series 90, i = 25, foot-mounted</td><td class="right">48</td><td class="right">EUR 71,520.00</td></tr>
+        <tr><td>20</td><td>GM90-ZUB-DS</td><td>Torque arm, series 90</td><td class="right">48</td><td class="right">EUR 2,976.00</td></tr>
+      </table>
+    </div>
+  </div>
+</figure>
+
+<figure id="pruefstand">
+  <div class="window">
+    <div class="title"><span>Test bench 2 · Final inspection</span><span>Serial number GM90-260914-031</span></div>
+    <div class="body" style="display:grid;grid-template-columns:400px 1fr;gap:18px">
+      <svg viewBox="0 0 400 250" width="400" height="250" role="img" aria-label="Curve of the oil temperature">
+        <rect x="42" y="12" width="348" height="200" fill="#f7f9fa" stroke="#b6c0ca"/>
+        <path d="M42 62H390" stroke="#b3261e" stroke-width="1.5" stroke-dasharray="6 4"/>
+        <text x="384" y="56" text-anchor="end" font-size="13" fill="#b3261e">Limit 80 °C</text>
+        <path d="M42 190C90 150 130 124 190 108S310 90 390 87" fill="none" stroke="#2f6f9f" stroke-width="3"/>
+        <text x="36" y="66" text-anchor="end" font-size="13">80</text>
+        <text x="36" y="194" text-anchor="end" font-size="13">20</text>
+        <text x="42" y="230" font-size="13">0 min</text>
+        <text x="390" y="230" text-anchor="end" font-size="13">30 min</text>
+        <text x="216" y="246" text-anchor="middle" font-size="13" fill="#4b5a68">Oil temperature under rated load</text>
+      </svg>
+      <div>
+        <table style="margin-top:0">
+          <tr><th><i class="n">1</i>Measured values</th><th class="right">Actual</th><th class="right">Limit</th></tr>
+          <tr><td>Noise</td><td class="right">66 dB(A)</td><td class="right">70 dB(A)</td></tr>
+          <tr><td>Oil temperature</td><td class="right">71 °C</td><td class="right">80 °C</td></tr>
+          <tr><td>Torque</td><td class="right">612 Nm</td><td class="right">≥ 600 Nm</td></tr>
+          <tr><td>Current draw</td><td class="right">7.9 A</td><td class="right">8.4 A</td></tr>
+        </table>
+        <div class="note"><i class="n">2</i><b>Passed</b> · all values within the limits</div>
+        <p style="margin:14px 0 0"><span class="button main"><i class="n">3</i>Save report</span></p>
+      </div>
+    </div>
+  </div>
+</figure>
+
+<figure id="erp-fehler-ek-2140">
+  <div class="window">
+    <div class="title"><span>ERP · Purchasing · Create purchase order</span><span>Assembly plant</span></div>
+    <div class="body">
+      <div class="note bad" style="margin:0 0 14px"><b>EK-2140</b> · Supplier 70288 is not released for the receiving plant (assembly plant). The purchase order was not saved.</div>
+      <div class="fields">
+        <div class="field"><b>Supplier</b><span class="box wrong">70288 · Example Electronics s.r.o.</span></div>
+        <div class="field"><b>PO date</b><span class="box off">Sep 14, 2026</span></div>
+        <div class="field"><b>Receiving plant</b><span class="box wrong">Assembly plant</span></div>
+        <div class="field"><b>PO number</b><span class="box off">not assigned</span></div>
+      </div>
+    </div>
+  </div>
+</figure>
+
+<figure id="lvs-teillieferung">
+  <div class="pair">
+    <div class="scanner"><div class="screen">
+      <h4>WMS · Line 10</h4>
+      <div class="field"><b>Item</b><span class="box off">LA-6208 Deep groove ball bearing</span></div>
+      <div class="field"><b>Ordered</b><span class="box off">200 pieces</span></div>
+      <div class="field"><b>Counted</b><span class="box must">120 pieces</span></div>
+      <div class="field"><b>Remainder</b><span class="box must">Expect remaining delivery</span></div>
+      <span class="button main">Post and print label</span>
+    </div></div>
+    <div class="scanner"><div class="screen">
+      <h4>WMS · Posted</h4>
+      <div class="note" style="margin-top:0">Goods receipt posted for 120 pieces.</div>
+      <div class="field" style="margin-top:14px"><b>Purchase order</b><span class="box off">4500012866</span></div>
+      <div class="field"><b>Still open</b><span class="box off">80 pieces</span></div>
+      <div class="field"><b>Status of the line</b><span class="box off">partially delivered</span></div>
+    </div></div>
+  </div>
+</figure>
+
+</body>
+</html>
