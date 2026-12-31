@@ -132,6 +132,8 @@ async function open(
     workspace: { result, files: FILES, commit: "2".repeat(40) },
     routes: (request) => {
       if (!request.url.startsWith("/api/v1/knowledge")) return undefined;
+      // The queue of an earlier test may still ask for its files: that is no request of this one.
+      if (/\/sources\/[^/?]/.test(request.url) && !request.url.startsWith(list)) return undefined;
       if (request.method !== "GET") asked.push(request);
       if (options.isDecided?.()) there = null;
       const answer = options.answer?.(request, there ?? []);
@@ -1359,6 +1361,23 @@ test.each(["state", "files"] as const)(
     await within(region).findByRole("button", USE, { timeout: 3000 });
   },
 );
+
+test("answers that keep passing each other are not asked for one after the other without a pause", async () => {
+  let moment = Date.parse(AT);
+  let asks = 0;
+  const { queryClient } = await open([file("a.pdf")], {
+    // Another window changes the state between any two answers.
+    of: () => ({ changedAt: new Date(++moment).toISOString() }),
+    answer: () => {
+      asks++;
+      return undefined;
+    },
+  });
+  await queriesSettled(queryClient);
+  const before = asks;
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  expect(asks - before).toBeLessThan(8);
+});
 
 test("answers that never come together are asked for a few times, then the page says so and a person asks", async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
