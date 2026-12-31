@@ -26,12 +26,13 @@ import {
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
-import { ApiRequestError, orUnknown } from "../../lib/api";
+import { ApiRequestError, isOutcomeUnknown, orUnknown } from "../../lib/api";
 import { cn } from "../../lib/utils";
 import { formatDate } from "../account/api-tokens";
 import { LINK_LOOK } from "../documents/document-look";
 import { FieldError, fieldClass } from "../edit/fields";
-import { AnsweredNote, useSeenForm } from "./changed-since";
+import { NOTHING_SEEN } from "./as-seen";
+import { AnsweredNote, NoIsSaid, useSeenForm } from "./changed-since";
 import type { Asked } from "./file-queue";
 import { isFormer, isMissing, isToBeReplaced, isUsable, willGo } from "./file-state";
 import {
@@ -125,24 +126,34 @@ export function FilesDialog(props: {
     const given = givenAnswers("files", answers);
     const rightsHolder = holder.trim();
     const isNothing = files.length === 0 && (stay.length === 0 || stay.length === inUse.length);
-    if (isNothing || problem !== undefined || given === undefined || rightsHolder === "") return;
+    const isWhole =
+      !isNothing && problem === undefined && given !== undefined && rightsHolder !== "";
+    const no = form.no();
+    if (!isWhole && no === undefined) return;
     form.forget();
-    const { basis, ai, facts } = form.seen() ?? {};
+    const { basis, ai, facts } = form.seen() ?? NOTHING_SEEN;
     open.mutate(
       {
-        ...{ ...given, rightsHolder, stay },
-        ...(basis === undefined || ai === undefined
-          ? {}
-          : { seen: { basis, ai, rightsHolder: facts?.rightsHolder ?? null } }),
-        files: files.map(({ name, size }) => ({
-          ...{ name, bytes: size, title: withoutEnding(name).slice(0, TITLE_MAX) },
-          ...{ version: null, edition: null, pictures },
-        })),
+        no,
+        body: isWhole
+          ? {
+              ...{ ...given, rightsHolder, stay },
+              seen: {
+                ...{ basis, ai: no === undefined ? ai : false },
+                rightsHolder: facts.rightsHolder,
+              },
+              files: files.map(({ name, size }) => ({
+                ...{ name, bytes: size, title: withoutEnding(name).slice(0, TITLE_MAX) },
+                ...{ version: null, edition: null, pictures },
+              })),
+            }
+          : undefined,
       },
       {
-        onSuccess: ({ open: opened }) => {
+        onSuccess: (sent) => {
+          if (sent === undefined) return;
           queue.end();
-          if (opened !== null) queue.add(files, opened.state);
+          if (sent.open !== null) queue.add(files, sent.open.state);
           props.onClose();
         },
         onError: form.refused,
@@ -291,6 +302,7 @@ export function FilesDialog(props: {
             </DialogNote>
           </DialogAnswer>
         )}
+        {form.isNoSaid && !busy && <NoIsSaid isUnsure={isOutcomeUnknown(open.error)} />}
         <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
           <Button onClick={props.onClose} disabled={busy}>
             {t("knowledge.cancel")}

@@ -222,8 +222,9 @@ describe("worker client", () => {
     const compiled = await exampleCompiled();
     const worker = new FakeWorker();
     const client = createViewWorkerClient(() => worker as unknown as Worker);
+    // What is loaded is asked here, so the view is a small one.
     for (const commit of ["a", "b", "c", "a"]) {
-      await client.derive({ ...compiled, commit }, LANDSCAPE);
+      await client.derive({ ...compiled, commit }, JOURNEY);
     }
     expect(worker.received.filter((message) => message.type === "load")).toHaveLength(4);
   });

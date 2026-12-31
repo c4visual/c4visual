@@ -55,14 +55,19 @@ export const BOTH = [{ role: "expert" }, { role: "keyuser", department: "einkauf
 /** Call it once at the top of a test file: every test then starts a server on a repository of its own. */
 export function useApprovals() {
   const startServer = useTestServer({ warm: true, compiles: true });
-  const seeded = useSeededRepository([{ ref: "main", parent: null, files: BASE, author: ADOPTER }]);
+  const seeded = useSeededRepository(
+    [{ ref: "main", parent: null, files: BASE, author: ADOPTER }],
+    // Most of the time of these tests went into git processes that say the same again.
+    { answerRepeats: true, followRefs: true },
+  );
   const start = (options: StartOptions = {}) => started(startServer, seeded(), options);
-  return { start, startServer, seeded };
+  return { start, startServer };
 }
 
 interface StartOptions {
   readonly settleMs?: number;
   readonly retryAfterMs?: readonly number[];
+  readonly unrecordedMax?: number;
   readonly runner?: GitRunner;
 }
 
@@ -81,6 +86,7 @@ async function started(
       documentApprovals: {
         settleMs: options.settleMs ?? 0,
         ...(options.retryAfterMs === undefined ? {} : { retryAfterMs: options.retryAfterMs }),
+        ...(options.unrecordedMax === undefined ? {} : { unrecordedMax: options.unrecordedMax }),
       },
     },
   });

@@ -9,7 +9,7 @@ import type {
 } from "@c4visual/api-contract";
 import { type CompileResult, compile } from "@c4visual/engine";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
-import { beforeAll, expect, test, vi } from "vitest";
+import { beforeAll, describe, expect, test, vi } from "vitest";
 import { APART_PAUSES } from "../src/features/knowledge/knowledge-data";
 import { type ApiRequest, apiErrorResponse, json, REFS, renderApp, session } from "./helpers";
 import { queriesSettled } from "./settle";
@@ -139,6 +139,7 @@ async function open(
       if (options.isDecided?.()) there = null;
       const answer = options.answer?.(request, there ?? []);
       if (answer !== undefined) return answer;
+      if (request.method === "PUT" && request.url === `${list}/ai`) return json(200, source());
       if (request.url === `${list}/files`) {
         if (request.method === "POST")
           there = (request.body as { files: { name: string }[] }).files.map(({ name }) =>
@@ -1494,7 +1495,83 @@ test.each([
   await world.user.click(dialog.getByRole("radio", { name: "Nein" }));
   await world.user.click(dialog.getByRole("button", { name: "Einlesen" }));
   const said = (await dialog.findByRole("alert")).textContent;
+  expect(said).toContain(answers ? "Grundlage der Kopie, vorher" : "konnte nicht geladen werden");
   expect(said).not.toMatch(
     answers ? /Auszüge an eine KI, vorher Ja, jetzt Nein/ : /ist nicht bekannt/,
   );
+});
+
+describe("a „Nein“ on AI beside files (#1045)", () => {
+  const NO = "Ihr Nein bei der KI ist gespeichert und gilt schon.";
+  async function bring(
+    answer: (request: ApiRequest) => Response | undefined,
+    pdf = new File(["12345"], "a.pdf"),
+  ) {
+    const world = await open(null, { answer });
+    const { user, region, asked } = world;
+    await user.click(await within(region).findByRole("button", { name: "Dateien einbringen" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    await user.upload(dialog.getByLabelText("Dateien wählen"), [pdf]);
+    await user.type(dialog.getByLabelText(/Wer hat die Rechte/), "Beispiel AG");
+    const no = () => user.click(dialog.getByRole("radio", { name: "Nein" }));
+    const send = () => user.click(dialog.getByRole("button", { name: "Einlesen" }));
+    const sent = () => asked.map(({ method, url }) => `${method} ${url.split("/").at(-1)}`);
+    return { ...world, dialog, no, send, sent };
+  }
+  const isUpload = ({ method, url }: ApiRequest) => method === "POST" && url.endsWith("/files");
+
+  test("it goes first and by itself, and the window says that it is saved and the files are not", async () => {
+    const w = await bring((one) =>
+      isUpload(one) ? apiErrorResponse(409, "knowledge_state_open") : undefined,
+    );
+    await w.no();
+    await w.send();
+    expect((await w.dialog.findByRole("alert")).textContent).toContain("schon ein neuer Stand");
+    expect(w.sent()).toEqual(["PUT ai", "POST files"]);
+    expect(w.asked[0]?.body).toEqual({ ai: false, seen: false });
+    expect(w.asked[1]?.body).toMatchObject({ ai: false, seen: { ai: false } });
+    expect(w.dialog.getByRole("status").textContent).toBe(`${NO} Neu eingelesen ist noch nichts.`);
+  });
+
+  test("one that nobody has touched goes with the files, and nothing is said of it", async () => {
+    const w = await bring((one) =>
+      isUpload(one) ? apiErrorResponse(409, "knowledge_state_open") : undefined,
+    );
+    await w.send();
+    await w.dialog.findByRole("alert");
+    expect(w.sent()).toEqual(["POST files"]);
+    expect(w.dialog.queryByRole("status")).toBeNull();
+  });
+
+  test("a file that is too large is not sent, the „Nein“ is, and the window stays", async () => {
+    const large = new File(["12345"], "a.pdf");
+    Object.defineProperty(large, "size", { value: 200 * 2 ** 20 });
+    const w = await bring(() => undefined, large);
+    await w.no();
+    await w.send();
+    expect((await w.dialog.findByRole("status")).textContent).toContain(NO);
+    expect(w.sent()).toEqual(["PUT ai"]);
+    expect(w.dialog.getByText(/Größer als/)).toBeTruthy();
+  });
+
+  test("when nobody knows about the files, only the „Nein“ is told as saved", async () => {
+    const w = await bring((one) =>
+      isUpload(one) ? new Response("<h1>504</h1>", { status: 504 }) : undefined,
+    );
+    await w.no();
+    await w.send();
+    expect((await w.dialog.findByRole("alert")).textContent).toContain("ist nicht bekannt");
+    expect(w.dialog.getByRole("status").textContent).toBe(NO);
+  });
+
+  test("a „Nein“ that did not come in is not told as saved, and nothing goes after it", async () => {
+    const w = await bring(({ url }) =>
+      url.endsWith("/ai") ? apiErrorResponse(503, "service_unavailable") : undefined,
+    );
+    await w.no();
+    await w.send();
+    await w.dialog.findByRole("alert");
+    expect(w.sent()).toEqual(["PUT ai"]);
+    expect(w.dialog.queryByRole("status")).toBeNull();
+  });
 });

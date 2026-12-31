@@ -403,7 +403,9 @@
   `test/proposal-insertion-fixtures.ts`, `test/scenarios.test.ts`,
   `test/scenario-proposals.test.ts`, `test/scenario-refresh.test.ts`,
   `test/scenario-archive-race.test.ts`, `test/compare.test.ts`, `test/demo.test.ts`,
-  `test/demo-seed.test.ts`, `test/mirror.test.ts`, `test/import-limit.test.ts`). Git processes
+  `test/demo-seed.test.ts`, `test/mirror.test.ts`, `test/import-limit.test.ts`, and the six files of
+  `test/document-approvals-fixtures.ts`, whose slowest test went from 12 to 4 s; a test that pushes needs a seed without
+  them, since a push moves the branch in a process of its own). Git processes
   per case, before → after: the demo load 92 → 31, the demo seed 69 → 22, a scenario proposal
   73 → 28, an archive of a slug archived before 37 → 14, compare's mapLocal case 75 → 32.
   Tests of several cases are split, one gated write or push each where it fits:

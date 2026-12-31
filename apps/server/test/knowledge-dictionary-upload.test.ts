@@ -204,15 +204,22 @@ describe("somebody answers for the source while a list is on its way (#1016)", (
     expect((await w.place(FILE.length, known)).status).toBe(201);
   });
 
-  test("the own „Nein“ stops no second try, and is saved also when the basis is asked again", async () => {
+  test("a „Nein“ said by itself before stands whatever becomes of the list, and stops no second try (#1045)", async () => {
     const w = await asked();
-    const no = { ...ANSWERS, ai: false, seen: SEEN };
+    await w.say("ai", { ai: false, seen: true });
+    const no = { ...ANSWERS, ai: false, seen: { ...SEEN, ai: false } };
     await w.say("basis", { basis: "consent", text: "Mail vom 1. März" });
     expect((await w.place(FILE.length, no)).json.code).toBe("knowledge_answers_changed");
     expect((await w.stands()).ai).toBe(false);
-    // The first try has saved its „Nein“, and the window still says that it saw „Ja“.
     await w.say("basis", SEEN.basis);
     expect((await w.place(FILE.length, no)).status).toBe(201);
+  });
+
+  test("a „Nein“ nobody has touched replaces no „Ja“ somebody else has said (#1045)", async () => {
+    const w = await asked();
+    const untouched = { ...ANSWERS, ai: false, seen: { ...SEEN, ai: null } };
+    expect((await w.place(FILE.length, untouched)).json.code).toBe("knowledge_answers_changed");
+    expect(await w.stands()).toEqual({ ai: true, open: null, jobs: 0 });
   });
 
   test("the same answer once more from somebody else stops nothing", async () => {

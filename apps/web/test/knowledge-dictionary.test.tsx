@@ -122,6 +122,7 @@ async function open(
       if (request.method !== "GET") asked.push(request);
       const answer = options.answer?.(request);
       if (answer !== undefined) return answer;
+      if (request.method === "PUT" && request.url === `${LIST}/ai`) return json(200, sources[0]);
       if (request.url.includes("?"))
         return json(200, { sources, container: options.container ?? true });
       if (request.url === `${LIST}/state`)
@@ -424,3 +425,28 @@ test("a failed attempt says why until the next one, and without the container no
   const { region } = await open([dictionary()], { container: false });
   expect(within(region).queryByRole("button", { name: "Neue Liste einlesen" })).toBeNull();
 });
+
+test.each([
+  ["the container is busy", () => apiErrorResponse(409, "knowledge_busy")],
+  ["the list is too large", () => apiErrorResponse(413, "payload_too_large")],
+  ["there is no container", () => apiErrorResponse(409, "knowledge_no_container")],
+])(
+  "%s: the „Nein“ is saved all the same, once, and the window says so (#1045)",
+  async (_, refused) => {
+    const world = await open([dictionary()], {
+      answer: ({ method }) => (method === "POST" ? refused() : undefined),
+    });
+    const { dialog } = await choose(world);
+    await world.user.click(dialog.getByRole("radio", { name: "Nein" }));
+    await world.user.click(dialog.getByRole("button", { name: "Einlesen" }));
+    await dialog.findByRole("alert");
+    expect(world.asked.map(({ method, url }) => `${method} ${url}`)).toEqual([
+      `PUT ${LIST}/ai`,
+      `POST ${LIST}/dictionary`,
+    ]);
+    expect(world.asked[1]?.body).toMatchObject({ ai: false, seen: { ai: false } });
+    expect(dialog.getByRole("status").textContent).toBe(
+      "Ihr Nein bei der KI ist gespeichert und gilt schon. Neu eingelesen ist noch nichts.",
+    );
+  },
+);

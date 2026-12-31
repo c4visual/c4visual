@@ -16,11 +16,12 @@ import {
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { useLocale } from "../../i18n/use-locale";
-import { ApiRequestError } from "../../lib/api";
+import { ApiRequestError, isOutcomeUnknown } from "../../lib/api";
 import { cn } from "../../lib/utils";
 import { formatDate } from "../account/api-tokens";
 import { FieldError, fieldClass } from "../edit/fields";
-import { AnsweredNote, useSeenForm } from "./changed-since";
+import { NOTHING_SEEN } from "./as-seen";
+import { AnsweredNote, NoIsSaid, useSeenForm } from "./changed-since";
 import {
   AnsweredSince,
   FileLost,
@@ -55,13 +56,15 @@ export function DictionaryUploadDialog(props: {
   const submit = () => {
     setTries((times) => times + 1);
     const given = givenAnswers("dictionary", answers);
-    if (file === undefined || given === undefined) return;
+    const no = form.no();
+    const isWhole = file !== undefined && given !== undefined;
+    if (!isWhole && no === undefined) return;
     form.forget();
-    const { basis, ai } = form.seen() ?? {};
-    const seen = basis === undefined || ai === undefined ? undefined : { basis, ai };
+    const { basis, ai } = form.seen() ?? NOTHING_SEEN;
+    const seen = { basis, ai: no === undefined ? ai : false };
     upload.mutate(
-      { source: source.id, file, answers: given, seen },
-      { onSuccess: props.onClose, onError: form.refused },
+      { source: source.id, no, list: isWhole ? { file, answers: given, seen } : undefined },
+      { onSuccess: (sent) => sent && props.onClose(), onError: form.refused },
     );
   };
   return (
@@ -120,6 +123,11 @@ export function DictionaryUploadDialog(props: {
               <UploadProblem error={upload.error} />
             </DialogNote>
           </DialogAnswer>
+        )}
+        {form.isNoSaid && !busy && (
+          <NoIsSaid
+            isUnsure={isOutcomeUnknown(upload.error) || upload.error instanceof FileUnsure}
+          />
         )}
         <div className="flex flex-wrap justify-end gap-2 border-border border-t px-[18px] py-3">
           <Button onClick={props.onClose} disabled={busy}>

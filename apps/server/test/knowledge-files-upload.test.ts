@@ -1810,6 +1810,26 @@ describe("a „Nein“ on AI is saved with what it is said for (#999)", () => {
     expect((await w.says(w.tables)).ai).toBe(false);
   });
 
+  test("said by itself before (#1045): it stands when a state waits, and with the files it is one entry", async () => {
+    const w = await world999();
+    const before = await w.nos();
+    const say = () => w.call(w.expert, "PUT", `${w.id}/ai`, { ai: false, seen: true });
+    const { basis, text } = (await w.says(w.id)).details.maintenance.basis;
+    const { rightsHolder } = (await w.says(w.id)).details;
+    const no = { ai: false, seen: { basis: { basis, text }, ai: false, rightsHolder } };
+    // Somebody else has prepared a state meanwhile.
+    const other = await w.another();
+    expect((await w.open([w.file("b.pdf")], other)).status).toBe(201);
+    expect((await say()).status).toBe(200);
+    expect((await w.open([w.file("c.pdf")], w.expert, no)).json.code).toBe("knowledge_state_open");
+    expect([(await w.says(w.id)).ai, await w.nos()]).toEqual([false, before + 1]);
+    const state = (await w.list(other)).open?.state;
+    const refused = await w.call(other, "POST", `${w.id}/state/refuse`, { state });
+    expect(refused.status).toBe(204);
+    expect((await w.open([w.file("c.pdf")], w.expert, no)).status).toBe(201);
+    expect([(await w.list()).open?.answers.ai, await w.nos()]).toEqual([false, before + 1]);
+  });
+
   test("a dictionary: what is refused says nothing, and neither does a „Ja“ before the list is used", async () => {
     const w = await world999();
     const before = await w.nos();
