@@ -138,7 +138,8 @@ src/branding/        logo type check
 src/demo/            demo company layer and loader, public demo content
 src/web/             SPA serving, security headers, curated help
 src/db/              schema, client (pool, timeouts), migrate (+ downgrade guard), wait, errors
-src/cli/             hash-password
+src/cli/             hash-password, support
+src/support/         the support file
 src/quickstart/      the quick start's logins
 git-hooks/           pre-receive, post-receive sh wrappers (LF, mode 755)
 drizzle/             generated migrations (commit them)
@@ -165,20 +166,21 @@ Read the note before changing what its line names.
 - [Tests](notes/tests.md): before changing server tests, fixtures or test databases.
 - [Edits (ADR-0022)](notes/edits.md): `write/edits.ts`, its routes.
 - [Spreadsheet import](notes/spreadsheet-import.md), [lost answers](notes/lost-answers.md).
-- [Word files](notes/word-imports.md): `word-imports/`.
+- [Word files](notes/word-imports.md).
 - [Proposals (ADR-0023)](notes/proposals.md): `proposals/` or the proposal routes.
 - [Process comments (ADR-0044)](notes/process-comments.md): `comments/`, its routes or the rename listeners.
 - [Reports of readers (ADR-0052)](notes/reader-reports.md): `reader-reports/` or an `anonymous` route.
-- [Pictures](notes/pictures.md): `pictures/`.
+- [Pictures](notes/pictures.md).
 - Knowledge [sources](notes/knowledge.md), [files](notes/knowledge-files.md): `knowledge/`.
 - [Approvals and facts of documents](notes/document-approvals.md): `documents/`.
-- [What waits](notes/what-waits.md): `waiting/`.
+- [What waits](notes/what-waits.md).
 - [Jobs of the knowledge container (ADR-0053)](notes/knowledge-jobs.md): `knowledge-jobs/` or its routes.
 - Search [in documents](notes/document-search.md) (`documents/search*`), [in knowledge](notes/knowledge-search.md) (`search/`).
 - [Snapshots](notes/snapshots.md).
 - [Email notifications (ADR-0036)](notes/email-notifications.md): `mail/`.
 - [Colour profiles (ADR-0039)](notes/colour-profiles.md): its routes or the profile preference.
 - [Push mirror (ADR-0031)](notes/push-mirror.md).
+- [Support file (ADR-0056)](notes/support-file.md): `support/`, or a new warning or error.
 - [Comparing refs](notes/comparing-refs.md).
 - [Company branding](notes/company-branding.md): `C4V_BRAND_*` or `branding/`.
 - [User preferences](notes/user-preferences.md).
@@ -191,12 +193,12 @@ Read the note before changing what its line names.
 - [File-range metadata](../../packages/api-contract/notes/raw-proposal-file-range-metadata.md): the review's `textFiles`.
 - [Operations readiness and partial restores](notes/operations-readiness-and-partial-restores.md): the health probes.
 - [Token setup metadata](notes/token-setup-availability-metadata.md): `describeSession`'s `mcpOAuth`/`gitHttp`.
-- [AI: interview assistant (ADR-0017)](notes/ai-interview-assistant-adr-0017.md): anything in `ai/` or the AI settings routes.
-- [Value stream reports (ADR-0045)](notes/value-stream-reports.md): `ai/value-stream-*.ts`, their routes and tables or the ledger's report counters.
+- [AI: interview assistant (ADR-0017)](notes/ai-interview-assistant-adr-0017.md): `ai/`, the AI settings.
+- [Value stream reports (ADR-0045)](notes/value-stream-reports.md): `ai/value-stream-*.ts`, the ledger's report counters.
 - [AI drafts](notes/document-drafts.md): `ai/document-draft*`, `test-case*`.
-- [Interview briefing and focus](notes/interview-briefing-and-focus.md): `ai/briefing.ts`, its routes or the interview focus.
+- [Interview briefing and focus](notes/interview-briefing-and-focus.md): `ai/briefing.ts`.
 - [Interview SDK boundary](notes/concrete-interview-sdk-boundary.md): `ai/interview-anthropic.ts`.
-- [Interview provider coordinator](notes/interview-provider-coordinator.md): `ai/interview-agent.ts`.
+- [Interview provider](notes/interview-provider-coordinator.md): `ai/interview-agent.ts`.
 - [Interview invitations](notes/interview-invitations.md).
 - [Interview sessions](notes/interview-sessions.md): `interview_sessions`, turn claims or retention.
 - [Submitted conversation](notes/submitted-interview-conversation.md): `ai/proposal-access.ts`.

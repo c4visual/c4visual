@@ -36,6 +36,7 @@ import {
   IMPORT_WORKER_FILE,
   MIGRATIONS_DIR,
   PAGE_WORKER_FILE,
+  SUPPORT_FILE,
   VECTOR_WORKER_FILE,
 } from "../vite.config.ts";
 import { EXAMPLE_DIR, readTree } from "./model-fixtures.ts";
@@ -77,8 +78,13 @@ interface Run {
   readonly exit: Promise<number | null>;
 }
 
-function runBundle(file: string, env: Record<string, string>, stdin = ""): Run {
-  const child = spawn(process.execPath, [join(bundleDir, file)], {
+function runBundle(
+  file: string,
+  env: Record<string, string>,
+  stdin = "",
+  args: readonly string[] = [],
+): Run {
+  const child = spawn(process.execPath, [join(bundleDir, file), ...args], {
     cwd: bundleDir,
     env: bundleEnv(env),
     stdio: "pipe",
@@ -134,6 +140,7 @@ describe("bundle", () => {
         IMPORT_WORKER_FILE,
         MIGRATIONS_DIR,
         PAGE_WORKER_FILE,
+        SUPPORT_FILE,
         VECTOR_WORKER_FILE,
       ].sort(),
     );
@@ -169,6 +176,7 @@ describe("bundle", () => {
       COMPILE_WORKER_FILE,
       IMPORT_WORKER_FILE,
       PAGE_WORKER_FILE,
+      SUPPORT_FILE,
       VECTOR_WORKER_FILE,
     ]) {
       const specifiers = importsOf(await readFile(join(bundleDir, file), "utf8"));
@@ -278,6 +286,54 @@ describe("bundle", () => {
     const short = runBundle(HASH_PASSWORD_FILE, {}, "too short\n");
     expect(await short.exit).toBe(1);
     expect(short.stderr()).toBe("The password must be at least 12 characters.\n");
+  });
+
+  test("support.mjs says what it finds without a server, a database or a repository, and makes none", async () => {
+    const repo = join(await tempDir(), "musterwerk");
+    const at = { time: Date.UTC(2027, 0, 12, 14, 32) };
+    const log = [
+      {
+        level: 40,
+        ...at,
+        msg: "database not reachable yet, retrying",
+        err: { type: "DatabaseError", code: "ENOTFOUND" },
+      },
+      {
+        level: 60,
+        ...at,
+        msg: "startup failed: the host db.musterwerk.example",
+        err: { type: "DatabaseError" },
+      },
+    ].map((line) => `c4visual-1  | ${JSON.stringify(line)}`);
+    const env = {
+      DATABASE_URL: `postgres://muster:geheim@127.0.0.1:${await closedPort()}/musterwerk`,
+      C4V_SESSION_SECRET: SESSION_SECRET,
+      C4V_REPO_PATH: repo,
+      C4V_PUBLIC_URL: "https://erp.musterwerk.example",
+    };
+    const run = runBundle(SUPPORT_FILE, env, `${log.join("\r\n")}\r\n`, ["--log"]);
+    expect(await run.exit, run.stderr()).toBe(0);
+    const text = run.stdout();
+    expect(text).toMatch(/DATABASE\n +answers +failed, ECONNREFUSED\n/);
+    expect(text).toMatch(/can be read +failed, ENOENT\n/);
+    expect(text).toMatch(/https address +yes\n/);
+    expect(text).toMatch(/AREAS\n +on +failed, ECONNREFUSED\n/);
+    expect(text).toMatch(
+      /warning {2}1 x {2}database not reachable yet, retrying\n {6}DatabaseError, ENOTFOUND\n/,
+    );
+    expect(text).toMatch(/fatal {2}1 x {2}startup failed\n/);
+    expect(text + run.stderr()).not.toMatch(/muster|geheim/i);
+    await expect(stat(repo)).rejects.toThrow("ENOENT");
+  });
+
+  test("support.mjs names the settings the server does not start with", async () => {
+    const run = runBundle(SUPPORT_FILE, { C4V_SESSION_SECRET: "geheim", C4V_MUSTER: "x" });
+    expect(await run.exit, run.stderr()).toBe(0);
+    expect(run.stdout()).toMatch(
+      /settings +refused\n +refused variables +C4V_SESSION_SECRET, DATABASE_URL\n +variables set +C4V_SESSION_SECRET\n +unknown C4V_ names +1\n/,
+    );
+    expect(run.stdout()).toMatch(/answers +not known here\n/);
+    expect(run.stdout() + run.stderr()).not.toMatch(/geheim|muster/i);
   });
 
   test("server.mjs refuses an invalid configuration", async () => {

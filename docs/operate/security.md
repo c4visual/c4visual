@@ -213,7 +213,7 @@ The table is the overview. A place with a link has everything about it below the
 | [PostgreSQL: approvals of documents](#postgresql-approvals-of-documents) | Who wrote, merged, approved, took over or confirmed which text, with their name then, and what the text rests on | For good, unlike the audit log |
 | [PostgreSQL: caches](#postgresql-caches) | Compiled models and texts prepared for the search; rebuilt on demand | Pruned hourly; the text of a document stays until a day after the last version that holds it |
 | The browser of each person | What somebody has written and not saved yet, in the editor of the files and in that of the documents, and choices such as the department on „Instructions“ | Until it is saved or discarded; signing out removes the person's unsaved work. A session that ends by itself does not, and the choices stay |
-| Server memory | Uploads waiting for their confirmation, the mirror's and the mail's status, and the answers to what each person created or saved last, in case one got lost on the way: a commit, a proposal with its title and note, a comment with its text, a source, a scenario. Never a report of a reader, an API token, a password or an interview invitation | Until used, expired or the next restart; the answers for 10 minutes, at most 20 per person |
+| Server memory | Uploads waiting for their confirmation, the mirror's and the mail's status, the last warnings and errors for the [support file](#support-file), and the answers to what each person created or saved last, in case one got lost on the way: a commit, a proposal with its title and note, a comment with its text, a source, a scenario. Never a report of a reader, an API token, a password or an interview invitation | Until used, expired or the next restart; the answers for 10 minutes, at most 20 per person |
 | `.env` and secret files on the host | The session secret, the database password, the local admin's password hash, the OIDC client secret, the mirror token, the AI key, the SMTP login, the credential of the knowledge container and the login of its proxy | Yours to keep and rotate |
 | [Server log (container output)](#server-log-container-output) | User ids, the connecting address and which page or document somebody opened. Never names, passwords, tokens, model content or what somebody searches for | Your log rotation |
 
@@ -319,6 +319,14 @@ no token that C4visual accepts.
 **What:** JSON lines with user ids and the connecting address (the proxy's, unless `C4V_TRUST_PROXY` is set); never names, passwords, tokens or model content, and never what somebody searches for in documents or in the knowledge base: the words travel in the body of the request, not in its address. For the search by meaning the question goes on to the knowledge container, through memory only: no table and no log of either has it. The address of a request names the page or document somebody opened. Sending a report of a reader leaves no line. PostgreSQL shows search words and reports only when you turn on its logging of statements with their parameters ([Logs](running.md#logs)).
 
 **How long:** Your log rotation.
+
+#### Support file
+
+**What:** An admin with a login session can put together a file for whoever helps with a problem ([Support file](running.md#support-file)). For it the server keeps up to 100 different warnings and errors in memory: its own fixed messages, codes, the pattern of the route, how often
+and when. Never the text of an error, a name, an address, a user id or anything of the architecture. For a report of a reader that failed it has the day, not the time. The file itself is made anew each time from closed lists of words and numbers, so a text from elsewhere cannot get in; it is
+stored nowhere and sent nowhere. It does say which parts of C4visual are used and when something failed. An API token does not get it. The server log says who put one together ([ADR-0056](../adr/0056-support-file.md)).
+
+**How long:** Until the next restart.
 
 ## Sign-in and permissions
 

@@ -184,6 +184,7 @@ import { registerRoleAssignmentRoutes } from "./routes/role-assignments.ts";
 import { registerRoleMappingRoutes } from "./routes/role-mappings.ts";
 import { registerScenarioRoutes } from "./routes/scenarios.ts";
 import { registerSnapshotRoutes } from "./routes/snapshots.ts";
+import { registerSupportFileRoute } from "./routes/support-file.ts";
 import { registerTestCaseDraftRoutes } from "./routes/test-case-drafts.ts";
 import { registerUploadRoutes } from "./routes/uploads.ts";
 import { registerValueStreamReportRoutes } from "./routes/value-stream-reports.ts";
@@ -193,6 +194,8 @@ import { schedule } from "./schedule.ts";
 import { KnowledgeSearch } from "./search/knowledge-search.ts";
 import { Meaning } from "./search/meaning.ts";
 import { PassageIndex } from "./search/passage-index.ts";
+import { SupportLog } from "./support/log.ts";
+import { SupportFile } from "./support/support-file.ts";
 import { StagedUploads } from "./upload/staged-uploads.ts";
 import { buildInfo } from "./version.ts";
 import { WaitingService } from "./waiting/service.ts";
@@ -553,6 +556,8 @@ function publicDemoLinksOf(demo: Config["publicDemo"]): PublicDemoLinks | null {
  * queries run only from `ready()` on; migrate before that.
  */
 export async function buildApp(config: Config, deps: AppDependencies): Promise<FastifyInstance> {
+  // The warnings and errors for the support file (ADR-0056), read from the lines as they are written.
+  const supportLog = new SupportLog();
   const app = fastify({
     // Fastify uses the plugin timeout for onReady too. It covers the whole startup recovery
     // hook, including multiple Git and SQL operations, before listen() can accept requests.
@@ -561,6 +566,12 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
       level: config.logLevel,
       redact: { paths: REDACTED_LOG_PATHS, censor: "[redacted]" },
       serializers: { req: serializeRequest, err: serializeError },
+      hooks: {
+        streamWrite: (line) => {
+          supportLog.heard(line);
+          return line;
+        },
+      },
       ...(deps.logStream ? { stream: deps.logStream } : {}),
     },
     routerOptions: { maxParamLength: MAX_PARAM_LENGTH },
@@ -1058,6 +1069,9 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   app.setErrorHandler((error, request, reply) => {
     // The request's own log is silent there and holds the user id.
     const log = request.routeOptions.config.anonymous === true ? app.log : request.log;
+    // The pattern of the route, for the support file: never the address, which names what somebody opened.
+    const { url } = request.routeOptions;
+    const route = url === undefined ? {} : { route: `${request.method} ${url}` };
     // Deliberate answers; whoever throws a 5xx one has logged its cause.
     if (error instanceof ApiProblem) {
       // A code the contract route does not declare: a 500 in tests and `pnpm dev`.
@@ -1077,7 +1091,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     ) {
       // Management/cancellation helpers also touch retained sessions outside the store facade.
       // Never attach the original SQL error: its parameters or constraint detail can be private.
-      log.error({ dependency: "interview_storage" }, "Interview SQL operation failed");
+      log.error({ dependency: "interview_storage", ...route }, "Interview SQL operation failed");
       return reply.code(503).send(
         apiError("service_unavailable", "Interview state storage is unavailable", {
           dependency: "interview_storage",
@@ -1091,17 +1105,17 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     // A database that does not answer: refused, lost or timed-out connections, a
     // statement cancelled for its timeout. "Unavailable, retry", not an internal error.
     if (!requestError && isDatabaseUnavailableError(error)) {
-      log.error({ err: error }, "database unavailable");
+      log.error({ err: error, ...route }, "database unavailable");
       return reply
         .code(503)
         .send(apiError("service_unavailable", "Database unavailable", { dependency: "database" }));
     }
     if (error instanceof WorkspaceError && error.code === "git-failed") {
-      log.error({ err: error }, "git failed");
+      log.error({ err: error, ...route }, "git failed");
       return reply.code(503).send(apiError("service_unavailable", "Repository unavailable"));
     }
     if (!requestError || !(error instanceof Error)) {
-      log.error({ err: error }, "request failed");
+      log.error({ err: error, ...route }, "request failed");
       // A workspace file the server cannot read (#354): the answer names it, for whoever passed
       // a route's role check and may read the ref. Never for a public route or the public
       // demo's visitor. No retry helps: the file is renamed in the repository itself.
@@ -1234,6 +1248,15 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
   registerInterviewBriefingRoutes(app, { db, recordAudit });
   // Administration → "Spiegelung": the mirror's status and "Jetzt spiegeln".
   registerMirrorRoutes(app, { mirror, recordAudit });
+  registerSupportFileRoute(
+    app,
+    new SupportFile({
+      ...{ db, config, log: supportLog, now: deps.now ?? (() => new Date()), env: process.env },
+      ...{ presence: knowledgePresence, jobs: knowledgeJobs, meaning, mail, mirror },
+      compilePool: () => compilePool?.stats,
+      aiStatus: aiProviderStatus,
+    }),
+  );
   // Administration → „Wissens-Container“, and what the container itself asks (ADR-0053 §3).
   registerKnowledgeContainerRoutes(app, {
     presence: knowledgePresence,
