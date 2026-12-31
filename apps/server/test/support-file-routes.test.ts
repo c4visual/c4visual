@@ -63,6 +63,16 @@ test("the server log says who put it together; the audit log, the database and t
   );
 });
 
+test("the file names the level of the log, without which nobody would know why warnings are missing", async () => {
+  const server = await startServer({ config: { logLevel: "error" } });
+  const { make } = await admin(server);
+  server.app.log.warn("local login throttled");
+  server.app.log.child({ of: "a request" }).fatal("startup failed");
+  const text = await make();
+  expect(text).toMatch(/log level +error\n/);
+  expect(text).toMatch(/\(kinds 1, lines 1, newest first\)\n.*fatal {2}1 x {2}startup failed\n$/);
+});
+
 test("has the server's own warnings and errors: ours in full, of a failed request the pattern of its route", async () => {
   const server = await startServer();
   const { cookie, make } = await admin(server);

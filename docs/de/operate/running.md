@@ -84,7 +84,7 @@ geöffnet hat. Die **Support-Datei** enthält nichts davon. Sie besteht aus Zahl
 Variablen, nie ein Wert), der Zustand der Teile und jede Warnung und jeder Fehler einmal, mit Anzahl und Zeit.
 
 **Was nicht darin steht:** Namen, Adressen, Texte und Dateien des Unternehmens, Passwörter und Schlüssel, Elemente und Szenarien und der Wortlaut von Fehlern, die nicht von C4visual selbst
-stammen. **Was sie verrät:** welche Teile von C4visual Sie nutzen und wann etwas fehlgeschlagen ist. Lesen Sie sie, bevor Sie sie weitergeben. Von selbst wird sie nirgendwohin gesendet.
+stammen. **Was sie verrät:** welche Teile von C4visual Sie nutzen, wie groß Ihr Speicherplatz ist und wann etwas fehlgeschlagen ist. Lesen Sie sie, bevor Sie sie weitergeben. Von selbst wird sie nirgendwohin gesendet.
 
 Dieser Befehl schreibt sie, auch wenn der Server nicht startet. Er ändert nichts:
 
@@ -96,6 +96,7 @@ docker compose logs --no-log-prefix --no-color c4visual | docker compose run --r
 - **Datenbank und Repository** werden in diesem Moment geprüft, von einem zweiten Container mit denselben Einstellungen. Sind die Einstellungen falsch, nennt die Datei die Variablen.
 - **Was nur der laufende Server weiß,** fehlt: der Zustand von Wissens-Container, E-Mail, Spiegelung und KI-Assistent.
 - **„not listed“** steht für eine Meldung oder einen Code, den die Datei nicht kennt. Die Zeile des Logs mit derselben Zeit hat ihn.
+- **In PowerShell** gilt dieselbe Zeile. Unter [Kubernetes](kubernetes.md#auf-kubernetes-betreiben) sieht sie anders aus.
 - Ohne `--log` liest er kein Log, und der erste Befehl und das `|` können entfallen.
 
 ### Zustand

@@ -40,13 +40,15 @@ const rowText = ({ label, says }: Row) =>
 const sectionText = ({ title, rows }: Section) =>
   [String(Shown.word(title)), ...rows.map(rowText)].join("\n");
 
-function logText(log: SupportLog, since: Shown | undefined): string {
+function logText(log: SupportLog | null, since: Shown | undefined): string {
+  if (log === null)
+    return `${Shown.word("WARNINGS AND ERRORS")}\n  ${Shown.word("not known here")}`;
   const { entries, lines, leftOut, others } = log.found;
   const word = Shown.word;
   const head = join([
     [word("kinds"), Shown.count(entries.length)],
     [word("lines"), Shown.count(lines)],
-    ...(leftOut > 0 ? [[word("left out"), Shown.count(leftOut)]] : []),
+    ...(leftOut > 0 ? [[word("lines left out"), Shown.count(leftOut)]] : []),
     ...(others > 0 ? [[word("other lines"), Shown.count(others)]] : []),
     [word("newest first")],
   ]);
@@ -66,11 +68,11 @@ function logText(log: SupportLog, since: Shown | undefined): string {
   ].join("\n");
 }
 
-/** The whole file. */
+/** The whole file; without a log it says that none was looked at. */
 export function supportText(
   made: Date,
   sections: readonly Section[],
-  log: SupportLog,
+  log: SupportLog | null,
   since?: Date,
 ): string {
   return `${[

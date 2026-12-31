@@ -333,6 +333,8 @@ describe("bundle", () => {
       /settings +refused\n +refused variables +C4V_SESSION_SECRET, DATABASE_URL\n +variables set +C4V_SESSION_SECRET\n +unknown C4V_ names +1\n/,
     );
     expect(run.stdout()).toMatch(/answers +not known here\n/);
+    // Nobody gave it a log, so it does not say that there was nothing in it.
+    expect(run.stdout()).toMatch(/WARNINGS AND ERRORS\n {2}not known here\n$/);
     expect(run.stdout() + run.stderr()).not.toMatch(/geheim|muster/i);
   });
 

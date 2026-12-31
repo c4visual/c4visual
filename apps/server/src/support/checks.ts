@@ -17,8 +17,9 @@ import { Shown, type SupportWord } from "./shown.ts";
 
 // What the support file says of the server, its database and its repository (ADR-0056). The server and the command ask the same; none of it changes anything.
 
-/** So long a part has to answer: one that hangs must not hold up what the others say. */
+/** So long a part has to answer: one that hangs must not hold up what the others say. The command waits longer, since looking for a host that is gone takes some seconds. */
 export const SUPPORT_WAIT_MS = 2_000;
+export const SUPPORT_COMMAND_WAIT_MS = 10_000;
 
 const { word } = Shown;
 export const row = (label: SupportWord, ...says: Said): Row => ({ label, says });
@@ -37,7 +38,7 @@ export async function rowsOf(
 ): Promise<readonly Row[]> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<readonly Row[]>((resolve) => {
-    timer = setTimeout(() => resolve([row(label, [word("no answer within 2 seconds")])]), waitMs);
+    timer = setTimeout(() => resolve([row(label, [word("no answer in time")])]), waitMs);
   });
   const said = (async () => work())().catch((error: unknown) => [
     row(label, [word("failed")], failure(error)),
@@ -57,70 +58,78 @@ const SYSTEMS: Partial<Record<string, SupportWord>> = {
 };
 const PROCESSORS: Partial<Record<string, SupportWord>> = { x64: "x64", arm64: "arm64" };
 
-export function programRows(): readonly Row[] {
+export const programRow = (): Row =>
+  row(
+    "runs on",
+    [word("Node"), Shown.numbers(numbersOf(process.versions.node))],
+    [
+      word(SYSTEMS[process.platform] ?? "another system"),
+      word(PROCESSORS[process.arch] ?? "another processor"),
+    ],
+  );
+
+/** Of this process: the command has nothing to say about the memory of the server. */
+export function memoryRow(): Row {
   // Without a limit of the container this is as much as an address can be.
   const limit = process.constrainedMemory();
-  return [
-    row(
-      "runs on",
-      [word("Node"), Shown.numbers(numbersOf(process.versions.node))],
-      [
-        word(SYSTEMS[process.platform] ?? "another system"),
-        word(PROCESSORS[process.arch] ?? "another processor"),
-      ],
-    ),
-    row(
-      "memory",
-      [Shown.bytes(process.memoryUsage.rss(), "MB"), word("in use")],
-      [word("limit"), limit > 0 && limit < 2 ** 50 ? Shown.bytes(limit, "MB") : word("none")],
-    ),
-  ];
+  return row(
+    "memory",
+    [Shown.bytes(process.memoryUsage.rss(), "MB"), word("in use")],
+    [word("limit"), limit > 0 && limit < 2 ** 50 ? Shown.bytes(limit, "MB") : word("none")],
+  );
 }
 
-export const databaseSection = async (db: Database | null): Promise<Section> => ({
+export const databaseSection = async (
+  db: Database | null,
+  waitMs = SUPPORT_WAIT_MS,
+): Promise<Section> => ({
   title: "DATABASE",
   rows:
     db === null
       ? [row("answers", [word("not known here")])]
-      : await rowsOf("answers", async () => {
-          const started = performance.now();
-          const asked = async <T>(query: ReturnType<typeof sql>) =>
-            ((await db.execute(query)) as unknown as { rows: T[] }).rows;
-          const [server] = await asked<{ version: number }>(
-            sql`select current_setting('server_version_num')::int as version`,
-          );
-          const took = performance.now() - started;
-          const version = Number(server?.version);
-          const [table] = await asked<{ present: boolean }>(
-            sql`select to_regclass('drizzle.__drizzle_migrations') is not null as present`,
-          );
-          const applied =
-            table?.present === true
-              ? await asked<{ at: string | null }>(
-                  sql`select created_at::text as at from drizzle.__drizzle_migrations`,
-                )
-              : [];
-          const known = new Set(
-            readMigrationFiles({ migrationsFolder: MIGRATIONS_FOLDER }).map(
-              (one) => one.folderMillis,
-            ),
-          );
-          const newer = applied.filter(({ at }) => !known.has(Number(at))).length;
-          const missing = known.size - (applied.length - newer);
-          return [
-            row("answers", [word("yes")], [word("after"), Shown.milliseconds(took)]),
-            row("version", [
-              word("PostgreSQL"),
-              Shown.numbers([Math.trunc(version / 10_000), version % 10_000]),
-            ]),
-            row(
-              "migrations",
-              [Shown.count(known.size - missing), word("of"), Shown.count(known.size)],
-              ...(missing > 0 ? [[Shown.count(missing), word("still to do")]] : []),
-              ...(newer > 0 ? [[Shown.count(newer), word("of a newer version")]] : []),
-            ),
-          ];
-        }),
+      : await rowsOf(
+          "answers",
+          async () => {
+            const started = performance.now();
+            const asked = async <T>(query: ReturnType<typeof sql>) =>
+              ((await db.execute(query)) as unknown as { rows: T[] }).rows;
+            const [server] = await asked<{ version: number }>(
+              sql`select current_setting('server_version_num')::int as version`,
+            );
+            const took = performance.now() - started;
+            const version = Number(server?.version);
+            const [table] = await asked<{ present: boolean }>(
+              sql`select to_regclass('drizzle.__drizzle_migrations') is not null as present`,
+            );
+            const applied =
+              table?.present === true
+                ? await asked<{ at: string | null }>(
+                    sql`select created_at::text as at from drizzle.__drizzle_migrations`,
+                  )
+                : [];
+            const known = new Set(
+              readMigrationFiles({ migrationsFolder: MIGRATIONS_FOLDER }).map(
+                (one) => one.folderMillis,
+              ),
+            );
+            const newer = applied.filter(({ at }) => !known.has(Number(at))).length;
+            const missing = known.size - (applied.length - newer);
+            return [
+              row("answers", [word("yes")], [word("after"), Shown.milliseconds(took)]),
+              row("version", [
+                word("PostgreSQL"),
+                Shown.numbers([Math.trunc(version / 10_000), version % 10_000]),
+              ]),
+              row(
+                "migrations",
+                [Shown.count(known.size - missing), word("of"), Shown.count(known.size)],
+                ...(missing > 0 ? [[Shown.count(missing), word("still to do")]] : []),
+                ...(newer > 0 ? [[Shown.count(newer), word("of a newer version")]] : []),
+              ),
+            ];
+          },
+          waitMs,
+        ),
 });
 
 /** Looks at the folder itself and makes nothing in it, also when there is no repository yet. */
@@ -197,6 +206,8 @@ export function setUpSection(
             yes("git over http", config.gitHttp),
             yes("sign-in for AI clients", config.mcpOAuth),
             yes("public demo", config.publicDemo !== null),
+            // At `error` no warnings are written, so there are none below either.
+            row("log level", [word(config.logLevel)]),
           ]),
       row("variables set", ...orNone(set)),
       row("unknown C4V_ names", [Shown.count(unknown.length)]),
@@ -215,18 +226,25 @@ const AREA_WORDS = {
   knowledge: "knowledge",
 } as const satisfies Record<Area, SupportWord>;
 
-export const areasSection = async (db: Database | null): Promise<Section> => ({
+export const areasSection = async (
+  db: Database | null,
+  waitMs = SUPPORT_WAIT_MS,
+): Promise<Section> => ({
   title: "AREAS",
   rows:
     db === null
       ? [row("on", [word("not known here")])]
-      : await rowsOf("on", async () => {
-          const off = await readAreasOff(db);
-          const named = (areas: readonly Area[]) =>
-            orNone(areas.map((area) => word(AREA_WORDS[area])));
-          return [
-            row("on", ...named(AREAS.filter((area) => !off.includes(area)))),
-            row("off", ...named(off)),
-          ];
-        }),
+      : await rowsOf(
+          "on",
+          async () => {
+            const off = await readAreasOff(db);
+            const named = (areas: readonly Area[]) =>
+              orNone(areas.map((area) => word(AREA_WORDS[area])));
+            return [
+              row("on", ...named(AREAS.filter((area) => !off.includes(area)))),
+              row("off", ...named(off)),
+            ];
+          },
+          waitMs,
+        ),
 });

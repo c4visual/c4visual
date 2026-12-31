@@ -3,19 +3,19 @@
 //
 //   docker compose logs --no-log-prefix --no-color c4visual | docker compose run --rm --no-deps -T c4visual node support.mjs --log
 
-import { createInterface } from "node:readline";
 import { type Config, ConfigError, loadConfig } from "../config.ts";
 import { connectDatabase } from "../db/client.ts";
 import {
   areasSection,
   databaseSection,
-  programRows,
+  programRow,
   repositorySection,
   row,
+  SUPPORT_COMMAND_WAIT_MS,
   setUpSection,
 } from "../support/checks.ts";
 import { type Section, supportText } from "../support/file.ts";
-import { SupportLog } from "../support/log.ts";
+import { linesOf, SupportLog } from "../support/log.ts";
 import { Shown } from "../support/shown.ts";
 import { buildInfo } from "../version.ts";
 
@@ -44,24 +44,37 @@ function serverSection(): Section {
         [Shown.build(build?.version)],
         [Shown.word("commit"), Shown.commitId(build?.commit)],
       ),
-      ...programRows(),
+      programRow(),
     ],
   };
 }
 
-const log = new SupportLog();
-if (process.argv.includes("--log")) {
-  for await (const line of createInterface({ input: process.stdin })) log.add(line);
+async function readLog(): Promise<SupportLog> {
+  const log = new SupportLog();
+  for await (const line of linesOf(process.stdin.setEncoding("utf8"))) log.add(line);
+  return log;
 }
+
+const log = process.argv.includes("--log") ? await readLog() : null;
 const { config, refused } = readConfig();
 // Without settings nobody knows which database; the folder of the repository is not looked for either.
 const database = config === null ? null : connectDatabase(config.databaseUrl);
 database?.onError(() => {});
+const db = database?.db ?? null;
 const sections = await Promise.all([
   serverSection(),
-  databaseSection(database?.db ?? null),
+  databaseSection(db, SUPPORT_COMMAND_WAIT_MS),
   repositorySection(config?.repoPath ?? null),
   setUpSection(process.env, config, refused),
-  areasSection(database?.db ?? null),
+  areasSection(db, SUPPORT_COMMAND_WAIT_MS),
 ]);
-process.stdout.write(supportText(new Date(), sections, log), () => process.exit(0));
+// A full disk or a pipe that is gone: whoever runs it must not take half a file for the whole.
+const failed = () => {
+  process.stderr.write("The support file could not be written.\n");
+  process.exit(1);
+};
+process.stdout.on("error", failed);
+process.stdout.write(supportText(new Date(), sections, log), (error) => {
+  if (error) failed();
+  else process.exit(0);
+});

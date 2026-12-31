@@ -20,7 +20,8 @@ import { buildInfo } from "../version.ts";
 import {
   areasSection,
   databaseSection,
-  programRows,
+  memoryRow,
+  programRow,
   repositorySection,
   row,
   rowsOf,
@@ -148,7 +149,8 @@ export class SupportFile {
     return [
       row("version", [Shown.build(version)], [word("commit"), Shown.commitId(commit)]),
       row("started", [Shown.time(this.#started)]),
-      ...programRows(),
+      programRow(),
+      memoryRow(),
       ...(pool === undefined
         ? []
         : [

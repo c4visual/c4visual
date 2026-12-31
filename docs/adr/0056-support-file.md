@@ -19,24 +19,24 @@ An admin puts together a **support file**: versions, the state of the server, th
 **It holds only numbers, times and words from closed lists.** Never the text of an error that is not our own, a value of a setting, a name, an address, or anything of the architecture.
 
 Of a warning or an error it has the level, when first and last, how often, our own fixed message, the class and code of the error, how a program ended, the pattern of the route, and the
-place in our own bundle (`server.mjs:223344`). What is not in a list appears as "not listed". Nothing is cleaned: cleaning has to recognise every name, a list lets through only what it
+place in our own bundle (`server.mjs:223344`). What is not in a list appears as "not listed", an unknown class as "Error". Nothing is cleaned: cleaning has to recognise every name, a list lets through only what it
 knows.
 
 - **The type closes it, not care.** The file is written from values that only one module can make (`Shown`). A text from elsewhere does not compile.
 - **A test reads the source** and fails when a warning or error has a message that is not in the list.
-- **For an anonymous route** (ADR-0052) only the day is told, not the time.
+- **For an anonymous route** (ADR-0052) only the day is told, neither the time nor, by its place between the others, what came before it.
 
 ### 2. Nothing is sent and nothing is kept
 
 The page shows the whole text first and downloads the very same. The app sends it nowhere, and there will be no button that does. The server keeps the warnings and errors for it in memory only, 100
 different ones at most, and they are gone with a restart.
 
-It does say something: which parts of C4visual a company uses, and when something failed. The page, the file itself and the guide say so.
+It does say something: which parts of C4visual a company uses, how large its disk and memory are, how many mails and jobs wait, and when something failed. The page, the file itself and the guide say so.
 
 ### 3. Admins, with a login session
 
 Never an API token, not over MCP. **There is no entry in the audit log:** a new kind of entry needs a migration, and then no older version starts on the database any more. That is too much for a file
-without data of the company. A line in the server log says who put one together.
+without data of the company. A line in the server log, at the level `info`, says who put one together.
 
 ### 4. A command for a server that does not start
 

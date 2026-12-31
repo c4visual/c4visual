@@ -25,7 +25,7 @@ export const SUPPORT_WORDS = [
   ],
   ...[
     "not known here",
-    "no answer within 2 seconds",
+    "no answer in time",
     "failed",
     "refused",
     "still to do",
@@ -89,7 +89,13 @@ export const SUPPORT_WORDS = [
     "last failure",
     "kinds",
     "lines",
-    "left out",
+    "lines left out",
+    "log level",
+    "trace",
+    "debug",
+    "info",
+    "warn",
+    "silent",
     "other lines",
     "newest first",
   ],
@@ -147,8 +153,11 @@ const ROUTE_NAMES = closed([
   ...Object.values(ROUTES).map(({ method, url }) => `${method} ${url}`),
 ]);
 /** The bundles of the image: whoever helps finds the line in the one of the same version. */
-const PLACE =
-  /\b(server|compile-worker|import-worker|page-worker|vector-worker|support)\.mjs:(\d{1,7}):\d/;
+const BUNDLES = closed([
+  ...["server", "compile-worker", "import-worker", "page-worker", "vector-worker", "support"],
+]);
+/** A line of a stack that names a place, never one of the message before it. */
+const PLACE = /^\s+at [^\n]*[/\\]([a-z-]{1,20})\.mjs:(\d{1,7}):\d{1,7}\)?\r?$/gm;
 /** A version of C4visual: numbers, and for a build from a checkout its commit. */
 const BUILD =
   /^\d{1,4}(?:\.\d{1,4}){2}(?:-(?:alpha|beta|rc)\.\d{1,4})?(?:[-.]dev)?(?:\+(?:unknown|[0-9a-f]{12}))?$/;
@@ -245,8 +254,12 @@ export class Shown {
 
   /** The first place in one of our own bundles that a stack names. */
   static place(stack: unknown): Shown | undefined {
-    const [, file, line] = typeof stack === "string" ? (PLACE.exec(stack) ?? []) : [];
-    return file === undefined ? undefined : new Shown(`${file}.mjs:${Number(line)}`);
+    if (typeof stack !== "string") return undefined;
+    for (const [, file = "", line] of stack.matchAll(PLACE)) {
+      const bundle = BUNDLES.get(file);
+      if (bundle !== undefined) return new Shown(`${bundle}.mjs:${Number(line)}`);
+    }
+    return undefined;
   }
 
   /** The name of a variable, only when it stands in `known`. */

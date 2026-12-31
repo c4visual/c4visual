@@ -3,7 +3,7 @@ import { describe, expect, test, vi } from "vitest";
 import { CONFIG_VARIABLES } from "../src/config.ts";
 import { rowsOf, setUpSection } from "../src/support/checks.ts";
 import { type Row, supportText } from "../src/support/file.ts";
-import { SUPPORT_ENTRIES_MAX, SupportLog } from "../src/support/log.ts";
+import { linesOf, SUPPORT_ENTRIES_MAX, SupportLog } from "../src/support/log.ts";
 import { Shown } from "../src/support/shown.ts";
 import { SupportFile, type SupportFileDeps } from "../src/support/support-file.ts";
 import { testConfig, useTestDatabases } from "./helpers.ts";
@@ -114,9 +114,19 @@ describe("a line of the log", () => {
         }),
       );
       log.add(
-        line({ msg: "git failed", err: { stack: `at ${foreign} (/${foreign}/server.mjs:12:3)` } }),
+        line({
+          msg: "git failed",
+          err: { stack: `${foreign}\n    at ${foreign} (/${foreign}/server.mjs:12:3)` },
+        }),
       );
-      log.add(line({ msg: "git failed", err: { stack: `at ${foreign}.mjs:12:3` } }));
+      log.add(
+        line({
+          msg: "git failed",
+          err: {
+            stack: `${foreign}\n    at /${foreign}.mjs:12:3\n    at /app/${foreign}-server.mjs:47:3`,
+          },
+        }),
+      );
       log.add(line({ [foreign]: foreign }));
       log.add(foreign);
       log.add(`${foreign} | ${line({ msg: "git failed" })}`);
@@ -128,6 +138,67 @@ describe("a line of the log", () => {
     expect(text).toContain("(a code that is not listed)");
     expect(text).toContain("(a route that is not listed)");
     expect(text).toContain("server.mjs:12");
+  });
+
+  test("a report of a reader stands behind everything of its day, or its place would tell the time", () => {
+    const route = "POST /api/v1/refs/:ref/reader-reports";
+    const log = read(
+      line({ msg: "git failed", time: AT + 1000 }),
+      line({ msg: "request failed", route, time: AT }),
+      line({ msg: "mail round failed", time: AT - 1000 }),
+      line({ msg: "mirror push failed", time: AT - 24 * 60 * 60_000 }),
+    );
+    expect(log.found.entries.map(({ message }) => String(message))).toEqual([
+      ...["git failed", "mail round failed", "request failed", "mirror push failed"],
+    ]);
+    expect(log.found.entries[2]).toMatchObject({
+      first: Date.UTC(2027, 0, 12),
+      last: Date.UTC(2027, 0, 12),
+    });
+  });
+
+  test("a place is one of the stack, not of the message before it", () => {
+    const stack = (text: string) => String(Shown.place(text));
+    const message = "Error: fatal: path 'kunde-server.mjs:4711234:1'\nserver.mjs:4711:1";
+    expect(stack(message)).toBe("undefined");
+    expect(stack(`${message}\n    at async check (file:///app/server.mjs:227237:5)`)).toBe(
+      "server.mjs:227237",
+    );
+    expect(
+      stack(
+        "Error\n    at x (/app/kunde-server.mjs:47:1)\n    at y (/app/compile-worker.mjs:12:1)",
+      ),
+    ).toBe("compile-worker.mjs:12");
+  });
+
+  test("of a line that is too long only the level and the time are looked at", () => {
+    const long = "x".repeat(1024 * 1024);
+    const begin = `{"level":40,"time":${AT},"pid":7,`;
+    const log = read(
+      `${begin}"msg":"${long}"}`,
+      `{"level":30,"time":${AT},"msg":"${long}"}`,
+      long,
+      line({ level: 40, msg: "git failed", detail: long.slice(0, 1000 * 1000) }),
+    );
+    expect(kinds(log)).toEqual([
+      "warning | (a message that is not listed) | 1",
+      "warning | git failed | 1",
+    ]);
+    expect(log.found).toMatchObject({ lines: 2, others: 1, entries: [{ last: AT }, { last: AT }] });
+  });
+
+  test("a log is read line by line, also one whose line never ends", async () => {
+    async function* input() {
+      yield "one\ntw";
+      yield "o\r\n\n";
+      for (let n = 0; n < 40; n++) yield "x".repeat(100_000);
+      yield "\nlast";
+    }
+    const found: string[] = [];
+    for await (const one of linesOf(input())) found.push(one);
+    expect(found.map((one) => (one.length > 100 ? one.length <= 2 ** 20 + 100_000 : one))).toEqual([
+      ...["one", "two\r", "", true, "last"],
+    ]);
   });
 
   test("a line of another program is only counted, and what stands before a line of ours is passed over", () => {
@@ -178,7 +249,7 @@ describe("the server's own lines", () => {
 
   test("full of errors: the oldest warning goes first, then the oldest error, and never an error for a warning", () => {
     const log = new SupportLog();
-    const place = (n: number) => ({ stack: `at file:///app/server.mjs:${n}:1` });
+    const place = (n: number) => ({ stack: `Error\n    at file:///app/server.mjs:${n}:1` });
     const say = (level: number, n: number) =>
       log.add(line({ level, msg: "git failed", err: place(n), time: AT + n * 60_000 }));
     say(40, 1);
@@ -193,7 +264,10 @@ describe("the server's own lines", () => {
     expect(places()).not.toContain("server.mjs:202");
     expect(places().slice(0, 2)).toEqual(["server.mjs:201", "server.mjs:200"]);
     expect(places()).toHaveLength(SUPPORT_ENTRIES_MAX);
-    expect(textOf(log)).toContain("(kinds 100, lines 103, left out 3, newest first)");
+    expect(textOf(log)).toContain("(kinds 100, lines 103, lines left out 3, newest first)");
+    for (let n = 0; n < 5; n++) say(40, 203);
+    say(50, 200);
+    expect(log.found).toMatchObject({ lines: 109, leftOut: 8 });
   });
 
   test("the numbers of months stay numbers", () => {
@@ -202,6 +276,10 @@ describe("the server's own lines", () => {
       [Number.NaN, Number.POSITIVE_INFINITY, "4711" as never].map((n) => String(Shown.count(n))),
     ).toEqual(["unknown", "unknown", "unknown"]);
   });
+});
+
+test("whoever looked at no log does not say that it had nothing", () => {
+  expect(supportText(new Date(AT), [], null)).toMatch(/WARNINGS AND ERRORS\n {2}not known here\n$/);
 });
 
 test("a text from elsewhere does not compile", () => {
@@ -357,7 +435,7 @@ describe("the parts of the server", () => {
 test("a part that answers too late says no more", async () => {
   const rows = await rowsOf("jobs", () => new Promise((_, reject) => setTimeout(reject, 30)), 5);
   expect(rows.map(({ label, says }) => [label, String(says)])).toEqual([
-    ["jobs", "no answer within 2 seconds"],
+    ["jobs", "no answer in time"],
   ]);
   await new Promise((resolve) => setTimeout(resolve, 40));
 });

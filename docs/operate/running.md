@@ -74,7 +74,7 @@ opened. The **support file** has none of it. It is made of numbers, times and fi
 the state of the parts, and each warning and error once, with how often and when.
 
 **What it does not have:** names, addresses, texts and files of the company, passwords and keys, elements and scenarios, and the wording of errors that are not C4visual's own. **What it does say:** which
-parts of C4visual you use, and when something failed. Read it before you pass it on. It is sent nowhere by itself.
+parts of C4visual you use, how large your disk is, and when something failed. Read it before you pass it on. It is sent nowhere by itself.
 
 This command writes it, also when the server does not start. It changes nothing:
 
@@ -86,6 +86,7 @@ docker compose logs --no-log-prefix --no-color c4visual | docker compose run --r
 - **Database and repository** are checked at that moment, from a second container with the same settings. If the settings are wrong, the file names the variables.
 - **What only the running server knows** is missing: the state of the knowledge container, email, the mirror and the AI assistant.
 - **"not listed"** stands for a message or a code that the file does not know. The line of the log with the same time has it.
+- **In PowerShell** the same line works. On [Kubernetes](kubernetes.md#run-it-on-kubernetes) it has another form.
 - Without `--log` it does not read a log, and you can leave out the first command and the `|`.
 
 ### Health

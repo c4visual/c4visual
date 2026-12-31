@@ -6,8 +6,9 @@ import { Shown } from "./shown.ts";
 
 /** Different warnings and errors at most; a route, a code and a place make another one of the same message. */
 export const SUPPORT_ENTRIES_MAX = 100;
-/** A longer line is not looked into. */
-const LINE_MAX = 64 * 1024;
+/** Of a longer line only the level and the time are looked at. */
+const LINE_MAX = 1024 * 1024;
+const DAY_MS = 24 * 60 * 60_000;
 const TIMES_MAX = 1_000_000_000;
 /** A line of another program may say any time. */
 const isTime = (at: unknown): at is number => typeof at === "number" && at > 0 && at < 8.64e15;
@@ -32,19 +33,24 @@ export interface SupportEntry {
 
 type Read = Omit<SupportEntry, "first" | "last" | "times"> & { readonly at: number };
 
+const levelOf = (level: number): Level =>
+  level >= 60 ? "fatal" : level >= 50 ? "error" : "warning";
+
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
 
 /** What a line says, `null` when it is no warning or error, `undefined` when it is no line of the log at all. */
 function read(line: string): Read | null | undefined {
-  if (line.length > LINE_MAX)
+  if (line.length > LINE_MAX) {
+    // Only how it begins, as pino writes it.
+    const [, digits, time] = /^\{"level":(\d\d),"time":(\d{1,16}),/.exec(line.slice(0, 100)) ?? [];
+    if (digits === undefined) return undefined;
+    if (Number(digits) < 40) return null;
     return {
-      level: "error",
-      message: Shown.message(undefined),
-      details: [],
-      precision: "minute",
-      at: Number.NaN,
+      ...{ level: levelOf(Number(digits)), message: Shown.message(undefined), details: [] },
+      ...{ precision: "minute", at: isTime(Number(time)) ? Number(time) : Number.NaN },
     };
+  }
   // Whatever a terminal, `docker compose` or PowerShell puts before it.
   const begin = line.indexOf("{");
   if (begin === -1) return undefined;
@@ -59,8 +65,10 @@ function read(line: string): Read | null | undefined {
   const err = isObject(said.err) ? said.err : undefined;
   const exit = err?.exitCode ?? said.exitCode;
   const route = Shown.route(said.route);
+  const precision = route !== undefined && ONLY_THE_DAY.has(String(route)) ? "day" : "minute";
+  const at = isTime(said.time) ? said.time : Number.NaN;
   return {
-    level: said.level >= 60 ? "fatal" : said.level >= 50 ? "error" : "warning",
+    level: levelOf(said.level),
     // The server adds what is wrong with its database, and that names the host.
     message: Shown.message(
       typeof said.msg === "string" && said.msg.startsWith("startup failed: ")
@@ -74,8 +82,9 @@ function read(line: string): Read | null | undefined {
       Shown.place(err?.stack),
       route,
     ].filter((one) => one !== undefined),
-    precision: route !== undefined && ONLY_THE_DAY.has(String(route)) ? "day" : "minute",
-    at: isTime(said.time) ? said.time : Number.NaN,
+    precision,
+    // Rounded here already, or its place between the others would tell the time.
+    at: precision === "day" ? Math.floor(at / DAY_MS) * DAY_MS : at,
   };
 }
 
@@ -113,14 +122,16 @@ export class SupportLog {
       if (!(known.last >= at)) known.last = Number.isNaN(at) ? known.last : at;
       return;
     }
-    if (this.#entries.size >= SUPPORT_ENTRIES_MAX && !this.#makeRoom(about.level)) return;
+    if (this.#entries.size >= SUPPORT_ENTRIES_MAX && !this.#makeRoom(about.level)) {
+      this.#leaveOut(1);
+      return;
+    }
     this.#entries.set(key, { ...about, first: at, last: at, times: 1 });
   }
 
   /** Leaves out the warning that was heard longest ago, else the error; a new warning never costs an error its place. */
   #makeRoom(level: Level): boolean {
-    this.#leftOut = Math.min(this.#leftOut + 1, TIMES_MAX);
-    let oldest: { key: string; isWarning: boolean; last: number } | undefined;
+    let oldest: { key: string; isWarning: boolean; last: number; times: number } | undefined;
     for (const [key, entry] of this.#entries) {
       const isWarning = entry.level === "warning";
       if (
@@ -128,17 +139,22 @@ export class SupportLog {
         (isWarning && !oldest.isWarning) ||
         (isWarning === oldest.isWarning && (entry.last || 0) < oldest.last)
       )
-        oldest = { key, isWarning, last: entry.last || 0 };
+        oldest = { key, isWarning, last: entry.last || 0, times: entry.times };
     }
     if (oldest === undefined || (level === "warning" && !oldest.isWarning)) return false;
+    this.#leaveOut(oldest.times);
     return this.#entries.delete(oldest.key);
+  }
+
+  #leaveOut(lines: number): void {
+    this.#leftOut = Math.min(this.#leftOut + lines, TIMES_MAX);
   }
 
   /** The newest first. */
   get found(): {
     readonly entries: readonly SupportEntry[];
     readonly lines: number;
-    /** Different ones for which there was no room. */
+    /** Of `lines`, those for which there was no room. */
     readonly leftOut: number;
     /** Lines that are none of the log, such as what a program prints that does not start. */
     readonly others: number;
@@ -150,4 +166,20 @@ export class SupportLog {
       ...{ lines: this.#lines, leftOut: this.#leftOut, others: this.#others },
     };
   }
+}
+
+/** The lines of a log, each no longer than what is looked at of it: a log without an end of a line must not fill the memory. */
+export async function* linesOf(input: AsyncIterable<string>): AsyncGenerator<string> {
+  let line = "";
+  for await (const chunk of input) {
+    const parts = chunk.split("\n");
+    for (const [index, part] of parts.entries()) {
+      if (index > 0) {
+        yield line;
+        line = "";
+      }
+      if (line.length <= LINE_MAX) line += part.slice(0, LINE_MAX + 1);
+    }
+  }
+  if (line !== "") yield line;
 }
