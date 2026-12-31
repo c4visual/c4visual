@@ -116,6 +116,13 @@ export const ReaderReportHelp = z.strictObject({
 
 export type ReaderReportHelp = z.infer<typeof ReaderReportHelp>;
 
+/** `seen`: both as the admin saw them. Text and link are one statement: whoever changes one of them says the other, too (#1047). */
+export const SetReaderReportHelpRequest = ReaderReportHelp.extend({
+  seen: ReaderReportHelp.optional(),
+});
+
+export type SetReaderReportHelpRequest = z.infer<typeof SetReaderReportHelpRequest>;
+
 /**
  * Answer of `openReaderReports`: the open ones of every place of the version at once. A request for one place would
  * write into the log who looked at it. `accepts` is `false` in a public demo.

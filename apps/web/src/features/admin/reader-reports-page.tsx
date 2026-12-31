@@ -1,11 +1,19 @@
-import { HelpLink, type ReaderReportHelp, ROUTES } from "@c4visual/api-contract";
+import {
+  changedValues,
+  HelpLink,
+  type ReaderReportHelp,
+  ROUTES,
+  type SetReaderReportHelpRequest,
+} from "@c4visual/api-contract";
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ChangedNote, Changes } from "../../components/changed-note";
 import { DialogNote } from "../../components/dialog-parts";
 import { Button } from "../../components/ui/button";
 import { callApi, orUnknown } from "../../lib/api";
 import { isForbidden } from "../../lib/auth";
+import { againstSeen, ChangedMeanwhile } from "../../lib/changed-meanwhile";
 import { FieldError, fieldClass, LABEL } from "../edit/fields";
 import { reloadOpenReports } from "../reader-reports/reports-data";
 import { Panel, PanelMessage } from "../views/ui/panel";
@@ -53,6 +61,8 @@ export function ReaderReportsPage() {
   );
 }
 
+const isSame = (a: ReaderReportHelp, b: ReaderReportHelp) => changedValues(a, b).length === 0;
+
 function HelpForm(props: {
   readonly help: ReaderReportHelp;
   /** The role was dropped meanwhile. */
@@ -61,31 +71,62 @@ function HelpForm(props: {
   const { t } = useTranslation();
   const id = useId();
   const client = useQueryClient();
-  const [text, setText] = useState(props.help.text ?? "");
-  const [link, setLink] = useState(props.help.link ?? "");
+  /** What was typed, with what was seen when it began; without it the form shows what is stored, also after a reload (#1047). */
+  const [draft, setDraft] = useState<{
+    readonly text: string;
+    readonly link: string;
+    readonly seen: ReaderReportHelp;
+  }>();
+  /** What another admin has changed since, after a save that was refused for it. */
+  const [since, setSince] = useState<{
+    readonly before: ReaderReportHelp;
+    readonly now: ReaderReportHelp;
+  }>();
+  const { text, link } = draft ?? { text: props.help.text ?? "", link: props.help.link ?? "" };
+  const seen = draft?.seen ?? props.help;
+  const stored = (now: ReaderReportHelp) => client.setQueryData(helpQuery.queryKey, now);
+  const showSince = (now: ReaderReportHelp) => {
+    setSince({ before: seen, now });
+    // From here on they have seen it: saving again replaces it knowingly.
+    setDraft({ text, link, seen: now });
+  };
   const save = useMutation({
-    mutationFn: (body: ReaderReportHelp) => callApi(ROUTES.setReaderReportHelp, { body }),
+    mutationFn: (body: SetReaderReportHelpRequest) =>
+      againstSeen(
+        () => callApi(ROUTES.setReaderReportHelp, { body }),
+        () => callApi(ROUTES.readerReportHelp, {}),
+      ),
     onError: (error) => {
       if (isForbidden(error)) props.onForbidden();
+      if (!(error instanceof ChangedMeanwhile)) return;
+      const now = error.now as ReaderReportHelp;
+      stored(now);
+      showSince(now);
     },
-    onSuccess: (saved) => {
-      client.setQueryData(helpQuery.queryKey, saved);
+    onSuccess: (saved, said) => {
+      stored(saved);
+      // Typed back to what it was, so the server kept what somebody else has changed.
+      if (isSame(saved, said)) {
+        setDraft(undefined);
+        setSince(undefined);
+      } else showSince(saved);
       void client.invalidateQueries({ queryKey: AUDIT_QUERY_KEY });
       void reloadOpenReports(client);
     },
   });
   const next = { text: text.trim() || null, link: link.trim() || null };
   const invalid = next.link !== null && !HelpLink.safeParse(next.link).success;
-  const changed = next.text !== props.help.text || next.link !== props.help.link;
-  const edit = (set: (value: string) => void) => (value: string) => {
-    set(value);
+  const changed = draft !== undefined && !isSame(next, props.help);
+  const edit = (change: { readonly text: string } | { readonly link: string }) => {
+    setDraft({ text, link, seen, ...change });
     if (!save.isPending) save.reset();
   };
+  const said = (value: string | null) => value ?? t("knowledge.page.difference.none");
   return (
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        if (changed && !invalid && !save.isPending) save.mutate(next);
+        if (changed && !invalid && !save.isPending) save.mutate({ ...next, seen });
       }}
     >
       <div className="flex max-w-[640px] flex-col gap-4 px-[18px] py-4">
@@ -98,7 +139,7 @@ function HelpForm(props: {
             value={text}
             maxLength={300}
             placeholder={t("admin.readerReports.textExample")}
-            onChange={(event) => edit(setText)(event.target.value)}
+            onChange={(event) => edit({ text: event.target.value })}
             className={fieldClass(undefined, "h-10 px-3")}
           />
         </div>
@@ -113,7 +154,7 @@ function HelpForm(props: {
             placeholder="https://intranet.example.com/it"
             aria-invalid={invalid}
             aria-describedby={invalid ? `${id}-error` : undefined}
-            onChange={(event) => edit(setLink)(event.target.value)}
+            onChange={(event) => edit({ link: event.target.value })}
             className={fieldClass(invalid ? "invalid" : undefined, "h-10 px-3")}
           />
           <FieldError
@@ -121,7 +162,19 @@ function HelpForm(props: {
             text={invalid ? t("admin.readerReports.linkInvalid") : undefined}
           />
         </div>
-        {save.isError && (
+        {since !== undefined && changed && (
+          <ChangedNote title={t("admin.aiSettings.since.title")} refusal={since}>
+            <Changes
+              all={changedValues(since.before, since.now).map((name) => ({
+                what: t(`admin.readerReports.${name}`),
+                ...{ before: said(since.before[name]), now: said(since.now[name]) },
+              }))}
+            >
+              {t("knowledge.since.saveAgain")}
+            </Changes>
+          </ChangedNote>
+        )}
+        {save.isError && !(save.error instanceof ChangedMeanwhile) && (
           <DialogNote role="alert">{t(orUnknown(save.error, "admin.errors.failed"))}</DialogNote>
         )}
       </div>

@@ -11,6 +11,7 @@ import {
   type ReportableRef,
   refKind,
   reportPlace,
+  type SetReaderReportHelpRequest,
 } from "@c4visual/api-contract";
 import { compareStrings, isElementKey, type OrgKey, type RenamedKeys } from "@c4visual/model";
 import { and, eq, inArray, isNotNull, lt, ne, type SQL, sql } from "drizzle-orm";
@@ -24,6 +25,7 @@ import { ApiProblem } from "../errors.ts";
 import type { ModelService } from "../model/model-service.ts";
 import { loadProposal, loadProposalByRef } from "../proposals/store.ts";
 import { type AuditEvent, type RecordAudit, recordAuditSafely } from "../write/audit.ts";
+import { valuesToStore } from "../write/seen.ts";
 import { answeringDepartment, elementAt } from "./owner.ts";
 import { Places } from "./places.ts";
 
@@ -459,13 +461,20 @@ export class ReaderReportService {
   async setHelp(
     principal: Principal,
     transport: Transport,
-    help: ReaderReportHelp,
+    { seen, ...said }: SetReaderReportHelpRequest,
   ): Promise<ReaderReportHelp> {
-    await this.db.transaction(async (tx) => {
+    return this.db.transaction(async (tx) => {
+      // The row first, so that two who say it for the first time wait for each other as well.
       await tx
         .insert(readerReportHelp)
-        .values({ id: 1, ...help })
-        .onConflictDoUpdate({ target: readerReportHelp.id, set: help });
+        .values({ id: 1, ...NO_HELP })
+        .onConflictDoNothing();
+      const [now] = await tx
+        .select({ text: readerReportHelp.text, link: readerReportHelp.link })
+        .from(readerReportHelp)
+        .for("update");
+      const help = valuesToStore(now ?? NO_HELP, seen, said, [["text", "link"]]);
+      await tx.update(readerReportHelp).set(help);
       await recordAuditSafely(
         (event) => this.deps.recordAudit(event, tx),
         {
@@ -475,8 +484,8 @@ export class ReaderReportService {
         this.deps.log,
         {},
       );
+      return help;
     });
-    return help;
   }
 
   // ----------------------------------------------------------------------- when a version has ended

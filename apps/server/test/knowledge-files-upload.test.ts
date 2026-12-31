@@ -678,6 +678,33 @@ test("a correction keeps to the limit of all texts: over it nothing of it is kep
   expect((await w.use(w.id)).status).toBe(200);
 });
 
+test("the words of a prepared file: only what somebody changed is written, against what they saw (#1047)", async () => {
+  const w = await world();
+  await w.open([w.file("a.pdf", { title: "Anleitung" })]);
+  await w.read("a.pdf", [page(1)]);
+  const seen = { title: "Anleitung", version: null, edition: null };
+  const words = async () => {
+    const { title, version, edition } = await w.named("a.pdf");
+    return { title, version, edition };
+  };
+  const say = async (body: object) =>
+    (await w.change("a.pdf", { ...seen, was: seen, ...body })).json.code;
+  // The other window of the same person.
+  expect(await say({ title: "Handbuch" })).toBeUndefined();
+  expect(await say({ version: "8" })).toBeUndefined();
+  expect(await words()).toEqual({ title: "Handbuch", version: "8", edition: null });
+  expect(await say({ title: "Betriebsanleitung" })).toBe("changed_meanwhile");
+  expect((await words()).title).toBe("Handbuch");
+  const now = await words();
+  expect(await say({ ...now, title: "Betriebsanleitung", was: now })).toBeUndefined();
+  // Whoever leaves it out says nothing about its words.
+  expect(await say({ leftOut: true })).toBeUndefined();
+  expect(await words()).toEqual({ ...now, title: "Betriebsanleitung" });
+  // A page from before does not say what it saw: all three are taken, as before.
+  expect((await w.change("a.pdf", seen)).json.code).toBeUndefined();
+  expect(await words()).toEqual(seen);
+});
+
 /** Corrects a file in use as the page does: with what it showed before. */
 const corrector = (w: Awaited<ReturnType<typeof world>>) => {
   const inUse = async (name: string) => {

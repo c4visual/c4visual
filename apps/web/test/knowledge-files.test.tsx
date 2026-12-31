@@ -1,5 +1,6 @@
 // The files of one upload on the card of their source (#661): choosing them with both answers, what became of each, and the decision.
 import type {
+  ChangeKnowledgeFileRequest,
   KnowledgeFile,
   KnowledgeFilesAnswers,
   KnowledgeFilesResponse,
@@ -389,11 +390,44 @@ test("title and edition are corrected, and a file is left out", async () => {
   expect(await dialog.findByRole("alert")).toBeTruthy();
   expect(asked[0]).toMatchObject({
     url: `${list}/files/${file("a.pdf").id}`,
-    body: { title: "a", version: "3", edition: "2026-03-01", leftOut: false },
+    body: {
+      ...{ title: "a", version: "3", edition: "2026-03-01", leftOut: false },
+      was: { title: "a", version: null, edition: null },
+    },
   });
   await user.click(dialog.getByRole("button", { name: "Abbrechen" }));
   await user.click(row("a.pdf").getByRole("button", { name: "„a.pdf“ weglassen" }));
-  await waitFor(() => expect(asked[1]?.body).toMatchObject({ leftOut: true }));
+  const { title, version, edition } = file("a.pdf");
+  await waitFor(() =>
+    expect(asked[1]?.body).toMatchObject({ leftOut: true, was: { title, version, edition } }),
+  );
+});
+
+test("the words of a prepared file changed in another window stand in the dialog, and saving again replaces them (#1047)", async () => {
+  const { user, row, asked } = await open([file("a.pdf")], {
+    answer: ({ method, body }, files) => {
+      if (method !== "PUT") return undefined;
+      const [there] = files as [KnowledgeFile];
+      const { was, title } = body as ChangeKnowledgeFileRequest;
+      if (was?.title === there.title && there.title !== "a") {
+        Object.assign(there, { title });
+        return undefined;
+      }
+      Object.assign(there, { title: "Handbuch" });
+      return json(409, { code: "changed_meanwhile", message: "" });
+    },
+  });
+  await user.click(row("a.pdf").getByRole("button", { name: "Angaben zu „a.pdf“ ändern" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  await user.type(dialog.getByLabelText(/^Titel/), " neu");
+  await user.click(dialog.getByRole("button", { name: "Speichern" }));
+  expect((await dialog.findByRole("alert")).textContent).toContain(
+    "Jemand anders hat diese Angaben geändert, seit Sie das Fenster geöffnet haben.",
+  );
+  await user.click(dialog.getByRole("button", { name: "Speichern" }));
+  await waitFor(() => expect(asked).toHaveLength(2));
+  // Against what stands in the dialog now.
+  expect(asked[1]?.body).toMatchObject({ title: "a neu", was: { title: "Handbuch" } });
 });
 
 test("the decision says for which files which answers are confirmed", async () => {

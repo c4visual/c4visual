@@ -295,6 +295,7 @@ import {
   ReaderReportsParams,
   ReaderReportsQuery,
   ReaderReportsResponse,
+  SetReaderReportHelpRequest,
   SetReaderReportStateRequest,
 } from "./reader-reports";
 import { RefInfo, RefParams, RefsResponse } from "./refs";
@@ -3318,7 +3319,8 @@ export const ROUTES = {
   },
   /**
    * Corrects title, version and day of the edition of a file, or leaves it out. `conflict`: a file is being read. One in use is corrected for everybody at
-   * once, by whoever maintains sources; `conflict` then: it does not say `was` any more, or should be left out.
+   * once, by whoever maintains sources; `conflict` then: it does not say `was` any more, or should be left out. Of a prepared one only what differs from `was` is written, and
+   * `changed_meanwhile` says that the same was changed in another window or together with the file in use (#1047).
    */
   changeKnowledgeFile: {
     method: "PUT",
@@ -3328,7 +3330,7 @@ export const ROUTES = {
     status: 200,
     request: { params: KnowledgeFileParams, body: ChangeKnowledgeFileRequest },
     response: KnowledgeFilesResponse,
-    errors: ["not_found", "conflict", "knowledge_texts_full"],
+    errors: ["not_found", "conflict", "changed_meanwhile", "knowledge_texts_full"],
   },
   /**
    * The bytes of one file (`application/octet-stream`), whatever it is for: it passes through the server into the knowledge container and is
@@ -4104,16 +4106,16 @@ export const ROUTES = {
     response: NoContent,
     errors: ["not_found"],
   },
-  /** „Wo gibt es Hilfe?“, shown in the dialog to everyone. */
+  /** „Wo gibt es Hilfe?“, shown in the dialog to everyone. `changed_meanwhile`: somebody else has changed it since it was seen (`seen`, #1047). */
   setReaderReportHelp: {
     method: "PUT",
     path: "/api/v1/admin/reader-report-help",
     role: "admin",
     tokenScope: "none",
     status: 200,
-    request: { body: ReaderReportHelp },
+    request: { body: SetReaderReportHelpRequest },
     response: ReaderReportHelp,
-    errors: [],
+    errors: ["changed_meanwhile"],
   },
   /** The same for the page of Administration, which has no version. */
   readerReportHelp: {

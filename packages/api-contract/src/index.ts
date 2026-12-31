@@ -1040,6 +1040,7 @@ export {
   ReaderReportText,
   ReportableRef,
   reportPlace,
+  SetReaderReportHelpRequest,
   SetReaderReportStateRequest,
   takesReports,
 } from "./reader-reports";

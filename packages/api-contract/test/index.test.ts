@@ -940,6 +940,7 @@ test("the package exports exactly the documented runtime API", () => {
     "SetProcessCommentStateRequest",
     "SetProcessReviewStatusRequest",
     "SetProcessReviewStatusResponse",
+    "SetReaderReportHelpRequest",
     "SetReaderReportStateRequest",
     "SetValueStreamReportScheduleRequest",
     "SetValueStreamReportScheduleResponse",

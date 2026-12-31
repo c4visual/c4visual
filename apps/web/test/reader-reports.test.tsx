@@ -1,6 +1,11 @@
 // Reports of readers (ADR-0052, #572) in the app: who gets the button and where, what is sent and that nothing else is asked for, the line
 // everyone sees, the cards of those who answer, and a text about a system written from a report that then closes it.
-import type { ReaderReport } from "@c4visual/api-contract";
+import {
+  mergeSeen,
+  type ReaderReport,
+  type ReaderReportHelp,
+  type SetReaderReportHelpRequest,
+} from "@c4visual/api-contract";
 import { applyOperations, type CompileResult, compile } from "@c4visual/engine";
 import { diff, documentFileOf } from "@c4visual/model";
 import { act, screen, waitFor, within } from "@testing-library/react";
@@ -857,7 +862,9 @@ describe("the help of the dialog in Administration", () => {
     const routes = async (request: ApiRequest) => {
       if (request.url !== "/api/v1/admin/reader-report-help") return s.routes(request);
       if (request.method === "PUT") saved.push(request.body);
-      return json(200, request.method === "PUT" ? request.body : { text: null, link: null });
+      if (request.method !== "PUT") return json(200, { text: null, link: null });
+      const { seen: _, ...said } = request.body as SetReaderReportHelpRequest;
+      return json(200, said);
     };
     const { user } = await open("/admin/reader-reports", { routes }, { role: "admin" });
     await pasteInto(user, await screen.findByRole("textbox", { name: "Text" }), "Hotline 4711");
@@ -870,6 +877,67 @@ describe("the help of the dialog in Administration", () => {
     await pasteInto(user, link, "mailto:hilfe@example.com");
     await user.click(save);
     expect(await screen.findByText("Gespeichert.")).toBeTruthy();
-    expect(saved).toEqual([{ text: "Hotline 4711", link: "mailto:hilfe@example.com" }]);
+    expect(saved).toEqual([
+      {
+        ...{ text: "Hotline 4711", link: "mailto:hilfe@example.com" },
+        seen: { text: null, link: null },
+      },
+    ]);
   });
+
+  /** The page of A, and `other`: what B saves meanwhile. */
+  async function twoAdmins() {
+    const s = server();
+    let now: ReaderReportHelp = { text: "Hotline 4711", link: null };
+    const routes = async (request: ApiRequest) => {
+      if (request.url !== "/api/v1/admin/reader-report-help") return s.routes(request);
+      if (request.method === "PUT") {
+        const { seen, ...said } = request.body as SetReaderReportHelpRequest;
+        const { stored, clashes } = mergeSeen(now, seen, said, [["text", "link"]]);
+        if (clashes.length > 0) return apiErrorResponse(409, "changed_meanwhile");
+        now = stored;
+      }
+      return json(200, now);
+    };
+    const rendered = await open("/admin/reader-reports", { routes }, { role: "admin" });
+    const text = await screen.findByRole<HTMLInputElement>("textbox", { name: "Text" });
+    return {
+      ...{ ...rendered, text },
+      other: async (next: ReaderReportHelp, isLoaded = true) => {
+        now = next;
+        if (isLoaded)
+          await rendered.queryClient.refetchQueries({ queryKey: ["admin", "reader-report-help"] });
+      },
+      save: screen.getByRole<HTMLButtonElement>("button", { name: "Speichern" }),
+      stored: () => now,
+    };
+  }
+
+  test("a form nobody touched follows what another admin saves, and has nothing to save (#1047)", async () => {
+    const { text, other, save } = await twoAdmins();
+    await other({ text: "Hotline 4712", link: null });
+    await waitFor(() => expect(text.value).toBe("Hotline 4712"));
+    expect(save.disabled).toBe(true);
+  });
+
+  test.each([true, false])(
+    "both changed it: the box says from what to what, and saving again replaces it (loaded again meanwhile: %s)",
+    async (isLoaded) => {
+      const { user, text, other, save, stored } = await twoAdmins();
+      await user.clear(text);
+      await pasteInto(user, text, "Frau Muster fragen");
+      await other({ text: "Hotline 4711", link: "https://hr.example/" }, isLoaded);
+      await user.click(save);
+      const note = await screen.findByRole("alert");
+      expect(note.textContent).toContain(
+        "Inzwischen geändert: Link, vorher keine Angabe, jetzt https://hr.example/.",
+      );
+      expect(stored().link).toBe("https://hr.example/");
+      expect(text.value).toBe("Frau Muster fragen");
+      await user.click(save);
+      await screen.findByText("Gespeichert.");
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(stored()).toEqual({ text: "Frau Muster fragen", link: null });
+    },
+  );
 });

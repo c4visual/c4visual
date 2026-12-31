@@ -21,6 +21,7 @@ those who answer for them.
 - `report-answer.tsx`: `?report=` on the writing page shows the report and marks „Bekannter Fehler“; after the save the
   server remembers the proposal or commit (`useWrittenFrom`). A save that is in at once (a commit, „Speichern und freigeben“) asks whether the report is settled, a merged proposal on
   its page (`AnsweredReports`) and on the card.
-- Administration · Hinweise (`features/admin/reader-reports-page.tsx`): „Wo gibt es Hilfe?“.
+- Administration · Hinweise (`features/admin/reader-reports-page.tsx`): „Wo gibt es Hilfe?“. An untouched form follows what is stored; what was typed goes out with what was seen (`seen`, #1047). Text and link are one
+  statement: when somebody else has changed either of them, the save is refused, the note says from what to what, and saving again replaces it.
 
 Tests: `reader-reports.test.tsx`, `e2e/writes/reader-reports.spec.ts` (also that sending makes one request).

@@ -684,6 +684,8 @@ function FileRow(props: {
               change.mutate({
                 ...{ file: file.id, name, title: file.title, leftOut: true },
                 ...{ version: file.version, edition: file.edition },
+                // Its words stay as they are stored.
+                was: { title: file.title, version: file.version, edition: file.edition },
               })
             }
           >
@@ -762,7 +764,8 @@ function CorrectDialog(props: {
   const missing = title.trim() === "" ? t("knowledge.dialog.required") : undefined;
   const code = change.error instanceof ApiRequestError ? change.error.code : undefined;
   const isReplaced = isInUse && (file.id !== opened.id || code === "not_found");
-  const isChanged = isInUse && !isReplaced && code === "conflict";
+  // Of a prepared one `conflict` says that a file is being read.
+  const isChanged = !isReplaced && code === (isInUse ? "conflict" : "changed_meanwhile");
   const wordsOf = (one: typeof file) => ({
     ...{ title: one.title, version: one.version, edition: one.edition },
   });
@@ -774,7 +777,7 @@ function CorrectDialog(props: {
         version: version.trim() || null,
         ...{ edition: edition || null, leftOut: false },
         // Once the words of somebody else stand in the dialog, saving again replaces those.
-        ...(isInUse ? { was: wordsOf(isChanged ? file : opened) } : {}),
+        was: wordsOf(isChanged ? file : opened),
       },
       { onSuccess: onClose },
     );
