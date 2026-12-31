@@ -55,8 +55,8 @@ quickstart-1  |   user:     admin
 quickstart-1  |   password: 3f9c…
 quickstart-1  |   The logins below sign in once the demo company is loaded (Beispielunternehmen laden):
 quickstart-1  |   login:    expert      5d1e-…  Thomas Wagner, Expert
-quickstart-1  |   login:    vertrieb    8a0b-…  Julia Schneider, Key user of Vertrieb
-quickstart-1  |   login:    einkauf     c41f-…  Markus Becker, Key user of Einkauf
+quickstart-1  |   login:    vertrieb    8a0b-…  Julia Schneider, Key user of Sales (Vertrieb)
+quickstart-1  |   login:    einkauf     c41f-…  Markus Becker, Key user of Purchasing (Einkauf)
 quickstart-1  |   login:    management  07d2-…  Dr. Klaus Richter, Viewer (read only)
 ```
 

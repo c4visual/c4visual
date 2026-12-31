@@ -140,6 +140,19 @@ Ort und Stelle öffnet: Diesen Pfad liefert Ihr Reverse Proxy vor der App aus. S
 beide oder keinen; der Server lehnt andere Schemata, `//host`-Adressen und beide Variablen
 außerhalb einer öffentlichen Demo ab. Was die Seiten sagen, verantworten Sie als Betreiber der Demo.
 
+## Die Demo in der anderen Sprache
+
+Eine öffentliche Demo enthält eine Sprache, und Besucher haben keinen Umschalter dafür. Betreiben Sie auch die andere,
+als eigene Installation unter eigener Adresse, dann verlinken Sie die beiden:
+
+```sh
+C4V_PUBLIC_DEMO_OTHER_LANGUAGE_URL=https://demo.example.com/
+```
+
+Das Banner zeigt dann „Demo in English“ oder „Demo auf Deutsch“, je nachdem, welche die andere ist. Der Wert ist eine
+ganze `http(s)`-Adresse; der Server lehnt alles andere ab, und die Variable außerhalb einer öffentlichen Demo. Bis ein
+Besucher klickt, wird nichts geladen, und die Prüfung beim Start beachtet sie nicht.
+
 ## Logs und personenbezogene Daten
 
 Die Datenbank hält nichts über einen Besucher. Das Anfrage-Log enthält die Client-Adresse jeder

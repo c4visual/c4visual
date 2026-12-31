@@ -1,3 +1,5 @@
+import type { DemoLanguage } from "@c4visual/api-contract";
+import { WORKSPACE_CONFIG_FILE } from "@c4visual/engine/classify";
 import { contentIdOf, isDocumentPath } from "@c4visual/model";
 import type { CommitInfo, FileSet, GitWorkspace } from "@c4visual/workspace";
 import { notInArray, type SQL, sql } from "drizzle-orm";
@@ -12,11 +14,13 @@ import {
   valueStreamReportDrafts,
   valueStreamReports,
 } from "../db/schema.ts";
+import { workspaceLocale } from "../locale.ts";
 import type { CleanedPicture } from "../pictures/service.ts";
 import { holdsOnlyDemoApprovals } from "./demo-approvals.ts";
+import type { TranslateDemoFunction } from "./demo-exchange.ts";
 import { type DemoSource, holdsOnlyDemoKnowledge } from "./demo-knowledge.ts";
-import type { DemoStep } from "./demo-layer.ts";
-import { readDemoLayer } from "./demo-layer.ts";
+import { type DemoStep, inLanguage, readDemoLayer } from "./demo-layer.ts";
+import { demoLanguages } from "./demo-texts.ts";
 
 // The public demo's content rule (ADR-0037): `C4V_PUBLIC_DEMO=true` starts only on a repository
 // that holds the demo company and nothing else, or nothing at all while the local admin may still
@@ -97,6 +101,8 @@ export type PublicDemoContent =
       readonly commits: ReadonlySet<string>;
       /** The verified roots (commits without a parent), sorted. */
       readonly roots: readonly string[];
+      /** Which of the image's demo companies it is. */
+      readonly language: DemoLanguage;
     }
   /** Anything else; `reason` is one English sentence for the startup refusal, without contents. */
   | { readonly kind: "other"; readonly reason: string };
@@ -140,10 +146,16 @@ async function holdsExactly(
 export async function publicDemoContent(
   workspace: GitWorkspace,
   demoDir: string,
+  translate: TranslateDemoFunction,
 ): Promise<PublicDemoContent> {
   const refs = await workspace.listAllRefs();
   if (refs.length === 0) return { kind: "empty" };
-  const expected = demoRefsOf(await readDemoLayer(demoDir));
+  const language = await languageOf(
+    workspace,
+    refs.find(({ ref }) => ref === "refs/heads/main")?.commit ?? null,
+    demoDir,
+  );
+  const expected = demoRefsOf(await readDemoLayer(demoDir, inLanguage(language, translate)));
   const expectedNames = new Set(expected.map((ref) => ref.ref));
   const other = refs.map((ref) => ref.ref).filter((ref) => !expectedNames.has(ref));
   if (other.length > 0) {
@@ -191,7 +203,23 @@ export async function publicDemoContent(
       current = info.parents[0];
     }
   }
-  return { kind: "demo", commits: verified, roots: [...roots].sort() };
+  return { kind: "demo", commits: verified, roots: [...roots].sort(), language };
+}
+
+/**
+ * Which of the image's demo companies the repository says it is, by `defaultLocale` on `main`; German when it says nothing of use. A public demo holds one language. The word comes from the
+ * repository that is checked, so it is no proof: it only chooses what the repository is compared with, and both are the image's own.
+ */
+async function languageOf(
+  workspace: GitWorkspace,
+  main: string | null,
+  demoDir: string,
+): Promise<DemoLanguage> {
+  const text =
+    main === null ? undefined : (await workspace.readFiles(main)).get(WORKSPACE_CONFIG_FILE);
+  const said = workspaceLocale(text);
+  if (said === undefined || said === "de") return "de";
+  return (await demoLanguages(demoDir)).includes(said) ? said : "de";
 }
 
 /** What a public demo's content check verified: its commits and their roots. */
@@ -209,6 +237,8 @@ export interface VerifiedDemo {
  */
 export class PublicDemoCommits {
   private demo: VerifiedDemo | null = null;
+  /** The language of the demo company the repository holds; `null` while it holds none. */
+  language: DemoLanguage | null = null;
 
   /** The verified commits and roots, or `null` before the demo company is loaded. */
   verified(): VerifiedDemo | null {
@@ -217,6 +247,7 @@ export class PublicDemoCommits {
 
   /** Takes a content check's answer: the demo's commits; none for anything but an empty one. */
   update(content: PublicDemoContent): void {
+    this.language = content.kind === "demo" ? content.language : null;
     this.demo =
       content.kind === "demo"
         ? { commits: content.commits, roots: content.roots }
@@ -247,8 +278,9 @@ export async function requirePublicDemoContent(
   workspace: GitWorkspace,
   demoDir: string,
   adminLogin: boolean,
+  translate: TranslateDemoFunction,
 ): Promise<PublicDemoContent> {
-  const content = await publicDemoContent(workspace, demoDir);
+  const content = await publicDemoContent(workspace, demoDir, translate);
   if (content.kind === "other")
     throw new PublicDemoRefusal(`the repository is not the demo: ${content.reason}`);
   if (content.kind === "empty" && !adminLogin) {
@@ -277,6 +309,7 @@ export async function requireNoForeignAppData(
   demoKnowledge: readonly DemoSource[],
   demoTexts: ReadonlySet<string> = new Set(),
   demoCommits: ReadonlySet<string> = new Set(),
+  language: DemoLanguage = "de",
 ): Promise<void> {
   const holds = async (table: AnyPgTable, where?: SQL): Promise<boolean> =>
     (await db.select({ one: sql<number>`1` }).from(table).where(where).limit(1)).length > 0;
@@ -287,7 +320,7 @@ export async function requireNoForeignAppData(
   if ((await holds(valueStreamReports)) || (await holds(valueStreamReportDrafts)))
     found.push("AI value stream reports");
   if (await holds(readerReports)) found.push("reports of readers");
-  if (!(await holdsOnlyDemoApprovals(db, demoTexts, demoCommits)))
+  if (!(await holdsOnlyDemoApprovals(db, demoTexts, demoCommits, language)))
     found.push("confirmations of documents");
   // Also one that is on its way out: its pages may still be there.
   if (!(await holdsOnlyDemoKnowledge(db, demoKnowledge))) found.push("knowledge sources");

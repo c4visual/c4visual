@@ -34,7 +34,7 @@ With `C4V_PUBLIC_DEMO=true` the server does not start, and says why, when:
 
 | What it finds | Why |
 |---|---|
-| A repository that is not the demo company: another branch, tag or other ref, a changed or added file, a commit beyond the demo's or a history that differs from it | Nothing but the demo may be public. The repository is compared with the demo company of the running version, ref by ref, commit by commit and file by file |
+| A repository that is not the demo company in one of its languages: another branch, tag or other ref, a changed or added file, a commit beyond the demo's or a history that differs from it | Nothing but the demo may be public. The repository is compared with the demo company of the running version, ref by ref, commit by commit and file by file |
 | An empty repository, without `C4V_PUBLIC_DEMO_ADMIN_LOGIN=true` | Nobody could load the demo company |
 | A database that holds change proposals, comments on processes, reports of readers, AI value stream reports, or knowledge sources, pictures or confirmations of documents other than the demo company's own | None of this comes from the demo company, so it belongs to another install, and visitors could read it. [Start over](#upgrades) with both volumes empty: with an empty database alone the documents would have no pictures |
 | Any `C4V_OIDC_*` variable | Nobody signs in through an identity provider in a public demo |
@@ -131,6 +131,19 @@ opens in a new tab, or a path on the demo's own address such as `/impressum`, wh
 serve that path at your reverse proxy, in front of the app. Set one, both or neither; the server
 refuses other schemes, `//host` addresses and either variable outside a public demo. What the
 pages say is your responsibility as the demo's operator.
+
+## The demo in the other language
+
+A public demo holds one language, and a visitor has no switch for it. If you run the other one as well, as an
+install of its own at its own address, link the two:
+
+```sh
+C4V_PUBLIC_DEMO_OTHER_LANGUAGE_URL=https://demo.example.com/
+```
+
+The banner then shows „Demo in English“ or „Demo auf Deutsch“, whichever is the other one. The value is a whole
+`http(s)` address; the server refuses anything else, and the variable outside a public demo. It loads nothing
+until a visitor clicks, and the check at the start does not look at it.
 
 ## Logs and personal data
 

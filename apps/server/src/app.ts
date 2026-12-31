@@ -1,4 +1,4 @@
-import { ROUTES as API, type PublicDemoLinks } from "@c4visual/api-contract";
+import { ROUTES as API, type DemoLanguage, type PublicDemoLinks } from "@c4visual/api-contract";
 import type { GitRunner, GitWorkspace } from "@c4visual/workspace";
 import { fastifyCompress } from "@fastify/compress";
 import { fastifyCookie } from "@fastify/cookie";
@@ -63,7 +63,9 @@ import type { Config } from "./config.ts";
 import type { Database } from "./db/client.ts";
 import { readDemoTexts } from "./demo/demo-approvals.ts";
 import { readDemoKnowledge } from "./demo/demo-knowledge.ts";
+import { inLanguage } from "./demo/demo-layer.ts";
 import { readDemoPictures } from "./demo/demo-pictures.ts";
+import { demoLanguages } from "./demo/demo-texts.ts";
 import {
   PublicDemoCommits,
   requireNoForeignAppData,
@@ -529,15 +531,23 @@ function serializeRequest(request: LoggedRequest) {
 }
 
 /**
- * The public demo's legal pages for its banner (ADR-0037 amendment 2026-12-20): only those the
- * operator set; `null` without a public demo or without either.
+ * What the public demo's banner links (ADR-0037 amendment 2026-12-20): only what the operator set; `null` without a public demo or without any. The demo in the other language is named
+ * once this one holds a demo company, whose `language` says which is the other.
  */
-function publicDemoLinksOf(demo: Config["publicDemo"]): PublicDemoLinks | null {
-  if (demo === null || (demo.imprintUrl === null && demo.privacyUrl === null)) return null;
-  return {
-    ...(demo.imprintUrl === null ? {} : { imprint: demo.imprintUrl }),
-    ...(demo.privacyUrl === null ? {} : { privacy: demo.privacyUrl }),
+function publicDemoLinksOf(
+  demo: Config["publicDemo"],
+  language: DemoLanguage | null,
+): PublicDemoLinks | null {
+  if (demo === null) return null;
+  const { imprintUrl, privacyUrl, otherLanguageUrl } = demo;
+  const links: PublicDemoLinks = {
+    ...(imprintUrl === null ? {} : { imprint: imprintUrl }),
+    ...(privacyUrl === null ? {} : { privacy: privacyUrl }),
+    ...(otherLanguageUrl === null || language === null
+      ? {}
+      : { other: { url: otherLanguageUrl, language: language === "de" ? "en" : "de" } }),
   };
+  return Object.keys(links).length === 0 ? null : links;
 }
 
 /**
@@ -1386,7 +1396,8 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     workspaceLocale: workspaceLocaleReader(models, app.log),
     publicUrl: config.publicUrl,
     publicDemo,
-    publicDemoLinks: publicDemoLinksOf(config.publicDemo),
+    publicDemoLinks: () =>
+      publicDemoLinksOf(config.publicDemo, publicDemoCommits?.language ?? null),
     secureCookie: secure,
     ...(deps.failedLoginAuditMs === undefined
       ? {}
@@ -1492,6 +1503,7 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
     workspace,
     mirrorConfigured: config.mirror.url !== null,
     demoDir: config.demoDir,
+    translateDemo: (compilePool ?? interviewPool).translateDemo,
     knowledge: { sources: knowledgeSourceService, entrance, files: uploadedFiles },
     records: approvals.records,
     publicDemoCommits,
@@ -1676,15 +1688,28 @@ export async function buildApp(config: Config, deps: AppDependencies): Promise<F
         await workspace(),
         config.demoDir,
         config.publicDemo.adminLogin,
+        (compilePool ?? interviewPool).translateDemo,
       );
+      const language = content.kind === "demo" ? content.language : "de";
       // Nor on a database with another install's proposals, comments, AI reports or pictures, which
       // a visitor would read (#420).
       await requireNoForeignAppData(
         db,
-        await readDemoPictures(config.demoDir),
-        await readDemoKnowledge(config.demoDir),
-        await readDemoTexts(config.demoDir),
+        // Of every language: a load stores them before its first commit, so one that was cut off leaves them, and the next one may be in another language.
+        (
+          await Promise.all(
+            (
+              await demoLanguages(config.demoDir)
+            ).map((one) => readDemoPictures(config.demoDir, one)),
+          )
+        ).flat(),
+        await readDemoKnowledge(config.demoDir, language),
+        await readDemoTexts(
+          config.demoDir,
+          inLanguage(language, (compilePool ?? interviewPool).translateDemo),
+        ),
         content.kind === "demo" ? content.commits : new Set(),
+        language,
       );
       publicDemoCommits?.update(content);
       publicDemo.setVisitor(await upsertPublicDemoVisitor(db));

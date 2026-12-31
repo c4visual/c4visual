@@ -42,6 +42,7 @@ import {
   WorkspaceResponse,
 } from "./compiled";
 import { CounterChangePreview, CreateCounterChangeRequest } from "./counter-change";
+import { DemoLanguagesResponse, LoadDemoRequest } from "./demo";
 import { NoContent, Redirect, type RouteDescriptor } from "./descriptor";
 import {
   AddDocumentDraftFileRequest,
@@ -2199,6 +2200,16 @@ export const ROUTES = {
       "invalid_changes",
     ],
   },
+  /** In which languages the demo company can be loaded here (#1027), for the dialogs of the two loads. */
+  demoLanguages: {
+    method: "GET",
+    path: "/api/v1/admin/demo",
+    role: "admin",
+    tokenScope: "read",
+    status: 200,
+    response: DemoLanguagesResponse,
+    errors: [],
+  },
   /**
    * "Beispielunternehmen laden": loads the demo company onto an empty
    * repository: the predecessor state onto `main`, the snapshot `snapshot/ist-2026-q3`, the golden
@@ -2221,6 +2232,7 @@ export const ROUTES = {
     tokenScope: "commit",
     once: true,
     status: 201,
+    request: { body: LoadDemoRequest },
     response: RefsResponse,
     errors: [
       "conflict",
@@ -2249,6 +2261,7 @@ export const ROUTES = {
     tokenScope: "commit",
     once: true,
     status: 201,
+    request: { body: LoadDemoRequest },
     response: RefsResponse,
     errors: ["conflict", "picture_store_full"],
   },

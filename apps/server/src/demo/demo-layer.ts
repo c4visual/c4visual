@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import {
   CommitUploadRequest,
+  type DemoLanguage,
   RefSlug,
   ScenarioSource,
   SnapshotNote,
@@ -11,7 +12,7 @@ import {
 import { type FileSet, FolderWorkspace } from "@c4visual/workspace";
 import { z } from "zod";
 import type { TranslateDemoFunction } from "./demo-exchange.ts";
-import { type DemoLanguage, readDemoTranslation } from "./demo-texts.ts";
+import { type OtherDemoLanguage, readDemoTranslation } from "./demo-texts.ts";
 
 // The demo layer `examples/demo-company-layer`: a manifest
 // (`demo.json`) whose steps build the demo's refs on top of the demo company, and the unified
@@ -71,6 +72,22 @@ export interface DemoScenario {
 
 export type DemoStep = DemoCommit | DemoSnapshot | DemoScenario;
 
+/** The demo company in another language than its German source. */
+export interface InOtherLanguage {
+  readonly language: OtherDemoLanguage;
+  /** `CompilePool.translateDemo` on the server. */
+  readonly translate: TranslateDemoFunction;
+}
+
+/** What the readers of the layer take for `language`: nothing for German, its source. */
+export const inLanguage = (
+  language: DemoLanguage,
+  translate: TranslateDemoFunction,
+): InOtherLanguage | undefined => (language === "de" ? undefined : { language, translate });
+
+/** The layer does not have a language, or not completely. Its message says what is missing. */
+export class DemoLanguageMissing extends Error {}
+
 /**
  * The demo layer in `dir`, ready to load: the manifest's steps, each commit step with the files
  * it uploads: the example's workspace files (`c4visual.json`, `*.c4v`, `*.bpmn`) and the texts of
@@ -79,26 +96,26 @@ export type DemoStep = DemoCommit | DemoSnapshot | DemoScenario;
  *
  * With `other` in that language: there every text has to have a translation: half a demo company in each of two languages would look like a mistake of the model, so it is refused as a whole.
  *
- * @throws Error for a missing or invalid manifest, example or patch, or a language the layer does not have completely (a broken install)
+ * @throws DemoLanguageMissing for a language the layer does not have completely
+ * @throws Error for a missing or invalid manifest, example or patch (a broken install)
  */
 export async function readDemoLayer(
   dir: string,
-  other?: {
-    readonly language: Exclude<DemoLanguage, "de">;
-    /** `CompilePool.translateDemo` on the server. */
-    readonly translate: TranslateDemoFunction;
-  },
+  other?: InOtherLanguage,
 ): Promise<readonly DemoStep[]> {
   const german = await readGermanLayer(dir);
   if (other === undefined) return german;
   const { language, translate } = other;
   const translation = await readDemoTranslation(dir, language);
-  if (translation === null) throw new Error(`This demo company has no texts in "${language}"`);
+  if (translation === null)
+    throw new DemoLanguageMissing(`This demo company has no texts in "${language}"`);
   const { steps, missing } = await translate(german, translation);
   const [first] = missing;
   if (first !== undefined) {
     const more = missing.length > 1 ? `, and ${missing.length - 1} more` : "";
-    throw new Error(`No text in "${language}" for "${first.text}" (${first.file})${more}`);
+    throw new DemoLanguageMissing(
+      `No text in "${language}" for "${first.text}" (${first.file})${more}`,
+    );
   }
   return steps;
 }
