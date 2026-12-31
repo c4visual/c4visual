@@ -105,6 +105,7 @@ import {
   InterviewBriefingResponse,
   InterviewBriefingVersion,
   InterviewBriefingVersionParams,
+  ReplaceInterviewBriefingQuery,
   UpdateInterviewBriefingRequest,
 } from "./interview-briefing";
 import {
@@ -1476,26 +1477,27 @@ export const ROUTES = {
     response: InterviewBriefingResponse,
     errors: ["conflict"],
   },
-  /** Saves a copy of a kept version as the new current one (`restoredFrom`). */
+  /** Saves a copy of a kept version as the new current one (`restoredFrom`); `conflict`: another one than `replaces` is current. */
   restoreInterviewBriefing: {
     method: "POST",
     path: "/api/v1/admin/ai/briefing/versions/:version/restore",
     role: "admin",
     tokenScope: "none",
     status: 200,
-    request: { params: InterviewBriefingVersionParams },
+    request: { params: InterviewBriefingVersionParams, query: ReplaceInterviewBriefingQuery },
     response: InterviewBriefingResponse,
-    errors: ["not_found"],
+    errors: ["not_found", "conflict"],
   },
-  /** Empties the briefing and every note as a new version; the history stays. */
+  /** Empties the briefing and every note as a new version; the history stays. `conflict`: another version than `replaces` is current. */
   resetInterviewBriefing: {
     method: "DELETE",
     path: "/api/v1/admin/ai/briefing",
     role: "admin",
     tokenScope: "none",
     status: 200,
+    request: { query: ReplaceInterviewBriefingQuery },
     response: InterviewBriefingResponse,
-    errors: [],
+    errors: ["conflict"],
   },
   /**
    * The push mirror's status (ADR-0031): whether it is configured, the target URL, the

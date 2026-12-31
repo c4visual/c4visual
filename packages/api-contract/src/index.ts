@@ -455,6 +455,7 @@ export {
   InterviewBriefingVersionParams,
   InterviewBriefingVersionSummary,
   InterviewDepartmentNote,
+  ReplaceInterviewBriefingQuery,
   UpdateInterviewBriefingRequest,
   utf8Bytes,
 } from "./interview-briefing";

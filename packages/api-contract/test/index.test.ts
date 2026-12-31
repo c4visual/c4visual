@@ -873,6 +873,7 @@ test("the package exports exactly the documented runtime API", () => {
     "RenamedKeysSchema",
     "ReopenInterviewRequest",
     "RepeatParams",
+    "ReplaceInterviewBriefingQuery",
     "ReportableRef",
     "RequestOutcome",
     "ResolutionSide",

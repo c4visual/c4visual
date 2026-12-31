@@ -135,10 +135,15 @@ function briefingServer(options: { readonly failWrite?: boolean } = {}) {
     if (request.url === API && request.method === "GET") return json(200, SETTINGS);
     if (!request.url.startsWith(BRIEFING)) return undefined;
     requests.push(request);
+    // As the server: a question that named another version than the current one replaces nothing.
+    const [path, query] = request.url.split("?");
+    const replaces = new URLSearchParams(query).get("replaces");
+    if (replaces !== null && Number(replaces) !== current?.version && !failing.write)
+      return apiErrorResponse(409, "conflict");
     if (request.method !== "GET" && failing.write) return apiErrorResponse(500, "internal_error");
     if (request.method === "GET" && request.url === BRIEFING && failing.read)
       return apiErrorResponse(500, "internal_error");
-    if (request.url === BRIEFING) {
+    if (path === BRIEFING) {
       if (request.method === "GET") return json(200, state());
       if (request.method === "PUT") {
         const body = request.body as UpdateInterviewBriefingRequest;
@@ -152,7 +157,7 @@ function briefingServer(options: { readonly failWrite?: boolean } = {}) {
       }
       if (request.method === "DELETE") return add("", [], { action: "reset" });
     }
-    const match = /\/versions\/(\d+)(\/restore)?$/.exec(request.url);
+    const match = /\/versions\/(\d+)(\/restore)?$/.exec(path ?? "");
     const found = match ? kept.get(Number(match[1])) : undefined;
     if (found === undefined) return apiErrorResponse(404, "not_found");
     if (match?.[2] && request.method === "POST")
@@ -218,8 +223,9 @@ async function reconnect() {
   act(() => onlineManager.setOnline(true));
 }
 
-function briefingField(name = "Briefing (Markdown oder Text)") {
-  return screen.getByRole("textbox", { name }) as HTMLTextAreaElement;
+/** `hidden`: also behind a dialog. */
+function briefingField(name = "Briefing (Markdown oder Text)", hidden = false) {
+  return screen.getByRole("textbox", { name, hidden }) as HTMLTextAreaElement;
 }
 function fileInput() {
   const input = document.querySelector<HTMLInputElement>("input[data-briefing-file]");
@@ -578,7 +584,9 @@ describe("the project briefing on Administration · KI-Assistent", () => {
     expect(dialog.querySelector(".border-t")).not.toBeNull();
     await user.click(within(dialog).getByRole("button", { name: "Zurücksetzen" }));
     await shown(() => screen.queryByText("Projektbriefing zurückgesetzt."));
-    expect(server.writes()).toEqual([{ method: "DELETE", url: BRIEFING, body: undefined }]);
+    expect(server.writes()).toEqual([
+      { method: "DELETE", url: `${BRIEFING}?replaces=3`, body: undefined },
+    ]);
     expect(briefingField().value).toBe("");
     expect(screen.queryByRole("textbox", { name: "Hinweis für Einkauf (Abteilung)" })).toBeNull();
     expect(
@@ -619,12 +627,98 @@ describe("the project briefing on Administration · KI-Assistent", () => {
     await shown(() => screen.queryByText("Version 2 wiederhergestellt."));
     await holds(() => screen.queryByRole("dialog") === null);
     expect(server.writes()).toEqual([
-      { method: "POST", url: `${BRIEFING}/versions/2/restore`, body: undefined },
+      { method: "POST", url: `${BRIEFING}/versions/2/restore?replaces=3`, body: undefined },
     ]);
     expect(briefingField().value).toBe(V2.briefing);
     expect(within(screen.getByRole("table")).getAllByRole("row")[1]?.textContent).toContain(
       "aus Version 2 wiederhergestellt",
     );
+  });
+
+  describe("restoring and resetting name the version they replace (#1047)", () => {
+    const QUESTIONS = [
+      {
+        ...{ what: "resetting", opens: "Zurücksetzen", title: "Projektbriefing zurücksetzen?" },
+        ...{ confirm: "Zurücksetzen", refused: "Noch nicht zurückgesetzt" },
+      },
+      {
+        ...{ what: "restoring", opens: "Version 2 ansehen", title: "Projektbriefing · Version 2" },
+        ...{ confirm: "Diese Version wiederherstellen", refused: "Noch nicht wiederhergestellt" },
+      },
+    ];
+    const ask = async (question: (typeof QUESTIONS)[number]) => {
+      const page = await openPage();
+      const open = async () => {
+        await page.user.click(screen.getByRole("button", { name: question.opens }));
+        const dialog = within(await screen.findByRole("dialog", { name: question.title }));
+        return { dialog, confirm: await dialog.findByRole("button", { name: question.confirm }) };
+      };
+      return { ...page, open };
+    };
+
+    test.each(QUESTIONS)(
+      "$what: by whom and since when, and what is typed and not saved",
+      async (question) => {
+        const { user, open } = await ask(question);
+        let { dialog } = await open();
+        dialog.getByText(
+          /^Ersetzt wird Version 3, gespeichert am .* von .*\. Sie bleibt in der Liste\.$/,
+        );
+        const LOST = "Ihre nicht gespeicherten Eingaben im Formular gehen dabei verloren.";
+        expect(dialog.queryByText(LOST)).toBeNull();
+        await user.keyboard("{Escape}");
+        await holds(() => screen.queryByRole("dialog") === null);
+        await user.click(briefingField());
+        await user.paste(" Ergänzung");
+        ({ dialog } = await open());
+        dialog.getByText(LOST);
+      },
+    );
+
+    test.each(QUESTIONS)(
+      "$what: another admin has saved since; nothing is replaced before that version was named",
+      async (question) => {
+        const { user, open, server } = await ask(question);
+        const { dialog, confirm } = await open();
+        server.saveElsewhere("Von Eva", []);
+        await user.click(confirm);
+        const note = await dialog.findByRole("alert");
+        expect(note.textContent).toContain(question.refused);
+        expect(note.textContent).toMatch(/Inzwischen gibt es Version 4, gespeichert am .* von /);
+        // The second half of a double click confirms nothing.
+        expect((confirm as HTMLButtonElement).disabled).toBe(true);
+        expect(briefingField(undefined, true).value).toBe("Von Eva");
+        await waitFor(() => expect((confirm as HTMLButtonElement).disabled).toBe(false), {
+          timeout: 3000,
+        });
+        await user.click(confirm);
+        await holds(() => screen.queryByRole("dialog") === null);
+        expect(server.writes().map(({ url }) => url.split("?")[1])).toEqual([
+          ...["replaces=3", "replaces=4"],
+        ]);
+      },
+    );
+
+    test("the newer version cannot be loaded: nothing is replaced, and the page says so", async () => {
+      const { user, open, server } = await ask(QUESTIONS[0] as (typeof QUESTIONS)[number]);
+      const { dialog, confirm } = await open();
+      server.saveElsewhere("Von Eva", []);
+      server.failing.read = true;
+      await user.click(confirm);
+      expect((await dialog.findByRole("alert")).textContent).toContain("ließ sich nicht laden");
+      expect(server.writes()).toHaveLength(1);
+    });
+
+    test("a version loaded while the question is open does not pass for the one it named", async () => {
+      const { user, open, server, queryClient } = await ask(
+        QUESTIONS[0] as (typeof QUESTIONS)[number],
+      );
+      const { dialog, confirm } = await open();
+      server.saveElsewhere("Von Eva", []);
+      await act(() => queryClient.refetchQueries({ queryKey: ["admin", "interviewBriefing"] }));
+      await user.click(confirm);
+      expect((await dialog.findByRole("alert")).textContent).toContain("Version 4");
+    });
   });
 
   test("a failed background reload keeps the form and the draft and offers another try", async () => {
