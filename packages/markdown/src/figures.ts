@@ -412,7 +412,7 @@ const isPartOfWord = (sign: string | undefined) =>
 
 /** „½“ as 0.5. Four places tell a third from 0.33, and never look like thousands. */
 const FRACTIONS = new Map(
-  Array.from("¼½¾⅐⅑⅒⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞", (sign) => {
+  [..."¼½¾⅐⅑⅒⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞"].map((sign) => {
     const [above, below] = sign.normalize("NFKC").split("\u2044").map(Number) as [number, number];
     return [sign, (above / below).toFixed(4).slice(2)];
   }),
