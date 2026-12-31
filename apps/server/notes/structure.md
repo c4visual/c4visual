@@ -9,6 +9,7 @@ src/
   logging.ts    root error serializer: safe SQL error output, public Pino default for ordinary errors
   schedule.ts   schedule: the one timer of every recurring job (prunes, budget expiry, interview and
                 repository maintenance, value stream reports)
+  stopping.ts   Stopping: the one timetable of a stop, every wait with a limit (stopping.md)
   load-monitor.ts  LoadMonitor: answers slower than 1 s logged as `slow request` with
                 the event loop's lag, the pool's waits and holders (db/client.ts watches the pool,
                 AsyncLocalStorage per request) and the git processes, also when the client gave up
